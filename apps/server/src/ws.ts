@@ -2538,7 +2538,12 @@ export const layerWsRpc = (
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
-          newProjectsRoot: managedFolders.namedProjectsRoot,
+          newProjectsRoot: ManagedProjectFolders.resolveNamedProjectsRoot(
+            currentSettings.newProjectBaseDirectory,
+            managedFolders.namedProjectsRoot,
+            yield* HostProcess.HomeDirectory,
+            yield* Path.Path,
+          ),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };

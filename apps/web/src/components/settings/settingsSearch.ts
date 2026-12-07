@@ -1003,6 +1003,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("base directory folder browser path home")],
   },
   {
+    id: "new-projects-created-in",
+    title: msg("New projects are created in"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("new project default folder directory path home")],
+  },
+  {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
     to: "/settings/threads",
