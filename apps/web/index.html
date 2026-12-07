@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -122,6 +123,34 @@
               chrome: "oklch(0.225975 0.031062 293.741)",
             },
           },
+          "braincode-aubergine": {
+            light: {
+              background: "#faf7f9",
+              foreground: "#24171f",
+              accent: "#772953",
+              chrome: "#f3edf1",
+            },
+            dark: {
+              background: "#0b0809",
+              foreground: "#f4eef1",
+              accent: "#772953",
+              chrome: "#151013",
+            },
+          },
+          "braincode-slate": {
+            light: {
+              background: "#ffffff",
+              foreground: "#3b3b3b",
+              accent: "#005fb8",
+              chrome: "#f3f3f3",
+            },
+            dark: {
+              background: "#1e1e1e",
+              foreground: "#d4d4d4",
+              accent: "#007acc",
+              chrome: "#252526",
+            },
+          },
         };
         const BUILT_IN_THEME_MODES = Object.fromEntries(
           Object.entries(BUILT_IN_THEME_PALETTES).map(([id, palettes]) => [
@@ -138,6 +167,8 @@
           "ocean",
           "ember",
           "iris",
+          "braincode-aubergine",
+          "braincode-slate",
           "t3-chat-dark",
           "t3-grove",
           "t3-ocean",
@@ -690,13 +721,13 @@
       if (desktopDisplayName) document.title = desktopDisplayName;
     </script>
     <!-- vite.config.ts stamps the web build's channel into this title. -->
-    <title>T3 Code</title>
+    <title>BrainCode</title>
   </head>
   <body>
     <div id="root">
       <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="T3 Code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code" />
+        <div id="boot-shell-card" aria-label="BrainCode splash screen">
+          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="BrainCode" />
           <p id="boot-shell-progress" role="status" aria-live="polite"></p>
         </div>
       </div>
