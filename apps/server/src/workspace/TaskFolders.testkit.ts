@@ -78,6 +78,7 @@ export const layerTaskFoldersWithGit = (
     projectId: taskFoldersTestProjectId,
     title: "Shop",
     hasCustomTitle: false,
+    sharedWorkspace: false,
     defaultModelSelection: null,
     defaultThreadEnvMode: null,
     autoPull: false,

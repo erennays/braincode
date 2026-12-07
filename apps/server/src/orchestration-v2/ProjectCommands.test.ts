@@ -17,6 +17,7 @@ const row = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   projectId,
   title: "Scripts",
   workspaceRoot: "/tmp/scripts",
+  sharedWorkspace: false,
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
   hasCustomTitle: false,
@@ -118,6 +119,86 @@ describe("planProjectCommand", () => {
       ),
     );
     assert.equal(move._tag, "ProjectWorkspaceConflictError");
+  });
+
+  it("allows sharedWorkspace projects to share an owned root, while still guarding exclusive mode", () => {
+    const owner = row({
+      projectId: ProjectId.make("project-existing"),
+      workspaceRoot: "/tmp/brain",
+    });
+
+    const createdShared = payloadOf(
+      plan(
+        {
+          type: "project.create",
+          commandId: CommandId.make("cmd-create-shared"),
+          projectId: ProjectId.make("project-shared-1"),
+          title: "Diferansiyel Denklemler",
+          workspaceRoot: "/tmp/brain",
+          sharedWorkspace: true,
+        },
+        { workspaceOwner: owner },
+      ),
+    );
+    assert.equal(createdShared.sharedWorkspace, true);
+    assert.equal(createdShared.workspaceRoot, "/tmp/brain");
+
+    const convertedShared = payloadOf(
+      plan(
+        {
+          type: "project.meta.update",
+          commandId: CommandId.make("cmd-convert-shared"),
+          projectId,
+          workspaceRoot: "/tmp/brain",
+          sharedWorkspace: true,
+        },
+        { project: row(), workspaceOwner: owner },
+      ),
+    );
+    assert.equal(convertedShared.workspaceRoot, "/tmp/brain");
+    assert.equal(convertedShared.sharedWorkspace, true);
+
+    const movedAlreadyShared = payloadOf(
+      plan(
+        {
+          type: "project.meta.update",
+          commandId: CommandId.make("cmd-move-already-shared"),
+          projectId,
+          workspaceRoot: "/tmp/brain",
+        },
+        { project: row({ sharedWorkspace: true }), workspaceOwner: owner },
+      ),
+    );
+    assert.equal(movedAlreadyShared.workspaceRoot, "/tmp/brain");
+
+    const revertedConflict = failureOf(
+      plan(
+        {
+          type: "project.meta.update",
+          commandId: CommandId.make("cmd-revert-exclusive-conflict"),
+          projectId,
+          sharedWorkspace: false,
+        },
+        {
+          project: row({ workspaceRoot: "/tmp/brain", sharedWorkspace: true }),
+          workspaceOwner: owner,
+        },
+      ),
+    );
+    assert.equal(revertedConflict._tag, "ProjectWorkspaceConflictError");
+
+    const revertedAvailable = payloadOf(
+      plan(
+        {
+          type: "project.meta.update",
+          commandId: CommandId.make("cmd-revert-exclusive-ok"),
+          projectId,
+          sharedWorkspace: false,
+        },
+        { project: row({ workspaceRoot: "/tmp/brain", sharedWorkspace: true }) },
+      ),
+    );
+    assert.equal(revertedAvailable.sharedWorkspace, false);
   });
 
   it("requires the project to exist, and to be absent on create", () => {

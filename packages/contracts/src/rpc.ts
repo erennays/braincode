@@ -1815,8 +1815,20 @@ const WsProjectsCreateFromThreadRpc = Rpc.make(WS_METHODS.projectsCreateFromThre
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+export const ThreadWorkspaceFolderMode = Schema.Literals(["switch", "keep-folder"]);
+export type ThreadWorkspaceFolderMode = typeof ThreadWorkspaceFolderMode.Type;
+
 export const ThreadWorkspaceDestination = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("project"), projectId: ProjectId }),
+  Schema.Struct({
+    type: Schema.Literal("project"),
+    projectId: ProjectId,
+    /**
+     * `"switch"` (or omitted) moves the thread's workspace to the target project's `workspaceRoot`;
+     * `"keep-folder"` moves the thread to the target project/group in the UI while preserving its
+     * current working directory as `worktreePath`.
+     */
+    folderMode: Schema.optional(ThreadWorkspaceFolderMode),
+  }),
   Schema.Struct({ type: Schema.Literal("scratch") }),
   Schema.Struct({ type: Schema.Literal("directory"), path: TrimmedNonEmptyString }),
   Schema.Struct({ type: Schema.Literal("project-directory"), path: TrimmedNonEmptyString }),

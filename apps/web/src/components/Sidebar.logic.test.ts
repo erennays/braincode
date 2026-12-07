@@ -13,6 +13,9 @@ import {
   shouldRecedeThreadListRow,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
+  ADD_PROJECT_SCOPE_ITEM_VALUE,
+  NEW_CHAT_GROUP_SCOPE_ITEM_VALUE,
+  filterSidebarProjectScopeItems,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   deleteSelectedThreadEntries,
@@ -832,5 +835,40 @@ describe("resolveScopedNewThreadProjectRef", () => {
         viewed: { environmentId: "env-remote", projectId: "api-remote" },
       }),
     ).toBe(remote);
+  });
+});
+
+describe("filterSidebarProjectScopeItems", () => {
+  const items = [
+    { value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: "Add project" },
+    { value: NEW_CHAT_GROUP_SCOPE_ITEM_VALUE, label: "New chat group" },
+    { value: "all", label: "All projects" },
+    { value: "env-local:shared:diff", label: "Differential Equations" },
+  ];
+
+  it("keeps action items when the query is empty and excludes them while filtering", () => {
+    expect(
+      filterSidebarProjectScopeItems({
+        items,
+        query: "",
+        matches: (item, query) => item.label.toLowerCase().includes(query.toLowerCase()),
+      }),
+    ).toEqual(items);
+
+    expect(
+      filterSidebarProjectScopeItems({
+        items,
+        query: "new",
+        matches: (item, query) => item.label.toLowerCase().includes(query.toLowerCase()),
+      }),
+    ).toEqual([]);
+
+    expect(
+      filterSidebarProjectScopeItems({
+        items,
+        query: "diff",
+        matches: (item, query) => item.label.toLowerCase().includes(query.toLowerCase()),
+      }),
+    ).toEqual([{ value: "env-local:shared:diff", label: "Differential Equations" }]);
   });
 });

@@ -1,6 +1,7 @@
 import {
   CommandId,
   type OrchestrationProjectShell,
+  type OrchestrationV2DomainEvent,
   PROJECT_TRACKED_FOLDERS_MAX,
   ProjectId,
   type Project,
@@ -27,6 +28,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import { withCommandMetrics } from "../observability/Metrics.ts";
+import type { PendingOrchestrationEffectV2 } from "../orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
@@ -224,6 +226,7 @@ export const make = Effect.gen(function* () {
     id: row.projectId,
     title: row.title,
     workspaceRoot: row.workspaceRoot,
+    ...(row.sharedWorkspace ? { sharedWorkspace: true } : {}),
     repositoryIdentity: enrichment?.repositoryIdentity ?? null,
     faviconPath: row.faviconPath ?? enrichment?.faviconPath ?? null,
     defaultModelSelection: row.defaultModelSelection,
@@ -414,11 +417,13 @@ export const make = Effect.gen(function* () {
     // Runs under the same lock just before the command first commits; a failure commits nothing,
     // so a retry runs it again, while a retry of a committed command skips it.
     beforeCommit?: Effect.Effect<void, ProjectOperationError>,
+    lockRoot?: string,
   ) {
     const { projectId } = initial;
     const dispatchError = (cause: unknown) =>
       new ProjectOperationError({ operation: "dispatch-project-command", projectId, cause });
     const workspaceRoot = initial.type === "project.delete" ? undefined : initial.workspaceRoot;
+    const workspaceLockRoot = workspaceRoot ?? lockRoot;
     const planAndCommit = Effect.gen(function* () {
       const project = Option.getOrUndefined(yield* readRow(projectId, { includeDeleted: true }));
       let command = initial;
@@ -428,12 +433,19 @@ export const make = Effect.gen(function* () {
         if (refined.value === null) return null;
         command = refined.value;
       }
+      const effectiveWorkspaceRoot =
+        command.type === "project.delete"
+          ? undefined
+          : (command.workspaceRoot ??
+            (command.type === "project.meta.update" && command.sharedWorkspace === false
+              ? project?.workspaceRoot
+              : undefined));
       const workspaceOwner =
-        workspaceRoot === undefined
+        effectiveWorkspaceRoot === undefined
           ? undefined
           : Option.getOrUndefined(
               yield* projects
-                .findActiveByWorkspaceRoot(workspaceRoot)
+                .findActiveByWorkspaceRoot(effectiveWorkspaceRoot, { excludeShared: true })
                 .pipe(Effect.mapError(dispatchError)),
             );
       const now = yield* DateTime.now;
@@ -462,7 +474,8 @@ export const make = Effect.gen(function* () {
               (planned.success.type === "project.created" ||
                 planned.success.type === "project.deleted" ||
                 planned.success.payload.workspaceRoot !== undefined ||
-                planned.success.payload.trackedFolders !== undefined)
+                planned.success.payload.trackedFolders !== undefined ||
+                planned.success.payload.sharedWorkspace !== undefined)
             ) {
               topologyRevision += 1;
             }
@@ -483,10 +496,10 @@ export const make = Effect.gen(function* () {
     const outcome = yield* projectLocks
       .withLock(
         projectId,
-        workspaceRoot === undefined
+        workspaceLockRoot === undefined
           ? planAndCommit
           : workspaceLocks.withLock(
-              normalizeProjectPathForComparison(workspaceRoot),
+              normalizeProjectPathForComparison(workspaceLockRoot),
               planAndCommit,
             ),
       )
@@ -648,6 +661,9 @@ export const make = Effect.gen(function* () {
           projectId: input.projectId,
           title: input.title,
           workspaceRoot,
+          ...(input.sharedWorkspace === undefined
+            ? {}
+            : { sharedWorkspace: input.sharedWorkspace }),
           ...(input.defaultModelSelection === undefined
             ? {}
             : { defaultModelSelection: input.defaultModelSelection }),
@@ -664,6 +680,105 @@ export const make = Effect.gen(function* () {
       return yield* readCommitted(input.projectId);
     },
   );
+
+  const detachRootThreadSessions = Effect.fn("ProjectService.detachRootThreadSessions")(function* (
+    projectId: ProjectId,
+    parentCommandId: CommandId,
+  ) {
+    const snapshot = yield* threadProjections.getShellSnapshot({ projectId }).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("project-service.workspace-root-session-detach-list-failed", {
+          projectId,
+          cause,
+        }).pipe(Effect.as(null)),
+      ),
+    );
+    if (snapshot === null) return;
+    const rootedActive = snapshot.threads.filter(
+      (thread) =>
+        thread.worktreePath === null &&
+        thread.archivedAt === null &&
+        thread.lineage.relationshipToParent !== "subagent",
+    );
+    yield* Effect.forEach(
+      rootedActive,
+      (thread) =>
+        threadCommands
+          .withLock(
+            thread.id,
+            Effect.gen(function* () {
+              const projection = yield* threadProjections.getThreadRecords(thread.id, [
+                "providerSessions",
+              ]);
+              if (
+                projection.thread.deletedAt !== null ||
+                projection.thread.archivedAt !== null ||
+                projection.thread.projectId !== projectId ||
+                projection.thread.worktreePath !== null
+              ) {
+                return;
+              }
+              const liveSessions = projection.providerSessions.filter(
+                (session) => session.status !== "stopped" && session.status !== "error",
+              );
+              if (liveSessions.length === 0) return;
+              const commandId = CommandId.make(
+                `${parentCommandId}:detach-workspace-sessions:${thread.id}`,
+              );
+              const now = yield* DateTime.now;
+              const events: Array<OrchestrationV2DomainEvent> = [];
+              const effects: Array<PendingOrchestrationEffectV2> = [];
+              for (const session of liveSessions) {
+                const eventId = yield* idAllocator.allocate.event({
+                  threadId: thread.id,
+                  commandId,
+                });
+                events.push({
+                  id: eventId,
+                  type: "provider-session.detached",
+                  threadId: thread.id,
+                  driver: session.driver,
+                  providerInstanceId: session.providerInstanceId,
+                  occurredAt: now,
+                  payload: {
+                    providerSessionId: session.id,
+                    detachedAt: now,
+                    reason: "Workspace changed.",
+                  },
+                });
+                effects.push({
+                  id: `effect:${commandId}:provider-session.detach:${session.id}`,
+                  commandId,
+                  threadId: thread.id,
+                  request: {
+                    type: "provider-session.detach",
+                    providerSessionId: session.id,
+                    detail: "Workspace changed.",
+                  },
+                });
+              }
+              yield* eventSink.commitCommand({
+                commandId,
+                commandType: "thread.workspace.move",
+                threadId: thread.id,
+                acceptedAt: now,
+                events,
+                effects,
+              });
+            }),
+          )
+          .pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("project-service.workspace-root-session-detach-failed", {
+                projectId,
+                threadId: thread.id,
+                cause,
+              }),
+            ),
+          ),
+      { concurrency: 1, discard: true },
+    );
+  });
 
   const update: ProjectService["Service"]["update"] = Effect.fn("ProjectService.update")(
     function* (input) {
@@ -691,6 +806,7 @@ export const make = Effect.gen(function* () {
         projectId: input.projectId,
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(workspaceRoot === previousRoot ? {} : { workspaceRoot }),
+        ...(input.sharedWorkspace === undefined ? {} : { sharedWorkspace: input.sharedWorkspace }),
         ...(input.defaultModelSelection === undefined
           ? {}
           : { defaultModelSelection: input.defaultModelSelection }),
@@ -766,7 +882,13 @@ export const make = Effect.gen(function* () {
           return { ...command, trackedFolders };
         }),
         saveProjectSettings(input.projectId, input),
+        input.sharedWorkspace === false && workspaceRoot === previousRoot
+          ? workspaceRoot
+          : undefined,
       );
+      if (workspaceRoot !== previousRoot) {
+        yield* detachRootThreadSessions(input.projectId, input.commandId);
+      }
       if (workspaceRoot !== previousRoot || input.faviconPath !== undefined) {
         yield* projectEnrichment.invalidate([previousRoot, workspaceRoot]);
       }
@@ -776,8 +898,19 @@ export const make = Effect.gen(function* () {
 
   const bootstrap: ProjectService["Service"]["bootstrap"] = Effect.fn("ProjectService.bootstrap")(
     function* (input) {
-      const existing = yield* getByWorkspaceRoot(input.workspaceRoot);
-      if (Option.isSome(existing)) return { project: existing.value, created: false };
+      if (input.sharedWorkspace !== true) {
+        const normalized = yield* normalizeWorkspaceRoot({ workspaceRoot: input.workspaceRoot });
+        const existing = yield* projects
+          .findActiveByWorkspaceRoot(normalized, { excludeShared: true })
+          .pipe(
+            Effect.mapError(
+              (cause) => new ProjectOperationError({ operation: "list-projects", cause }),
+            ),
+          );
+        if (Option.isSome(existing)) {
+          return { project: yield* hydrate(existing.value), created: false };
+        }
+      }
       return { project: yield* create(input), created: true };
     },
   );

@@ -8,6 +8,7 @@ import {
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -43,6 +44,7 @@ export class ThreadWorkspaceError extends Schema.TaggedError<ThreadWorkspaceErro
 // wrapped lower-level failures are not.
 const isProjectInvalid = Schema.is(ProjectService.ProjectInvalidError);
 const isDispatchError = Schema.is(OrchestratorDispatchError);
+const isThreadWorkspaceError = Schema.is(ThreadWorkspaceError);
 const workspaceFailure = (fallback: string) => (cause: unknown) =>
   new ThreadWorkspaceError({
     reason: isProjectInvalid(cause)
@@ -332,6 +334,51 @@ const make = Effect.gen(function* () {
                 fail(`The destination directory is unavailable: ${directoryTarget.path}`),
               ),
             );
+        }
+        if (target.type === "project" && target.folderMode === "keep-folder" && !isScratch) {
+          const currentProject =
+            thread.projectId === projectId
+              ? project
+              : Option.getOrUndefined(
+                  yield* projects
+                    .getById(thread.projectId, { includeDeleted: true })
+                    .pipe(Effect.mapError(fail("Could not read the thread's current project."))),
+                );
+          const currentCwd = thread.worktreePath ?? currentProject?.workspaceRoot;
+          if (currentCwd === undefined) {
+            return yield* new ThreadWorkspaceError({
+              reason: "Could not determine the thread's current working folder.",
+            });
+          }
+          const resolvedCurrentCwd = yield* fileSystem.realPath(currentCwd).pipe(
+            Effect.tap((resolved) =>
+              fileSystem.stat(resolved).pipe(
+                Effect.filterOrFail(
+                  (info) => info.type === "Directory",
+                  () =>
+                    new ThreadWorkspaceError({
+                      reason: `The thread's current working folder is unavailable: ${currentCwd}`,
+                    }),
+                ),
+              ),
+            ),
+            Effect.mapError((cause) =>
+              isThreadWorkspaceError(cause)
+                ? cause
+                : new ThreadWorkspaceError({
+                    reason: `The thread's current working folder is unavailable: ${currentCwd}`,
+                    cause,
+                  }),
+            ),
+          );
+          const resolvedDestinationRoot = yield* realPath(project.workspaceRoot);
+          if (
+            normalizeProjectPathForComparison(resolvedCurrentCwd) ===
+            normalizeProjectPathForComparison(resolvedDestinationRoot)
+          ) {
+            return null;
+          }
+          return resolvedCurrentCwd;
         }
         if (!isScratch) return null;
         if (thread.projectId === projectId && thread.worktreePath !== null) {

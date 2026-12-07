@@ -73,6 +73,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  LayersIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -126,6 +127,7 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
+import { openCreateChatGroupDialog } from "../state/chatGroupDialog";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
@@ -1266,6 +1268,17 @@ function OpenCommandPaletteDialog(props: {
           await startAddProjectBrowse(environmentId);
         },
       },
+      {
+        kind: "action",
+        value: `action:add-project:${environmentId}:chat-group`,
+        searchTerms: ["new chat group", "chat group", "shared folder", "brain", "group", "folder"],
+        title: gt`New chat group (shared folder)`,
+        description: gt`Create a sidebar group sharing an existing folder`,
+        icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          openCreateChatGroupDialog({ environmentId });
+        },
+      },
     ];
 
     if (newProjectsRootFor(environmentId) !== null) {
@@ -1828,6 +1841,27 @@ function OpenCommandPaletteDialog(props: {
     },
   };
   actionItems.push(addProjectAction);
+
+  if (defaultAddProjectEnvironmentId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:new-chat-group",
+      searchTerms: [
+        "new chat group",
+        "chat group",
+        "shared folder",
+        "brain",
+        "group",
+        "add project",
+        "folder",
+      ],
+      title: gt`New chat group (shared folder)`,
+      icon: <LayersIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openCreateChatGroupDialog({ environmentId: defaultAddProjectEnvironmentId });
+      },
+    });
+  }
 
   if (wslAddProjectEnvironmentOption) {
     actionItems.push({
