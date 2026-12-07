@@ -19,6 +19,7 @@ import { effectiveSnoozed } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
 import {
   sortActiveThreadsByOrderKey,
+  sortActiveThreadsByRecentActivity,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
   type SettledThreadTimestampInput,
@@ -189,6 +190,8 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
+  /** Sort active threads by most recent activity timestamp instead of manual order key. */
+  readonly sortActiveByRecent?: boolean | undefined;
   readonly isWorking?: ((thread: T) => boolean) | undefined;
   readonly inboxReturnAt?: ((thread: T) => number | undefined) | undefined;
   readonly sortSettled?: ((threads: readonly T[]) => readonly T[]) | undefined;
@@ -263,9 +266,11 @@ export function partitionThreadList<T extends PartitionableThread>(
   const pinnedThreads = sortPinnedThreadsByOrderKey(pinned);
   const activeThreads = input.sortActiveBySend
     ? sortWorkingThreadsBySend(active)
-    : workingShelfEnabled
-      ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
-      : sortActiveThreadsByOrderKey(active);
+    : input.sortActiveByRecent
+      ? sortActiveThreadsByRecentActivity(active)
+      : workingShelfEnabled
+        ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
+        : sortActiveThreadsByOrderKey(active);
   const workingThreads = sortWorkingThreadsBySend(working);
   const snoozedThreads = sortSnoozedThreads(snoozed);
   const settledThreads = (input.sortSettled ?? sortSettledThreads)(settled);

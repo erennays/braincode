@@ -8,6 +8,7 @@ import {
   planPinnedReorder,
   resolveSettledThreadTimestamp,
   sortActiveThreadsByOrderKey,
+  sortActiveThreadsByRecentActivity,
   sortSettledThreads,
   sortThreads,
   type SettledThreadTimestampInput,
@@ -198,5 +199,45 @@ describe("sortActiveThreadsByOrderKey", () => {
         (thread) => thread.id,
       ),
     ).toEqual(["brand-new", "newer", "arranged", "older", "saved"]);
+  });
+});
+
+describe("sortActiveThreadsByRecentActivity", () => {
+  it("sorts active threads by latest message or run activity regardless of activeOrderKey", () => {
+    const sorted = sortActiveThreadsByRecentActivity([
+      {
+        id: "older-run",
+        createdAt: "2026-03-09T09:00:00.000Z",
+        updatedAt: "2026-03-09T09:00:00.000Z",
+        latestUserMessageAt: "2026-03-09T09:10:00.000Z",
+        latestRun: null,
+      },
+      {
+        id: "recent-reply",
+        createdAt: "2026-03-01T08:00:00.000Z",
+        updatedAt: "2026-03-09T12:00:00.000Z",
+        latestUserMessageAt: "2026-03-09T10:00:00.000Z",
+        latestRun: {
+          runId: RunId.make("run-recent"),
+          status: "completed",
+          assistantMessageId: null,
+          requestedAt: "2026-03-09T10:00:00.000Z",
+          startedAt: "2026-03-09T10:01:00.000Z",
+          completedAt: "2026-03-09T12:00:00.000Z",
+        },
+      },
+      {
+        id: "newer-message",
+        createdAt: "2026-03-02T08:00:00.000Z",
+        updatedAt: "2026-03-09T11:00:00.000Z",
+        latestUserMessageAt: "2026-03-09T11:00:00.000Z",
+        latestRun: null,
+      },
+    ]);
+    expect(sorted.map((thread) => thread.id)).toEqual([
+      "recent-reply",
+      "newer-message",
+      "older-run",
+    ]);
   });
 });
