@@ -9,12 +9,20 @@ import {
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { FolderIcon, LayersIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { m } from "../i18n/messages";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { cn, newProjectId } from "../lib/utils";
+import {
+  isProjectAccentColorId,
+  PROJECT_ACCENT_COLOR_IDS,
+  PROJECT_ACCENT_COLORS,
+  setProjectAccentColor,
+  type ProjectAccentColorId,
+} from "../state/sidebarOrganization";
 import {
   buildWorkspaceFolderSuggestions,
   chatGroupDialogAtom,
@@ -52,12 +60,18 @@ export function ChatGroupDialogHost() {
 
 function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogRequest }) {
   const gt = useGT();
+  const messages = useMessages();
   const id = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projects = useProjects();
+  const projectAccentColors = useClientSettings((settings) => settings.projectAccentColors);
   const editingProject = useProject(request.mode === "edit-project" ? request.projectRef : null);
+  const editingProjectKey =
+    request.mode === "edit-project" && editingProject
+      ? derivePhysicalProjectKey(editingProject)
+      : null;
 
   const connectedEnvironments = environments.filter((environment) =>
     canCreateProjectInEnvironment(environment.connection.phase),
@@ -103,6 +117,11 @@ function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogR
       ? editingProject?.sharedWorkspace === true
       : (request.initialSharedWorkspace ?? true),
   );
+  const [accentColor, setAccentColor] = useState<ProjectAccentColorId | null>(() => {
+    if (editingProjectKey === null) return null;
+    const existing = projectAccentColors[editingProjectKey];
+    return isProjectAccentColorId(existing) ? existing : null;
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -154,6 +173,19 @@ function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogR
         );
         return;
       }
+      const updatedProjectKey = derivePhysicalProjectKey({
+        environmentId: request.projectRef.environmentId,
+        id: request.projectRef.projectId,
+        workspaceRoot: resolvedWorkspaceRoot,
+        sharedWorkspace,
+      });
+      let nextColors = projectAccentColors;
+      if (editingProjectKey && editingProjectKey !== updatedProjectKey) {
+        nextColors = setProjectAccentColor(nextColors, editingProjectKey, null);
+      }
+      updateClientSettings({
+        projectAccentColors: setProjectAccentColor(nextColors, updatedProjectKey, accentColor),
+      });
       toastManager.add({
         type: "success",
         title: gt`Working folder updated`,
@@ -188,6 +220,11 @@ function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogR
       workspaceRoot: resolvedWorkspaceRoot,
       sharedWorkspace,
     });
+    if (accentColor !== null) {
+      updateClientSettings({
+        projectAccentColors: setProjectAccentColor(projectAccentColors, projectKey, accentColor),
+      });
+    }
     useUiStateStore.getState().setProjectExpanded(projectKey, true);
     toastManager.add({
       type: "success",
@@ -411,6 +448,58 @@ function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogR
                 </span>
               </span>
             </label>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-foreground">
+                <T>Group color</T>
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pending || unavailable}
+                  aria-pressed={accentColor === null}
+                  onClick={() => setAccentColor(null)}
+                  className={cn(
+                    "cursor-pointer rounded-full border px-2.5 py-1 text-xs transition-colors",
+                    accentColor === null
+                      ? "border-primary bg-primary/10 font-medium text-foreground"
+                      : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <T>None</T>
+                </button>
+                {PROJECT_ACCENT_COLOR_IDS.map((colorId) => {
+                  const spec = PROJECT_ACCENT_COLORS[colorId];
+                  const selected = accentColor === colorId;
+                  return (
+                    <SharedTooltipTrigger
+                      key={colorId}
+                      render={
+                        <button
+                          type="button"
+                          disabled={pending || unavailable}
+                          aria-label={messages(spec.label)}
+                          aria-pressed={selected}
+                          onClick={() => setAccentColor(colorId)}
+                          className={cn(
+                            "flex size-6 cursor-pointer items-center justify-center rounded-full border transition-transform hover:scale-105",
+                            selected
+                              ? cn(
+                                  "border-foreground ring-2 ring-offset-1 ring-offset-background",
+                                  spec.ringClassName,
+                                )
+                              : "border-border/80",
+                          )}
+                        />
+                      }
+                      label={messages(spec.label)}
+                    >
+                      <span className={cn("size-3.5 rounded-full", spec.dotClassName)} />
+                    </SharedTooltipTrigger>
+                  );
+                })}
+              </div>
+            </div>
 
             {unavailable ? (
               <p role="status" className="text-sm text-muted-foreground">

@@ -21,6 +21,7 @@ export type ThreadActionMenuId =
   | `snooze:${string}`
   | "unsnooze"
   | "rename"
+  | "manage-tags"
   | "regenerate-title"
   | "mark-unread"
   | "share-guest"
@@ -102,6 +103,7 @@ export interface ThreadActionMenuState {
   readonly canFind?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
+  readonly canManageTags?: boolean;
   readonly branch: string | null;
   readonly projectFilter: {
     readonly label: string;
@@ -236,6 +238,15 @@ export function buildThreadActionMenuItems(
       disabled: state.canRename === false,
       separatorBefore: true,
     },
+    ...(state.canManageTags
+      ? [
+          {
+            id: "manage-tags" as const,
+            label: resolve(msg("Manage tags…")),
+            icon: "tag",
+          },
+        ]
+      : []),
     ...(state.supports.titleRegeneration
       ? [
           {
