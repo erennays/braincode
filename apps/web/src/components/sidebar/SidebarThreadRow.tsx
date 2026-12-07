@@ -674,6 +674,7 @@ type SidebarThreadRowProps = {
   pinningSupported: boolean;
   multiplePullRequestsSupported: boolean;
   isPinned: boolean;
+  tags?: ReadonlyArray<string> | undefined;
   sortable?: SortableThreadRowBag | undefined;
   dropVerb: SidebarDropVerb | null;
   dragOverPinned: boolean;
@@ -1735,6 +1736,24 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
+  const rowTags = props.tags ?? [];
+  const tagBadges =
+    rowTags.length > 0 ? (
+      <span className="inline-flex shrink-0 items-center gap-1">
+        {rowTags.slice(0, 2).map((tag) => (
+          <span
+            key={tag}
+            className="max-w-20 truncate rounded-full border border-border/70 bg-muted/60 px-1.5 py-0 text-2xs font-medium text-muted-foreground"
+          >
+            #{tag}
+          </span>
+        ))}
+        {rowTags.length > 2 ? (
+          <span className="text-2xs tabular-nums text-muted-foreground">+{rowTags.length - 2}</span>
+        ) : null}
+      </span>
+    ) : null;
+
   if (variant !== "card") {
     const multiline = variant === "folder-multiline";
     const inFolder = variant === "folder" || multiline;
@@ -1802,7 +1821,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {draftIndicator}
             {title}
-            {multiline ? titleLineItems : null}
+            {multiline ? titleLineItems : tagBadges}
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2164,8 +2183,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               )}
             >
               {titleLineItems}
+              {tagBadges}
             </div>
           )}
+          {middleFolds && tagBadges ? (
+            <div className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden">
+              {tagBadges}
+            </div>
+          ) : null}
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>

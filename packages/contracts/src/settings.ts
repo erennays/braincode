@@ -607,6 +607,12 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   sidebarCompactRows: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarActiveSortByRecent: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  projectAccentColors: Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  threadTagsByKey: Schema.Record(TrimmedNonEmptyString, Schema.Array(TrimmedNonEmptyString)).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   pinnedMessagesByThreadKey: Schema.Record(
     TrimmedNonEmptyString,
     Schema.Array(TrimmedNonEmptyString),
@@ -2514,6 +2520,12 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
   sidebarCompactRows: Schema.optionalKey(Schema.Boolean),
   sidebarActiveSortByRecent: Schema.optionalKey(Schema.Boolean),
+  projectAccentColors: Schema.optionalKey(
+    Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString),
+  ),
+  threadTagsByKey: Schema.optionalKey(
+    Schema.Record(TrimmedNonEmptyString, Schema.Array(TrimmedNonEmptyString)),
+  ),
   pinnedMessagesByThreadKey: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.Array(TrimmedNonEmptyString)),
   ),

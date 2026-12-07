@@ -307,6 +307,8 @@ import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
 } from "./sidebar/SidebarProjectFolderHeader";
+import { ThreadTagsDialog } from "./sidebar/ThreadTagsDialog";
+import { collectAllThreadTags, threadMatchesTagFilter } from "../state/sidebarOrganization";
 import {
   SidebarDragBoundary,
   SidebarSectionHeader,
@@ -1039,7 +1041,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sidebarActiveSortByRecent = useClientSettings(
     (settings) => settings.sidebarActiveSortByRecent,
   );
+  const threadTagsByKey = useClientSettings((settings) => settings.threadTagsByKey);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null);
+  const [taggingThread, setTaggingThread] = useState<{
+    readonly key: string;
+    readonly title: string;
+  } | null>(null);
+  const allThreadTags = collectAllThreadTags(threadTagsByKey);
+  const activeTagFilter =
+    selectedTagFilter !== null && allThreadTags.includes(selectedTagFilter)
+      ? selectedTagFilter
+      : null;
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
@@ -1435,7 +1448,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: listedThreads,
+    threads:
+      activeTagFilter === null
+        ? listedThreads
+        : listedThreads.filter((thread) =>
+            threadMatchesTagFilter(threadTagsByKey, threadShellKey(thread), activeTagFilter),
+          ),
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -2956,6 +2974,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 readCanMoveThreads(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,
+              canManageTags: true,
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -3082,6 +3101,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "rename":
             startThreadRename(threadRef, thread.title);
+            return;
+          case "manage-tags":
+            setTaggingThread({
+              key: scopedThreadKey(threadRef),
+              title: thread.title,
+            });
             return;
           case "share-guest":
             openGuestShareDialog(threadRef);
@@ -3600,6 +3625,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            {allThreadTags.length > 0 && !isSearchingThreads ? (
+              <div
+                data-testid="sidebar-tag-filter-strip"
+                className="flex items-center gap-1 overflow-x-auto px-2 pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                <button
+                  type="button"
+                  aria-pressed={activeTagFilter === null}
+                  onClick={() => setSelectedTagFilter(null)}
+                  className={cn(
+                    "shrink-0 cursor-pointer rounded-full border px-2 py-0.5 text-2xs transition-colors",
+                    activeTagFilter === null
+                      ? "border-primary/50 bg-primary/15 font-medium text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <T>All</T>
+                </button>
+                {allThreadTags.map((tag) => {
+                  const active = activeTagFilter === tag;
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedTagFilter(active ? null : tag)}
+                      className={cn(
+                        "shrink-0 cursor-pointer rounded-full border px-2 py-0.5 text-2xs transition-colors",
+                        active
+                          ? "border-primary/50 bg-primary/15 font-medium text-foreground"
+                          : "border-border/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      #{tag}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </SidebarGroup>
         }
       >
@@ -3820,6 +3884,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           pinningSupported={serverConfigs.has(thread.environmentId)}
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={thread.pinnedAt != null}
+                          tags={threadTagsByKey[threadKey]}
                           dropVerb={
                             dragState?.activeKey === threadKey
                               ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
@@ -4116,6 +4181,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter />
+      <ThreadTagsDialog
+        threadKey={taggingThread?.key ?? null}
+        threadTitle={taggingThread?.title ?? ""}
+        open={taggingThread !== null}
+        onOpenChange={(open) => {
+          if (!open) setTaggingThread(null);
+        }}
+      />
     </SidebarFolderDrop>
   );
 }
