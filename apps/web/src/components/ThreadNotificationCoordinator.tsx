@@ -156,6 +156,31 @@ export function startThreadNotifications(
     setNotificationBadge(0);
   };
 
+  let lastPreventSleep: boolean | null = null;
+  const syncSleepBlocker = () => {
+    const preventSetting = getClientSettings().preventSleepWhileWorking;
+    let anyWorking = false;
+    if (preventSetting) {
+      for (const entry of watched.values()) {
+        for (const state of entry.previous.values()) {
+          if (state.status === "working" || state.status === "preparing") {
+            anyWorking = true;
+            break;
+          }
+        }
+        if (anyWorking) break;
+      }
+    }
+    const next = preventSetting && anyWorking;
+    if (lastPreventSleep === null && !next) {
+      lastPreventSleep = false;
+      return;
+    }
+    if (next === lastPreventSleep) return;
+    lastPreventSleep = next;
+    void window.desktopBridge?.setPreventSleep?.(next)?.catch(() => undefined);
+  };
+
   const present = (
     environmentId: EnvironmentId,
     state: NotificationState,
@@ -342,6 +367,7 @@ export function startThreadNotifications(
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
+    syncSleepBlocker();
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
@@ -392,9 +418,11 @@ export function startThreadNotifications(
   };
 
   const syncEnvironments = () => {
-    const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
-    const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
-    if (!enabled) closeToasts(() => true);
+    const { notificationMode, inAppNotificationsEnabled, preventSleepWhileWorking } =
+      getClientSettings();
+    const enabled =
+      notificationMode !== "off" || inAppNotificationsEnabled || preventSleepWhileWorking;
+    if (notificationMode === "off" && !inAppNotificationsEnabled) closeToasts(() => true);
     const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
     for (const [environmentId, entry] of watched) {
@@ -405,6 +433,7 @@ export function startThreadNotifications(
     for (const environmentId of environmentIds) {
       if (!watched.has(environmentId)) watched.set(environmentId, watchEnvironment(environmentId));
     }
+    syncSleepBlocker();
   };
 
   const pruneRemovedEnvironments = () => {
@@ -456,6 +485,7 @@ export function startThreadNotifications(
   const onSettings = () => {
     applyMode();
     syncEnvironments();
+    syncSleepBlocker();
   };
   const unsubscribeSettings = subscribeClientSettings(onSettings);
   const unsubscribeEnvironmentIds = registry.subscribe(
@@ -480,6 +510,10 @@ export function startThreadNotifications(
     unsubscribeRoute();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
+    if (lastPreventSleep === true) {
+      lastPreventSleep = false;
+      void window.desktopBridge?.setPreventSleep?.(false)?.catch(() => undefined);
+    }
     stopModeListeners();
     closeToasts(() => true);
   };
