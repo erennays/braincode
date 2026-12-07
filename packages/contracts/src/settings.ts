@@ -607,6 +607,7 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   sidebarCompactRows: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarActiveSortByRecent: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  preventSleepWhileWorking: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   projectAccentColors: Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -2520,6 +2521,7 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
   sidebarCompactRows: Schema.optionalKey(Schema.Boolean),
   sidebarActiveSortByRecent: Schema.optionalKey(Schema.Boolean),
+  preventSleepWhileWorking: Schema.optionalKey(Schema.Boolean),
   projectAccentColors: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString),
   ),

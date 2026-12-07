@@ -964,6 +964,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "prevent-sleep-while-working",
+    title: msg("Prevent desktop sleep while working"),
+    to: "/settings/maintenance",
+    searchTerms: [msg("desktop app powerSaveBlocker sleep prevent stay awake working")],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

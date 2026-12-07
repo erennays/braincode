@@ -640,6 +640,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt`Keep awake while agents work`]
       : []),
+    ...(settings.preventSleepWhileWorking !== DEFAULT_UNIFIED_SETTINGS.preventSleepWhileWorking
+      ? [gt`Prevent desktop sleep while working`]
+      : []),
     ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
       ? [gt`New thread mode`]
       : []),
@@ -773,6 +776,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
+      preventSleepWhileWorking: DEFAULT_UNIFIED_SETTINGS.preventSleepWhileWorking,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
       providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
@@ -2446,6 +2450,7 @@ export function MaintenanceSettingsPanel() {
                 onClick={() =>
                   updateSettings({
                     keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
+                    preventSleepWhileWorking: DEFAULT_UNIFIED_SETTINGS.preventSleepWhileWorking,
                   })
                 }
               />
@@ -2459,6 +2464,33 @@ export function MaintenanceSettingsPanel() {
                 updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
               }
               aria-label={gt`Keep awake while agents work`}
+            />
+          }
+        />
+        <SettingsRow
+          devicePreference
+          {...setting("prevent-sleep-while-working")}
+          description={gt`Keep this desktop computer awake via the app while agents are working in any connected environment.`}
+          resetAction={
+            settings.preventSleepWhileWorking !==
+            DEFAULT_UNIFIED_SETTINGS.preventSleepWhileWorking ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset prevent desktop sleep while working to default`}
+                onClick={() =>
+                  updateSettings({
+                    preventSleepWhileWorking: DEFAULT_UNIFIED_SETTINGS.preventSleepWhileWorking,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.preventSleepWhileWorking}
+              onCheckedChange={(checked) =>
+                updateSettings({ preventSleepWhileWorking: Boolean(checked) })
+              }
+              aria-label={gt`Prevent desktop sleep while working`}
             />
           }
         />
