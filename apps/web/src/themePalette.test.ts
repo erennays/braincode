@@ -14,6 +14,9 @@ import {
   resolveThemeAppearance,
   serializeThemeFile,
   T3_CHAT_THEME,
+  AUBERGINE_THEME,
+  SLATE_THEME,
+  THEME_COLOR_ROLES,
   updateCustomTheme,
   CUSTOM_THEMES_STORAGE_KEY,
   createVividThemeColors,
@@ -334,5 +337,25 @@ describe("theme files", () => {
 
     vi.unstubAllGlobals();
     invalidateCustomThemes();
+  });
+});
+
+describe("BrainCode built-in themes", () => {
+  it("keeps the internal t3-chat id while showing a BrainCode label", () => {
+    expect(T3_CHAT_THEME.id).toBe("t3-chat");
+    expect(T3_CHAT_THEME.label).toBe("BrainCode Plum");
+  });
+
+  it.each([AUBERGINE_THEME, SLATE_THEME])("$id defines every role in both appearances", (theme) => {
+    expect(getThemeModes(theme)).toEqual(["light", "dark"]);
+    for (const mode of ["light", "dark"] as const) {
+      const colors = getThemeColorsForMode(theme, mode);
+      expect(colors).not.toBeNull();
+      for (const role of THEME_COLOR_ROLES) {
+        expect(colors![role], `${theme.id} ${mode} ${role}`).toBeTruthy();
+      }
+      expect(contrastRatio(colors!.text, colors!.canvas)).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(colors!.accentForeground, colors!.accent)).toBeGreaterThanOrEqual(4.1);
+    }
   });
 });

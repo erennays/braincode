@@ -27,6 +27,8 @@ import {
   GROVE_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  AUBERGINE_THEME,
+  SLATE_THEME,
 } from "../../themePalette";
 import {
   AlertDialog,
@@ -61,6 +63,8 @@ const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
   OCEAN_THEME,
   EMBER_THEME,
   IRIS_THEME,
+  AUBERGINE_THEME,
+  SLATE_THEME,
 ];
 
 function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): ReadonlyArray<string> {
