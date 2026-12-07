@@ -431,6 +431,18 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "sidebar-compact-rows",
+    title: msg("Compact sidebar rows"),
+    to: "/settings/appearance",
+    searchTerms: [msg("slim dense compact sidebar thread rows single line")],
+  },
+  {
+    id: "sidebar-active-sort-recent",
+    title: msg("Sort active threads by recent activity"),
+    to: "/settings/appearance",
+    searchTerms: [msg("sidebar sort recent activity latest reply order")],
+  },
+  {
     id: "effort-display",
     title: msg("Effort display"),
     to: "/settings/appearance",

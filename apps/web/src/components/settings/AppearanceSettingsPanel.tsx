@@ -178,6 +178,7 @@ export function AppearanceSettingsPanel() {
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <LanguageSettingRow searchId="appearance-language" />
+
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}
@@ -346,6 +347,57 @@ export function AppearanceSettingsPanel() {
         />
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
+        <SettingsRow
+          {...searchableSetting("sidebar-compact-rows")}
+          description={gt`Use single-line slim thread rows across all sidebar sections.`}
+          resetAction={
+            settings.sidebarCompactRows !== DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset compact sidebar rows to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarCompactRows: DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarCompactRows}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarCompactRows: Boolean(checked) })
+              }
+              aria-label={gt`Compact sidebar rows`}
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("sidebar-active-sort-recent")}
+          description={gt`Sort active sidebar threads by their latest message or run activity instead of manual order.`}
+          resetAction={
+            settings.sidebarActiveSortByRecent !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarActiveSortByRecent ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset active thread sorting to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarActiveSortByRecent: DEFAULT_UNIFIED_SETTINGS.sidebarActiveSortByRecent,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarActiveSortByRecent}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarActiveSortByRecent: Boolean(checked) })
+              }
+              aria-label={gt`Sort active threads by recent activity`}
+            />
+          }
+        />
         <SettingsRow
           {...searchableSetting("effort-display")}
           description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}

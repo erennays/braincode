@@ -339,3 +339,32 @@ export function sortActiveThreadsByOrderKey<
     );
   });
 }
+
+/**
+ * Sorts active threads by most recent activity timestamp (latest user message,
+ * latest run activity, or thread update), newest first.
+ */
+export function sortActiveThreadsByRecentActivity<
+  T extends {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+    readonly latestUserMessageAt: string | null;
+    readonly latestRun: EnvironmentThreadShell["latestRun"];
+    readonly environmentId?: string | undefined;
+  },
+>(threads: readonly T[]): T[] {
+  if (threads.length < 2) return [...threads];
+  const timestamps = new Map(
+    threads.map((thread) => [
+      thread,
+      toSortableTimestamp(resolveThreadActivityTimestamp(thread) ?? thread.createdAt) ?? 0,
+    ]),
+  );
+  return [...threads].sort(
+    (left, right) =>
+      timestamps.get(right)! - timestamps.get(left)! ||
+      left.id.localeCompare(right.id) ||
+      (left.environmentId ?? "").localeCompare(right.environmentId ?? ""),
+  );
+}
