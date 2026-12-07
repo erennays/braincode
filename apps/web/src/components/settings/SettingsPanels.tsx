@@ -650,6 +650,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
       ? [gt`Add project base directory`]
       : []),
+    ...(settings.newProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory
+      ? [gt`New projects folder`]
+      : []),
     ...(settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout
       ? [gt`Clone into host folders`]
       : []),
@@ -776,6 +779,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
+      newProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory,
       ghqCloneLayout: DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout,
       confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
       confirmTerminalClose: DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose,
@@ -1938,6 +1942,7 @@ export function ThreadsSettingsPanel() {
     true,
   );
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
+  const mixedNewProjectBaseDirectory = useScopedSettingsMixed(["newProjectBaseDirectory"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 
   return (
@@ -1956,6 +1961,7 @@ export function ThreadsSettingsPanel() {
                 onClick={() =>
                   updateSettings({
                     addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
+                    newProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory,
                   })
                 }
               />
@@ -1971,6 +1977,37 @@ export function ThreadsSettingsPanel() {
               placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : "~/"}
               spellCheck={false}
               aria-label={gt`Add project base directory`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          settingKeys={["newProjectBaseDirectory"]}
+          {...setting("new-projects-created-in")}
+          description={gt`Where "New project" creates new repository folders. Leave empty to use the environment's default projects folder.`}
+          resetAction={
+            settings.newProjectBaseDirectory !==
+            DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset new projects folder to default`}
+                onClick={() =>
+                  updateSettings({
+                    newProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <DraftInput
+              size="sm"
+              className="w-full sm:w-72"
+              value={mixedNewProjectBaseDirectory ? "" : settings.newProjectBaseDirectory}
+              onCommit={(next) => updateSettings({ newProjectBaseDirectory: next })}
+              normalizeDraft={resolvePastedPath}
+              placeholder={mixedNewProjectBaseDirectory ? gt`Mixed` : "~/Projeler"}
+              spellCheck={false}
+              aria-label={gt`New projects folder`}
             />
           }
         />

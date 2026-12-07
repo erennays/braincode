@@ -464,3 +464,28 @@ it.effect("preserves an owned named project folder when interrupted after commit
     );
   }),
 );
+
+it.effect("resolves configured newProjectBaseDirectory with tilde expansion and fallback", () =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const defaultRoot = "/tmp/t3-default-projects";
+    const homeDir = "/home/tester";
+
+    assert.equal(
+      ManagedProjectFolders.resolveNamedProjectsRoot("", defaultRoot, homeDir, path),
+      defaultRoot,
+    );
+    assert.equal(
+      ManagedProjectFolders.resolveNamedProjectsRoot("   ", defaultRoot, homeDir, path),
+      defaultRoot,
+    );
+    assert.equal(
+      ManagedProjectFolders.resolveNamedProjectsRoot("~/Projeler", defaultRoot, homeDir, path),
+      path.resolve(homeDir, "Projeler"),
+    );
+    assert.equal(
+      ManagedProjectFolders.resolveNamedProjectsRoot("~", defaultRoot, homeDir, path),
+      path.resolve(homeDir),
+    );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
