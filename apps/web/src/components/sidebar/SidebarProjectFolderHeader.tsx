@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, LayersIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
 
@@ -99,6 +99,26 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
           {group.displayName}
         </span>
+        {group.sharedWorkspace === true ? (
+          <SharedTooltipTrigger
+            render={
+              <span
+                data-testid="sidebar-shared-workspace-indicator"
+                className="inline-flex shrink-0 items-center text-sidebar-muted-foreground/80"
+              />
+            }
+            label={
+              <T>
+                Shared folder: <Var>{group.workspaceRoot}</Var>
+              </T>
+            }
+          >
+            <LayersIcon className="size-3" aria-hidden />
+            <span className="sr-only">
+              <T>Shared folder</T>
+            </span>
+          </SharedTooltipTrigger>
+        ) : null}
         {dot ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
             <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>

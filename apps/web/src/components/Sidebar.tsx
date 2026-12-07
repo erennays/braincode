@@ -82,6 +82,7 @@ import {
   ChevronDownIcon,
   FolderIcon,
   FolderPlusIcon,
+  LayersIcon,
   PlusIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -184,6 +185,10 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import {
+  openCreateChatGroupDialog,
+  openEditProjectWorkspaceDialog,
+} from "../state/chatGroupDialog";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import {
@@ -211,6 +216,7 @@ import {
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
   ADD_PROJECT_SCOPE_ITEM_VALUE,
+  NEW_CHAT_GROUP_SCOPE_ITEM_VALUE,
   filterSidebarProjectScopeItems,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
@@ -860,6 +866,7 @@ function useSidebarLookups() {
   );
   const projectScopeItems = [
     { value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: gt`Add project` },
+    { value: NEW_CHAT_GROUP_SCOPE_ITEM_VALUE, label: gt`New chat group` },
     { value: "all", label: gt`All projects` },
     ...pickableProjectGroups(projectGroups).map((project) => ({
       value: project.projectKey,
@@ -1114,6 +1121,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isMobile) setOpenMobile(false);
     openCommandPalette({ open: "add-project" });
   };
+  const openNewChatGroupDialog = () => {
+    if (isMobile) setOpenMobile(false);
+    openCreateChatGroupDialog();
+  };
   const routeThreadRef = resolveActiveThreadRouteRef(
     routeTarget,
     routeDraftThread,
@@ -1329,6 +1340,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             [
               { id: "new-thread", label: gt`New thread` },
               { id: "copy-path", label: gt`Copy path` },
+              ...(!group.isScratch
+                ? [
+                    {
+                      id: "change-workspace-folder",
+                      label: gt`Change working folder / shared mode…`,
+                    },
+                  ]
+                : []),
               ...(canPinProject(group)
                 ? [
                     group.pinned
@@ -1349,6 +1368,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+            return;
+          case "change-workspace-folder":
+            openEditProjectWorkspaceDialog(scopeProjectRef(group.environmentId, group.id));
             return;
           case "pin":
           case "unpin":
@@ -3318,6 +3340,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     if (item.value === ADD_PROJECT_SCOPE_ITEM_VALUE) {
                       dispatchProjectScopeMenu({ type: "open-changed", open: false });
                       openAddProjectCommandPalette();
+                    } else if (item.value === NEW_CHAT_GROUP_SCOPE_ITEM_VALUE) {
+                      dispatchProjectScopeMenu({ type: "open-changed", open: false });
+                      openNewChatGroupDialog();
                     } else if (item.value === "all") {
                       setProjectScopeKeys([]);
                     } else if (
@@ -3447,6 +3472,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <FolderPlusIcon className="size-4 shrink-0" />
                               <span className="min-w-0 truncate text-sm">{item.label}</span>
                               {/* Keeps "Add project" as tall as the project rows. */}
+                              <span className="ml-auto size-7 shrink-0 sm:size-6" />
+                            </ComboboxItem>
+                          );
+                        }
+                        if (item.value === NEW_CHAT_GROUP_SCOPE_ITEM_VALUE) {
+                          return (
+                            <ComboboxItem key={item.value} hideIndicator value={item}>
+                              <LayersIcon className="size-4 shrink-0" />
+                              <span className="min-w-0 truncate text-sm">{item.label}</span>
+                              {/* Keeps "New chat group" as tall as the project rows. */}
                               <span className="ml-auto size-7 shrink-0 sm:size-6" />
                             </ComboboxItem>
                           );
@@ -3651,14 +3686,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <span>
                     <T>No projects yet</T>
                   </span>
-                  <button
-                    type="button"
-                    onClick={openAddProjectCommandPalette}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-                  >
-                    <PlusIcon className="-mx-0.5 size-3" />
-                    <T>Add project</T>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={openAddProjectCommandPalette}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                    >
+                      <PlusIcon className="-mx-0.5 size-3" />
+                      <T>Add project</T>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openNewChatGroupDialog}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                    >
+                      <LayersIcon className="-mx-0.5 size-3" />
+                      <T>New chat group</T>
+                    </button>
+                  </div>
                 </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>

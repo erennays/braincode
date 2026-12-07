@@ -36,6 +36,7 @@ export const ProjectRow = Schema.Struct({
   title: Schema.String,
   hasCustomTitle: Schema.Boolean,
   workspaceRoot: Schema.String,
+  sharedWorkspace: Schema.Boolean,
   defaultModelSelection: Schema.NullOr(ModelSelection),
   defaultThreadEnvMode: Schema.NullOr(ThreadEnvMode),
   autoPull: Schema.Boolean,
@@ -55,6 +56,7 @@ const ProjectDbRow = Schema.Struct({
   ...ProjectRow.fields,
   defaultModelSelection: Schema.NullOr(Schema.fromJsonString(ModelSelection)),
   hasCustomTitle: Schema.BooleanFromBit,
+  sharedWorkspace: Schema.BooleanFromBit,
   autoPull: Schema.BooleanFromBit,
   projectIcon: Schema.NullOr(Schema.fromJsonString(StoredProjectIcon)),
   scripts: Schema.fromJsonString(Schema.Array(ProjectScript)),
@@ -67,6 +69,7 @@ function toShell(row: ProjectRow): OrchestrationProjectShell {
     title: row.title,
     hasCustomTitle: row.hasCustomTitle,
     workspaceRoot: row.workspaceRoot,
+    ...(row.sharedWorkspace ? { sharedWorkspace: true } : {}),
     repositoryIdentity: null,
     defaultModelSelection: row.defaultModelSelection,
     defaultThreadEnvMode: row.defaultThreadEnvMode,
@@ -99,6 +102,7 @@ export class ProjectStoreV2 extends Context.Service<
     /** Workspace roots match by exact string; callers normalize before asking. */
     readonly findActiveByWorkspaceRoot: (
       workspaceRoot: string,
+      options?: { readonly excludeShared?: boolean },
     ) => Effect.Effect<Option.Option<ProjectRow>, ProjectStoreV2Error>;
     readonly getShell: (
       projectId: ProjectId,
@@ -121,6 +125,7 @@ export const make = Effect.gen(function* () {
       projectIds: Schema.optional(Schema.Array(ProjectId)),
       workspaceRoot: Schema.optional(Schema.String),
       workspaceRoots: Schema.optional(Schema.Array(Schema.String)),
+      excludeShared: Schema.optional(Schema.Boolean),
       includeDeleted: Schema.Boolean,
     }),
     Result: ProjectDbRow,
@@ -130,6 +135,7 @@ export const make = Effect.gen(function* () {
         title,
         has_custom_title AS "hasCustomTitle",
         workspace_root AS "workspaceRoot",
+        shared_workspace AS "sharedWorkspace",
         default_model_selection_json AS "defaultModelSelection",
         default_thread_env_mode AS "defaultThreadEnvMode",
         auto_pull AS "autoPull",
@@ -145,6 +151,7 @@ export const make = Effect.gen(function* () {
       FROM projection_projects
       WHERE ${sql.and([
         ...(request.includeDeleted ? [] : [sql`deleted_at IS NULL`]),
+        ...(request.excludeShared === true ? [sql`shared_workspace = 0`] : []),
         ...(request.projectId === undefined ? [] : [sql`project_id = ${request.projectId}`]),
         ...(request.projectIds === undefined ? [] : [sql.in("project_id", request.projectIds)]),
         ...(request.workspaceRoot === undefined
@@ -167,6 +174,7 @@ export const make = Effect.gen(function* () {
             title,
             has_custom_title,
             workspace_root,
+            shared_workspace,
             default_model_selection_json,
             default_thread_env_mode,
             auto_pull,
@@ -185,6 +193,7 @@ export const make = Effect.gen(function* () {
             ${encoded.title},
             ${encoded.hasCustomTitle},
             ${encoded.workspaceRoot},
+            ${encoded.sharedWorkspace},
             ${encoded.defaultModelSelection},
             ${encoded.defaultThreadEnvMode},
             ${encoded.autoPull},
@@ -207,6 +216,7 @@ export const make = Effect.gen(function* () {
             END,
             has_custom_title = MAX(projection_projects.has_custom_title, excluded.has_custom_title),
             workspace_root = excluded.workspace_root,
+            shared_workspace = excluded.shared_workspace,
             default_model_selection_json = excluded.default_model_selection_json,
             default_thread_env_mode = excluded.default_thread_env_mode,
             auto_pull = excluded.auto_pull,
@@ -244,13 +254,15 @@ export const make = Effect.gen(function* () {
 
   const findActiveByWorkspaceRoot: ProjectStoreV2["Service"]["findActiveByWorkspaceRoot"] = (
     workspaceRoot,
-  ) =>
-    selectRows({ workspaceRoot, includeDeleted: false }).pipe(
+    options,
+  ) => {
+    const excludeShared = options?.excludeShared === true;
+    return selectRows({ workspaceRoot, includeDeleted: false, excludeShared }).pipe(
       Effect.flatMap(([exact]) =>
         exact !== undefined || !isWindowsAbsolutePath(workspaceRoot)
           ? Effect.succeed(exact)
           : // Windows paths are case-insensitive: another spelling of the folder is the same project.
-            selectRows({ includeDeleted: false }).pipe(
+            selectRows({ includeDeleted: false, excludeShared }).pipe(
               Effect.map((rows) =>
                 rows.find(
                   (row) =>
@@ -264,16 +276,19 @@ export const make = Effect.gen(function* () {
       Effect.map(Option.fromUndefinedOr),
       mapError("findActiveByWorkspaceRoot"),
     );
+  };
 
   const apply: ProjectStoreV2["Service"]["apply"] = Effect.fn("ProjectStoreV2.apply")(
     function* (event) {
       if (event.type === "project.created") {
         const payload = event.payload;
+        const sharedWorkspace = payload.sharedWorkspace === true;
         return yield* upsertRow({
           projectId: payload.projectId,
           title: payload.title,
-          hasCustomTitle: false,
+          hasCustomTitle: sharedWorkspace,
           workspaceRoot: payload.workspaceRoot,
+          sharedWorkspace,
           defaultModelSelection: payload.defaultModelSelection,
           defaultThreadEnvMode: payload.defaultThreadEnvMode ?? null,
           autoPull: false,
@@ -301,8 +316,14 @@ export const make = Effect.gen(function* () {
       const payload = event.payload;
       yield* upsertRow({
         ...row,
-        ...(payload.title === undefined ? {} : { title: payload.title, hasCustomTitle: true }),
+        ...(payload.title === undefined ? {} : { title: payload.title }),
+        ...(payload.title !== undefined || payload.sharedWorkspace === true
+          ? { hasCustomTitle: true }
+          : {}),
         ...(payload.workspaceRoot === undefined ? {} : { workspaceRoot: payload.workspaceRoot }),
+        ...(payload.sharedWorkspace === undefined
+          ? {}
+          : { sharedWorkspace: payload.sharedWorkspace }),
         ...(payload.defaultModelSelection === undefined
           ? {}
           : { defaultModelSelection: payload.defaultModelSelection }),

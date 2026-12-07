@@ -24,6 +24,7 @@ export interface ProjectCreateCommand {
   readonly projectId: ProjectId;
   readonly title: string;
   readonly workspaceRoot: string;
+  readonly sharedWorkspace?: boolean;
   readonly defaultModelSelection?: ModelSelection | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
@@ -35,6 +36,7 @@ export interface ProjectMetaUpdateCommand {
   readonly projectId: ProjectId;
   readonly title?: string;
   readonly workspaceRoot?: string;
+  readonly sharedWorkspace?: boolean;
   readonly defaultModelSelection?: ModelSelection | null;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly autoPull?: boolean;
@@ -171,8 +173,10 @@ export function planProjectCommand(input: {
       }
       const scriptError = invalidScriptId(command.scripts);
       if (scriptError !== undefined) return scriptError;
-      const conflict = requireWorkspaceAvailable(command.workspaceRoot);
-      if (conflict !== undefined) return Result.fail(conflict);
+      if (command.sharedWorkspace !== true) {
+        const conflict = requireWorkspaceAvailable(command.workspaceRoot);
+        if (conflict !== undefined) return Result.fail(conflict);
+      }
       return Result.succeed({
         ...base,
         type: "project.created",
@@ -180,6 +184,7 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           title: command.title,
           workspaceRoot: command.workspaceRoot,
+          ...(command.sharedWorkspace ? { sharedWorkspace: true } : {}),
           defaultModelSelection: command.defaultModelSelection ?? null,
           faviconPath: null,
           projectIcon: null,
@@ -210,8 +215,9 @@ export function planProjectCommand(input: {
         );
         if (scriptError !== undefined) return scriptError;
       }
-      if (command.workspaceRoot !== undefined) {
-        const conflict = requireWorkspaceAvailable(command.workspaceRoot);
+      const isShared = command.sharedWorkspace ?? project.sharedWorkspace;
+      if (!isShared && (command.workspaceRoot !== undefined || command.sharedWorkspace === false)) {
+        const conflict = requireWorkspaceAvailable(command.workspaceRoot ?? project.workspaceRoot);
         if (conflict !== undefined) return Result.fail(conflict);
       }
       return Result.succeed({
@@ -221,6 +227,9 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           ...(command.title === undefined ? {} : { title: command.title }),
           ...(command.workspaceRoot === undefined ? {} : { workspaceRoot: command.workspaceRoot }),
+          ...(command.sharedWorkspace === undefined
+            ? {}
+            : { sharedWorkspace: command.sharedWorkspace }),
           ...(command.defaultModelSelection === undefined
             ? {}
             : { defaultModelSelection: command.defaultModelSelection }),

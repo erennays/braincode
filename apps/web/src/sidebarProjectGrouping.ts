@@ -43,6 +43,7 @@ export interface SidebarProjectGroupMember extends Project {
 export interface SidebarProjectSnapshot extends Project {
   projectKey: string;
   displayName: string;
+  sharedWorkspace?: boolean | undefined;
   groupedProjectCount: number;
   environmentPresence: EnvironmentPresence;
   allRemoteMembersAreDesktopLocal: boolean;
@@ -198,9 +199,13 @@ export function buildSidebarProjectSnapshots(
       remoteMembers.every((member) => isDesktopLocal(member.environmentId));
     const allRemoteMembersAreWsl =
       remoteMembers.length > 0 && remoteMembers.every((member) => isWsl(member.environmentId));
+    const sharedWorkspace =
+      representative.sharedWorkspace === true ||
+      members.some((member) => member.sharedWorkspace === true);
 
     return {
       ...representative,
+      ...(sharedWorkspace ? { sharedWorkspace: true } : {}),
       projectKey: group.key,
       displayName: group.label,
       groupedProjectCount: members.length,

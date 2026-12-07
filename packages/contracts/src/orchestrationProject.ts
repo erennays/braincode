@@ -12,6 +12,11 @@ export const OrchestrationProjectShell = Schema.Struct({
   // repository name, so grouped labels need this to tell a chosen name apart.
   hasCustomTitle: Schema.optional(Schema.Boolean),
   workspaceRoot: TrimmedNonEmptyString,
+  /**
+   * When true, multiple chat groups/projects may share the same workspaceRoot (e.g., ~/Brain)
+   * without conflict or auto-merging.
+   */
+  sharedWorkspace: Schema.optional(Schema.Boolean),
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
   defaultModelSelection: Schema.NullOr(ModelSelection),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),

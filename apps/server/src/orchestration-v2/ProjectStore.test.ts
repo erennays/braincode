@@ -105,5 +105,132 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
           assert.strictEqual(yield* owner("C:\\Work\\Repo"), "case-drive");
         }),
     );
+
+    it.effect(
+      "persists sharedWorkspace, locks custom title, and excludes shared rows on exclusive lookup",
+      () =>
+        Effect.gen(function* () {
+          const projects = yield* ProjectStore.ProjectStoreV2;
+          const at = "2026-03-24T00:00:00.000Z";
+          const meta = {
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+          };
+          const sharedId = ProjectId.make("project-shared-group");
+          const exclusiveId = ProjectId.make("project-exclusive");
+          const convertedId = ProjectId.make("project-converted");
+
+          yield* projects.apply({
+            sequence: 1,
+            eventId: EventId.make("event-shared-created"),
+            aggregateKind: "project",
+            aggregateId: sharedId,
+            occurredAt: at,
+            ...meta,
+            type: "project.created",
+            payload: {
+              projectId: sharedId,
+              title: "Diferansiyel Denklemler",
+              workspaceRoot: "/tmp/brain",
+              sharedWorkspace: true,
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+
+          const sharedRow = Option.getOrNull(yield* projects.get(sharedId));
+          assert.strictEqual(sharedRow?.sharedWorkspace, true);
+          assert.strictEqual(sharedRow?.hasCustomTitle, true);
+          const sharedShell = Option.getOrNull(yield* projects.getShell(sharedId));
+          assert.strictEqual(sharedShell?.sharedWorkspace, true);
+          assert.strictEqual(sharedShell?.hasCustomTitle, true);
+
+          // Shared row is visible to default lookup, but ignored when excludeShared is true.
+          assert.strictEqual(
+            Option.getOrNull(yield* projects.findActiveByWorkspaceRoot("/tmp/brain"))?.projectId,
+            sharedId,
+          );
+          assert.isTrue(
+            Option.isNone(
+              yield* projects.findActiveByWorkspaceRoot("/tmp/brain", { excludeShared: true }),
+            ),
+          );
+
+          // Adding an exclusive project on the same folder makes excludeShared return it.
+          yield* projects.apply({
+            sequence: 2,
+            eventId: EventId.make("event-exclusive-created"),
+            aggregateKind: "project",
+            aggregateId: exclusiveId,
+            occurredAt: at,
+            ...meta,
+            type: "project.created",
+            payload: {
+              projectId: exclusiveId,
+              title: "Brain",
+              workspaceRoot: "/tmp/brain",
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+          const exclusiveShell = Option.getOrNull(yield* projects.getShell(exclusiveId));
+          assert.isUndefined(exclusiveShell?.sharedWorkspace);
+          assert.strictEqual(
+            Option.getOrNull(
+              yield* projects.findActiveByWorkspaceRoot("/tmp/brain", { excludeShared: true }),
+            )?.projectId,
+            exclusiveId,
+          );
+
+          // Converting an existing project to sharedWorkspace sets hasCustomTitle too.
+          yield* projects.apply({
+            sequence: 3,
+            eventId: EventId.make("event-converted-created"),
+            aggregateKind: "project",
+            aggregateId: convertedId,
+            occurredAt: at,
+            ...meta,
+            type: "project.created",
+            payload: {
+              projectId: convertedId,
+              title: "Notlar",
+              workspaceRoot: "/tmp/notlar",
+              defaultModelSelection: null,
+              scripts: [],
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+          assert.strictEqual(
+            Option.getOrNull(yield* projects.get(convertedId))?.hasCustomTitle,
+            false,
+          );
+          yield* projects.apply({
+            sequence: 4,
+            eventId: EventId.make("event-converted-updated"),
+            aggregateKind: "project",
+            aggregateId: convertedId,
+            occurredAt: at,
+            ...meta,
+            type: "project.meta-updated",
+            payload: {
+              projectId: convertedId,
+              workspaceRoot: "/tmp/brain",
+              sharedWorkspace: true,
+              updatedAt: at,
+            },
+          });
+          const converted = Option.getOrNull(yield* projects.get(convertedId));
+          assert.strictEqual(converted?.sharedWorkspace, true);
+          assert.strictEqual(converted?.hasCustomTitle, true);
+          assert.strictEqual(converted?.workspaceRoot, "/tmp/brain");
+        }),
+    );
   },
 );

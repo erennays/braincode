@@ -5,8 +5,11 @@ import type { EnvironmentProject } from "./models.ts";
 import { chooseLoadBalancedEnvironment } from "../load-balancing.ts";
 import {
   buildProjectGroups,
+  deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
+  getProjectOrderKey,
   resolveGroupDefaultProject,
+  resolveProjectDisplayTitle,
   resolveScratchProjectScopeKey,
   type ProjectGroupingSettings,
 } from "./projectGrouping.ts";
@@ -300,6 +303,68 @@ describe("buildProjectGroups", () => {
     expect(groups[0]?.members).toHaveLength(1);
     expect(groups[0]?.representative.id).toBe("fresh");
     expect(groups[0]?.memberProjectRefs).toHaveLength(2);
+  });
+
+  it("keeps sharedWorkspace projects separate even with identical workspaceRoot and repositoryIdentity", () => {
+    const dif = makeProject("proj-dif", "/home/nays/Brain", {
+      title: "Diferansiyel",
+      sharedWorkspace: true,
+    });
+    const mantik = makeProject("proj-mantik", "/home/nays/Brain", {
+      title: "Mantık Devreleri",
+      sharedWorkspace: true,
+    });
+    const video = makeProject("proj-video", "/home/nays/Brain", {
+      title: "Video",
+      sharedWorkspace: true,
+    });
+    const regular = makeProject("proj-brain", "/home/nays/Brain", {
+      title: "Brain",
+    });
+
+    expect(derivePhysicalProjectKey(dif)).toBe(`${environmentId}:shared:proj-dif`);
+    expect(derivePhysicalProjectKey(mantik)).toBe(`${environmentId}:shared:proj-mantik`);
+    expect(derivePhysicalProjectKey(video)).toBe(`${environmentId}:shared:proj-video`);
+    expect(derivePhysicalProjectKey(regular)).toBe(`${environmentId}:/home/nays/Brain`);
+
+    expect(getProjectOrderKey(dif)).toBe(`${environmentId}:shared:proj-dif`);
+    expect(getProjectOrderKey(mantik)).toBe(`${environmentId}:shared:proj-mantik`);
+
+    for (const mode of ["repository", "repository_path", "separate"] as const) {
+      const grouping = settings(mode);
+      expect(deriveLogicalProjectKeyFromSettings(dif, grouping)).toBe(
+        `${environmentId}:shared:proj-dif`,
+      );
+      expect(deriveLogicalProjectKeyFromSettings(mantik, grouping)).toBe(
+        `${environmentId}:shared:proj-mantik`,
+      );
+
+      const groups = buildProjectGroups({
+        projects: [dif, mantik, video, regular],
+        settings: grouping,
+      });
+      expect(groups).toHaveLength(4);
+      expect(groups.map((group) => group.label)).toEqual([
+        "Diferansiyel",
+        "Mantık Devreleri",
+        "Video",
+        "Brain",
+      ]);
+      expect(groups.map((group) => group.members.length)).toEqual([1, 1, 1, 1]);
+      expect(groups.map((group) => group.memberProjectRefs)).toEqual([
+        [{ environmentId, projectId: dif.id }],
+        [{ environmentId, projectId: mantik.id }],
+        [{ environmentId, projectId: video.id }],
+        [{ environmentId, projectId: regular.id }],
+      ]);
+
+      expect(resolveGroupDefaultProject(dif, [dif, mantik, video, regular], grouping).id).toBe(
+        dif.id,
+      );
+      expect(resolveProjectDisplayTitle(dif, [dif, mantik, video, regular], grouping)).toBe(
+        "Diferansiyel",
+      );
+    }
   });
 });
 

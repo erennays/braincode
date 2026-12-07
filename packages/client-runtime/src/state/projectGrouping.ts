@@ -125,26 +125,29 @@ export function derivePhysicalProjectKeyFromPath(environmentId: string, cwd: str
   return `${environmentId}:${normalizeProjectPathForComparison(cwd)}`;
 }
 
-export function derivePhysicalProjectKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
+type PhysicalProjectKeyInput = Pick<
+  EnvironmentProject,
+  "environmentId" | "workspaceRoot" | "sharedWorkspace"
+> &
+  Partial<Pick<EnvironmentProject, "id">>;
+
+export function derivePhysicalProjectKey(project: PhysicalProjectKeyInput): string {
+  if (project.sharedWorkspace && project.id !== undefined) {
+    return `${project.environmentId}:shared:${project.id}`;
+  }
   return derivePhysicalProjectKeyFromPath(project.environmentId, project.workspaceRoot);
 }
 
-function deriveProjectGroupingOverrideKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
+function deriveProjectGroupingOverrideKey(project: PhysicalProjectKeyInput): string {
   return derivePhysicalProjectKey(project);
 }
 
-export function getProjectOrderKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
+export function getProjectOrderKey(project: PhysicalProjectKeyInput): string {
   return derivePhysicalProjectKey(project);
 }
 
 function resolveProjectGroupingMode(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
+  project: PhysicalProjectKeyInput,
   settings: ProjectGroupingSettings,
 ): SidebarProjectGroupingMode {
   return (
@@ -182,7 +185,12 @@ function deriveRepositoryScopedKey(
 function deriveLogicalProjectKey(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    | "environmentId"
+    | "id"
+    | "workspaceRoot"
+    | "repositoryIdentity"
+    | "isScratch"
+    | "sharedWorkspace"
   >,
   options?: {
     readonly groupingMode?: SidebarProjectGroupingMode;
@@ -190,6 +198,9 @@ function deriveLogicalProjectKey(
   },
 ): string {
   if (options?.groupScratchProjects && project.isScratch) return SCRATCH_PROJECT_SCOPE_KEY;
+  if (project.sharedWorkspace) {
+    return derivePhysicalProjectKey(project);
+  }
   const groupingMode = options?.groupingMode ?? "repository";
   if (groupingMode === "separate") {
     return derivePhysicalProjectKey(project);
@@ -205,7 +216,12 @@ function deriveLogicalProjectKey(
 export function deriveLogicalProjectKeyFromSettings(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    | "environmentId"
+    | "id"
+    | "workspaceRoot"
+    | "repositoryIdentity"
+    | "isScratch"
+    | "sharedWorkspace"
   >,
   settings: ProjectGroupingSettings,
   options?: { readonly groupScratchProjects?: boolean },
@@ -238,7 +254,12 @@ export function resolveScratchProjectScopeKey(
   projects: ReadonlyArray<
     Pick<
       EnvironmentProject,
-      "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+      | "environmentId"
+      | "id"
+      | "workspaceRoot"
+      | "repositoryIdentity"
+      | "isScratch"
+      | "sharedWorkspace"
     >
   >,
   settings: ProjectGroupingSettings = {
@@ -261,7 +282,9 @@ export function resolveScratchProjectScopeKey(
     const mode = resolveProjectGroupingMode(project, settings);
     return (
       derivePhysicalProjectKey(project) === key ||
-      (mode !== "separate" && deriveRepositoryScopedKey(project, mode) === key)
+      (!project.sharedWorkspace &&
+        mode !== "separate" &&
+        deriveRepositoryScopedKey(project, mode) === key)
     );
   })
     ? SCRATCH_PROJECT_SCOPE_KEY

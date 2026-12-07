@@ -1,13 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ProjectId, ScopedThreadRef, ThreadWorkspaceFolderMode } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { FolderXIcon, SearchIcon } from "lucide-react";
+import { FolderCogIcon, FolderXIcon, LayersIcon, SearchIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";
+import { openEditProjectWorkspaceDialog } from "../../state/chatGroupDialog";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import {
@@ -17,6 +19,7 @@ import {
   type ThreadWorkspaceDialogRequest,
 } from "../../state/threadWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -90,6 +93,42 @@ export function MissingWorkspaceWarning({
   );
 }
 
+export function resolveThreadMoveFolderRelationship(
+  source: string | undefined,
+  destinationRoot: string,
+): "same" | "different" | "unknown" {
+  if (!source) return "unknown";
+  const normalizedSource = normalizeProjectPathForComparison(source);
+  const normalizedDestination = normalizeProjectPathForComparison(destinationRoot);
+  if (normalizedSource.length === 0 || normalizedDestination.length === 0) return "unknown";
+  return normalizedSource === normalizedDestination ? "same" : "different";
+}
+
+export function buildThreadWorkspaceMoveTarget(input: {
+  readonly mode: "project" | "scratch";
+  readonly showScratch: boolean;
+  readonly selection: ProjectId | "scratch" | null;
+  readonly selectedProject:
+    | Pick<{ readonly id: ProjectId; readonly workspaceRoot: string }, "id" | "workspaceRoot">
+    | undefined;
+  readonly source: string | undefined;
+  readonly folderMode: ThreadWorkspaceFolderMode;
+}) {
+  if (input.mode === "scratch" || (input.showScratch && input.selection === "scratch")) {
+    return { type: "scratch" } as const;
+  }
+  if (!input.selectedProject) return null;
+  const folderRelationship = resolveThreadMoveFolderRelationship(
+    input.source,
+    input.selectedProject.workspaceRoot,
+  );
+  return {
+    type: "project",
+    projectId: input.selectedProject.id,
+    ...(folderRelationship === "different" ? { folderMode: input.folderMode } : {}),
+  } as const;
+}
+
 export function ThreadWorkspaceDialogHost() {
   const request = useAtomValue(threadWorkspaceDialogAtom);
   return request === null ? null : (
@@ -117,19 +156,30 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
   const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
+  const [folderMode, setFolderMode] = useState<ThreadWorkspaceFolderMode>("switch");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = shell?.worktreePath ?? current?.workspaceRoot;
   const showScratch = query === "" && !current?.isScratch;
   const selectedProject = projects.find((project) => project.id === selection);
-  const target =
-    mode === "scratch" || (showScratch && selection === "scratch")
-      ? ({ type: "scratch" } as const)
-      : selectedProject
-        ? ({ type: "project", projectId: selectedProject.id } as const)
-        : null;
+  const folderRelationship = selectedProject
+    ? resolveThreadMoveFolderRelationship(source, selectedProject.workspaceRoot)
+    : "unknown";
+  const target = buildThreadWorkspaceMoveTarget({
+    mode,
+    showScratch,
+    selection,
+    selectedProject,
+    source,
+    folderMode,
+  });
   const searchLabel = gt`Search projects`;
   const close = () => closeThreadWorkspaceDialog(request);
+  const openEditCurrentProjectFolder = () => {
+    if (!current || current.isScratch || pending) return;
+    close();
+    openEditProjectWorkspaceDialog(scopeProjectRef(current.environmentId, current.id));
+  };
   const submit = async () => {
     if (!target || pending) return;
     setPending(true);
@@ -205,9 +255,23 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             className="space-y-4"
           >
             {mode === "project" && source ? (
-              <div className="space-y-1 text-sm">
-                <div className="font-medium">
-                  <T>Current folder</T>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-medium">
+                    <T>Current folder</T>
+                  </div>
+                  {current && !current.isScratch ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={pending}
+                      onClick={openEditCurrentProjectFolder}
+                    >
+                      <FolderCogIcon className="size-3.5" aria-hidden />
+                      <T>Change this project's folder instead</T>
+                    </Button>
+                  ) : null}
                 </div>
                 <code className="block break-all text-xs text-muted-foreground">{source}</code>
               </div>
@@ -216,7 +280,11 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
               <RadioGroup
                 aria-label={gt`Destination project`}
                 value={target ? selection : ""}
-                onValueChange={(value) => setSelection(value as ProjectId | "scratch")}
+                onValueChange={(value) => {
+                  setSelection(value as ProjectId | "scratch");
+                  setFolderMode("switch");
+                  setError(null);
+                }}
                 disabled={pending}
               >
                 {projects.map((project) => (
@@ -225,8 +293,16 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                     className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3"
                   >
                     <Radio value={project.id} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">{project.title}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-medium">{project.title}</span>
+                        {project.sharedWorkspace === true ? (
+                          <Badge variant="secondary" size="sm">
+                            <LayersIcon aria-hidden />
+                            <T>Shared folder</T>
+                          </Badge>
+                        ) : null}
+                      </span>
                       <span className="block break-all font-mono text-xs text-muted-foreground">
                         {project.workspaceRoot}
                       </span>
@@ -242,6 +318,60 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                   </label>
                 ) : null}
               </RadioGroup>
+            ) : null}
+            {mode === "project" && selectedProject && folderRelationship === "same" ? (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+              >
+                <LayersIcon className="size-3.5 shrink-0" aria-hidden />
+                <span>
+                  <T>Both groups share this folder. Only the sidebar group changes.</T>
+                </span>
+              </p>
+            ) : null}
+            {mode === "project" && selectedProject && folderRelationship === "different" ? (
+              <div className="space-y-2 rounded-lg border border-border/80 bg-muted/25 p-3">
+                <div className="text-xs font-medium text-foreground">
+                  <T>Working folder behavior</T>
+                </div>
+                <RadioGroup
+                  aria-label={gt`Working folder behavior`}
+                  value={folderMode}
+                  onValueChange={(value) => {
+                    if (value === "switch" || value === "keep-folder") {
+                      setFolderMode(value);
+                    }
+                  }}
+                  disabled={pending}
+                >
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-background/80 p-2.5">
+                    <Radio className="mt-0.5" value="switch" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">
+                        <T>Switch working folder to destination</T>
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        <T>Continue in the destination group and its working folder.</T>
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-background/80 p-2.5">
+                    <Radio className="mt-0.5" value="keep-folder" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">
+                        <T>Keep current working folder</T>
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        <T>
+                          Move only to the destination sidebar group while continuing in the current
+                          folder.
+                        </T>
+                      </span>
+                    </span>
+                  </label>
+                </RadioGroup>
+              </div>
             ) : null}
             {mode === "project" && projects.length === 0 && !showScratch ? (
               <p role="status" className="text-sm text-muted-foreground">

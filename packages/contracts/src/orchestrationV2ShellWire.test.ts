@@ -273,11 +273,12 @@ describe("compact shell wire codec", () => {
     const projectUpdated = {
       kind: "project.updated",
       sequence: 14,
-      project,
+      project: makeProjectShell(projectA, { sharedWorkspace: true }),
     } as const satisfies OrchestrationV2ShellStreamItem;
     const compactProject = JSON.parse(
       JSON.stringify(encodeStreamItem({ ...projectUpdated, compactShell: true })),
     );
+    expect(compactProject.project.sharedWorkspace).toBe(true);
     expect(decodeStreamItem(compactProject)).toEqual(projectUpdated);
 
     const cursor = {

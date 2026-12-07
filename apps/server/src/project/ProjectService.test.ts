@@ -8,13 +8,19 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
+  EventId,
   type Project,
   ProjectId,
   type ProjectTrackedFolder,
+  ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   ServerSettingsError,
+  ThreadId,
 } from "@t3tools/contracts";
+import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -41,6 +47,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
+import { projectMutationOperation } from "./ProjectMutation.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
@@ -730,6 +737,134 @@ it.layer(layerTest)("ProjectService", (it) => {
     }),
   );
 
+  it.effect(
+    "allows multiple sharedWorkspace chat groups alongside one exclusive project on the same folder",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* ProjectService.ProjectService;
+        const brainNormalId = ProjectId.make("project:brain:exclusive");
+        const groupAId = ProjectId.make("project:brain:group-a");
+        const groupBId = ProjectId.make("project:brain:group-b");
+        const notesId = ProjectId.make("project:notes");
+
+        const brainNormal = yield* service.create({
+          commandId: CommandId.make("command:brain:exclusive"),
+          projectId: brainNormalId,
+          title: "Brain",
+          workspaceRoot: "/work/brain",
+        });
+        assert.isUndefined(brainNormal.sharedWorkspace);
+
+        // Second normal project on /work/brain still conflicts.
+        const secondNormalConflict = yield* service
+          .create({
+            commandId: CommandId.make("command:brain:second-exclusive"),
+            projectId: ProjectId.make("project:brain:second-exclusive"),
+            title: "Brain 2",
+            workspaceRoot: "/work/brain",
+          })
+          .pipe(Effect.flip);
+        assert.equal(secondNormalConflict._tag, "ProjectConflictError");
+
+        // Multiple sharedWorkspace groups can coexist with the normal project on /work/brain.
+        const groupA = yield* projectMutationOperation(service, {
+          type: "project.create",
+          commandId: CommandId.make("command:brain:group-a"),
+          projectId: groupAId,
+          title: "Diferansiyel Denklemler",
+          workspaceRoot: "/work/brain",
+          sharedWorkspace: true,
+        });
+        assert.equal(groupA.sharedWorkspace, true);
+        assert.equal(groupA.workspaceRoot, "/work/brain");
+
+        const groupB = yield* service.create({
+          commandId: CommandId.make("command:brain:group-b"),
+          projectId: groupBId,
+          title: "Mantik Devreleri",
+          workspaceRoot: "/work/brain",
+          sharedWorkspace: true,
+        });
+        assert.equal(groupB.sharedWorkspace, true);
+        assert.equal(groupB.workspaceRoot, "/work/brain");
+
+        // Converting an existing normal project into a shared group on /work/brain succeeds.
+        yield* service.create({
+          commandId: CommandId.make("command:notes:create"),
+          projectId: notesId,
+          title: "Notlar",
+          workspaceRoot: "/work/notlar",
+        });
+        const converted = yield* projectMutationOperation(service, {
+          type: "project.update",
+          commandId: CommandId.make("command:notes:convert"),
+          projectId: notesId,
+          workspaceRoot: "/work/brain",
+          sharedWorkspace: true,
+        });
+        assert.equal(converted.workspaceRoot, "/work/brain");
+        assert.equal(converted.sharedWorkspace, true);
+        assert.equal(Option.getOrThrow(yield* service.getShell(notesId)).hasCustomTitle, true);
+
+        // Turning a shared group back to exclusive fails while brainNormal owns /work/brain.
+        const revertConflict = yield* service
+          .update({
+            commandId: CommandId.make("command:group-a:exclusive-conflict"),
+            projectId: groupAId,
+            sharedWorkspace: false,
+          })
+          .pipe(Effect.flip);
+        assert.equal(revertConflict._tag, "ProjectConflictError");
+
+        // Once the exclusive owner is deleted, a shared group can claim exclusive ownership.
+        yield* service.delete({
+          commandId: CommandId.make("command:brain:delete-exclusive"),
+          projectId: brainNormalId,
+        });
+        const claimed = yield* service.update({
+          commandId: CommandId.make("command:group-a:exclusive-ok"),
+          projectId: groupAId,
+          sharedWorkspace: false,
+        });
+        assert.isUndefined(claimed.sharedWorkspace);
+      }),
+  );
+
+  it.effect("bootstrap ignores sharedWorkspace groups and only reuses an exclusive project", () =>
+    Effect.gen(function* () {
+      const service = yield* ProjectService.ProjectService;
+      const sharedId = ProjectId.make("project:bootstrap:shared");
+      const exclusiveId = ProjectId.make("project:bootstrap:exclusive");
+
+      yield* service.create({
+        commandId: CommandId.make("command:bootstrap:shared"),
+        projectId: sharedId,
+        title: "Shared Brain Group",
+        workspaceRoot: "/work/bootstrap-brain",
+        sharedWorkspace: true,
+      });
+
+      const firstBootstrap = yield* service.bootstrap({
+        commandId: CommandId.make("command:bootstrap:exclusive-1"),
+        projectId: exclusiveId,
+        title: "Brain",
+        workspaceRoot: "/work/bootstrap-brain",
+      });
+      assert.equal(firstBootstrap.created, true);
+      assert.equal(firstBootstrap.project.id, exclusiveId);
+      assert.isUndefined(firstBootstrap.project.sharedWorkspace);
+
+      const secondBootstrap = yield* service.bootstrap({
+        commandId: CommandId.make("command:bootstrap:exclusive-2"),
+        projectId: ProjectId.make("project:bootstrap:exclusive-dup"),
+        title: "Brain Dup",
+        workspaceRoot: "/work/bootstrap-brain",
+      });
+      assert.equal(secondBootstrap.created, false);
+      assert.equal(secondBootstrap.project.id, exclusiveId);
+    }),
+  );
+
   it.effect("treats a deleted project as missing for updates and new deletes", () =>
     Effect.gen(function* () {
       const service = yield* ProjectService.ProjectService;
@@ -1039,5 +1174,123 @@ it.effect(
         projectId,
       });
       assert.equal(yield* service.topologyRevision, 3);
+    }).pipe(Effect.provide(layerProjectServiceDependencies)),
+);
+
+it.effect(
+  "detaches live provider sessions on active rooted threads when update changes workspaceRoot",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* ProjectService.make;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      const projectId = ProjectId.make("project:detach-on-move");
+      const rootedThreadId = ThreadId.make("thread:detach-rooted");
+      const worktreeThreadId = ThreadId.make("thread:detach-worktree");
+      const rootedSessionId = ProviderSessionId.make("provider-session:detach-rooted");
+      const worktreeSessionId = ProviderSessionId.make("provider-session:detach-worktree");
+      const providerInstanceId = ProviderInstanceId.make("codex");
+      const createdAt = DateTime.makeUnsafe("2026-06-01T00:00:00.000Z");
+
+      yield* service.create({
+        commandId: CommandId.make("command:detach-move:create"),
+        projectId,
+        title: "Detach On Move",
+        workspaceRoot: "/work/old-folder",
+      });
+
+      const seedThread = (
+        threadId: ThreadId,
+        sessionId: ProviderSessionId,
+        worktreePath: string | null,
+      ) =>
+        eventSink.write({
+          events: [
+            {
+              id: EventId.make(`evt:created:${threadId}`),
+              type: "thread.created",
+              threadId,
+              providerInstanceId,
+              occurredAt: createdAt,
+              payload: {
+                createdBy: "user",
+                creationSource: "web",
+                id: threadId,
+                projectId,
+                title: threadId,
+                providerInstanceId,
+                modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
+                runtimeMode: "full-access",
+                interactionMode: "default",
+                branch: null,
+                worktreePath,
+                activeProviderThreadId: null,
+                lineage: {
+                  parentThreadId: null,
+                  relationshipToParent: null,
+                  rootThreadId: threadId,
+                },
+                forkedFrom: null,
+                createdAt,
+                updatedAt: createdAt,
+                archivedAt: null,
+                settledOverride: null,
+                settledAt: null,
+                lastVisitedAt: null,
+                deletedAt: null,
+              },
+            },
+            {
+              id: EventId.make(`evt:session:${threadId}`),
+              type: "provider-session.attached",
+              threadId,
+              providerInstanceId,
+              occurredAt: createdAt,
+              payload: {
+                id: sessionId,
+                driver: ProviderDriverKind.make("codex"),
+                providerInstanceId,
+                status: "ready",
+                cwd: worktreePath ?? "/work/old-folder",
+                model: "gpt-5",
+                capabilities: CodexProviderCapabilitiesV2,
+                lastError: null,
+                createdAt,
+                updatedAt: createdAt,
+              },
+            },
+          ],
+        });
+
+      yield* seedThread(rootedThreadId, rootedSessionId, null);
+      yield* seedThread(worktreeThreadId, worktreeSessionId, "/work/custom-worktree");
+
+      yield* service.update({
+        commandId: CommandId.make("command:detach-move:update"),
+        projectId,
+        workspaceRoot: "/work/new-folder",
+      });
+
+      const rootedRecords = yield* projections.getThreadRecords(rootedThreadId, [
+        "providerSessions",
+      ]);
+      assert.deepEqual(rootedRecords.providerSessions, []);
+      const worktreeRecords = yield* projections.getThreadRecords(worktreeThreadId, [
+        "providerSessions",
+      ]);
+      assert.equal(worktreeRecords.providerSessions.length, 1);
+      assert.equal(worktreeRecords.providerSessions[0]?.status, "ready");
+
+      const outboxEffects = yield* sql<{
+        readonly thread_id: string;
+        readonly effect_id: string;
+      }>`
+        SELECT thread_id, effect_id FROM orchestration_v2_effect_outbox
+        WHERE thread_id IN (${rootedThreadId}, ${worktreeThreadId})
+      `;
+      assert.equal(outboxEffects.length, 1);
+      assert.equal(outboxEffects[0]?.thread_id, rootedThreadId);
+      assert.include(outboxEffects[0]?.effect_id ?? "", rootedSessionId);
     }).pipe(Effect.provide(layerProjectServiceDependencies)),
 );
