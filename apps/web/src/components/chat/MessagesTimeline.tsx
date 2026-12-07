@@ -122,6 +122,8 @@ import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
+import { PinnedMessagesBar, type PinnedTimelineEntry } from "./PinnedMessagesBar";
+import { useThreadPinnedMessages } from "../../state/pinnedMessages";
 import {
   type TimelineRowSharedState,
   type TimelineRowActivityState,
@@ -1617,6 +1619,46 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
+  const [highlightedPinnedMessageId, setHighlightedPinnedMessageId] = useState<string | null>(null);
+  const pinnedHighlightTimerRef = useRef<number | null>(null);
+  const { pinnedIds, removePin } = useThreadPinnedMessages(routeThreadKey);
+  const pinnedIdSet = new Set(pinnedIds);
+  const pinnedEntries: PinnedTimelineEntry[] = [];
+  if (pinnedIdSet.size > 0) {
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex]!;
+      if (row.kind !== "message" || !pinnedIdSet.has(row.message.id)) continue;
+      const previewText = row.message.text.replace(/\s+/g, " ").trim();
+      pinnedEntries.push({
+        messageId: row.message.id,
+        rowIndex,
+        role: row.message.role === "user" ? "user" : "assistant",
+        preview:
+          previewText.length > 0
+            ? previewText
+            : row.message.role === "user"
+              ? gt`User message`
+              : gt`Assistant response`,
+      });
+    }
+  }
+  const jumpToPinnedEntry = (entry: PinnedTimelineEntry) => {
+    navigateTimeline();
+    if (pinnedHighlightTimerRef.current !== null) {
+      window.clearTimeout(pinnedHighlightTimerRef.current);
+    }
+    setHighlightedPinnedMessageId(entry.messageId);
+    pinnedHighlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedPinnedMessageId(null);
+      pinnedHighlightTimerRef.current = null;
+    }, 1800);
+    void listRef.current?.scrollToIndex({
+      index: entry.rowIndex,
+      animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+    });
+  };
+
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
@@ -1629,7 +1671,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <div
           ref={observeLaneWidth}
           // An HTML preview can run wider than this lane, which stays the chat column's width.
-          className={cn("chat-content-lane", item.kind !== "html-render" && "overflow-x-clip")}
+          className={cn(
+            "chat-content-lane",
+            item.kind !== "html-render" && "overflow-x-clip",
+            item.kind === "message" &&
+              highlightedPinnedMessageId === item.message.id &&
+              "rounded-lg bg-primary/8 ring-2 ring-primary/40 transition-colors",
+          )}
           data-timeline-root="true"
         >
           <AudioPreviewUnmountContext value={onAudioUnmount}>
@@ -1645,6 +1693,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     sharedState,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    highlightedPinnedMessageId,
   };
   const timelineListFooter = (
     <TimelineListFooter
@@ -1710,6 +1759,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
             className="relative h-full min-h-0"
             data-assistant-citation-viewport="true"
           >
+            <PinnedMessagesBar
+              entries={pinnedEntries}
+              onJumpTo={jumpToPinnedEntry}
+              onUnpin={removePin}
+            />
             {(onCiteAssistantText || readFromHere) && citationThreadRef ? (
               <AssistantSelectionToolbar
                 viewport={timelineViewportElement}
