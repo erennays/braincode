@@ -102,7 +102,27 @@ function CreateChatGroupDialog({ request }: { readonly request: ChatGroupDialogR
   const activeEnvironment = environments.find(
     (environment) => environment.environmentId === activeEnvironmentId,
   );
-  const suggestions = buildWorkspaceFolderSuggestions(projects, activeEnvironmentId);
+  const configuredBrainVaultPath =
+    activeEnvironment?.serverConfig?.settings?.brainVaultPath?.trim() ?? "";
+  const baseSuggestions = buildWorkspaceFolderSuggestions(projects, activeEnvironmentId);
+  const suggestions =
+    configuredBrainVaultPath.length > 0 &&
+    !baseSuggestions.some(
+      (entry) =>
+        normalizeProjectPathForComparison(entry.workspaceRoot) ===
+        normalizeProjectPathForComparison(configuredBrainVaultPath),
+    )
+      ? [
+          {
+            workspaceRoot: configuredBrainVaultPath,
+            label: gt`Brain`,
+            isShared: true,
+            isBrain: true,
+            sharedCount: 0,
+          },
+          ...baseSuggestions,
+        ].slice(0, 6)
+      : baseSuggestions;
 
   const [title, setTitle] = useState(() =>
     request.mode === "edit-project" ? (editingProject?.title ?? "") : (request.initialTitle ?? ""),

@@ -116,6 +116,20 @@ import {
   FilesystemBrowseError,
 } from "./filesystem.ts";
 import {
+  BrainInitVaultInput,
+  BrainListNotesInput,
+  BrainListNotesResult,
+  BrainReadNoteInput,
+  BrainReadNoteResult,
+  BrainRevertNoteInput,
+  BrainRevertNoteResult,
+  BrainStatusInput,
+  BrainVaultError,
+  BrainVaultStatus,
+  BrainWriteNoteInput,
+  BrainWriteNoteResult,
+} from "./brain.ts";
+import {
   WorkspaceFoldersError,
   TaskFolder,
   TaskFolderError,
@@ -532,6 +546,12 @@ export const WS_METHODS = {
   shellOpenInEditor: "shell.openInEditor",
 
   filesystemBrowse: "filesystem.browse",
+  brainStatus: "brain.status",
+  brainInitVault: "brain.initVault",
+  brainListNotes: "brain.listNotes",
+  brainReadNote: "brain.readNote",
+  brainWriteNote: "brain.writeNote",
+  brainRevertNote: "brain.revertNote",
   workspaceListFolders: "workspace.listFolders",
   workspaceScanFolders: "workspace.scanFolders",
   workspaceTaskFolder: "workspace.taskFolder",
@@ -1861,6 +1881,42 @@ const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   error: Schema.Union([FilesystemBrowseError, EnvironmentAuthorizationError]),
 });
 
+const WsBrainStatusRpc = Rpc.make(WS_METHODS.brainStatus, {
+  payload: BrainStatusInput,
+  success: BrainVaultStatus,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainInitVaultRpc = Rpc.make(WS_METHODS.brainInitVault, {
+  payload: BrainInitVaultInput,
+  success: BrainVaultStatus,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainListNotesRpc = Rpc.make(WS_METHODS.brainListNotes, {
+  payload: BrainListNotesInput,
+  success: BrainListNotesResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainReadNoteRpc = Rpc.make(WS_METHODS.brainReadNote, {
+  payload: BrainReadNoteInput,
+  success: BrainReadNoteResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainWriteNoteRpc = Rpc.make(WS_METHODS.brainWriteNote, {
+  payload: BrainWriteNoteInput,
+  success: BrainWriteNoteResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainRevertNoteRpc = Rpc.make(WS_METHODS.brainRevertNote, {
+  payload: BrainRevertNoteInput,
+  success: BrainRevertNoteResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkspaceListFoldersRpc = Rpc.make(WS_METHODS.workspaceListFolders, {
   payload: WorkspaceListFoldersInput,
   success: WorkspaceListFoldersResult,
@@ -2872,6 +2928,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,
+  WsBrainStatusRpc,
+  WsBrainInitVaultRpc,
+  WsBrainListNotesRpc,
+  WsBrainReadNoteRpc,
+  WsBrainWriteNoteRpc,
+  WsBrainRevertNoteRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,
   WsWorkspaceTaskFolderRpc,

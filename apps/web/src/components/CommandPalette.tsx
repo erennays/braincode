@@ -91,6 +91,7 @@ import {
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
+import { isWorkspaceInsideBrainVault } from "../state/brain";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
@@ -2455,9 +2456,20 @@ function OpenCommandPaletteDialog(props: {
     newProjectPublishKind,
   );
   const newProjectName = query.trim();
+  const newProjectsBrainVault =
+    newProjectFlow === null
+      ? ""
+      : (environments.find(
+          (environment) => environment.environmentId === newProjectFlow.environmentId,
+        )?.serverConfig?.settings?.brainVaultPath ?? "");
+  const newProjectInsideBrainVault = isWorkspaceInsideBrainVault(
+    newProjectFlow === null ? null : newProjectsRootFor(newProjectFlow.environmentId),
+    newProjectsBrainVault,
+  );
   const canSubmitNewProject =
     newProjectFlow !== null &&
     newProjectName.length > 0 &&
+    !newProjectInsideBrainVault &&
     !isCreatingNewProject &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
 
@@ -3554,12 +3566,34 @@ function OpenCommandPaletteDialog(props: {
       value={query}
     >
       {newProjectPathPreview !== null ? (
-        <NewProjectSummary
-          name={newProjectName}
-          pathPreview={newProjectPathPreview}
-          projectsRoot={newProjectsRoot}
-          environmentLabel={newProjectEnvironmentLabel}
-        />
+        <>
+          {newProjectInsideBrainVault ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 border-b bg-warning-surface px-4 py-2 text-xs text-warning-foreground"
+            >
+              <span>
+                {gt`New projects folder is inside your Brain vault. Set a separate folder (such as ~/Projeler) before creating code repositories.`}
+              </span>
+              <Button
+                size="micro"
+                variant="outline"
+                onClick={() => {
+                  setOpen(false);
+                  void navigate({ to: "/settings/threads" });
+                }}
+              >
+                {gt`Settings`}
+              </Button>
+            </div>
+          ) : null}
+          <NewProjectSummary
+            name={newProjectName}
+            pathPreview={newProjectPathPreview}
+            projectsRoot={newProjectsRoot}
+            environmentLabel={newProjectEnvironmentLabel}
+          />
+        </>
       ) : null}
       {addProjectCloneFlow?.step === "confirm" ? (
         <RemoteRepositorySummary

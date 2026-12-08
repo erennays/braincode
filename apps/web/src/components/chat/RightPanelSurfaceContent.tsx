@@ -46,6 +46,7 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const BrainMemoryPanel = lazy(() => import("../brain/BrainMemoryPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
 const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
@@ -76,6 +77,12 @@ interface RightPanelFileProps {
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }
 
+interface RightPanelBrainProps {
+  readonly projectName: string | null;
+  readonly workspaceRoot: string | undefined;
+  readonly onOpenSettings?: () => void;
+}
+
 export function RightPanelSurfaceContent(props: {
   readonly surface: RightPanelSurface | null;
   readonly activeSurfaceId: string | null;
@@ -98,6 +105,7 @@ export function RightPanelSurfaceContent(props: {
   readonly pullRequest: RightPanelPullRequestProps;
   readonly issuesSupported: boolean;
   readonly files: RightPanelFileProps;
+  readonly brain?: RightPanelBrainProps | undefined;
   readonly sideChatParentPanel: SideChatParentPanel;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
@@ -288,6 +296,17 @@ export function RightPanelSurfaceContent(props: {
               props.onCloseSurface(surface);
               useRightPanelStore.getState().show(threadRef);
             }}
+          />
+        </Suspense>
+      );
+    case "brain":
+      return (
+        <Suspense fallback={null}>
+          <BrainMemoryPanel
+            environmentId={props.environmentId}
+            projectName={props.brain?.projectName ?? props.files.projectName}
+            workspaceRoot={props.brain?.workspaceRoot ?? props.files.workspaceRoot}
+            {...(props.brain?.onOpenSettings ? { onOpenSettings: props.brain.onOpenSettings } : {})}
           />
         </Suspense>
       );

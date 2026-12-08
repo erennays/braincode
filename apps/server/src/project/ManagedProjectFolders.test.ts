@@ -91,6 +91,7 @@ const withScratch = <A, E>(
     E,
     | ManagedProjectFolders.ManagedProjectFolders
     | ProjectService.ProjectService
+    | ServerSettings.ServerSettingsService
     | NodeServices.NodeServices
     | Scope.Scope
   >,
@@ -488,4 +489,26 @@ it.effect("resolves configured newProjectBaseDirectory with tilde expansion and 
       path.resolve(homeDir),
     );
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("refuses creating a new code project inside the configured Brain vault", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const brainDir = path.join(baseDir, "Brain");
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* settings.updateSettings({
+        brainVaultPath: brainDir,
+        newProjectBaseDirectory: path.join(brainDir, "subprojects"),
+      });
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const exit = yield* Effect.exit(folders.createNamedProject({ name: "secret-app" }));
+      if (!Exit.isFailure(exit)) {
+        return assert.fail("expected NamedProjectFolderError");
+      }
+      const failure = Cause.squash(exit.cause);
+      assert.instanceOf(failure, ManagedProjectFolders.NamedProjectFolderError);
+      assert.include(String(failure.cause), "Brain vault");
+    }),
+  ),
 );
