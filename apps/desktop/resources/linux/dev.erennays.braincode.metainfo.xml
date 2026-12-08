@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.erennays.braincode</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>BrainCode</name>
+  <summary>Desktop GUI for coding agents and second-brain workflows</summary>
+  <developer id="dev.erennays">
+    <name>BrainCode</name>
+  </developer>
+  <description>
+    <p>
+      BrainCode is an open-source desktop app for coding agents. Work with your
+      existing agent subscriptions, review code changes, and organize projects
+      and shared second-brain workspaces.
+    </p>
+    <p>
+      Connect from desktop, web, or mobile to continue working remotely.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.erennays.BrainCode.desktop</launchable>
+  <icon type="stock">braincode</icon>
+  <provides>
+    <binary>braincode</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <url type="homepage">https://github.com/erennays/braincode</url>
+  <url type="bugtracker">https://github.com/erennays/braincode/issues</url>
+  <url type="vcs-browser">https://github.com/erennays/braincode</url>
+</component>
