@@ -64,6 +64,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
   switch (surface.kind) {
     case "diff":
     case "files":
+    case "brain":
     case "pull-requests":
       return surface.id === surface.kind;
     case "preview":

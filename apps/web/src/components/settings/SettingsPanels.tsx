@@ -656,6 +656,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.newProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory
       ? [gt`New projects folder`]
       : []),
+    ...(settings.brainVaultPath !== DEFAULT_UNIFIED_SETTINGS.brainVaultPath
+      ? [gt`Brain vault folder`]
+      : []),
     ...(settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout
       ? [gt`Clone into host folders`]
       : []),
@@ -784,6 +787,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       newProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory,
+      brainVaultPath: DEFAULT_UNIFIED_SETTINGS.brainVaultPath,
       ghqCloneLayout: DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout,
       confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
       confirmTerminalClose: DEFAULT_UNIFIED_SETTINGS.confirmTerminalClose,
@@ -1947,6 +1951,7 @@ export function ThreadsSettingsPanel() {
   );
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
   const mixedNewProjectBaseDirectory = useScopedSettingsMixed(["newProjectBaseDirectory"]);
+  const mixedBrainVaultPath = useScopedSettingsMixed(["brainVaultPath"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 
   return (
@@ -1966,6 +1971,7 @@ export function ThreadsSettingsPanel() {
                   updateSettings({
                     addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
                     newProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.newProjectBaseDirectory,
+                    brainVaultPath: DEFAULT_UNIFIED_SETTINGS.brainVaultPath,
                   })
                 }
               />
@@ -2012,6 +2018,36 @@ export function ThreadsSettingsPanel() {
               placeholder={mixedNewProjectBaseDirectory ? gt`Mixed` : "~/Projeler"}
               spellCheck={false}
               aria-label={gt`New projects folder`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          settingKeys={["brainVaultPath"]}
+          {...setting("brain-vault-folder")}
+          description={gt`Markdown/Obsidian folder used by the Brain memory panel. Keep it separate from your code repositories folder.`}
+          resetAction={
+            settings.brainVaultPath !== DEFAULT_UNIFIED_SETTINGS.brainVaultPath ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset Brain vault folder to default`}
+                onClick={() =>
+                  updateSettings({
+                    brainVaultPath: DEFAULT_UNIFIED_SETTINGS.brainVaultPath,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <DraftInput
+              size="sm"
+              className="w-full sm:w-72"
+              value={mixedBrainVaultPath ? "" : settings.brainVaultPath}
+              onCommit={(next) => updateSettings({ brainVaultPath: next })}
+              normalizeDraft={resolvePastedPath}
+              placeholder={mixedBrainVaultPath ? gt`Mixed` : "~/Brain"}
+              spellCheck={false}
+              aria-label={gt`Brain vault folder`}
             />
           }
         />

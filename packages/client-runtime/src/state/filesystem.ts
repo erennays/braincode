@@ -292,3 +292,37 @@ export function createFilesystemEnvironmentAtoms<R, E>(
     }),
   };
 }
+
+export function createBrainEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  return {
+    status: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:brain:status",
+      tag: WS_METHODS.brainStatus,
+      staleTimeMs: 0,
+    }),
+    listNotes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:brain:list-notes",
+      tag: WS_METHODS.brainListNotes,
+      staleTimeMs: 0,
+    }),
+    readNote: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:brain:read-note",
+      tag: WS_METHODS.brainReadNote,
+      staleTimeMs: 0,
+    }),
+    initVault: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:brain:init-vault",
+      tag: WS_METHODS.brainInitVault,
+    }),
+    writeNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:brain:write-note",
+      tag: WS_METHODS.brainWriteNote,
+    }),
+    revertNote: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:brain:revert-note",
+      tag: WS_METHODS.brainRevertNote,
+    }),
+  };
+}

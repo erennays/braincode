@@ -202,6 +202,12 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.filesystemBrowse]: AuthFilesystemReadScope,
+  [WS_METHODS.brainStatus]: AuthFilesystemReadScope,
+  [WS_METHODS.brainListNotes]: AuthFilesystemReadScope,
+  [WS_METHODS.brainReadNote]: AuthFilesystemReadScope,
+  [WS_METHODS.brainInitVault]: AuthFilesystemWriteScope,
+  [WS_METHODS.brainWriteNote]: AuthFilesystemWriteScope,
+  [WS_METHODS.brainRevertNote]: AuthFilesystemWriteScope,
   [WS_METHODS.workspaceListFolders]: AuthFilesystemReadScope,
   // The command text comes out of a file in the project folder.
   [WS_METHODS.workspaceLayoutCommands]: AuthFilesystemReadScope,

@@ -1016,6 +1016,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new project default folder directory path home")],
   },
   {
+    id: "brain-vault-folder",
+    title: msg("Brain vault folder"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("brain second brain obsidian markdown notes memory vault folder")],
+  },
+  {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
     to: "/settings/threads",

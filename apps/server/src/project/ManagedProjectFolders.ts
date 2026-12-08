@@ -25,6 +25,7 @@ import * as Schema from "effect/Schema";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import * as BrainVault from "../brain/BrainVault.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -438,6 +439,20 @@ const make = Effect.gen(function* () {
     name: string,
   ) {
     const projectsRoot = yield* getNamedProjectsRoot;
+    const configuredVaultPath = yield* Option.match(serverSettingsOption, {
+      onNone: () => Effect.succeed(""),
+      onSome: (service) =>
+        service.getSettings.pipe(
+          Effect.map((settings) => settings.brainVaultPath),
+          Effect.orElseSucceed(() => ""),
+        ),
+    });
+    if (BrainVault.isPathInsideBrainVault(projectsRoot, configuredVaultPath, homeDir, path)) {
+      return yield* new NamedProjectFolderError({
+        folder: projectsRoot,
+        cause: `Refusing to create a new code repository inside your Brain vault ("${projectsRoot}"). Choose a separate projects folder such as ~/Projeler.`,
+      });
+    }
     yield* fileSystem
       .makeDirectory(projectsRoot, { recursive: true })
       .pipe(
