@@ -1,6 +1,4 @@
 {
-  "20bcb51b72f81d18": "Yine de yükle",
-  "ff043b6f11a3c75e": "Bu dosya önizlenemeyecek kadar büyük.",
   "1cddd78588e82fc5": "Sohbetler",
   "b6bcd5a674924f68": "Pull request'ler",
   "fa6d4078ba835d1f": "Sorunlar",
@@ -85,9 +83,10 @@
   "988da29897defaed": "Tekrar dene.",
   "29a31520331dd309": "Bazı görseller okunamadı.",
   "97275f1e88685cc7": "Yapıştırılan metin eklenemedi",
-  "6c268814a463830b": "Fotoğraf veya video eklenemedi",
   "150c59747cd2f473": "Dosya eklenemedi",
+  "6c268814a463830b": "Fotoğraf veya video eklenemedi",
   "669bcd01847bdf30": "Fotoğraf kitaplığı açılamadı.",
+  "b3e9819921187846": "Kamera açılamadı.",
   "4e711a1f314ce9de": "Dosya seçici açılamadı.",
   "dc7e5a6180d4c3c2": ["'", ["name"], "' okunamadı."],
   "ae8491fba28c9fc7": "Video ekleri burada kullanılamıyor.",
@@ -131,6 +130,13 @@
   "231ebd12f91c2ba1": "Şimdi yeniden dene",
   "10da7d087cc8511f": "Kapat",
   "90affb45e8855742": [["host"], " üzerinde aç"],
+  "ee904ce2d9eb12e8": "Bu görsel yüklenemedi.",
+  "0b069aa27d11360d": "Tekrar dene",
+  "e5d6452f7cc33d19": "Görseli kaydet",
+  "206e7ded56e57bd0": "Fotoğraflar'a kaydedildi",
+  "5d9ec13a4496fad2": "Görsel kaydedilemedi",
+  "3b4425712658dc07": "Allow BrainCode to add photos in Settings.",
+  "2d73953823ca7484": [["position"], "/", ["total"]],
   "222febaf80bd2401": "Güncel değil",
   "8f29268b15b0a3c9": "Başarısız",
   "23690dc2752c51ab": "Bitti",
@@ -438,11 +444,14 @@
   "e415d3fa370ee1ca": "Tarayıcıda aç",
   "67e986f069cdaa44": "Safari'de aç",
   "6a46665bf291e113": "Paylaş",
-  "aaa8d2ef5b9ce1ab": "Videoyu kaydet",
-  "e5d6452f7cc33d19": "Görseli kaydet",
   "803b8be95bc84f86": ["Kaydedildi: ", ["folder"]],
   "adf5b34fa8c2558e": "Video kaydedilemedi",
-  "5d9ec13a4496fad2": "Görsel kaydedilemedi",
+  "3ddbe29369a0f958": "Video dosya olarak paylaşılamayacak kadar büyük",
+  "83eb023509d8d7e6": "50 MB'tan büyük videolar doğrudan paylaşılamaz. Bunun yerine Fotoğraflar'a kaydet ya da geçici bir bağlantı paylaş (alıcıların bu sunucuya erişebilmesi gerekir).",
+  "9c628cb3fde9da73": "50 MB'tan büyük videolar doğrudan paylaşılamaz. Bunun yerine cihazına kaydet ya da geçici bir bağlantı paylaş (alıcıların bu sunucuya erişebilmesi gerekir).",
+  "fac006738a9bb6b1": "Bağlantıyı paylaş",
+  "155b5572ac312150": "Dosya paylaşılamadı",
+  "aaa8d2ef5b9ce1ab": "Videoyu kaydet",
   "02a856cd05be1a3a": "Paylaş",
   "a2abf7c762846f68": "Görsel",
   "0b303b3ba7026e1f": "Dosyalar",
@@ -466,15 +475,20 @@
   "54b1dcb4f1e09e57": "PDF yükleniyor...",
   "78f92f77b25e0470": "PDF yüklenemedi",
   "64419c6b039ed4f0": "PDF yüklenemedi.",
+  "3d7f0127e2fee356": "Kaydediliyor…",
+  "c8e72948aaef7156": "Kaydedildi",
+  "d7607321ec3bd1a8": "Kaydet",
+  "4a9289e77a1b2b26": "Paylaşım sayfası açılıyor…",
   "0510d67033913b3f": "Bu ZIP'e göz atılamadı",
   "af8f2a96e9672196": [["error"], " Başka bir uygulamada açmak için ZIP'i kaydet."],
   "7fcd2323ff2d0db8": "Eksik ya da hasarlı olabilir. Başka bir uygulamada açmak için ZIP'i kaydet.",
-  "c93f1b3dfbe58a92": "Burada göz atmak için çok büyük",
+  "ff043b6f11a3c75e": "Bu dosya önizlenemeyecek kadar büyük.",
   "b401dc3c2f7e61bb": "Bu ZIP indirilemedi",
   "8c18fd07bd45995d": "Bu ortamla bağlantını kontrol et ve tekrar dene.",
   "da7046455e7d4ecb": "ZIP açılıyor...",
   "ea130b171ebcb8cd": "İndirme iptal edildi",
   "bde787813659d239": "ZIP indirilmedi. Dosyalarını listelemek için tekrar dene.",
+  "20bcb51b72f81d18": "Yine de yükle",
   "fecb660d5f347ef9": "ZIP'i kaydet",
   "1b3dad9b33723237": [
     [
@@ -501,6 +515,7 @@
     ]
   ],
   "dacf5e91681c0bf1": "Geri",
+  "c93f1b3dfbe58a92": "Burada göz atmak için çok büyük",
   "e484739922d1e141": [
     "Önizlemeler ",
     ["size"],
@@ -576,6 +591,7 @@
   "51bac5d7ec223674": "Tüm ortamlar",
   "e5680bbaf9f83c44": "Proje",
   "b80b9f86f2172c46": "Tüm projeler",
+  "48be2e3b88eaa9d1": "Seç",
   "265b5694c307f960": "Konuşma mesajlarında aranıyor…",
   "0a92a01bc45dbf9e": ["Mesajlarda \"", ["query"], "\" aranıyor."],
   "4fb8f22ba6bb3b31": "Arama başarısız oldu",
@@ -593,6 +609,8 @@
   "2451a27fb2dd15e8": "Henüz konuşma yok",
   "d9f2653c30769c69": "Yeni bir kodlama oturumu başlatmak için görev oluştur.",
   "8b479a8cc85ec5d8": "Konuşma ara",
+  "3d7bbc303ccd2dd1": "Diğer işlemler",
+  "eef86042b35e9374": "Konuşmaları seç",
   "151bdbc3fd1566aa": "Ortam ekle",
   "48fd5559566d388a": "Bildirimi kapat",
   "0f504cbe523e5f00": "Düzelene kadar",
@@ -668,6 +686,7 @@
       }
     ]
   ],
+  "a23adc330fb9a3a3": "Daha az göster",
   "9b51a3499fc09585": "Özel…",
   "9f6b439458af058c": "Bağlanıyor",
   "6709f3d2bb833134": "Yeniden bağlanıyor",
@@ -689,6 +708,8 @@
   "ac0e7f48d9a9bd7e": "Ertele",
   "b457763e63509c34": ["Ne zaman ertelensin: ", ["title"]],
   "ec4f6e28432c3506": "Şu zamana kadar ertele",
+  "e881e0167d419c25": [["title"], " (seçili)"],
+  "d94129ffe0e9924e": [["title"], " (seçili değil)"],
   "d49a2e7210b8429e": "Arşivle",
   "b824dc7196e552ef": ["Arşivle: ", ["title"]],
   "9a51a5f0242574c1": "Uyandır",
@@ -712,6 +733,30 @@
   "9d28d58651b90271": "Okunmadı olarak işaretle",
   "be9c6f9e4e9bd781": "Projeye dönüştür",
   "b4ed06cfd051c3f4": "Konuşmayı uyandır",
+  "4155b76a259950e4": ["Sonuçlandır (", ["count"], ")"],
+  "6b3182e820b112bf": ["Sonuçlandırmayı geri al (", ["count"], ")"],
+  "9880288bddc83b5a": ["Arşivle (", ["count"], ")"],
+  "09c559484f1464e3": ["Ertele (", ["count"], ")"],
+  "28fac855eaafbc19": ["Uyandır (", ["count"], ")"],
+  "cf2eb95127c7b368": ["Sabitle (", ["count"], ")"],
+  "b94750dcbef2bb4d": ["Sabitlemeyi kaldır (", ["count"], ")"],
+  "d5c00487eb087c4c": ["Başlıkları yeniden oluştur (", ["count"], ")"],
+  "d16419640330f989": "Başlıkları yeniden oluştur",
+  "0dd9c50df357f591": ["Okunmadı işaretle (", ["count"], ")"],
+  "fc5b2a4b55f5fcc0": ["Sil (", ["count"], ")"],
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " seçili"],
+        "other": [["count"], " seçili"]
+      }
+    ]
+  ],
+  "6f083128b9828423": "Seçimi kaldır",
+  "9dd213c5175c8eca": "Tümünü seç",
+  "80573729671bc914": "Seçimi iptal et",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -733,9 +778,9 @@
   "e45dcf348dd8213e": "Bu bağlantı konuşmaları değiştiremez.",
   "00fd39155f15d018": "Bu ortamın sunucusu henüz sonuçlandırmayı desteklemiyor. Sonuçlandır'ı kullanmak için sunucuyu güncelle.",
   "1bc98082547bea7b": "Bu konuşma çalışıyor. Önce durdur, sonra tekrar dene.",
+  "d1d4186f433d5161": "Erteleme geri yüklenemedi",
   "62665fcc9d0035d5": "Sabitlemeyi kaldırma geri alınamadı",
   "462b43405ff77a6b": "Sonuçlandırma geri alınamadı",
-  "d1d4186f433d5161": "Erteleme geri yüklenemedi",
   "94a3b12ed12fc440": "Konuşma ertelenemedi.",
   "094a9abda77d1989": "Konuşma işlemi geri alınamadı",
   "c81f48a1488d2e78": "Konuşma silinsin mi?",
@@ -779,6 +824,128 @@
   "97be0bc26acbaf9b": "Konuşma taşınamadı",
   "81e765a9d8205e0d": "Bu ortamın sunucusu bu konuşmaları yeniden sıralamayı desteklemiyor. Düzenlemek için sunucuyu güncelle.",
   "a43197fc01c3931b": "Konuşma taşınamadı.",
+  "f47d10ffa0b3695e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma sonuçlandırılamadı"],
+        "other": [["count"], " konuşma sonuçlandırılamadı"]
+      }
+    ]
+  ],
+  "039627a71a320b43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşmanın sonuçlandırması geri alınamadı"],
+        "other": [["count"], " konuşmanın sonuçlandırması geri alınamadı"]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma ertelenemedi"],
+        "other": [["count"], " konuşma ertelenemedi"]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma uyandırılamadı"],
+        "other": [["count"], " konuşma uyandırılamadı"]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma sabitlenemedi"],
+        "other": [["count"], " konuşma sabitlenemedi"]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşmanın sabitlemesi kaldırılamadı"],
+        "other": [["count"], " konuşmanın sabitlemesi kaldırılamadı"]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " başlık yeniden oluşturulamadı"],
+        "other": [["count"], " başlık yeniden oluşturulamadı"]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Konuşma okunmadı olarak işaretlenemedi.",
+  "4c0c891c91aca1dd": "Konuşma okunmadı işaretlenemedi",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma okunmadı işaretlenemedi"],
+        "other": [["count"], " konuşma okunmadı işaretlenemedi"]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma arşivlenemedi"],
+        "other": [["count"], " konuşma arşivlenemedi"]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma silinsin mi?"],
+        "other": [["count"], " konuşma silinsin mi?"]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Bu ", ["count"], " konuşma, terminal geçmişi dahil kalıcı olarak silinecek."],
+        "other": ["Bu ", ["count"], " konuşma, terminal geçmişleri dahil kalıcı olarak silinecek."]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma silinemedi"],
+        "other": [["count"], " konuşma silinemedi"]
+      }
+    ]
+  ],
   "2c48d0c6ee3cc9ec": "şimdi",
   "be0b1613de92e6ea": [["count"], " dk"],
   "2623428ac6566efa": [["count"], " sa"],
@@ -787,6 +954,36 @@
   "b4ccae094c938f64": "Sonuçlandırılan konuşma",
   "a8fc51f0b2663813": "Ertelenen konuşma",
   "01d4c303ea0528cd": "Sabitlemesi kaldırılan konuşma",
+  "2e7823c3a1ea0564": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma sonuçlandırıldı"],
+        "other": [["count"], " konuşma sonuçlandırıldı"]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma ertelendi"],
+        "other": [["count"], " konuşma ertelendi"]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşmanın sabitlemesi kaldırıldı"],
+        "other": [["count"], " konuşmanın sabitlemesi kaldırıldı"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Geri Al",
   "dd633616606eb095": "Etiket ara",
   "fc859072a76ba3d6": "Kişi ara",
@@ -803,7 +1000,6 @@
   "a08dc15d5a75f0af": "Başlık",
   "9c14882e16c9eef8": "Markdown ile yaz…",
   "08e6731c7e71f01a": "Bu sorunu düzenleyemezsin.",
-  "3d7f0127e2fee356": "Kaydediliyor…",
   "f014b8c4f111a8d0": "Etiketler değiştirilemedi",
   "ceb04aa7bec4922a": "Etiketleri değiştirmek için bu izleyicide triyaj erişimi gerekir.",
   "bc34dd4771eb7472": "Atananlar değiştirilemedi",
@@ -905,9 +1101,8 @@
   "12f9d264060c664a": "Mesajlarda",
   "97d101d919c70e1e": "Mesajlarda aranıyor…",
   "6e8122bde65de7f1": "Komutlarda, projelerde ve konuşmalarda ara…",
-  "80cd3498537b75c5": "Komut paleti",
   "a480b18658a30b68": "Bağlantıyı aç",
-  "fac006738a9bb6b1": "Bağlantıyı paylaş",
+  "f0f10661820bdfea": "Kopyalandı",
   "1d6d1bc6b624d711": "Markdown olarak kopyala",
   "83d282f3430621a8": "Görsel URL'sini kopyala",
   "63be85f17b77b3ff": "Görsel URL'lerini kopyala",
@@ -946,6 +1141,8 @@
   "63017a5a1c6eb4e8": "Çevrimdışı",
   "55393098bd856131": ["Sonraki yeniden bağlanma: ", ["time"]],
   "25182e5ca205e3b4": "Şimdi yeniden bağlan",
+  "ef49c6f22f633457": "Sabitlendi",
+  "aeb972e11dbabcdc": "Diğer ortamlar",
   "d485924edc843cf7": "Projesiz başlatılamadı",
   "e899c19bd86a5f78": "Projesiz konuşmalar için klasör oluşturulamadı.",
   "985e9f1dac7c604e": "Projelerde ara",
@@ -969,7 +1166,6 @@
   "93d59b8f1587be26": "Bu proje hiçbir depoyu izlemiyor",
   "327bba2f0381e93b": "Bu konuşmanın üzerinde çalışacağı depoları seç.",
   "d8a076d180a42eeb": "Her biri, konuşmanın branch'inde kendi worktree'sini alır.",
-  "9dd213c5175c8eca": "Tümünü seç",
   "7a06c344a44a1337": "Hiçbirini seçme",
   "92be104537cb5f65": "Konuşma başlatılıyor…",
   "7787148f1b8bc2dd": "Proje klonunun bitmesini bekle.",
@@ -1487,7 +1683,6 @@
   "1aa5cbd1d8ce8285": "Merge seçenekleri",
   "17f5121169a348db": "Stack aramasını yeniden dene",
   "33bc2aeaf6694cf8": "Stack",
-  "2d73953823ca7484": [["position"], "/", ["total"]],
   "aef142f9fb3c59c7": [["position"], "/", ["total"], " · kaydedildi"],
   "2966a0d97a92dcbe": "Anlık",
   "0c3d9c3a59106e4d": [
@@ -1496,7 +1691,6 @@
     ". Bir katmanı incelemek ya da stack'i o katman üzerinden merge etmek için aç."
   ],
   "aab252b6f21fd9e3": "Düzenle",
-  "a23adc330fb9a3a3": "Daha az göster",
   "c269e209043238c5": "Daha fazla göster",
   "9ff8fea51677383d": "Kontroller tamamlandı",
   "157fff4c984665e4": "Kontroller başarısız",
@@ -2158,7 +2352,6 @@
   "e2b627ac127b8f23": ["Sunucu şu durumu döndürdü: ", ["status"], "."],
   "f1717c61ed32a017": "Sayfa yüklenemedi.",
   "c6b699978e3dfc11": "Yasal belgeler yüklenemedi",
-  "0b069aa27d11360d": "Tekrar dene",
   "ca49803f0ea85df9": "Bağlantı tanılama",
   "529a904149d3529b": [
     "Uygulama ",
@@ -2172,7 +2365,6 @@
   "551565c1486bab13": "Son 7 günde açılış sırasında uygulamayı hiçbir şey çökertmedi.",
   "21909c9df33e218b": "Eylemler",
   "45ec6d84fb794278": "Raporu bir GitHub issue'suna yapıştır ya da paylaş. Uygulama sürümünü, JavaScript hata mesajını ve bileşen yığınını içerir. Hata mesajları uygulamadaki değerleri alıntılayabilir, bu yüzden paylaşmadan önce oku.",
-  "f0f10661820bdfea": "Kopyalandı",
   "b2f86b4d505ef0ab": "Çökme raporunu kopyala",
   "6aadf8f63ee2f29a": "Çökme raporunu paylaş",
   "99f461386ef60b26": "Rapor hazırlanıyor…",
@@ -2234,6 +2426,8 @@
   "ba5546045af86fc2": "Yazı tipi boyutu",
   "65ff4c2423e824b4": "Sözcük kaydırma",
   "47918b4364fd4f57": "Terminal",
+  "c3a48b9bbe9004ae": "Show usage consumed",
+  "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
   "7ce1b1a6af4ca98c": "Konuşmanın arşivi kaldırılamadı.",
   "042e6c3043feea7e": "Konuşmanın arşivi kaldırılamadı",
   "10cef7320fb0d0e9": "Arşivden çıkar",
@@ -2335,11 +2529,17 @@
   "7f5cfe1a85fac4f2": "Yönetmek için bu ortama bağlan.",
   "3506f333d9e42368": "Bu bağlantının ortamı yönetme izni yok.",
   "4b600395ccdec9fc": "Bağlantı",
+  "58781dc210c29b9b": "Sabitle",
+  "7e5ae6b7615b70f6": "Sabitlenmiş ortamlar, ortam seçicilerde önce gelir.",
   "3bc87e304318762a": "İşlem tamamlanamadı. Tekrar dene.",
   "7f209eb6bb209579": "Rotalar",
   "f162c234def3ab67": "Bu sırayla denendi. Başka bir ağdan bir bağlantıyla bu ortamı yeniden eşleştirerek bir yol ekle.",
   "d6d44db75e57322b": "Kullanımda",
   "40f2237f3d34185f": "Oturum açma reddedildi",
+  "e0714695efb14842": "found automatically",
+  "7277ba8fdbec9bf4": "paired directly",
+  "ef47854ab3206640": "Pairing…",
+  "38d7dab5d4d934bd": "Pair directly",
   "56a8ce1ec65b9995": ["Güncellendi: ", ["version"], "."],
   "33568e1ec527ca9b": "Yeniden başlatılıp bağlanılıyor…",
   "b87311431b699e09": "Güncelleme yükleniyor…",
@@ -2382,7 +2582,12 @@
   "0c642bfe7530bfda": "İstediğinde kısa bir rapor görürsün ve onaylarsan gönderilir.",
   "7649181bd2173f19": "Otomatik",
   "1c3550ca6f3e631a": "Agents also report BrainCode problems they hit on their own.",
+  "6274c9c302ffafc6": "Kenar çubuğu",
+  "305873990baf4738": "Kenar çubuğundaki konuşmaları proje klasörlerinde grupla. Sabitlenen konuşmalar üstte kalır; Ertelenenler ve Sonuçlananlar klasörlerin altında durur.",
+  "ccc1e5c173b087a2": "Sıkıcı kenar çubuğu (projeye göre grupla)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "1c1929d5704758d3": "Bağlı ortamlar",
   "c7bf5f50c9f01bd4": "Bir makinedeki ajanların diğer makinelerinde çalışmasına, onların da bunda çalışmasına izin ver. Her makine için aç. Kapalıyken bağlantı üzerinden yeni bir şey başlamaz; çalışan görevler biter.",
   "eaa192350a5a77de": "Hızlı worktree checkout'u",
@@ -2469,6 +2674,7 @@
   "de336a36ed3702e1": "Donanım klavyesi bağlıyken yazma alanı için geçerlidir.",
   "6fd8b0f580e69288": "Kısayollar",
   "3dd3065dbcc29dd1": "Komut paletini aç",
+  "80cd3498537b75c5": "Komut paleti",
   "3c5d787d0d7f483a": "Konuşmaya git",
   "20651692094c6a10": "Sonraki makine",
   "e98b74aba820f414": "Depoya göre grupla",
@@ -2481,7 +2687,6 @@
   "2d305326dda2e5da": "Sistem varsayılanı",
   "dc07aa37cbf0c321": "Proje gruplama",
   "8350874538c8d96b": "Ayarlar → Projeler tarafından kullanılır.",
-  "6274c9c302ffafc6": "Kenar çubuğu",
   "b7b0662e634f2b0f": "Çalışan ve izlenen konuşmaları Çalışıyor bölümüne topla. Sana ihtiyaç duyunca listenin başına döner. Bu açıkken etkin konuşmalar zamana göre sıralanır ve taşınamaz.",
   "557a6e22489fb58d": "Çalışıyor bölümü",
   "bd96d1be6b0a3e4e": "Yeni konuşmalar",
@@ -2493,6 +2698,9 @@
   "4f45df35356752d3": "Mesajın ajana hemen ulaşır ve üzerinde çalıştığı şeyi değiştirir.",
   "c6b68b5251170cac": "Ajan çalışırken",
   "d0d51de28c6c1199": "Diğer seçeneği bir kez kullanan, gönder düğmesine uzun basma henüz kullanılamıyor.",
+  "5963543c7c6a2c47": "Geri bildirim",
+  "b5db608b982cf547": "Akış titreşimi",
+  "83b0225b2d79b155": "Yanıtlar akarken titret.",
   "b752d257b98e76e8": "Git deposu",
   "bf3283f05a785a2d": "Klasör",
   "e9e59cea46148bff": "Eksik",
@@ -2830,6 +3038,14 @@
   "fd51645cde0e6cce": "working section çalışıyor bölümü",
   "92d59673ade785d3": "use last project son projeyi kullan",
   "f5de81fe9637381f": "new threads yeni konuşmalar",
+  "1eeeba74738311e6": "show usage consumed",
+  "c574c9ec59fa6145": "usage limits kullanım sınırları",
+  "772245fdd12318ab": "usage bars",
+  "71c594e13438765f": "bar direction",
+  "24c14f913d529100": "used",
+  "5850f79d2878dffd": "remaining",
+  "60c30249e2f08911": "quota",
+  "d3763974939986f2": "percent",
   "188778c40233720d": "theme tema",
   "43d902dbe42420e5": "dark mode karanlık mod",
   "5f26aef235acd5f7": "light mode aydınlık mod",
@@ -2872,6 +3088,10 @@
   "b20b211e83d282ce": "queue sıra",
   "70e10e8240b25752": "steer yönlendir",
   "29af836a9813fd87": "while the agent is running ajan çalışırken",
+  "d10ff70f121a7296": "haptics dokunsal geri bildirim",
+  "b81bb062c27f461b": "streaming haptics akış titreşimi",
+  "a1c25237e923958d": "vibration titreşim",
+  "0a118e17be80ac33": "vibrate titret",
   "fabf341453338782": "Klavye",
   "962bf4b27886035b": "return key return tuşu",
   "2820e65c890f459c": "send message mesaj gönder",
@@ -2917,6 +3137,9 @@
   "1c6dd8b2bd4bc368": "keep awake uyanık tut",
   "65be55ab7a5695a0": "Labs laboratuvar deneysel",
   "6200e29a6517a89e": "beta",
+  "d8869422c5aa73ba": "boring sidebar sıkıcı kenar çubuğu",
+  "389e6062b31e2e28": "group by project projeye göre grupla",
+  "d9de4536f5f3e2f0": "project folders proje klasörleri",
   "90e1ef609e516583": "linked environments bağlı ortamlar",
   "ff10e831e3611536": "fast worktree checkout hızlı worktree checkout",
   "fcac476519a8afec": "agent feedback ajan geri bildirimi",
@@ -3025,6 +3248,26 @@
   "94faa9bf76c95da8": [["date"], " bağlandı"],
   "d72c13c30407b66f": "Yönetilen tünel",
   "e05efae41456075d": "Yalnızca etkinlik yayını",
+  "f86e7e678621647e": "Makine eklenemedi",
+  "8b883c038d6b98a6": "Makine reddedilemedi",
+  "c8b8bfa02ce2575d": "Katılmayı bekleyen makineler",
+  "9a4c4e1a10272353": [
+    "Bildirilen: ",
+    ["platform"],
+    " ",
+    ["arch"],
+    ", ",
+    ["product"],
+    " ",
+    ["version"]
+  ],
+  "e126665a344fb619": ["Görüldüğü yer: ", ["observed"]],
+  "ae12614ead202764": ["İstendi: ", ["time"]],
+  "7edc09b5a4d33940": "Yalnızca makine bu kodu gösteriyorsa ekle.",
+  "e302302d2510a1fc": "Makinenin bağlanması bekleniyor",
+  "b62ac288a6997417": "Bu isteğin anahtarı eşleşmiyor. Reddet.",
+  "f574e91662aef3a8": "Reddet",
+  "01a419e11bbdf6df": "Makine ekle",
   "899d14ca4313cbfc": "Sunucunun kaydı silinemedi.",
   "c99e8d1021a90ea8": "Sunucu kaydı silinemedi",
   "6f56ff5d7cff7b06": [["message"], "\n\nİzleme kimliği: ", ["traceId"]],
@@ -3414,6 +3657,7 @@
   "a8073ccc0a20aa58": "Yanıtında alıntılanacak bir bölüm seç.",
   "3f4b0e3156bf9719": "Bu mesajda alıntılanabilir metin yok.",
   "dd49d96a064a7fc3": "Yanıtta alıntıla",
+  "56ef974c72b05473": "Fotoğraf çek",
   "9291d0f6e8eeb956": "Fotoğraf Kitaplığı",
   "bff221736dc3a885": "Dosya seç",
   "cfa7bb72203c70a8": "Ek ekle",
@@ -3447,6 +3691,7 @@
   "6cd96f5df77bdddd": "hızın gerisinde",
   "0d005f86cce397b6": "Bu sağlayıcı şu anda limit bildirmiyor.",
   "809a44f7d19a7a67": "Kullanımı yönet",
+  "0f31682a17c49180": [["used"], "% used"],
   "6742616f8bdf1698": [["title"], " fork'u"],
   "df92dd799e6892c1": "Fork doğrulanamadı",
   "56ecc44609d48e5f": "Tekrar denemeden önce yeniden bağlan ve konuşma listesini kontrol et.",
@@ -3549,6 +3794,15 @@
   "46537f0d9f731ba8": "Giriş sayfası açılamadı.",
   "26b95e1b582381ed": "Erişimi tarayıcında onayla. Ardından yüklenmeyebilecek bir sayfa açılır: o sayfanın adresini kopyalayıp buraya yapıştır.",
   "08ace06c89b1257e": "Girişi tamamla",
+  "702686f194689cec": "Don't ask again",
+  "da64789fe051c23a": "Dosya",
+  "59663bc2895bd020": "Konuşma bulunamadı",
+  "c7e754bdace59255": ["Silinmiş olabilir ya da şu ortamda değil: ", ["environment"], "."],
+  "9950fe1527269349": "Ortam eklenmedi",
+  "1ff116090cdf42cb": "Bu konuşmayı açmak için ekle.",
+  "3751256d2cd6d469": "Tam yolu kopyala",
+  "a8d56811af708de0": "Göreli yolu kopyala",
+  "dc739255cb39d311": "Dosya görüntüleyicide aç",
   "9fe86c1eda93d28b": ["Görsel kullanılamıyor. ", ["detail"]],
   "b0869ddd3f0cf8c2": "Bu bağlantı ana makinedeki dosyaları okuyamıyor. Görüntülemek için yeni bir bağlantıyla yeniden eşleştir.",
   "bd07c6957afd1119": "Alt ajan işi yüklenemedi.",
@@ -3623,7 +3877,7 @@
   "dbdf2bf688ab29ef": "Durdur",
   "82da957e7e4f0b27": "İş akışı durdurulamadı",
   "00dc6c25d399e444": "Ajan durdurulamadı",
-  "db457aeeb32629cc": "Bu turda ajan yok.",
+  "20102b1884591f73": "No agents yet",
   "c0ba1ec68e4e3faf": "Komut",
   "56a4f42d7088ad75": "İzleyici",
   "51501c6c2d5a471e": "Arka plan görevi",
@@ -3808,6 +4062,7 @@
     ]
   ],
   "46215f972e430c49": "Konuk",
+  "31bba4f1e8eedc76": "Mesajlar eşitleniyor…",
   "6852a074969dc277": "Henüz yazışma yok",
   "6b6c65f2ed1d5b86": "Ajandan repoyu incelemesini, bir komut çalıştırmasını ya da etkin konuşmaya devam etmesini iste.",
   "f3867dc4375508d8": "Yan sohbetler",
@@ -3820,14 +4075,16 @@
   "c2998382ff71411f": "Sohbet geçmişi konuşmayla kalır. Dosyalar mevcut klasöründe kalır.",
   "e9500a8df9584e76": "Mevcut klasör",
   "6984eaf8ef935d1e": "Konuşmayı taşı",
+  "bb39394924cd6ba0": "İş yüklenemedi. Yeniden denemek için dokun.",
   "db44555e00604086": [["duration"], " süredir çalışıyor"],
   "946012c2d263ccd3": "Düşünme",
-  "98766e54ad2d4470": "Çıktı yok.",
   "e49f3905197ce71b": "Çıktı yüklenemedi.",
   "cebc83d08a9ca1ac": "Çıktı artık kullanılamıyor.",
   "2a114c4f5385d50d": "Çıktı yükleniyor…",
+  "98766e54ad2d4470": "Çıktı yok.",
   "6c7a46304d5a10a9": ["Kullanım limitine ulaşıldı. ", ["resetTime"], " sonrasında tekrar dene."],
   "1879b8ed43369156": "Kullanım limitine ulaşıldı.",
+  "8657b4fbc05cc08e": "Google hesabını doğrula",
   "6000c9d9d237a5f1": "Bir çalışma alanı yolu gir",
   "0cd7bc65f49511c7": "Plan çalışma alanına kaydedildi",
   "63dd1b5421a581ed": "Plan kaydedilemedi",
@@ -3924,6 +4181,7 @@
   "9740d4ee4eb5763d": "İptal edildi",
   "efb476970bebe324": "Kesildi",
   "9e54267112d61252": "Diğer",
+  "47405be6479f2642": "Konuşma",
   "4c363d865e9f082e": "Bir proje seç",
   "5d3ec9d6b326fe06": "Triyaj başlatılamadı",
   "38f9abb166d8185b": [
@@ -3945,6 +4203,7 @@
   "b7a969be583e9bde": "Bu bağlantı sağlayıcı hesaplarını yönetemiyor.",
   "f4371ee0a9c00c07": "Bu hesap, seçili ortamlarda artık limit bildirmiyor.",
   "48ccf4190b671dc7": ["Sıfırlanma: ", ["time"]],
+  "c7f781342da64658": ["Even pace: ", ["elapsed"], "% used by now"],
   "5b31351313f09d8a": ["Eşit hız: şu ana kadar %", ["evenPace"], " kalmış olmalı"],
   "2de85d59e0eebe92": ["Havuzun %", ["percent"], " kadarını geri yükler"],
   "fb2fe827fc0ce688": "Giriş yapıldı",
@@ -3954,6 +4213,7 @@
   "552e139c0166cffe": "Hızında",
   "e9a32d3bc6c4b17d": "Hızın gerisinde",
   "b6ce3d3b43671157": "Hesap",
+  "7a394a97cf7b831e": "used",
   "748868c96e771b99": "Limitleri görmek için bir ortam seç.",
   "51aa0219340d940c": "Seçili ortamlardaki hiçbir sağlayıcı abonelik limitlerini bildirmiyor.",
   "0feee62454e0bc13": [["labels"], " limitleri yenileyemedi. Bilinen son değerler gösteriliyor."],
@@ -4198,7 +4458,6 @@
     " −",
     ["deletions"]
   ],
-  "6f083128b9828423": "Seçimi kaldır",
   "cfcc3d020c77e1bb": "Tümünü seç",
   "04312581589c000a": "Commit edilecek değişen dosya yok.",
   "17ba2250d62892e7": "Yeni bir branch'te commit et",
@@ -4790,6 +5049,8 @@
     ]
   ],
   "fdd298e5952bda51": "Sıradaki mesajları düzenlemek için soruyu yanıtla",
+  "efe351f7ec99eea8": "Bu yanıt okunamadı.",
+  "15dd6ee655517763": "Sesli okumaya devam edilemedi.",
   "84207cfdd492fd97": "Bağlam, kod yok",
   "ea21c65daf87e2cb": "Bu görünüm için bir ad gir.",
   "e904762129dd1de6": ["En fazla ", ["max"], " karakter kullan."],
@@ -7048,6 +7309,11 @@
   "bc1e9f13486ec3a5": [["host"], ", birinin bu cihazı onaylamasını bekliyor"],
   "48914c27b7c236c1": [["host"], " runs an older BrainCode"],
   "1264a8595d7f54c0": "Bu cihazın saati yanlış",
+  "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
+  "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
+  "2c0262f6931c8c4d": ["T3 Code on ", ["host"], " did not receive this device's sign-in"],
+  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
+  "133b5b6c6db541b9": ["T3 Code on ", ["host"], " rejected this device's sign-in proof"],
   "7f1fbbeca06af652": [["host"], ", T3 Connect hesabına bağlı değil"],
   "a74cb03733de05dd": "T3 Connect bir hata döndürdü",
   "9cb566bb725d2984": [["host"], " tünelinin kurulumu hâlâ sürüyor"],
@@ -7064,6 +7330,7 @@
   "c987a6d0235cc6c4": "Bu cihaz T3 Connect'e ulaşamıyor",
   "8f820ec6dbabefd2": ["Bu cihaz ", ["host"], " tüneline ulaşamıyor"],
   "5ec39810fe974f5c": ["T3 Connect ", ["host"], " tüneline ulaşamadı"],
+  "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "51ae508ed80acee6": ["BrainCode on ", ["host"], " did not accept this device"],
   "0bdc021cb93821d7": ["BrainCode on ", ["host"], " did not answer"],
   "bb54c41bcdcd711b": [
@@ -7096,6 +7363,45 @@
     ["host"],
     " üzerinde otomatik tarih ve saati aç, sonra tekrar dene."
   ],
+  "f121312ffb55e385": [
+    "This device's session on ",
+    ["host"],
+    " expired. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "296de0abdaad2844": [
+    "This device's session on ",
+    ["host"],
+    " expired. Pair it again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "This device's access to ",
+    ["host"],
+    " was revoked. Retry, or approve this device again on ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "This device's access to ",
+    ["host"],
+    " was revoked. Pair it again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
+  "16c7db717f07a9cc": [
+    "Check whether a reverse proxy in front of ",
+    ["host"],
+    " is stripping the Authorization header, or pair this device again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Retry. If it keeps failing, check any proxy between this device and ",
+    ["host"],
+    ", or pair this device again."
+  ],
   "959db46811a67482": "Bu cihazın, ana makineyle aynı T3 Connect hesabına giriş yaptığını kontrol et.",
   "08623649139481e8": [
     ["host"],
@@ -7122,6 +7428,23 @@
   "886730f4461ac81a": "Bu cihazdaki bir VPN, güvenlik duvarı ya da reklam engelleyici T3 Connect'i engelleyebilir.",
   "78e71c35396e1200": "Bu cihazdaki bir VPN, güvenlik duvarı ya da DNS filtresi tüneli engelleyebilir.",
   "1a91e028fcc66d25": "Başka bir ağ dene veya Tailscale adresi gibi doğrudan bir rota ekle.",
+  "cfce15ec99663778": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "be9c037310085460": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Pair it again with a pairing link from ",
+    ["host"],
+    " that grants the needed permissions."
+  ],
+  "a424fe10a4cfed9d": [
+    "T3 Code on ",
+    ["host"],
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+  ],
   "a13e24621d73dee1": [
     "Bu cihazın ",
     ["host"],
@@ -7153,6 +7476,9 @@
     ["expected"],
     "). Remove this connection and add it again."
   ],
+  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
   "6a7eefcdebd51956": "Ortam kimlik bilgisi geçersiz.",
   "0a923bdf389555ac": "Ortam kimlik bilgisi gerekli erişimi vermiyor.",
   "b554ce38015db36b": "Ortam kimlik doğrulama isteğini reddetti.",
@@ -7181,6 +7507,14 @@
     ["host"],
     " makinesine ulaşıyor. Onu bunun yerine kendi ortamı olarak ekle."
   ],
+  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "3706b4712aa54731": "Connect to this environment before pairing directly.",
+  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
+  "19ec7f443ee94399": "Update T3 Code on this environment to pair directly.",
+  "2f27f3ecb9bf8c15": ["The environment could not issue a pairing code: ", ["cause"]],
+  "fdf05ae83a79abfe": "This environment is no longer saved.",
+  "515cd49a93147b17": "This device could not sign the pairing request.",
+  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
   "9e0bfb0117e752dd": "Ortam URL'si geçersiz.",
   "78b74c9039fcde9a": "Yalnızca kayıtlı bearer ortamları düzenlenebilir.",
   "3aebd53b885b54da": "Kayıtlı bearer kimlik bilgisi kullanılamıyor.",
@@ -7203,6 +7537,7 @@
     ["host"],
     " olduğunu söylüyor. Bunun yerine o ortamın ayarlarından rota olarak ekle."
   ],
+  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
   "dbd54874f8c4c135": "Rota sırası, kayıtlı her rotayı bir kez içermeli.",
   "35ae3cbd471897be": [["connectionId"], " bağlantı profili bir bearer bağlantısı değil."],
   "da5aa1c1c5cb3638": [["connectionId"], " bağlantı profili bir SSH bağlantısı değil."],
@@ -7220,6 +7555,7 @@
   "52b4d993806cfd39": ["Bu tarayıcı ", ["codec"], " kodunu çözemiyor."],
   "76db937530aeb1a3": ["Video kod çözücü: ", ["message"]],
   "9689a1f05388dacc": "Bu tarayıcı bu cihazın WebRTC akışını oynatamıyor.",
+  "fb333d76045b519b": "This device is no longer available. Open it again to continue.",
   "a39d28427152ff07": "Bu Device Hub sabit Duo ekran akışları sağlamıyor.",
   "f87190afbed03e8a": "Cihaz akışı video almayı bıraktı. Yeniden bağlanıyor…",
   "734a300760368b8c": ["Bu tarayıcı, bu cihazın ", ["codec"], " akışının kodunu çözemiyor."],
@@ -7303,6 +7639,12 @@
   ],
   "0711643f9d3fb731": "Relay süresi dolmuş bir ajan etkinliği yayın kanıtını reddetti.",
   "57a2b2f0a8bbe64e": ["Relay ajan etkinliği yayın kanıtını reddetti (", ["reason"], ")."],
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "60b223a4ed49fb07": "Bu makinenin anahtarı değişti. Yenile ve kodu tekrar karşılaştır.",
+  "93cd1976850fed52": ["Relay makine isteğini reddetti (", ["reason"], ")."],
+  "2bd26446508bc312": "Bu makine isteği artık yok.",
+  "c68e969fff89a16e": "Bu makine isteği zaten işlendi.",
+  "6fc38d4f0413a5d5": "Bu adres için çok fazla makine bekliyor.",
   "95690dfe04bff138": ["Relay'de bir iç hata oluştu (", ["reason"], ")."],
   "451052f59781a678": "Relay isteği bitirmeden zaman aşımına uğradı (HTTP 504). Birkaç dakika sonra tekrar dene. Sorun sürerse bildirirken izleme kimliğini (trace ID) kopyala.",
   "cd1b7f7fe4209f60": ["Relay beklenmedik bir HTTP ", ["status"], " döndürdü."],
@@ -7323,6 +7665,9 @@
   "aac81e62cf8cd19b": "Relay T3 Chat bağlantı sorgusu zaman aşımına uğradı.",
   "fd16edb8e14be650": "Relay T3 Chat bağlantı isteği zaman aşımına uğradı.",
   "3757a7e7e6614061": "Relay T3 Chat bağlantısını kaldırma zaman aşımına uğradı.",
+  "ee5ae0984a30bebf": "Makine istekleri yüklenirken zaman aşımı oldu.",
+  "d9496b9763a7f3b3": "Makine eklenirken zaman aşımı oldu.",
+  "54466884913fc9fd": "Makine reddedilirken zaman aşımı oldu.",
   "3972e190f347696f": "Relay URL'si güvenli, mutlak bir HTTPS kaynağı olmalı.",
   "ea5ada135b0ccf17": "Relay DPoP erişim token'ı değiştirilemedi.",
   "737d3906ffff5cc6": "Relay DPoP erişim token'ı değiştirilemedi:",
@@ -7354,6 +7699,12 @@
   "2a84feba2a5a0f50": "T3 Chat bağlama işlemi başlatılamadı:",
   "2574c185a04794cc": "T3 Chat hesabının bağlantısı kaldırılamadı.",
   "9aede2e3f482a399": "T3 Chat hesabının bağlantısı kaldırılamadı:",
+  "3fee85a44fb6e14e": "Makine istekleri yüklenemedi.",
+  "56aab9a5adf8bd92": "Makine istekleri yüklenemedi:",
+  "64d07c90396d11ae": "Makine eklenemedi.",
+  "d94081fe7365f85b": "Makine eklenemedi:",
+  "a91876ba6f77c9da": "Makine reddedilemedi.",
+  "9d4f6d521e23b390": "Makine reddedilemedi:",
   "732a89aba392f0e2": "Relay beklenmedik DPoP erişim token'ı kapsamları verdi.",
   "5f452876d6f22e93": "Relay token DPoP kanıtı oluşturulamadı.",
   "5ccb5d6ac62fb4c4": "Relay istek DPoP kanıtı oluşturulamadı.",
@@ -7363,6 +7714,7 @@
   "5dcd1920bf4390e5": "Bir ortamın kaydını silmeden önce T3 Connect'e giriş yap.",
   "90eecee7de5a621f": "T3 Chat'i bağlamadan önce T3 Connect'e giriş yap.",
   "165d0f587b040a74": "T3 Chat'in bağlantısını kaldırmadan önce T3 Connect'e giriş yap.",
+  "92ec6fee3f2afee1": "Makine eklemeden veya reddetmeden önce T3 Connect'e giriş yap.",
   "4ab74e5b04bcbbdb": "Relay verilerini yüklemeden önce T3 Connect'e giriş yap.",
   "f50c2c167df8c59e": "T3 Connect verileri yüklenemedi.",
   "3d04fa76db44a4c8": ["Bu bağlantı için ", ["scope"], " gerekiyor."],
@@ -7693,6 +8045,8 @@
   "bebcd316dae945d9": "Bu işlem yalnızca proje girdilerini kaldırır, diskteki dosyalara dokunmaz.",
   "35dbd4fa0d95b57e": "Bu gruplanmış projedeki diğer girişler etkilenmez.",
   "0e54bead1984a4c7": "Bu işlem geri alınamaz.",
+  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
+  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
   "fc2ffe5f298d89fa": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen BrainCode.",
   "f35ed412353e4761": "Ortam PR isteğine yanıt vermedi.",
   "fbd8f6c6e68baa18": "Ortam kaldırıldı.",
@@ -7862,6 +8216,7 @@
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " ve ", ["last"]],
+  "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
   "6c9cb181dee397d3": ["Bekliyor · ", ["label"]],
   "d6e16bc660376879": ["Çalışıyor · ", ["label"]],
   "82aeb2358dc16045": ["Bekleniyor: ", ["groups"]],
@@ -10322,7 +10677,6 @@
   "8d312dd412580772": "Bu ortama yeniden bağlan ve tekrar dene.",
   "5cc512fd5cc02f57": "Yerel dosya kullanılamıyor.",
   "42c2b330d1501e1d": "Ek kullanılamıyor.",
-  "155b5572ac312150": "Dosya paylaşılamadı",
   "6c987c36a20ce867": "Lütfen tekrar dene.",
   "fd9d2ae3840573a0": "Dosya kaydetme ve paylaşma bu cihazda kullanılamıyor.",
   "5190febb53736f24": "Paylaşım sayfası açılamadı. Tekrar dene.",
@@ -10395,6 +10749,7 @@
   "0ace4a65809cf492": "Model referansını kopyala",
   "9b718218125680d9": "Model referansını paylaş",
   "a4551afb9f8ca5db": "Alıntıla",
+  "a64fc1719e73c34e": "Buradan itibaren oku",
   "121f65863c7ba81c": "Kopyala",
   "7e1af7e45a4afe12": "Kodu kopyala",
   "d10c9348f818220f": "Diyagram oluşturucu yüklenemedi.",
@@ -10433,15 +10788,10 @@
   ],
   "aa738d5fa6a52e05": "Bu bağlantı ekleri değiştiremiyor.",
   "887ada5ce3e05577": "Bu mesajı düzenlemeden önce yazma alanındaki ekleri kaldır.",
-  "47405be6479f2642": "Konuşma",
   "3326a14ee3ac5341": "Sohbete ekle",
-  "3751256d2cd6d469": "Tam yolu kopyala",
-  "a8d56811af708de0": "Göreli yolu kopyala",
   "e3c66e03f487e479": "URL'yi kopyala",
-  "dc739255cb39d311": "Dosya görüntüleyicide aç",
   "bfea4e1c08096661": "Video kaydediliyor…",
   "185e40f146327a75": "Görsel kaydediliyor…",
-  "4a9289e77a1b2b26": "Paylaşım sayfası açılıyor…",
   "e08b80d1dd34d864": "Ref'ler yüklenemedi.",
   "ee22957b5fbb641a": "Bu bağlantı ana makinedeki dosyalarda arama yapamıyor.",
   "7ecfc36e54bf413d": "Bu mesaj zaten başladı. Düzenlemen yazma alanına geri döndü.",
@@ -10789,6 +11139,7 @@
   "25ea9413fd563724": "Ortamla eşleştirme başarısız oldu.",
   "ba2b444c4aebc6ec": "Bu bağlantı konuşmanın branch'ini güncelleyemiyor.",
   "9ca21d8f7622f31a": "Ekler hazır değil",
+  "42e35a6d1296e101": "Çok fazla ek",
   "e8e508394f9ae7ab": "Yüklemelerin bitmesini bekle ya da başarısız yüklemeleri yeniden dene.",
   "7f900c33fec31cf9": [
     [
@@ -10808,7 +11159,6 @@
   "ee73f305272c8fa9": "Sıradaki mesaj kaydedilemedi",
   "023ea5007bca3f66": "Kaydetmeden önce taslak değişikliklerinin bitmesini bekle.",
   "452f59906fb9d03b": "Bir mesaj ekle",
-  "42e35a6d1296e101": "Çok fazla ek",
   "84c79b5ed7054100": "Sıradaki mesaj güncellenmedi",
   "d73ffe0a484114e2": [
     "Sıradaki mesaj yan sohbete taşınamaz. Kaydetmek için ",
@@ -10827,7 +11177,6 @@
   "b5b36c15ab6a86c1": "Sıradaki mesaj kaydedilemedi.",
   "dda9fdfd76d93cca": ["Çalışıyor: ", ["elapsed"], " sn"],
   "1e9683e8ced34c3f": "Yukarı git",
-  "3d7bbc303ccd2dd1": "Diğer işlemler",
   "7396d44bd1e6a2d7": "Aramayı temizle",
   "bb48cde32e9806cb": "Denetçiyi kapat",
   "5f8a3e7eb86b1879": "Aramayı kapat",
@@ -10907,6 +11256,9 @@
     }
   },
   "bb42e5259b4a0da4": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
+  "53d86c6c1d6bd54c": "Yalnızca makine bu kodu gösteriyorsa ekle.",
+  "ed5a32eddd489a9d": "Makinenin bağlanması bekleniyor",
+  "60886391b6fa0380": "Bu isteğin anahtarı eşleşmiyor. Reddet.",
   "303f9e0e53a6ce33": ["İşlemler: ", ["environment"]],
   "380ac33a4ff9f22e": "Ortamlar yükleniyor",
   "5db99c0d6e154509": "Bu cihazdaki bağlantılar Ayarlar'dan yönetilir.",
@@ -10939,6 +11291,8 @@
   "4bd35765a78a3771": ["Yönet: ", ["environment"]],
   "35d3aee0a3844ea9": ["Kaldır: ", ["environment"], " (bu cihazdan)"],
   "6e83fbbb615c4c51": "Bu cihazdan kaldırmak için basılı tut",
+  "5ad6230195833b32": ["Sabitlemeyi kaldır: ", ["environment"]],
+  "d386d27d93fd803a": ["Sabitle: ", ["environment"]],
   "607d719bf7cd6933": [["environment"], " etkinleştir"],
   "a35685d9ad9de747": "Bağlı bulut ortamları yükleniyor.",
   "91ca3ba7b2f9d6b6": "Başka bağlı bulut ortamı yok.",
@@ -10961,6 +11315,8 @@
   "5aecefdf7630f733": "Taramak için dokun",
   "230a7de3117292db": "Ya da yönetilen relay'i kullan",
   "5883004554464d02": "Ortamları kapat",
+  "3f48a92617b7e6ce": "Sabitlendi",
+  "f505b62311ba6476": "Diğer ortamlar",
   "83a931e05f64c696": ["Birden çok makineyi bağla: ", ["environment"], "…"],
   "613383a88d730855": "Birden çok ortamı bağla",
   "9a39c49efb0558f8": [
@@ -11699,6 +12055,20 @@
   "f8b4193df470d2e8": "Görüntülenen dosyalar güncellenemedi.",
   "67f3bf55b1e3c2b9": "İnceleme taslakları geri yüklenemedi. Yeniden denemek için bu ekranı tekrar aç.",
   "c0b63ef11f7acaf9": ["#", ["number"], " hakkında sor"],
+  "96596a9c1cf43dcc": "Sesli okuma yapılamadı",
+  "728880184d08afe6": [["speed"], "×"],
+  "e8390228d598643b": "Sesli oku",
+  "968670dbddfefcad": "Konuşma hazırlanıyor",
+  "945aec5c9eb93728": "Okumayı duraklat",
+  "a5f0bcfda41e0b8c": "Okumaya devam et",
+  "ee5965c6551e270b": "Geçerli yere atla",
+  "da71f3e542e592d1": "Okumaya hazırlanılıyor",
+  "93efe2d31392f93f": "Duraklatıldı",
+  "1651b2b4470b3502": "Sesli okunuyor",
+  "49c5e715b09877f2": ["Oynatma hızı: ", ["speed"], "×"],
+  "60170ec8d73e9796": "Oynatma hızı",
+  "88e63f144acff25e": "Okumayı durdur",
+  "912fdb97fe4427d7": "Konuşma üretimini iptal et",
   "875071cd22e01c61": "Görsel yapıştırılamadı",
   "3b7c21201052446a": "Yorum ekle",
   "360ead52d7163dcc": "Görsel ekle",
@@ -11742,6 +12112,7 @@
   "b42f1e77c4462130": "Dikte için kullanan herkes erişimi kaybeder.",
   "ecfde332cd778baf": "Anahtarı kaldır",
   "a2f4d7c36423bbe5": "Eşleşen transkripsiyon modeli yok.",
+  "d26940b4c84bc412": "Could not pair directly",
   "13ae98076a9970ef": ["Kaldırılsın mı: ", ["route"], "?"],
   "78901263cee625c0": "İzinlerin",
   "d1df54e97a50d299": [["scope"], ": İzinli"],
@@ -11750,9 +12121,23 @@
   "9baafd679777cbfd": "Ana makine bu cihazın girişini reddetti. Bu adresi Rota ekle ile yeniden eşleştir.",
   "7b7075fbefa09a51": [["route"], " rotasını kaldır"],
   "8b2c656056276495": "Otomatik bulundu",
+  "e5b172ccc7d67441": "Paired directly",
+  "58e50732a57c3e94": "Removed when you sign out of T3 Connect or switch accounts.",
   "3d4be11b053efa4a": ["Rota ", ["position"], "/", ["count"]],
   "ebecc712208e02ad": [["address"], " · otomatik bulundu"],
+  "5a6ecd53c23f1ef1": [["address"], " · paired directly"],
   "369d06ab8037283f": "“Kullanımda” işaretli rota için geçerli. Diğer rotaların izinleri farklı olabilir ve kontrol edilmedi.",
+  "09b131a81b2a523b": "OpenRouter ile girişe başlanamadı. Tekrar dene.",
+  "02157f2744ed96c4": "OpenRouter bu girişi kabul etmedi. Tekrar giriş yap.",
+  "293d38ac52586556": "OpenRouter'a ulaşılamadı. Tekrar dene.",
+  "e395a22746810e5d": "Bu OpenRouter girişinin süresi doldu. Tekrar giriş yap.",
+  "f4abbd30baa9742f": "OpenRouter bu kodu kabul etmedi. Tekrar giriş yap.",
+  "3b93e2367d454a12": "OpenRouter'dan gelen kod",
+  "f7fb3d2fbe739eec": "Bitir",
+  "efe494823426a7f9": "Tekrar giriş yap",
+  "fa06965dfd9ea0d0": "OpenRouter ile giriş yap",
+  "afbadb4e8f9cf280": "OpenRouter'da girişi tamamla, sonra buraya dön.",
+  "394673f8222519ae": "ya da bir API anahtarı yapıştır",
   "27466aeeff56956a": ["Güncellensin mi: ", ["environment"], "?"],
   "c3e3275eb18a9258": [
     "Kur: ",
@@ -11767,6 +12152,89 @@
   "29ae57a173db626e": "Henüz daha yeni bir sürüm yok.",
   "4e75e24839ff0af8": ["Projeden kaldır: ", ["name"]],
   "37e80263a4e725ab": "Kaldır",
+  "e26f668651d90a25": "Konuşma modelleri yüklenemedi. Ortam bağlantısını ve konuşma sunucusu kurulumunu kontrol et.",
+  "d36051f565e7adbe": "Model indirilemedi. Ortamın bağlantısını ve disk alanını kontrol et.",
+  "0a75e07822f0a9dc": "Model değiştirilemedi. Tekrar dene.",
+  "60558c23fb38674e": [
+    ["environment"],
+    " için ",
+    ["company"],
+    " API anahtarı yok. Konuşma API anahtarı altında bir tane ekle."
+  ],
+  "51193c00b6c7443c": "Bu ortam",
+  "8bdac2b9db9ce1c8": [
+    ["environment"],
+    " için ",
+    ["company"],
+    " API anahtarı yok. Oradaki bir yöneticiden eklemesini iste."
+  ],
+  "06b1ecea7b15828d": ["Yanıtlar sesli okunsun mu: ", ["name"], "?"],
+  "df21c22cb39ef294": [
+    "Oynattığın yanıtlar ",
+    ["environment"],
+    " üzerinden ",
+    ["company"],
+    " sağlayıcısına gönderilir; faturalandırma ortamın API anahtarıyla yapılır. Anahtar dikteyle paylaşılır."
+  ],
+  "2c4482a559531ded": "API anahtarı kaldırılamadı.",
+  "086ef2384b10a2f5": "Barındırılan sağlayıcılar yanıt metnini seçtiğin ortam üzerinden alır, API faturalandırması kullanır ve anahtarları dikteyle paylaşır. Yerel model o ortamda çalışır. Konuşmadan çıkınca oynatma durur.",
+  "261386581f512a13": "Konuşma sağlayıcısı",
+  "38a217dd7e45602f": "Kullanılamayan ortam",
+  "dae732e30148d98c": "Kapalı",
+  "16686b85fec51704": "Sistem sesleri",
+  "1b2183fa95a0b204": [["provider"], " · ", ["environment"], " üzerinden"],
+  "53e6bb4bce806746": "kullanılamayan ortam",
+  "b4ce3aedbbaf7da7": "Model",
+  "0bd010593ad7eac7": "Bir model seç",
+  "19e2a9ff13a49122": "Ses",
+  "3a00471c7a24c9ca": "Varsayılan",
+  "b971c34c2a6001c1": "Hız",
+  "ba2f91d150210d07": "Arka planda oynatma",
+  "06159fe223ae0433": "Kod bloklarını atla",
+  "95be9183d2878d55": "Önizlemeyi durdur",
+  "92d17671e6a4dff8": "Önizlemeyi oynat",
+  "184c28e16922152d": "This is BrainCode. Your agent’s response is ready to read aloud.",
+  "8ed56457c94b3078": "Seçili ortamda çalışır, bu yüzden yanıtlar ortamdan çıkmadan okunur.",
+  "635dac88b4f0e978": [["name"], " indirmesini iptal et"],
+  "f3df412f1662e110": ["%", ["percent"], " indirildi"],
+  "693ea2b78c273b2a": "Kurulu",
+  "61a3d1ef248832b0": ["İndir: ", ["name"]],
+  "71c234bec79ffadf": "Sözcük zamanlaması",
+  "3c7e71927fd34fac": "Söylenen her kelimeyi tam olarak izler ve seçtiğin kelimeden okumaya başlar. Olmadan vurgu tahmin edilir. Model yalnızca ticari olmayan kullanım içindir.",
+  "6824eba4ad58e35a": "Kelime zamanlama indirmesini iptal et",
+  "6914a3bab90407f8": "Kelime zamanlama modelini sil",
+  "b505803356e13d70": "Kelime zamanlama modelini indir",
+  "c35628263e6e2ba7": "Konuşma API anahtarı",
+  "c44bc64b55144f60": "Dikte için zaten kayıtlı olan anahtarı kullanmaya devam etmek için bunu boş bırak.",
+  "1aa522c85e766100": "Sesli okuma API anahtarı",
+  "c15ce71d3ff93003": "API anahtarı kaydedilemedi.",
+  "0f1e41a02b11074e": "Paylaşılan API anahtarını kaldır",
+  "822380c2ff0a8309": ["Anahtar kaldırılsın mı: ", ["company"], "?"],
+  "2f23198e53411826": [
+    "Şu ortamda dikte veya sesli okuma için ",
+    ["company"],
+    " kullanan herkes erişimi kaybeder: ",
+    ["environment"],
+    "."
+  ],
+  "3676d2dcea905d5c": "Bir ortamda",
+  "b41f90384de12038": [["environment"], " üzerinden bulut"],
+  "5022f68899d7f68b": "Konuşma modellerini ara",
+  "191adbb054026bc0": "Sesli okuma sesi",
+  "95392c8b9041ca83": "Varsayılan ses",
+  "97f5396b2104de65": "Sesleri ara",
+  "419f24b0e03a8fc0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sesin tümünü göster"],
+        "other": [["count"], " sesin tümünü göster"]
+      }
+    ]
+  ],
+  "172bd168010e1783": "Eşleşen konuşma modeli yok.",
+  "15cf1e5f6faf65ee": "Eşleşen ses yok.",
   "fb3e47fd490abb12": "Konuşma aramasını temizle",
   "73c444d8a301d049": "Önce bir zamanlanmış görev formu aç.",
   "82d19e72f239570e": "Eşleşen konuşma yok",
@@ -11846,6 +12314,7 @@
   "2e6a07a7d9171845": ["Bildirimler için bu uygulama sürümünde ", ["product"], " gerekir."],
   "ef321515d35aa916": "Bildirimleri etkinleştirmek için daha yeni bir uygulama sürümü kur",
   "a4003c18149ab034": "Ajan bildirimleri bu platformda kullanılamıyor.",
+  "d54834c9ff78cc32": "Could not turn off agent activity updates.",
   "5446e5374cd0f737": "Açık kaynak lisanslarında ara",
   "4a80e125de9c47ab": "Paket aramasını temizle",
   "3b9f6d1b64931317": "Proje web sitesini açar",
@@ -11974,10 +12443,11 @@
   "c47dc3908b63dd1e": "İki satıra sar",
   "e829707b333ba513": ["Şu şekilde göster: ", ["item"]],
   "7eb7d22f232d5a47": ["Gizle: ", ["item"]],
-  "51193c00b6c7443c": "Bu ortam",
   "8fad9df87dfc16db": "Modellerde veya dillerde ara",
   "840f960ceb691cbb": "Yazıya dökme modellerini kapat",
   "0a70d902051d79b2": "Model aramasını temizle",
+  "45ec8af7ad5160ba": "Couldn’t load transcription models",
+  "7ee572efc5170f66": [["environment"], " didn’t return its model list."],
   "e72fc91d7b66d8a9": "Eşleşen model yok",
   "855412abbed9880e": "Yazıya dökme modeli yok",
   "bdd86981622f76e5": "Başka bir ad veya dil dene.",
@@ -12064,6 +12534,9 @@
   "5e1c8b8b6c8dc95c": "preferred microphone tercih edilen mikrofon",
   "344f18b7e0c9de55": "microphone order mikrofon sırası",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "read aloud",
+  "546215171deda60b": "text to speech",
+  "2146c98fa97a90de": "speech provider",
   "dc845cca193227bc": "pinned projects sabitlenmiş projeler",
   "4152826c1131416d": "translation çeviri",
   "ecda66e1e997fa4d": "english ingilizce",
@@ -12072,7 +12545,6 @@
   "42fe2a15ae1a545c": "preview browser önizleme tarayıcısı",
   "04999b7c7a17727c": "settle sonuçlandır",
   "fdd539ba2fe4dd04": "snooze ertele",
-  "c574c9ec59fa6145": "usage limits kullanım sınırları",
   "0fd8b9a4441ca901": "auto-resume otomatik devam",
   "4fa5f8de74277060": "thread behavior konuşma davranışı",
   "71f9ecae9e2b676f": "co-authors ortak yazarlar",
@@ -12124,6 +12596,8 @@
   "06f2a471c549be90": "Bu terminal rotası etkin bir konuşma ve çalışma alanı gerektirir.",
   "92f2abd803e5398b": "Çıktıyı ekle",
   "1f0617ea7c1c6041": "Görünen çıktıyı ekle",
+  "36e611becc48c0fc": "Proje betiği yok",
+  "e4cc0c9d2dab4b7a": "Bu projede henüz kayıtlı betik yok",
   "d8253f319a36de54": "ChatGPT token paylaşımı etkin",
   "38686ba99bc82e59": "ChatGPT paylaşımı açık",
   "7aa72bb35c3ece19": "Uygun kullanım ChatGPT planını kullanır. Kredi ayarları ve sınırlar ChatGPT'de yönetilir.",
@@ -12314,6 +12788,8 @@
   "292cccd1075abd6e": "Sağlayıcı, bu çağrının hangi alt ajanları başlattığına dair kayıt tutmuyor.",
   "9c1ae7fa9c9b2d0d": "Önceki adımlar gösterilmiyor.",
   "19074843c7d134dc": "Henüz transkript yok.",
+  "3b4b7b3a42fdd919": ["Sabitlemeyi kaldır: ", ["title"]],
+  "d026e4c5624bd14c": ["Sabitle: ", ["title"]],
   "49c9b8a07b7e7cf2": ["Bağlantı ayrıntılarını gizle: ", ["title"]],
   "c13537d20c3ff6a9": ["Bağlantı ayrıntılarını göster: ", ["title"]],
   "dd4665158847ac53": "Branch aramasını temizle",
@@ -12469,7 +12945,7 @@
   "721cb639ea5ceb9c": "Sağlayıcının yönettiği ajan. Çalışması transkriptte görünür.",
   "80c7d5ba3fa1bc47": "Bu ajanın konuşmasını açar",
   "1d6d80b2f96bbc4e": ["Bu ajanın konuşmasının salt okunur görünümünü açar: ", ["label"]],
-  "4c0433f2ec281a32": "Bu turda ajan yok.",
+  "2a61b633ec5035a5": "Henüz ajan yok",
   "9f8dd2a1ed8088ef": ["Yeniden sırala: ", ["title"]],
   "dc00611d101531f3": "Yukarı taşı ve Aşağı taşı bu bölüm içinde yeniden sıralar. Diğer işlemler bölümler arasında taşır.",
   "667bf02685203ecc": "Konuşmaları düzenlemeyi kapat",
@@ -12544,9 +13020,7 @@
   "de5331276861cb54": "Mesajı kopyala",
   "afe99176d9110617": "Bu yanıttan fork'la",
   "5280dada1f877583": "Yanıtı paylaş",
-  "da64789fe051c23a": "Dosya",
   "bd1803359fc85c16": "Ek açılamadı.",
-  "61a3d1ef248832b0": ["İndir: ", ["name"]],
   "3b3e92c2b7d50036": "Şablonu kullan",
   "e67d305ddecc3b56": ["Şablonu kullan: ", ["name"]],
   "de47f523169f904e": "Alıntı kaynağını seç",
@@ -12558,7 +13032,6 @@
   "ea335a9d9bd63e36": ["Otomasyon: ", ["summary"]],
   "1594d4e86e1d316e": "İstemi gizlemek için çift dokun.",
   "11758500a6495dbb": "İstemi göstermek için çift dokun.",
-  "bb39394924cd6ba0": "İş yüklenemedi. Yeniden denemek için dokun.",
   "30bc625b0f991ee2": [["label"], " (kullanılamıyor)"],
   "513d92d3dc60aff7": "Bağlam kullanılamıyor",
   "1ce4bd0145cb2a26": "Bağlamı aç",
@@ -12573,8 +13046,8 @@
   "ded43a280aed9f20": "Konuşmayı aç",
   "5097fdc4275cdf52": "Otomasyon",
   "7635dd64bbbe10ec": "Otomasyonu aç",
-  "36e611becc48c0fc": "Proje betiği yok",
-  "e4cc0c9d2dab4b7a": "Bu projede henüz kayıtlı betik yok",
+  "2a2fa55f8a6965af": "Hedef amacı",
+  "a49ef781dc54ea85": "Hedefi kopyala",
   "ff14af278ec777a8": [["guestName"], " mesajını kapat"],
   "8f08cbfce09b2162": [["guestName"], " mesajını gönder"],
   "fc276e57fc0e5c99": "Bağlantı paylaşılamadı",
@@ -12607,12 +13080,8 @@
   "62180f6d3648fd2f": "Bu sırada bekleyen mesaj yok.",
   "d506b798402041ab": "Şimdi gönder",
   "93588122692ad0be": "Konuşma açılıyor…",
-  "9950fe1527269349": "Ortam eklenmedi",
-  "1ff116090cdf42cb": "Bu konuşmayı açmak için ekle.",
   "8f8642c009bcb299": [["environment"], " kapalı"],
-  "59663bc2895bd020": "Konuşma bulunamadı",
   "25d88defe97b83fd": "Bu konuşmayı açmak için aç.",
-  "c7e754bdace59255": ["Silinmiş olabilir ya da şu ortamda değil: ", ["environment"], "."],
   "3736b4f57bef5d72": "Aç",
   "867fcf71df86d4e0": ["Bağlanılıyor: ", ["environment"]],
   "004a7c346792b455": ["Erişilemiyor: ", ["environment"]],
@@ -12699,7 +13168,6 @@
     ]
   ],
   "ad759f5617a56aad": "Konuşması henüz kullanılamıyor",
-  "2a61b633ec5035a5": "Henüz ajan yok",
   "0ee67c40e79362f8": "Çalışma klasörü eksik",
   "2df76011417604dd": "Bu konuşma boş bir klasörde devam edecek. Sohbet geçmişi burada kalır.",
   "9ed416604a3e6a5f": "Sohbet geçmişi konuşmayla kalır. Dosyalar mevcut klasöründe kalır.",
@@ -12724,6 +13192,7 @@
   ],
   "ae8b77333f48483d": "Sıradaki mesajları şimdi göndermek, düzenlemek veya kaldırmak için açar",
   "17b875b68b15c9d7": "Sona kaydır",
+  "8a4854e7c82b6069": "Hedef amacını ve kullanımı gösterir",
   "0670e7f30dbecd48": "Cihaz onayı bekleniyor",
   "54749e4dbf685fcb": "Yeniden bağlanıyor…",
   "20973d6691a119af": "Bağlantı yeniden deneniyor…",
@@ -12790,6 +13259,10 @@
   "09c38219cc596953": "Sonuçlandırılmış konuşmaları genişletir.",
   "e7de49df44a55333": "Vazgeç",
   "4eee0e126aaba815": "Uyandı bildirimini kapat",
+  "84efc629c189806a": [["project"], ", sana ihtiyacı var"],
+  "0b27c2ea7684e0ce": [["project"], ", başarısız"],
+  "14f5d6a341385b4b": [["project"], ", bitti"],
+  "330909a8f9f827e3": [["project"], ", çalışıyor"],
   "2901319785f41e37": ["Sil: ", ["title"]],
   "6ca37631ec036fbf": "Taslağı yeni görev yazma alanında açar. Silmek için sola kaydır.",
   "2e185af8a72e4ed3": "Ortam yeniden bağlandığında gönderilir. Görevi düzenlemek için açar. Silmek için sola kaydır.",
@@ -12816,6 +13289,8 @@
   "612d4933262f05d8": "Konuşmayı açar. Sonuçlandırmak için sola kaydır.",
   "b24786c2d168ef2b": "Konuşmayı açar. Sonuçlandır ve ertele işlemleri için sola kaydır.",
   "898d04352debc06e": "Konuşmayı açar",
+  "aee6ee218f9a6d73": "Bu konuşmanın seçimini kaldırır.",
+  "7e2ae05570ad9a39": "Bu konuşmayı seçer.",
   "a94f4f487f873c7c": "Taslak",
   "79e1c2414afe8ab5": "Yeniden bağlanınca gönderilir",
   "b0ee53f27b5d15c8": [["branch"], " üzerinde yeni konuşma"],
@@ -12824,7 +13299,6 @@
   "dcdf040dcbb09692": "Çalışma alanı hazırlığını yeniden dene",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Kopyalamak için basılı tut.",
-  "8657b4fbc05cc08e": "Google hesabını doğrula",
   "5bc8a1e94c73fec7": [["preview"], ", araç çağrısı başarısız"],
   "8c619cae0c6c6a08": [["preview"], ", giriş yapıldı"],
   "366f45c9a43941f7": "Bu ajanın konuşmasını açar. Kopyalamak için basılı tut.",
@@ -12862,7 +13336,6 @@
   "26e3b5867302b070": "Mesajlar önbellekte değil",
   "c090d9a671e29ce6": "Sohbeti yüklemek için bu ortama yeniden bağlan.",
   "b93a0fc300745519": "Mesajlar eşitlenemedi",
-  "31bba4f1e8eedc76": "Mesajlar eşitleniyor…",
   "df4264a13829e7f0": "Mesajlar yükleniyor…",
   "ed12ae36a17a12b7": [
     [
@@ -12941,6 +13414,18 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "İzin ver",
   "25c7d7571a5d3ccf": "İzin verme",
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "97ae0f5d60afd341": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["timeLeft"],
+    "% of the window left"
+  ],
   "ab1e5c251a7e98be": ["Dilim ", ["index"], ", ", ["account"], ", %", ["remaining"], " kaldı"],
   "10dd7f02db88e9bd": [
     "Dilim ",
@@ -12955,6 +13440,52 @@
     " kısmı kaldı"
   ],
   "94cdb67e3a37baf6": "Hesap ayrıntılarını göster",
+  "9bf9b364249a5911": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segment ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% used, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " reset credit banked"],
+        "other": [["credits"], " reset credits banked"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Dilim ",
     ["index"],
@@ -13006,6 +13537,21 @@
   ],
   "d0fa717d49d42313": "Hesap e-postasını gizle",
   "9028c87074e02483": "Hesap e-postasını göster",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "used"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -13028,6 +13574,13 @@
     " sınırları yenileyemedi. Bilinen son değerler gösteriliyor."
   ],
   "726ece0c7139ce8a": "Bu hesap, seçili ortamlarda artık sınır bildirmiyor.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
   "3ef5c308620f2dd2": [
     "%",
     {
@@ -13042,6 +13595,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Even pace: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used by now"
   ],
   "d0c561575b60fb4c": [
     "Eşit hızda: şimdiye kadar %",
@@ -13361,371 +13922,5 @@
   "1ab119761e56e578": "Hem açık hem koyu görünümü ayarlar",
   "24acaf6376f08666": ["Tema: ", ["theme"]],
   "fc81bc22e1922b68": ["Görünüm: ", ["mode"]],
-  "8d545d54c0a9e950": "Ajanların çalıştırdığı komutları, düzenlemeleri ve aramaları gizle. \"Başarılıları gizle\" hataları korur. Zen yalnızca son yanıtları gösterir. Onaylar, sorular ve hatalar her zaman görünür.",
-  "206e7ded56e57bd0": "Fotoğraflar'a kaydedildi",
-  "3ddbe29369a0f958": "Video dosya olarak paylaşılamayacak kadar büyük",
-  "83eb023509d8d7e6": "50 MB'tan büyük videolar doğrudan paylaşılamaz. Bunun yerine Fotoğraflar'a kaydet ya da geçici bir bağlantı paylaş (alıcıların bu sunucuya erişebilmesi gerekir).",
-  "9c628cb3fde9da73": "50 MB'tan büyük videolar doğrudan paylaşılamaz. Bunun yerine cihazına kaydet ya da geçici bir bağlantı paylaş (alıcıların bu sunucuya erişebilmesi gerekir).",
-  "c8e72948aaef7156": "Kaydedildi",
-  "d7607321ec3bd1a8": "Kaydet",
-  "5963543c7c6a2c47": "Geri bildirim",
-  "b5db608b982cf547": "Akış titreşimi",
-  "83b0225b2d79b155": "Yanıtlar akarken titret.",
-  "d10ff70f121a7296": "haptics dokunsal geri bildirim",
-  "b81bb062c27f461b": "streaming haptics akış titreşimi",
-  "a1c25237e923958d": "vibration titreşim",
-  "0a118e17be80ac33": "vibrate titret",
-  "f86e7e678621647e": "Makine eklenemedi",
-  "8b883c038d6b98a6": "Makine reddedilemedi",
-  "c8b8bfa02ce2575d": "Katılmayı bekleyen makineler",
-  "9a4c4e1a10272353": [
-    "Bildirilen: ",
-    ["platform"],
-    " ",
-    ["arch"],
-    ", ",
-    ["product"],
-    " ",
-    ["version"]
-  ],
-  "e126665a344fb619": ["Görüldüğü yer: ", ["observed"]],
-  "ae12614ead202764": ["İstendi: ", ["time"]],
-  "7edc09b5a4d33940": "Yalnızca makine bu kodu gösteriyorsa ekle.",
-  "e302302d2510a1fc": "Makinenin bağlanması bekleniyor",
-  "b62ac288a6997417": "Bu isteğin anahtarı eşleşmiyor. Reddet.",
-  "f574e91662aef3a8": "Reddet",
-  "01a419e11bbdf6df": "Makine ekle",
-  "60b223a4ed49fb07": "Bu makinenin anahtarı değişti. Yenile ve kodu tekrar karşılaştır.",
-  "93cd1976850fed52": ["Relay makine isteğini reddetti (", ["reason"], ")."],
-  "2bd26446508bc312": "Bu makine isteği artık yok.",
-  "c68e969fff89a16e": "Bu makine isteği zaten işlendi.",
-  "6fc38d4f0413a5d5": "Bu adres için çok fazla makine bekliyor.",
-  "ee5ae0984a30bebf": "Makine istekleri yüklenirken zaman aşımı oldu.",
-  "d9496b9763a7f3b3": "Makine eklenirken zaman aşımı oldu.",
-  "54466884913fc9fd": "Makine reddedilirken zaman aşımı oldu.",
-  "3fee85a44fb6e14e": "Makine istekleri yüklenemedi.",
-  "56aab9a5adf8bd92": "Makine istekleri yüklenemedi:",
-  "64d07c90396d11ae": "Makine eklenemedi.",
-  "d94081fe7365f85b": "Makine eklenemedi:",
-  "a91876ba6f77c9da": "Makine reddedilemedi.",
-  "9d4f6d521e23b390": "Makine reddedilemedi:",
-  "92ec6fee3f2afee1": "Makine eklemeden veya reddetmeden önce T3 Connect'e giriş yap.",
-  "53d86c6c1d6bd54c": "Yalnızca makine bu kodu gösteriyorsa ekle.",
-  "ed5a32eddd489a9d": "Makinenin bağlanması bekleniyor",
-  "60886391b6fa0380": "Bu isteğin anahtarı eşleşmiyor. Reddet.",
-  "305873990baf4738": "Kenar çubuğundaki konuşmaları proje klasörlerinde grupla. Sabitlenen konuşmalar üstte kalır; Ertelenenler ve Sonuçlananlar klasörlerin altında durur.",
-  "ccc1e5c173b087a2": "Sıkıcı kenar çubuğu (projeye göre grupla)",
-  "d8869422c5aa73ba": "boring sidebar sıkıcı kenar çubuğu",
-  "389e6062b31e2e28": "group by project projeye göre grupla",
-  "d9de4536f5f3e2f0": "project folders proje klasörleri",
-  "84efc629c189806a": [["project"], ", sana ihtiyacı var"],
-  "0b27c2ea7684e0ce": [["project"], ", başarısız"],
-  "14f5d6a341385b4b": [["project"], ", bitti"],
-  "330909a8f9f827e3": [["project"], ", çalışıyor"],
-  "ef49c6f22f633457": "Sabitlendi",
-  "aeb972e11dbabcdc": "Diğer ortamlar",
-  "58781dc210c29b9b": "Sabitle",
-  "7e5ae6b7615b70f6": "Sabitlenmiş ortamlar, ortam seçicilerde önce gelir.",
-  "5ad6230195833b32": ["Sabitlemeyi kaldır: ", ["environment"]],
-  "d386d27d93fd803a": ["Sabitle: ", ["environment"]],
-  "3f48a92617b7e6ce": "Sabitlendi",
-  "f505b62311ba6476": "Diğer ortamlar",
-  "3b4b7b3a42fdd919": ["Sabitlemeyi kaldır: ", ["title"]],
-  "d026e4c5624bd14c": ["Sabitle: ", ["title"]],
-  "efe351f7ec99eea8": "Bu yanıt okunamadı.",
-  "15dd6ee655517763": "Sesli okumaya devam edilemedi.",
-  "a64fc1719e73c34e": "Buradan itibaren oku",
-  "96596a9c1cf43dcc": "Sesli okuma yapılamadı",
-  "728880184d08afe6": [["speed"], "×"],
-  "e8390228d598643b": "Sesli oku",
-  "968670dbddfefcad": "Konuşma hazırlanıyor",
-  "945aec5c9eb93728": "Okumayı duraklat",
-  "a5f0bcfda41e0b8c": "Okumaya devam et",
-  "ee5965c6551e270b": "Geçerli yere atla",
-  "da71f3e542e592d1": "Okumaya hazırlanılıyor",
-  "93efe2d31392f93f": "Duraklatıldı",
-  "1651b2b4470b3502": "Sesli okunuyor",
-  "49c5e715b09877f2": ["Oynatma hızı: ", ["speed"], "×"],
-  "60170ec8d73e9796": "Oynatma hızı",
-  "88e63f144acff25e": "Okumayı durdur",
-  "912fdb97fe4427d7": "Konuşma üretimini iptal et",
-  "09b131a81b2a523b": "OpenRouter ile girişe başlanamadı. Tekrar dene.",
-  "02157f2744ed96c4": "OpenRouter bu girişi kabul etmedi. Tekrar giriş yap.",
-  "293d38ac52586556": "OpenRouter'a ulaşılamadı. Tekrar dene.",
-  "e395a22746810e5d": "Bu OpenRouter girişinin süresi doldu. Tekrar giriş yap.",
-  "f4abbd30baa9742f": "OpenRouter bu kodu kabul etmedi. Tekrar giriş yap.",
-  "3b93e2367d454a12": "OpenRouter'dan gelen kod",
-  "f7fb3d2fbe739eec": "Bitir",
-  "efe494823426a7f9": "Tekrar giriş yap",
-  "fa06965dfd9ea0d0": "OpenRouter ile giriş yap",
-  "afbadb4e8f9cf280": "OpenRouter'da girişi tamamla, sonra buraya dön.",
-  "394673f8222519ae": "ya da bir API anahtarı yapıştır",
-  "e26f668651d90a25": "Konuşma modelleri yüklenemedi. Ortam bağlantısını ve konuşma sunucusu kurulumunu kontrol et.",
-  "d36051f565e7adbe": "Model indirilemedi. Ortamın bağlantısını ve disk alanını kontrol et.",
-  "0a75e07822f0a9dc": "Model değiştirilemedi. Tekrar dene.",
-  "60558c23fb38674e": [
-    ["environment"],
-    " için ",
-    ["company"],
-    " API anahtarı yok. Konuşma API anahtarı altında bir tane ekle."
-  ],
-  "8bdac2b9db9ce1c8": [
-    ["environment"],
-    " için ",
-    ["company"],
-    " API anahtarı yok. Oradaki bir yöneticiden eklemesini iste."
-  ],
-  "06b1ecea7b15828d": ["Yanıtlar sesli okunsun mu: ", ["name"], "?"],
-  "df21c22cb39ef294": [
-    "Oynattığın yanıtlar ",
-    ["environment"],
-    " üzerinden ",
-    ["company"],
-    " sağlayıcısına gönderilir; faturalandırma ortamın API anahtarıyla yapılır. Anahtar dikteyle paylaşılır."
-  ],
-  "2c4482a559531ded": "API anahtarı kaldırılamadı.",
-  "086ef2384b10a2f5": "Barındırılan sağlayıcılar yanıt metnini seçtiğin ortam üzerinden alır, API faturalandırması kullanır ve anahtarları dikteyle paylaşır. Yerel model o ortamda çalışır. Konuşmadan çıkınca oynatma durur.",
-  "261386581f512a13": "Konuşma sağlayıcısı",
-  "38a217dd7e45602f": "Kullanılamayan ortam",
-  "dae732e30148d98c": "Kapalı",
-  "16686b85fec51704": "Sistem sesleri",
-  "1b2183fa95a0b204": [["provider"], " · ", ["environment"], " üzerinden"],
-  "53e6bb4bce806746": "kullanılamayan ortam",
-  "b4ce3aedbbaf7da7": "Model",
-  "0bd010593ad7eac7": "Bir model seç",
-  "19e2a9ff13a49122": "Ses",
-  "3a00471c7a24c9ca": "Varsayılan",
-  "b971c34c2a6001c1": "Hız",
-  "ba2f91d150210d07": "Arka planda oynatma",
-  "06159fe223ae0433": "Kod bloklarını atla",
-  "95be9183d2878d55": "Önizlemeyi durdur",
-  "92d17671e6a4dff8": "Önizlemeyi oynat",
-  "184c28e16922152d": "This is BrainCode. Your agent’s response is ready to read aloud.",
-  "8ed56457c94b3078": "Seçili ortamda çalışır, bu yüzden yanıtlar ortamdan çıkmadan okunur.",
-  "635dac88b4f0e978": [["name"], " indirmesini iptal et"],
-  "f3df412f1662e110": ["%", ["percent"], " indirildi"],
-  "693ea2b78c273b2a": "Kurulu",
-  "71c234bec79ffadf": "Sözcük zamanlaması",
-  "3c7e71927fd34fac": "Söylenen her kelimeyi tam olarak izler ve seçtiğin kelimeden okumaya başlar. Olmadan vurgu tahmin edilir. Model yalnızca ticari olmayan kullanım içindir.",
-  "6824eba4ad58e35a": "Kelime zamanlama indirmesini iptal et",
-  "6914a3bab90407f8": "Kelime zamanlama modelini sil",
-  "b505803356e13d70": "Kelime zamanlama modelini indir",
-  "c35628263e6e2ba7": "Konuşma API anahtarı",
-  "c44bc64b55144f60": "Dikte için zaten kayıtlı olan anahtarı kullanmaya devam etmek için bunu boş bırak.",
-  "1aa522c85e766100": "Sesli okuma API anahtarı",
-  "c15ce71d3ff93003": "API anahtarı kaydedilemedi.",
-  "0f1e41a02b11074e": "Paylaşılan API anahtarını kaldır",
-  "822380c2ff0a8309": ["Anahtar kaldırılsın mı: ", ["company"], "?"],
-  "2f23198e53411826": [
-    "Şu ortamda dikte veya sesli okuma için ",
-    ["company"],
-    " kullanan herkes erişimi kaybeder: ",
-    ["environment"],
-    "."
-  ],
-  "3676d2dcea905d5c": "Bir ortamda",
-  "b41f90384de12038": [["environment"], " üzerinden bulut"],
-  "5022f68899d7f68b": "Konuşma modellerini ara",
-  "191adbb054026bc0": "Sesli okuma sesi",
-  "95392c8b9041ca83": "Varsayılan ses",
-  "97f5396b2104de65": "Sesleri ara",
-  "419f24b0e03a8fc0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sesin tümünü göster"],
-        "other": [["count"], " sesin tümünü göster"]
-      }
-    ]
-  ],
-  "172bd168010e1783": "Eşleşen konuşma modeli yok.",
-  "15cf1e5f6faf65ee": "Eşleşen ses yok.",
-  "2a2fa55f8a6965af": "Hedef amacı",
-  "a49ef781dc54ea85": "Hedefi kopyala",
-  "8a4854e7c82b6069": "Hedef amacını ve kullanımı gösterir",
-  "48be2e3b88eaa9d1": "Seç",
-  "eef86042b35e9374": "Konuşmaları seç",
-  "e881e0167d419c25": [["title"], " (seçili)"],
-  "d94129ffe0e9924e": [["title"], " (seçili değil)"],
-  "4155b76a259950e4": ["Sonuçlandır (", ["count"], ")"],
-  "6b3182e820b112bf": ["Sonuçlandırmayı geri al (", ["count"], ")"],
-  "9880288bddc83b5a": ["Arşivle (", ["count"], ")"],
-  "09c559484f1464e3": ["Ertele (", ["count"], ")"],
-  "28fac855eaafbc19": ["Uyandır (", ["count"], ")"],
-  "cf2eb95127c7b368": ["Sabitle (", ["count"], ")"],
-  "b94750dcbef2bb4d": ["Sabitlemeyi kaldır (", ["count"], ")"],
-  "d5c00487eb087c4c": ["Başlıkları yeniden oluştur (", ["count"], ")"],
-  "d16419640330f989": "Başlıkları yeniden oluştur",
-  "0dd9c50df357f591": ["Okunmadı işaretle (", ["count"], ")"],
-  "fc5b2a4b55f5fcc0": ["Sil (", ["count"], ")"],
-  "8738fbeb3a1cf5db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " seçili"],
-        "other": [["count"], " seçili"]
-      }
-    ]
-  ],
-  "80573729671bc914": "Seçimi iptal et",
-  "f47d10ffa0b3695e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma sonuçlandırılamadı"],
-        "other": [["count"], " konuşma sonuçlandırılamadı"]
-      }
-    ]
-  ],
-  "039627a71a320b43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşmanın sonuçlandırması geri alınamadı"],
-        "other": [["count"], " konuşmanın sonuçlandırması geri alınamadı"]
-      }
-    ]
-  ],
-  "0d201fedf15c35be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma ertelenemedi"],
-        "other": [["count"], " konuşma ertelenemedi"]
-      }
-    ]
-  ],
-  "767a48d6d8f93ee5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma uyandırılamadı"],
-        "other": [["count"], " konuşma uyandırılamadı"]
-      }
-    ]
-  ],
-  "589c51f650ba0b4d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma sabitlenemedi"],
-        "other": [["count"], " konuşma sabitlenemedi"]
-      }
-    ]
-  ],
-  "0ed2ab439be022b6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşmanın sabitlemesi kaldırılamadı"],
-        "other": [["count"], " konuşmanın sabitlemesi kaldırılamadı"]
-      }
-    ]
-  ],
-  "a7d31a790bc73175": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " başlık yeniden oluşturulamadı"],
-        "other": [["count"], " başlık yeniden oluşturulamadı"]
-      }
-    ]
-  ],
-  "892bb98d33e1ccf2": "Konuşma okunmadı olarak işaretlenemedi.",
-  "4c0c891c91aca1dd": "Konuşma okunmadı işaretlenemedi",
-  "a34a4a636f193311": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma okunmadı işaretlenemedi"],
-        "other": [["count"], " konuşma okunmadı işaretlenemedi"]
-      }
-    ]
-  ],
-  "34967004640915a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma arşivlenemedi"],
-        "other": [["count"], " konuşma arşivlenemedi"]
-      }
-    ]
-  ],
-  "67b15904fced4288": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma silinsin mi?"],
-        "other": [["count"], " konuşma silinsin mi?"]
-      }
-    ]
-  ],
-  "46d17a7af9b7dd41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Bu ", ["count"], " konuşma, terminal geçmişi dahil kalıcı olarak silinecek."],
-        "other": ["Bu ", ["count"], " konuşma, terminal geçmişleri dahil kalıcı olarak silinecek."]
-      }
-    ]
-  ],
-  "5fb8231d1d42c797": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma silinemedi"],
-        "other": [["count"], " konuşma silinemedi"]
-      }
-    ]
-  ],
-  "2e7823c3a1ea0564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma sonuçlandırıldı"],
-        "other": [["count"], " konuşma sonuçlandırıldı"]
-      }
-    ]
-  ],
-  "665b0fefb5dad10b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşma ertelendi"],
-        "other": [["count"], " konuşma ertelendi"]
-      }
-    ]
-  ],
-  "30592e2c1fb19357": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konuşmanın sabitlemesi kaldırıldı"],
-        "other": [["count"], " konuşmanın sabitlemesi kaldırıldı"]
-      }
-    ]
-  ],
-  "aee6ee218f9a6d73": "Bu konuşmanın seçimini kaldırır.",
-  "7e2ae05570ad9a39": "Bu konuşmayı seçer.",
-  "56ef974c72b05473": "Fotoğraf çek",
-  "b3e9819921187846": "Kamera açılamadı.",
-  "ee904ce2d9eb12e8": "Bu görsel yüklenemedi.",
-  "3b4425712658dc07": "Allow BrainCode to add photos in Settings."
+  "8d545d54c0a9e950": "Ajanların çalıştırdığı komutları, düzenlemeleri ve aramaları gizle. \"Başarılıları gizle\" hataları korur. Zen yalnızca son yanıtları gösterir. Onaylar, sorular ve hatalar her zaman görünür."
 }
