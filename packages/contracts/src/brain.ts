@@ -61,6 +61,8 @@ export type BrainReadNoteResult = typeof BrainReadNoteResult.Type;
 export const BrainWriteNoteInput = Schema.Struct({
   relativePath: TrimmedNonEmptyString,
   content: Schema.String,
+  /** `null`: create only. A number: the note's `modifiedAtMs` when it was read. */
+  expectedModifiedAtMs: Schema.optional(Schema.NullOr(NonNegativeInt)),
 });
 export type BrainWriteNoteInput = typeof BrainWriteNoteInput.Type;
 
@@ -90,6 +92,7 @@ export const BrainVaultErrorCode = Schema.Literals([
   "protected_path",
   "invalid_path",
   "not_git_repo",
+  "conflict",
   "io_error",
 ]);
 export type BrainVaultErrorCode = typeof BrainVaultErrorCode.Type;

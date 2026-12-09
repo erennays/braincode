@@ -9245,6 +9245,8 @@
   "21e2a584d04050ec": "Brain kasası oluşturulamadı",
   "aa5d1cb606ee5a6f": "Brain kasası hazır",
   "c154bcccca0d10f8": "Not kaydedilemedi",
+  "bed7809eb570043e": ["Geri alınsın mı: \"", ["path"], "\"?"],
+  "c64c814c27e4cb72": "Son Git commit'inden sonraki tüm değişiklikler, ajanların yaptığı düzenlemeler dahil, kaybolacak.",
   "675ee114534e895e": "Not geri alınamadı",
   "97ee4b9164c293d2": "Not oluşturulamadı",
   "bfb9e958f558c938": "Brain kasası yükleniyor…",

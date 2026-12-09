@@ -8914,6 +8914,8 @@
   "21e2a584d04050ec": "Failed to create Brain vault",
   "aa5d1cb606ee5a6f": "Brain vault ready",
   "c154bcccca0d10f8": "Unable to save note",
+  "bed7809eb570043e": ["「", ["path"], "」を元に戻しますか？"],
+  "c64c814c27e4cb72": "最後の Git コミット以降の変更は、エージェントによる編集も含めてすべて失われます。",
   "675ee114534e895e": "Unable to revert note",
   "97ee4b9164c293d2": "Unable to create note",
   "bfb9e958f558c938": "Loading Brain vault…",
