@@ -1,3 +1,4 @@
+import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type {
   EnvironmentProject,
@@ -5,7 +6,7 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { type Locator, page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -92,6 +93,12 @@ function makeShell(
   } as unknown as EnvironmentThreadShell;
 }
 
+// Base UI's modal backdrop sits over the popup in tests, so click the element directly.
+async function press(locator: Locator) {
+  await expect.element(locator).toBeVisible();
+  (locator.element() as HTMLElement).click();
+}
+
 describe("ThreadWorkspaceDialog", () => {
   it("classifies source vs destination folder relationships cleanly", () => {
     expect(resolveThreadMoveFolderRelationship("/home/nays/Brain", "/home/nays/Brain/")).toBe(
@@ -113,7 +120,11 @@ describe("ThreadWorkspaceDialog", () => {
     closeChatGroupDialog();
     appAtomRegistry.set(threadWorkspaceDialogAtom, null);
 
-    render(<ThreadWorkspaceDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ThreadWorkspaceDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openThreadWorkspaceDialog(scopeThreadRef(ENV_ID, THREAD_ID), "project");
     });
@@ -121,13 +132,13 @@ describe("ThreadWorkspaceDialog", () => {
     await expect.element(page.getByText("Shared folder")).toBeVisible();
     await expect.element(page.getByText("/home/nays/Brain")).toBeVisible();
 
-    await userEvent.click(page.getByText("Differential Equations"));
+    await press(page.getByText("Differential Equations"));
 
     await expect.element(page.getByText("Switch working folder to destination")).toBeVisible();
     await expect.element(page.getByText("Keep current working folder")).toBeVisible();
 
-    await userEvent.click(page.getByText("Keep current working folder"));
-    await userEvent.click(page.getByRole("button", { name: "Move thread" }));
+    await press(page.getByText("Keep current working folder"));
+    await press(page.getByRole("button", { name: "Move thread" }));
 
     expect(mocks.move).toHaveBeenCalledWith({
       environmentId: ENV_ID,
@@ -152,12 +163,16 @@ describe("ThreadWorkspaceDialog", () => {
     closeChatGroupDialog();
     appAtomRegistry.set(threadWorkspaceDialogAtom, null);
 
-    render(<ThreadWorkspaceDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ThreadWorkspaceDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openThreadWorkspaceDialog(scopeThreadRef(ENV_ID, THREAD_ID), "project");
     });
 
-    await userEvent.click(page.getByText("Logic Design"));
+    await press(page.getByText("Logic Design"));
 
     await expect
       .element(page.getByText("Both groups share this folder. Only the sidebar group changes."))
@@ -166,7 +181,7 @@ describe("ThreadWorkspaceDialog", () => {
       .element(page.getByText("Switch working folder to destination"))
       .not.toBeInTheDocument();
 
-    await userEvent.click(page.getByRole("button", { name: "Move thread" }));
+    await press(page.getByRole("button", { name: "Move thread" }));
 
     expect(mocks.move).toHaveBeenCalledWith({
       environmentId: ENV_ID,
@@ -189,14 +204,16 @@ describe("ThreadWorkspaceDialog", () => {
     closeChatGroupDialog();
     appAtomRegistry.set(threadWorkspaceDialogAtom, null);
 
-    render(<ThreadWorkspaceDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ThreadWorkspaceDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openThreadWorkspaceDialog(scopeThreadRef(ENV_ID, THREAD_ID), "project");
     });
 
-    await userEvent.click(
-      page.getByRole("button", { name: "Change this project's folder instead" }),
-    );
+    await press(page.getByRole("button", { name: "Change this project's folder instead" }));
 
     expect(appAtomRegistry.get(threadWorkspaceDialogAtom)).toBeNull();
     expect(appAtomRegistry.get(chatGroupDialogAtom)).toMatchObject({

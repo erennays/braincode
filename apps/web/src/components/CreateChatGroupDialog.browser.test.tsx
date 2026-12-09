@@ -1,8 +1,9 @@
+import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 import {
@@ -10,6 +11,7 @@ import {
   openCreateChatGroupDialog,
   openEditProjectWorkspaceDialog,
 } from "../state/chatGroupDialog";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { projectEnvironment } from "../state/projects";
 
 const mocks = vi.hoisted(() => ({
@@ -84,6 +86,12 @@ function makeProject(
   };
 }
 
+// Base UI's modal backdrop sits over the popup in tests, so click the element directly.
+async function press(locator: Locator) {
+  await expect.element(locator).toBeVisible();
+  (locator.element() as HTMLElement).click();
+}
+
 describe("CreateChatGroupDialog", () => {
   it("creates a shared chat group pre-filled with the Brain folder suggestion", async () => {
     mocks.projects = [
@@ -93,14 +101,18 @@ describe("CreateChatGroupDialog", () => {
     mocks.create.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
     closeChatGroupDialog();
 
-    render(<ChatGroupDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ChatGroupDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openCreateChatGroupDialog();
     });
 
     await expect.element(page.getByLabelText("Working folder")).toHaveValue("/home/nays/Brain");
     await userEvent.fill(page.getByLabelText("Group name"), "Differential Equations");
-    await userEvent.click(page.getByRole("button", { name: "Create chat group" }));
+    await press(page.getByRole("button", { name: "Create chat group" }));
 
     expect(mocks.create).toHaveBeenCalledWith({
       environmentId: ENV_ID,
@@ -119,17 +131,19 @@ describe("CreateChatGroupDialog", () => {
     mocks.create.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
     closeChatGroupDialog();
 
-    render(<ChatGroupDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ChatGroupDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openCreateChatGroupDialog();
     });
 
     await userEvent.fill(page.getByLabelText("Group name"), "Standalone");
     await userEvent.fill(page.getByLabelText("Working folder"), "~/Projeler/standalone");
-    await userEvent.click(
-      page.getByText("Share this folder across multiple chat groups (e.g. ~/Brain)"),
-    );
-    await userEvent.click(page.getByRole("button", { name: "Add project" }));
+    await press(page.getByText("Share this folder across multiple chat groups (e.g. ~/Brain)"));
+    await press(page.getByRole("button", { name: "Add project" }));
 
     expect(mocks.create).toHaveBeenCalledWith({
       environmentId: ENV_ID,
@@ -151,7 +165,11 @@ describe("CreateChatGroupDialog", () => {
     mocks.update.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
     closeChatGroupDialog();
 
-    render(<ChatGroupDialogHost />);
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ChatGroupDialogHost />
+      </RegistryContext.Provider>,
+    );
     await act(() => {
       openEditProjectWorkspaceDialog(scopeProjectRef(ENV_ID, PROJECT_NOTES_ID));
     });
@@ -161,11 +179,9 @@ describe("CreateChatGroupDialog", () => {
       .element(page.getByLabelText("Working folder"))
       .toHaveValue("/home/nays/Projeler/notlar");
 
-    await userEvent.click(page.getByRole("button", { name: /Brain/ }));
-    await userEvent.click(
-      page.getByText("Share this folder across multiple chat groups (e.g. ~/Brain)"),
-    );
-    await userEvent.click(page.getByRole("button", { name: "Save changes" }));
+    await press(page.getByRole("button", { name: /Brain/ }));
+    await press(page.getByText("Share this folder across multiple chat groups (e.g. ~/Brain)"));
+    await press(page.getByRole("button", { name: "Save changes" }));
 
     expect(mocks.update).toHaveBeenCalledWith({
       environmentId: ENV_ID,
