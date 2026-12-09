@@ -116,8 +116,9 @@ export const getAppBranding = DesktopIpc.makeSyncIpcMethod({
 
 /**
  * Relay traces leave the machine, so a policy with `telemetry: false`, or one that cannot be read,
- * stops them. Read once here: a sync IPC handler cannot wait on the filesystem. Until the login
- * shell's environment (which may opt out) is known, answer null so the renderer asks again.
+ * stops them. Read once here: a sync IPC handler cannot wait on the filesystem. Tracing is opt-in,
+ * so until the login shell's environment (which may opt in or out) is known, answer null so the
+ * renderer asks again, unless this process already opted out.
  */
 export const installRelayTelemetryEnabled = Effect.fn("desktop.ipc.window.installRelayTelemetry")(
   function* () {
@@ -134,9 +135,13 @@ export const installRelayTelemetryEnabled = Effect.fn("desktop.ipc.window.instal
         result: Schema.NullOr(Schema.Boolean),
         handler: () =>
           shellEnvironment.discoveryFinished.pipe(
-            Effect.map((known) =>
-              !policyAllows || !isRelayTracingEnabled(env) ? false : known ? true : null,
-            ),
+            Effect.map((known) => {
+              if (!policyAllows) return false;
+              if (known) return isRelayTracingEnabled(env);
+              return env.T3CODE_TELEMETRY_ENABLED !== undefined && !isRelayTracingEnabled(env)
+                ? false
+                : null;
+            }),
           ),
       }),
     );
