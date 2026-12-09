@@ -2080,7 +2080,7 @@
   "5dc6cba26d903a84": "Pendiente",
   "857c47ff2907fa7a": "Cancelada",
   "b460412f890fb935": "Omitida",
-  "c07f8d5c177034ec": "Neutral",
+  "c07f8d5c177034ec": "Neutro",
   "a1a649d4ccc2fbc1": [["passed"], " de ", ["total"]],
   "97129fcb236b92c2": [
     [
@@ -2332,7 +2332,7 @@
   "75e52cedfdbdcedd": "No se pudo analizar el parche. Se muestra el parche sin procesar.",
   "03964e427345c66f": "Esta vista previa supera el límite de tamaño. Los cambios mostrados están incompletos. Los recuentos incluyen todos los cambios.",
   "c935146ed628e321": "Esta vista previa supera el límite de tamaño. Los cambios mostrados están incompletos.",
-  "2db0c95613f59c24": "App",
+  "2db0c95613f59c24": "Aplicación",
   "8e6c40ede6a0d64d": [
     ["product"],
     " for Android, built on NitroUI. It shares ",
@@ -3073,7 +3073,7 @@
   "e629567149ce1724": "Cuenta de T3",
   "d29aa6295b2ed960": "iniciar sesión",
   "15368ca423bc9cd5": "cerrar sesión",
-  "d84e696bb1658803": "login",
+  "d84e696bb1658803": "inicio de sesión",
   "ae8f72ec28f47d7e": "conectar",
   "f31a9409e10172ef": "servidores",
   "2dbf1c7e4745f022": "conexiones",
@@ -7896,7 +7896,7 @@
   "5906e2d9c2a37c35": ["'", ["name"], "' supera el límite de adjuntos de ", ["size"], "."],
   "7a852a806bf97a90": "No se pudo llegar a ese entorno a través de T3 Connect con esta cuenta.",
   "2cab5cc58b8bf952": "No se han comprobado las versiones de las herramientas del dispositivo.",
-  "faf9a54c3da0cfa0": "Device hub",
+  "faf9a54c3da0cfa0": "Centro de dispositivos",
   "dd60f32ec278b01d": "Herramientas del agente",
   "59d37f458cb2ba37": "ninguna",
   "6953d289ea04ff15": [
@@ -12897,7 +12897,7 @@
   "d148218513d9950a": "Únete a una red en la que esté, como su red de Tailscale, y vuelve a intentarlo. Puedes seguir leyendo aquí.",
   "182f9f0359f6e72d": [["denial"], " Cambia el modo de este hilo para continuar."],
   "15fbf832826c8bb5": ["Cambiar a ", ["mode"]],
-  "191fbce0f977ee6b": "App",
+  "191fbce0f977ee6b": "Aplicación",
   "bdbb9f9945e2b8cf": "Salir de pantalla completa",
   "d3a4862f72c90c1e": "No se puede mostrar esta app.",
   "993cd6be4bbfd191": ["App ", ["server"]],

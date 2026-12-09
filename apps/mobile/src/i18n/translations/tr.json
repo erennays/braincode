@@ -135,7 +135,7 @@
   "e5d6452f7cc33d19": "Görseli kaydet",
   "206e7ded56e57bd0": "Fotoğraflar'a kaydedildi",
   "5d9ec13a4496fad2": "Görsel kaydedilemedi",
-  "7de9b96d003412c6": "Allow BrainCode to add photos in Settings.",
+  "7de9b96d003412c6": "BrainCode'un Ayarlar'da fotoğraf eklemesine izin ver.",
   "2d73953823ca7484": [["position"], "/", ["total"]],
   "222febaf80bd2401": "Güncel değil",
   "8f29268b15b0a3c9": "Başarısız",
@@ -274,12 +274,12 @@
   "82bcca755b3375da": "Orada önizleme tüneli kapalı, bu yüzden yerel sunucuları yalnızca akış tarayıcısında açılır.",
   "02149a5e94cf92b9": "Bu cihaz localhost sayfalarını açamıyor",
   "01e9eeba94f16e47": [["reason"], " Bu sekme için akış tarayıcısını yine de kullanabilirsin."],
-  "33a41c72607a3fe8": ["Update BrainCode on ", ["environment"]],
+  "33a41c72607a3fe8": ["", ["environment"], " üzerinde BrainCode'u güncelle"],
   "75468727bc97f171": ["Bağlı değil: ", ["environment"]],
   "ef0966762e0bc8a2": ["Ulaşılamıyor: ", ["host"]],
   "c2a8ff0ac4090b24": [
     ["environment"],
-    " runs a version of BrainCode that can't open its localhost pages on this device. Update it there, then try again."
+    " ortamındaki BrainCode sürümü localhost sayfalarını bu cihazda açamıyor. Orada güncelle, sonra tekrar dene."
   ],
   "e0024a2eaf9b5531": [
     "Ortamın localhost sayfaları kendi bağlantısı üzerinden yüklenir: ",
@@ -338,9 +338,9 @@
   ],
   "98eece4bd08760d9": [
     ["device"],
-    " connected through ",
+    " ",
     ["product"],
-    ". If this was not you, remove it in Settings → Access in BrainCode on that computer."
+    " üzerinden bağlandı. Bu sen değilsen, o bilgisayardaki BrainCode'da Ayarlar → Erişim'den kaldır."
   ],
   "bde64993a6f5435c": [
     [
@@ -357,9 +357,9 @@
   ],
   "4ccac89c1a88fbb6": [
     ["device"],
-    " connected through ",
+    " ",
     ["product"],
-    ". If this was not you, remove it in Settings → Access in BrainCode on each computer."
+    " üzerinden bağlandı. Bu sen değilsen, her bilgisayardaki BrainCode'da Ayarlar → Erişim'den kaldır."
   ],
   "99bffce372bda2e6": [
     [
@@ -630,7 +630,7 @@
   "86bfd4007360f1b2": "Disk dolunca ajanlar başarısız olur. İhtiyacın olmayan worktree'leri kaldır.",
   "9847c98b4bb5fc42": [
     ["free"],
-    " left where BrainCode keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " boş alan kaldı; BrainCode verilerini ve worktree'leri burada tutuyor. Alan dolunca ajanlar başarısız olur. İhtiyacın kalmayan worktree'leri kaldır."
   ],
   "79c1175191d93fb9": "İş çoğu zaman boş bir CPU bekliyor, bu yüzden ajanlar ve derlemeler yavaş çalışıyor.",
   "a6932d527b6e3772": "İş çoğu zaman disk okuma ve yazmasını bekliyor, bu yüzden ajanlar yavaş çalışıyor.",
@@ -1061,7 +1061,7 @@
   "06f372b474ad4cc7": "Ortam çevrimdışı",
   "d499607681259951": "Sorunları yüklemek için yeniden bağlan.",
   "9d4dd7d1d3c2c1bf": "Sorunlar kullanılamıyor",
-  "0d5412aced5d35c6": "Update the environment's BrainCode server to browse issues.",
+  "0d5412aced5d35c6": "Issue'lara göz atmak için ortamın BrainCode sunucusunu güncelle.",
   "a20baba0c6f9c47f": "Bir ortama bağlan",
   "6302509a41c43566": "Sorunlarına göz atmak için Ayarlar'dan bir ortam ekle.",
   "ee07a37a7d4fa36f": "Sonraki sayfa yüklenemedi.",
@@ -1212,7 +1212,7 @@
   "94518658fce7d46b": "Bu taslaktaki değişiklikleri yayımlamadan önce branch değiştir.",
   "36dae310b3c1b364": "İlk mesajdan sonra kullanılabilir",
   "71c90c732af1b506": "Git denetimleri",
-  "8731715f1dd2fde8": "Detached HEAD",
+  "8731715f1dd2fde8": "Ayrık HEAD",
   "4c90a3a03d1720a2": "Bu işlem kullanılamıyor.",
   "40676cb9dd979252": "Daha fazla",
   "8d24ceefd60e376d": [["url"], " başarısız oldu: ", ["detail"]],
@@ -1500,7 +1500,7 @@
   "39e15c4269cce207": ["Çakışma var: ", ["branch"]],
   "d8e3daf46a53bee5": ["Çakışma yok: ", ["branch"]],
   "7e836a88206ce352": "Dal",
-  "d1bc613329880d96": ["Branch, ", ["summary"]],
+  "d1bc613329880d96": ["Dal, ", ["summary"]],
   "1b609c308e4c1f1d": [
     "Güncelle: ",
     [
@@ -1682,7 +1682,7 @@
   "1dd41005f49e42f4": "Merge için yeniden bağlan",
   "1aa5cbd1d8ce8285": "Merge seçenekleri",
   "17f5121169a348db": "Stack aramasını yeniden dene",
-  "33bc2aeaf6694cf8": "Stack",
+  "33bc2aeaf6694cf8": "Yığın",
   "aef142f9fb3c59c7": [["position"], "/", ["total"], " · kaydedildi"],
   "2966a0d97a92dcbe": "Anlık",
   "0c3d9c3a59106e4d": [
@@ -2153,7 +2153,7 @@
   "6cc017d9a8cb9ab3": "Squash ile merge et",
   "14a799ffe5d53894": "Merge commit oluştur",
   "04d5b11def8ab0fe": "Rebase ile merge et",
-  "861dd46ff249853c": "Fast-forward merge",
+  "861dd46ff249853c": "Fast-forward birleştirme",
   "9437e95c405d5f5b": [
     "Bu ",
     [
@@ -2323,7 +2323,7 @@
     " paketini paylaşır."
   ],
   "32f50e2de26da758": "Sürüm",
-  "400a0f9306c4cf67": "Renderer",
+  "400a0f9306c4cf67": "Oluşturucu",
   "f9ae912f12bead13": "JavaScript motoru",
   "b6d8055f0ebe5dbc": "İstemci depolaması",
   "eca8f0f5e82dca02": "Tanılama",
@@ -2395,9 +2395,9 @@
   "80015361e96c9fa9": "Sistem",
   "16f6b88e3730bacf": "Açık",
   "72fcf8a60ce58eb4": "Koyu",
-  "bec46ffe0214885b": "Grove",
-  "5c29fd4f1c06394c": "Ocean",
-  "d25a9db990248157": "Ember",
+  "bec46ffe0214885b": "Koru",
+  "5c29fd4f1c06394c": "Okyanus",
+  "d25a9db990248157": "Köz",
   "bb794d9162d42d48": "Iris",
   "74f2a3cac928b01b": "Tümünü göster",
   "99143ca58211f28b": "Başarılıları gizle",
@@ -2426,8 +2426,8 @@
   "ba5546045af86fc2": "Yazı tipi boyutu",
   "65ff4c2423e824b4": "Sözcük kaydırma",
   "47918b4364fd4f57": "Terminal",
-  "c3a48b9bbe9004ae": "Show usage consumed",
-  "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
+  "c3a48b9bbe9004ae": "Kullanılanı göster",
+  "9fb5b0ab2b41bf4d": "Kullanım sınırı çubuklarını kalan hakkı azaltmak yerine %0'dan %100 kullanıma doğru doldur.",
   "7ce1b1a6af4ca98c": "Konuşmanın arşivi kaldırılamadı.",
   "042e6c3043feea7e": "Konuşmanın arşivi kaldırılamadı",
   "10cef7320fb0d0e9": "Arşivden çıkar",
@@ -2536,10 +2536,10 @@
   "f162c234def3ab67": "Bu sırayla denendi. Başka bir ağdan bir bağlantıyla bu ortamı yeniden eşleştirerek bir yol ekle.",
   "d6d44db75e57322b": "Kullanımda",
   "40f2237f3d34185f": "Oturum açma reddedildi",
-  "e0714695efb14842": "found automatically",
-  "7277ba8fdbec9bf4": "paired directly",
-  "ef47854ab3206640": "Pairing…",
-  "38d7dab5d4d934bd": "Pair directly",
+  "e0714695efb14842": "otomatik bulundu",
+  "7277ba8fdbec9bf4": "doğrudan eşleştirildi",
+  "ef47854ab3206640": "Eşleştiriliyor…",
+  "38d7dab5d4d934bd": "Doğrudan eşleştir",
   "56a8ce1ec65b9995": ["Güncellendi: ", ["version"], "."],
   "33568e1ec527ca9b": "Yeniden başlatılıp bağlanılıyor…",
   "b87311431b699e09": "Güncelleme yükleniyor…",
@@ -2581,13 +2581,13 @@
   "67b629d0f2dcabdb": "Ben istediğimde",
   "0c642bfe7530bfda": "İstediğinde kısa bir rapor görürsün ve onaylarsan gönderilir.",
   "7649181bd2173f19": "Otomatik",
-  "f250295839f12279": "Agents also report BrainCode problems they hit on their own.",
+  "f250295839f12279": "Ajanlar kendi karşılaştıkları BrainCode sorunlarını da bildirir.",
   "6274c9c302ffafc6": "Kenar çubuğu",
   "305873990baf4738": "Kenar çubuğundaki konuşmaları proje klasörlerinde grupla. Sabitlenen konuşmalar üstte kalır; Ertelenenler ve Sonuçlananlar klasörlerin altında durur.",
   "ccc1e5c173b087a2": "Sıkıcı kenar çubuğu (projeye göre grupla)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Thread groups",
-  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
+  "2f50aa20dc2b1bf0": "Konuşma grupları",
+  "af6b4f3907152a1f": "Bir makinenin ilgili konuşmalarını, diğer projelerden ve makinelerden gelen konuşmalarla birlikte konuşma listesinde bir arada tut. Ajanları grupları okuyup değiştirebilir. Her makine için ayrı aç. Grupları web veya masaüstünde oluştur ve düzenle.",
   "1c1929d5704758d3": "Bağlı ortamlar",
   "c7bf5f50c9f01bd4": "Bir makinedeki ajanların diğer makinelerinde çalışmasına, onların da bunda çalışmasına izin ver. Her makine için aç. Kapalıyken bağlantı üzerinden yeni bir şey başlamaz; çalışan görevler biter.",
   "eaa192350a5a77de": "Hızlı worktree checkout'u",
@@ -3038,14 +3038,14 @@
   "fd51645cde0e6cce": "working section çalışıyor bölümü",
   "92d59673ade785d3": "use last project son projeyi kullan",
   "f5de81fe9637381f": "new threads yeni konuşmalar",
-  "1eeeba74738311e6": "show usage consumed",
+  "1eeeba74738311e6": "kullanılanı göster",
   "c574c9ec59fa6145": "usage limits kullanım sınırları",
-  "772245fdd12318ab": "usage bars",
-  "71c594e13438765f": "bar direction",
-  "24c14f913d529100": "used",
-  "5850f79d2878dffd": "remaining",
-  "60c30249e2f08911": "quota",
-  "d3763974939986f2": "percent",
+  "772245fdd12318ab": "kullanım çubukları",
+  "71c594e13438765f": "çubuk yönü",
+  "24c14f913d529100": "kullanılan",
+  "5850f79d2878dffd": "kalan",
+  "60c30249e2f08911": "kota",
+  "d3763974939986f2": "yüzde",
   "188778c40233720d": "theme tema",
   "43d902dbe42420e5": "dark mode karanlık mod",
   "5f26aef235acd5f7": "light mode aydınlık mod",
@@ -3063,7 +3063,7 @@
   "408d9b5a26f442ea": "row layout satır düzeni",
   "35434155d8f79898": "sidebar kenar çubuğu",
   "632bb9aa6f51568a": "card kart",
-  "67a361bd7daa857e": "branch",
+  "67a361bd7daa857e": "dal",
   "b2be01ab9cd39f49": "worktree",
   "b3fbb70881591bcc": "project name proje adı",
   "e4a4479ddf39a081": "environment ortam",
@@ -3691,7 +3691,7 @@
   "6cd96f5df77bdddd": "hızın gerisinde",
   "0d005f86cce397b6": "Bu sağlayıcı şu anda limit bildirmiyor.",
   "809a44f7d19a7a67": "Kullanımı yönet",
-  "0f31682a17c49180": [["used"], "% used"],
+  "0f31682a17c49180": ["%", ["used"], " kullanıldı"],
   "6742616f8bdf1698": [["title"], " fork'u"],
   "df92dd799e6892c1": "Fork doğrulanamadı",
   "56ecc44609d48e5f": "Tekrar denemeden önce yeniden bağlan ve konuşma listesini kontrol et.",
@@ -3794,7 +3794,7 @@
   "46537f0d9f731ba8": "Giriş sayfası açılamadı.",
   "26b95e1b582381ed": "Erişimi tarayıcında onayla. Ardından yüklenmeyebilecek bir sayfa açılır: o sayfanın adresini kopyalayıp buraya yapıştır.",
   "08ace06c89b1257e": "Girişi tamamla",
-  "702686f194689cec": "Don't ask again",
+  "702686f194689cec": "Bir daha sorma",
   "da64789fe051c23a": "Dosya",
   "59663bc2895bd020": "Konuşma bulunamadı",
   "c7e754bdace59255": ["Silinmiş olabilir ya da şu ortamda değil: ", ["environment"], "."],
@@ -3877,7 +3877,7 @@
   "dbdf2bf688ab29ef": "Durdur",
   "82da957e7e4f0b27": "İş akışı durdurulamadı",
   "00dc6c25d399e444": "Ajan durdurulamadı",
-  "20102b1884591f73": "No agents yet",
+  "20102b1884591f73": "Henüz ajan yok",
   "c0ba1ec68e4e3faf": "Komut",
   "56a4f42d7088ad75": "İzleyici",
   "51501c6c2d5a471e": "Arka plan görevi",
@@ -4203,7 +4203,7 @@
   "b7a969be583e9bde": "Bu bağlantı sağlayıcı hesaplarını yönetemiyor.",
   "f4371ee0a9c00c07": "Bu hesap, seçili ortamlarda artık limit bildirmiyor.",
   "48ccf4190b671dc7": ["Sıfırlanma: ", ["time"]],
-  "c7f781342da64658": ["Even pace: ", ["elapsed"], "% used by now"],
+  "c7f781342da64658": ["Eşit tempo: şimdiye kadar %", ["elapsed"], " kullanılmış olurdu"],
   "5b31351313f09d8a": ["Eşit hız: şu ana kadar %", ["evenPace"], " kalmış olmalı"],
   "2de85d59e0eebe92": ["Havuzun %", ["percent"], " kadarını geri yükler"],
   "fb2fe827fc0ce688": "Giriş yapıldı",
@@ -4213,7 +4213,7 @@
   "552e139c0166cffe": "Hızında",
   "e9a32d3bc6c4b17d": "Hızın gerisinde",
   "b6ce3d3b43671157": "Hesap",
-  "7a394a97cf7b831e": "used",
+  "7a394a97cf7b831e": "kullanılan",
   "748868c96e771b99": "Limitleri görmek için bir ortam seç.",
   "51aa0219340d940c": "Seçili ortamlardaki hiçbir sağlayıcı abonelik limitlerini bildirmiyor.",
   "0feee62454e0bc13": [["labels"], " limitleri yenileyemedi. Bilinen son değerler gösteriliyor."],
@@ -4444,7 +4444,7 @@
   "e5779ad26d05f1a2": "Yerel branch bulunamadı.",
   "17003f6a085201ab": "Bu konuşmada checkout edilmiş",
   "06ac784d765d010d": "Yerel branch",
-  "8f4547d7366e4b98": "(detached HEAD)",
+  "8f4547d7366e4b98": "(ayrık HEAD)",
   "28b2ac113ed08075": "Varsayılan branch'tesin. Commit ederken yeni bir branch oluşturabilirsin.",
   "ee97d9388a5da031": "Commit mesajı",
   "dd905a924a0fe461": "Değişikliklerini anlat…",
@@ -4644,10 +4644,10 @@
   "ece7c59acc26a52f": "Delta'lar çözülüyor",
   "72ff7998c0bc5796": "Dosyalar checkout ediliyor",
   "f999afca00c8768e": "Takıldı",
-  "6cf1f043419279c6": [["organization"], " manages BrainCode updates."],
+  "6cf1f043419279c6": [["organization"], " BrainCode güncellemelerini yönetiyor."],
   "ac5b166a019bbbe4": [
     ["organization"],
-    " manages BrainCode updates. Only stable releases can be installed."
+    " BrainCode güncellemelerini yönetiyor. Yalnızca kararlı sürümler yüklenebilir."
   ],
   "78f24f0bffc911e5": [["organization"], ", konuşmaları Denetimli ile sınırlıyor."],
   "3d01047596ba4f86": [
@@ -4682,7 +4682,7 @@
   "173fdc5b4643db9d": "Bu makinede kurulu değil.",
   "844111bf06abda7b": "Çerezlerini okumak için Anahtar Zinciri erişimi gerekiyor.",
   "5200d1e06ba2b6af": "Anahtar Zincirinde şifreleme anahtarı yok. O tarayıcıda bir kez oturum aç, sonra tekrar dene.",
-  "f75d9cd71f1a07af": "Give BrainCode Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "f75d9cd71f1a07af": "Sistem Ayarları → Gizlilik ve Güvenlik'te BrainCode'a Tam Disk Erişimi ver, sonra tekrar dene.",
   "0014fd338f658c7e": "Çerez veritabanının okunabilmesi için önce tarayıcıyı kapat.",
   "a9c9b92f663fa340": "Bu tarayıcıdan içe aktarma bu platformda mümkün değil.",
   "d8429a8868b599d8": "Sistem anahtar zincirine erişilemedi. Masaüstü anahtar zincirinin çalıştığından ve kilidinin açık olduğundan emin ol, sonra tekrar dene.",
@@ -7300,27 +7300,27 @@
     " makinesine bağlanmak için uygulamanı güncelle ya da uyumlu bir sürüm kullan."
   ],
   "5141ca381ace2610": [
-    "This client requires a newer server. Update BrainCode on ",
+    "Bu istemci daha yeni bir sunucu gerektiriyor. Bağlanmak için ",
     ["host"],
-    " to connect."
+    " üzerindeki BrainCode'u güncelle."
   ],
   "061db4286660c980": "Bu cihaz çevrimdışı",
   "7ada273df5553bca": "Bu cihaz T3 Connect girişini hâlâ yüklüyor",
   "bc1e9f13486ec3a5": [["host"], ", birinin bu cihazı onaylamasını bekliyor"],
-  "b905caad4a4fc05a": [["host"], " runs an older BrainCode"],
+  "b905caad4a4fc05a": [["host"], " eski bir BrainCode sürümü çalıştırıyor"],
   "1264a8595d7f54c0": "Bu cihazın saati yanlış",
-  "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
-  "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
-  "4dca1d7bb65c2301": ["BrainCode on ", ["host"], " did not receive this device's sign-in"],
-  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
-  "7bba8caacac685c9": ["BrainCode on ", ["host"], " rejected this device's sign-in proof"],
+  "4b3c32488aeb6888": ["Bu cihazın ", ["host"], " üzerindeki oturumunun süresi doldu"],
+  "4f999b756625e3c9": ["Bu cihazın ", ["host"], " erişimi iptal edildi"],
+  "4dca1d7bb65c2301": [["host"], " üzerindeki BrainCode bu cihazın oturum açma bilgisini almadı"],
+  "96b19540d3b0d48b": "T3 Connect bu cihazın oturum açma kanıtını reddetti",
+  "7bba8caacac685c9": [["host"], " üzerindeki BrainCode bu cihazın oturum açma kanıtını reddetti"],
   "7f1fbbeca06af652": [["host"], ", T3 Connect hesabına bağlı değil"],
   "a74cb03733de05dd": "T3 Connect bir hata döndürdü",
   "9cb566bb725d2984": [["host"], " tünelinin kurulumu hâlâ sürüyor"],
   "57dea97fc7fb406f": [["host"], " için T3 Connect açık değil"],
   "ec84381209552a7a": [["host"], " tüneli çevrimdışı"],
-  "618f1f5c3061cf0b": ["Tunnel works, but BrainCode on ", ["host"], " did not answer"],
-  "0f1155374dc6540d": ["BrainCode on ", ["host"], " sent an unexpected answer"],
+  "618f1f5c3061cf0b": ["Tünel çalışıyor ama ", ["host"], " üzerindeki BrainCode yanıt vermedi"],
+  "0f1155374dc6540d": [["host"], " üzerindeki BrainCode beklenmedik bir yanıt gönderdi"],
   "1eaee247ae41504e": [["host"], " tünel adresi çözümlenemedi"],
   "e10f24b8aaffb6cc": [["host"], " tüneline güvenli bağlantı kurulamadı"],
   "89afd6fd3f7e1da0": [["host"], " tüneli bağlantıyı reddetti"],
@@ -7330,9 +7330,9 @@
   "c987a6d0235cc6c4": "Bu cihaz T3 Connect'e ulaşamıyor",
   "8f820ec6dbabefd2": ["Bu cihaz ", ["host"], " tüneline ulaşamıyor"],
   "5ec39810fe974f5c": ["T3 Connect ", ["host"], " tüneline ulaşamadı"],
-  "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
-  "052c17a825110a93": ["BrainCode on ", ["host"], " did not accept this device"],
-  "08aaae3114890b45": ["BrainCode on ", ["host"], " did not answer"],
+  "99764ff16fb386f2": ["Bu cihazın ", ["host"], " erişimi için izni yok"],
+  "052c17a825110a93": [["host"], " üzerindeki BrainCode bu cihazı kabul etmedi"],
+  "08aaae3114890b45": [["host"], " üzerindeki BrainCode yanıt vermedi"],
   "bb54c41bcdcd711b": [
     ["host"],
     " üzerinde Ayarlar > Paylaşım ve erişim'i kontrol et ya da `t3 connect status` komutunu çalıştır."
@@ -7357,50 +7357,49 @@
     ["code"],
     "` komutunu çalıştır."
   ],
-  "c6e24f4a92fbf514": ["Update BrainCode on ", ["host"], "."],
+  "c6e24f4a92fbf514": [["host"], " üzerindeki BrainCode'u güncelle."],
   "1bac9f2b328d0f1a": [
     "Bu cihazda ve ",
     ["host"],
     " üzerinde otomatik tarih ve saati aç, sonra tekrar dene."
   ],
   "f121312ffb55e385": [
-    "This device's session on ",
+    "Bu cihazın ",
     ["host"],
-    " expired. Retry, or sign out of T3 Connect and sign in again."
+    " üzerindeki oturumunun süresi doldu. Tekrar dene ya da T3 Connect'ten çıkış yapıp yeniden giriş yap."
   ],
   "296de0abdaad2844": [
-    "This device's session on ",
+    "Bu cihazın ",
     ["host"],
-    " expired. Pair it again with a new pairing link from ",
+    " üzerindeki oturumunun süresi doldu. ",
     ["host"],
-    "."
+    " üzerinden aldığın yeni bir eşleştirme bağlantısıyla yeniden eşleştir."
   ],
   "055014fc8f5555d6": [
-    "This device's access to ",
+    "Bu cihazın ",
     ["host"],
-    " was revoked. Retry, or approve this device again on ",
+    " erişimi iptal edildi. Tekrar dene ya da bu cihazı ",
     ["host"],
-    "."
+    " üzerinde yeniden onayla."
   ],
   "f74bda2f439dc17e": [
-    "This device's access to ",
+    "Bu cihazın ",
     ["host"],
-    " was revoked. Pair it again with a new pairing link from ",
+    " erişimi iptal edildi. ",
     ["host"],
-    "."
+    " üzerinden aldığın yeni bir eşleştirme bağlantısıyla yeniden eşleştir."
   ],
-  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
+  "2e7dc4607c528a79": "Tekrar dene. Başarısız olmaya devam ederse T3 Connect'ten çıkış yapıp yeniden giriş yap.",
   "16c7db717f07a9cc": [
-    "Check whether a reverse proxy in front of ",
     ["host"],
-    " is stripping the Authorization header, or pair this device again with a new pairing link from ",
+    " önündeki bir ters proxy'nin Authorization başlığını silip silmediğini kontrol et ya da bu cihazı ",
     ["host"],
-    "."
+    " üzerinden aldığın yeni bir eşleştirme bağlantısıyla yeniden eşleştir."
   ],
   "f6b8265f592c9ff9": [
-    "Retry. If it keeps failing, check any proxy between this device and ",
+    "Tekrar dene. Başarısız olmaya devam ederse bu cihaz ile ",
     ["host"],
-    ", or pair this device again."
+    " arasındaki proxy'leri kontrol et ya da cihazı yeniden eşleştir."
   ],
   "959db46811a67482": "Bu cihazın, ana makineyle aynı T3 Connect hesabına giriş yaptığını kontrol et.",
   "08623649139481e8": [
@@ -7410,12 +7409,15 @@
   "57c75635dc3ad600": "Bir dakika bekle. BrainCode kendiliğinden yeniden dener.",
   "0b4658e225d77faa": "Birkaç dakika bekle. BrainCode kendiliğinden yeniden dener.",
   "e3f82d69d5f4af68": "Sürekli başarısız olursa tanılamayı kopyala ve bildir.",
-  "a20f98e54c34566c": ["Make sure ", ["host"], " is awake and BrainCode is running on it."],
+  "a20f98e54c34566c": [
+    ["host"],
+    " cihazının uyanık olduğundan ve üzerinde BrainCode'un çalıştığından emin ol."
+  ],
   "39eb7a38b5f05efa": [
     ["host"],
     " üzerindeki bir VPN ya da Tailscale çıkış düğümü tüneli (7844 portu) engelleyebilir. Kapat ya da tünele izin ver."
   ],
-  "eefbbb9a8e5c026d": ["Open or restart BrainCode on ", ["host"], "."],
+  "eefbbb9a8e5c026d": [["host"], " üzerinde BrainCode'u aç veya yeniden başlat."],
   "9bf7e48e6694d2cf": [["host"], " makinesinin uyanık ve çevrimiçi olduğundan emin ol."],
   "4cf2f2e8f6e4c96d": "Bu cihazda BrainCode'u yeniden başlat.",
   "a06bdd94d9a766d7": [
@@ -7429,21 +7431,20 @@
   "78e71c35396e1200": "Bu cihazdaki bir VPN, güvenlik duvarı ya da DNS filtresi tüneli engelleyebilir.",
   "1a91e028fcc66d25": "Başka bir ağ dene veya Tailscale adresi gibi doğrudan bir rota ekle.",
   "cfce15ec99663778": [
-    "This device's sign-in to ",
+    "Bu cihazın ",
     ["host"],
-    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
+    " oturumu gereken erişimi vermiyor. Tekrar dene ya da T3 Connect'ten çıkış yapıp yeniden giriş yap."
   ],
   "be9c037310085460": [
-    "This device's sign-in to ",
+    "Bu cihazın ",
     ["host"],
-    " does not grant the required access. Pair it again with a pairing link from ",
+    " oturumu gereken erişimi vermiyor. ",
     ["host"],
-    " that grants the needed permissions."
+    " üzerinden, gereken izinleri veren bir eşleştirme bağlantısıyla yeniden eşleştir."
   ],
   "db83a8747b4f5808": [
-    "BrainCode on ",
     ["host"],
-    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+    " üzerindeki BrainCode bu cihazın oturum açma bilgisini kabul etmedi. Tekrar dene ya da T3 Connect'ten çıkış yapıp yeniden giriş yap."
   ],
   "a13e24621d73dee1": [
     "Bu cihazın ",
@@ -7452,10 +7453,10 @@
     ["host"],
     " makinesinden yeni bir eşleştirme bağlantısıyla yeniden eşleştir."
   ],
-  "50a81ae2a9eaa9bc": ["Make sure BrainCode is running on ", ["host"], "."],
+  "50a81ae2a9eaa9bc": [["host"], " üzerinde BrainCode'un çalıştığından emin ol."],
   "908211dc25baaa25": "Yeniden dene. Sürekli başarısız olursa tanılamayı kopyala.",
   "febd60fc49e52e52": [["host"], " tüneli"],
-  "ae1b0b34452480f6": ["BrainCode on ", ["host"]],
+  "ae1b0b34452480f6": [["host"], " üzerindeki BrainCode"],
   "19525502f7f9d83d": "Neden",
   "142615b813f083e3": "HTTP durumu",
   "5097e97ca9105f0b": "Denemeler",
@@ -7470,15 +7471,15 @@
   "f5ab5f07f6647836": [["connectionId"], " bağlantı profili kullanılamıyor."],
   "1b71a62f4551088c": [["connectionId"], " bağlantı kimlik bilgisi kullanılamıyor."],
   "63040b8fed9e9f4a": [
-    "This address now runs a different BrainCode install (",
+    "Bu adres artık farklı bir BrainCode kurulumu çalıştırıyor (",
     ["actual"],
-    ", not ",
+    ", ",
     ["expected"],
-    "). Remove this connection and add it again."
+    " değil). Bu bağlantıyı kaldır ve yeniden ekle."
   ],
-  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
-  "4e35f20768655e8d": "The environment session has expired.",
-  "3db2fe8775c0c11c": "The environment session was revoked.",
+  "57b997ea239b01eb": "Ortam bu istek için kimlik bilgilerini almadı.",
+  "4e35f20768655e8d": "Ortam oturumunun süresi doldu.",
+  "3db2fe8775c0c11c": "Ortam oturumu iptal edildi.",
   "6a7eefcdebd51956": "Ortam kimlik bilgisi geçersiz.",
   "0a923bdf389555ac": "Ortam kimlik bilgisi gerekli erişimi vermiyor.",
   "b554ce38015db36b": "Ortam kimlik doğrulama isteğini reddetti.",
@@ -7500,26 +7501,26 @@
     ["load"],
     ")."
   ],
-  "a240acd0d88b8ea8": ["BrainCode on ", ["host"], " was too busy to answer."],
+  "a240acd0d88b8ea8": [["host"], " üzerindeki BrainCode yanıt veremeyecek kadar meşguldü."],
   "8abbb805af80b2a5": "Eşleştirme ayrıntıları geçersiz.",
   "f0d1a3ad1f6a872f": [
     "Bu adres, farklı bir makine olan ",
     ["host"],
     " makinesine ulaşıyor. Onu bunun yerine kendi ortamı olarak ekle."
   ],
-  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
-  "3706b4712aa54731": "Connect to this environment before pairing directly.",
-  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
-  "bf292dd679e648b4": "Update BrainCode on this environment to pair directly.",
-  "2f27f3ecb9bf8c15": ["The environment could not issue a pairing code: ", ["cause"]],
-  "fdf05ae83a79abfe": "This environment is no longer saved.",
-  "515cd49a93147b17": "This device could not sign the pairing request.",
-  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
+  "a00650204a67f954": "Yalnızca T3 Connect'in bulduğu bir adres doğrudan eşleştirilebilir.",
+  "3706b4712aa54731": "Doğrudan eşleştirmeden önce bu ortama bağlan.",
+  "4d46008614db6682": "Doğrudan eşleştirmeden önce bu ortama T3 Connect üzerinden bağlan.",
+  "bf292dd679e648b4": "Doğrudan eşleştirmek için bu ortamdaki BrainCode'u güncelle.",
+  "2f27f3ecb9bf8c15": ["Ortam bir eşleştirme kodu veremedi: ", ["cause"]],
+  "fdf05ae83a79abfe": "Bu ortam artık kayıtlı değil.",
+  "515cd49a93147b17": "Bu cihaz eşleştirme isteğini imzalayamadı.",
+  "392aee0f679754d8": "Eşleştirme sırasında T3 Connect'ten çıkış yaptın.",
   "9e0bfb0117e752dd": "Ortam URL'si geçersiz.",
   "78b74c9039fcde9a": "Yalnızca kayıtlı bearer ortamları düzenlenebilir.",
   "3aebd53b885b54da": "Kayıtlı bearer kimlik bilgisi kullanılamıyor.",
-  "a62f866e21eaee74": ["Update BrainCode on ", ["host"], " manually; it cannot update itself."],
-  "8567d736ced7f40e": [["host"], " did not come back on a compatible BrainCode version."],
+  "a62f866e21eaee74": [["host"], " üzerindeki BrainCode'u elle güncelle; kendini güncelleyemez."],
+  "8567d736ced7f40e": [["host"], " uyumlu bir BrainCode sürümüyle geri gelmedi."],
   "967e098b5f1cd486": "Kullanılabilir",
   "e5178e2feb17b236": "Bağlanıyor...",
   "fc6c336587b4276a": "Ana makinede onay bekleniyor",
@@ -7537,7 +7538,7 @@
     ["host"],
     " olduğunu söylüyor. Bunun yerine o ortamın ayarlarından rota olarak ekle."
   ],
-  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
+  "cf60d69dc03bf548": "Bu rota eşleştirme sırasında değişti veya kaldırıldı.",
   "dbd54874f8c4c135": "Rota sırası, kayıtlı her rotayı bir kez içermeli.",
   "35ae3cbd471897be": [["connectionId"], " bağlantı profili bir bearer bağlantısı değil."],
   "da5aa1c1c5cb3638": [["connectionId"], " bağlantı profili bir SSH bağlantısı değil."],
@@ -7555,7 +7556,7 @@
   "52b4d993806cfd39": ["Bu tarayıcı ", ["codec"], " kodunu çözemiyor."],
   "76db937530aeb1a3": ["Video kod çözücü: ", ["message"]],
   "9689a1f05388dacc": "Bu tarayıcı bu cihazın WebRTC akışını oynatamıyor.",
-  "fb333d76045b519b": "This device is no longer available. Open it again to continue.",
+  "fb333d76045b519b": "Bu cihaz artık kullanılamıyor. Devam etmek için yeniden aç.",
   "a39d28427152ff07": "Bu Device Hub sabit Duo ekran akışları sağlamıyor.",
   "f87190afbed03e8a": "Cihaz akışı video almayı bıraktı. Yeniden bağlanıyor…",
   "734a300760368b8c": ["Bu tarayıcı, bu cihazın ", ["codec"], " akışının kodunu çözemiyor."],
@@ -7639,7 +7640,7 @@
   ],
   "0711643f9d3fb731": "Relay süresi dolmuş bir ajan etkinliği yayın kanıtını reddetti.",
   "57a2b2f0a8bbe64e": ["Relay ajan etkinliği yayın kanıtını reddetti (", ["reason"], ")."],
-  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "8aa9ad39cfb09049": "Röle, bu ortamdan gelen ajan etkinliği güncellemelerini sınırlıyor.",
   "60b223a4ed49fb07": "Bu makinenin anahtarı değişti. Yenile ve kodu tekrar karşılaştır.",
   "93cd1976850fed52": ["Relay makine isteğini reddetti (", ["reason"], ")."],
   "2bd26446508bc312": "Bu makine isteği artık yok.",
@@ -7648,7 +7649,7 @@
   "95690dfe04bff138": ["Relay'de bir iç hata oluştu (", ["reason"], ")."],
   "451052f59781a678": "Relay isteği bitirmeden zaman aşımına uğradı (HTTP 504). Birkaç dakika sonra tekrar dene. Sorun sürerse bildirirken izleme kimliğini (trace ID) kopyala.",
   "cd1b7f7fe4209f60": ["Relay beklenmedik bir HTTP ", ["status"], " döndürdü."],
-  "7a634d1881fb5006": "Offline for a while, so its T3 Connect tunnel was removed. Start BrainCode on that computer and update it to the latest version to reconnect.",
+  "7a634d1881fb5006": "Bir süredir çevrimdışı olduğu için T3 Connect tüneli kaldırıldı. Yeniden bağlanmak için o bilgisayarda BrainCode'u başlat ve en son sürüme güncelle.",
   "2047a3b7ca77f365": "Relay DPoP kanıt anahtarı yüklenemedi.",
   "9516251633488486": "Relay DPoP erişim token'ı değişimi zaman aşımına uğradı.",
   "1860144bdea16f13": "Relay ortam listeleme zaman aşımına uğradı.",
@@ -8041,13 +8042,13 @@
   "ff56417bdb195448": ["Ortam: ", ["environment"]],
   "d4c2ae84e841347e": ["Bu işlem ", ["count"], " gruplanmış proje girdisini kaldırır."],
   "cf077265bc7c6b67": "Bu konuşmalar ve arşivlenen tüm konuşmalar BrainCode'dan silinir. Sağlayıcı oturumları korunur.",
-  "db064807436a9fd5": "Any archived threads are deleted from BrainCode. Provider sessions are kept.",
+  "db064807436a9fd5": "Arşivlenmiş tüm konuşmalar BrainCode'dan silinir. Sağlayıcı oturumları korunur.",
   "bebcd316dae945d9": "Bu işlem yalnızca proje girdilerini kaldırır, diskteki dosyalara dokunmaz.",
   "35dbd4fa0d95b57e": "Bu gruplanmış projedeki diğer girişler etkilenmez.",
   "0e54bead1984a4c7": "Bu işlem geri alınamaz.",
-  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
-  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
-  "070bbeb1514246a6": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen BrainCode.",
+  "dfed99393c514126": "Bu ortam oturumunun süresi doldu. Sayfayı yenile veya bu cihazı yeniden eşleştir.",
+  "e86e515f1ecc08b7": "Bu ortam oturumu iptal edildi. Erişimi geri getirmek için bu cihazı yeniden eşleştir.",
+  "070bbeb1514246a6": "Bu ortam oturumu artık geçerli değil (invalid_credential). Sayfayı yenile veya BrainCode'u kapatıp yeniden aç.",
   "f35ed412353e4761": "Ortam PR isteğine yanıt vermedi.",
   "fbd8f6c6e68baa18": "Ortam kaldırıldı.",
   "d08ccb18ce9f350f": "Ortam HTTP bağlantısı hazır değil.",
@@ -8216,7 +8217,7 @@
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " ve ", ["last"]],
-  "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
+  "9cbfb8fc9be6b579": ["Pull request'ler izleniyor ", ["references"]],
   "6c9cb181dee397d3": ["Bekliyor · ", ["label"]],
   "d6e16bc660376879": ["Çalışıyor · ", ["label"]],
   "82aeb2358dc16045": ["Bekleniyor: ", ["groups"]],
@@ -8283,7 +8284,7 @@
   "86fd5e56fce46f08": "Yapılandırılmış hook",
   "983f531acc51c3c2": "Bu neden soruluyor?",
   "2f74dfe54d8347e3": "Tam erişim onayları atlar, ama ajanın kendi ayarlarındaki bir sor kuralı bu eylemle eşleşiyor, bu yüzden yine de soruyor. Bu istemleri durdurmak için o kuralı kaldır ya da daralt.",
-  "e05ca9a83fec602a": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. BrainCode can't turn these off, so check the request and approve it if it's what you expect.",
+  "e05ca9a83fec602a": "Tam erişim onayları atlar, ancak ajan hiçbir ayarın atlayamadığı birkaç kendi güvenlik kontrolü için yine de durur; örneğin yolunu doğrulayamadığı bir silme işlemi. BrainCode bunları kapatamaz, bu yüzden isteği kontrol et ve beklediğin gibiyse onayla.",
   "1c7d050a23500052": [
     [
       "count",
@@ -10296,7 +10297,7 @@
   "099eef32a2cf82a1": "Görsel şablonu",
   "26916b8f5cd2d44b": "E-posta şablonu",
   "06b52c7c27f85367": "Slack şablonu",
-  "a9fc75232c0c5868": [["ms"], "ms"],
+  "a9fc75232c0c5868": [["ms"], " ms"],
   "e52d745db2bfc09c": [["minutes"], "dk ", ["seconds"], "sn"],
   "69643c4709fff61e": [["hours"], "sa ", ["minutes"], "dk ", ["seconds"], "sn"],
   "49be54dbb30869ff": [["hours"], "sa ", ["seconds"], "sn"],
@@ -10306,9 +10307,9 @@
   "28876a1af0f91aaf": [["name"], " (kurulum)"],
   "88cabe9d3d76aa3c": [["name"], " (sonuçlandırılırken)"],
   "661eacb81670ee9e": [
-    "This prompt is longer than ",
+    "Bu istem ",
     ["maxLength"],
-    " characters, so BrainCode did not open it."
+    " karakterden uzun, bu yüzden BrainCode açmadı."
   ],
   "5250d99438c63007": "Bu istem yalnızca gizli karakterler içeriyordu, bu yüzden kötü amaçlı olabilir. BrainCode onu açmadı.",
   "c5c1adaefe61ac3b": "Bu bağlantı, BrainCode'un okuyamadığı bir pull request'i gösteriyor.",
@@ -10570,7 +10571,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Önizleme",
   "72204cfcf2944f48": "Canlı kodlama ortamların için mobil kontrol yüzeyi",
-  "f221037fe7e461f3": "BrainCode, Threads",
+  "f221037fe7e461f3": "BrainCode, Konuşmalar",
   "fef8fba3d31d6e90": [["name"], " yüklemesini tekrar dene"],
   "c487d01b5d9e8bf4": [["name"], " yükleniyor, %", ["percent"]],
   "b7fc3c8b11777d62": [["name"], " aç"],
@@ -12112,7 +12113,7 @@
   "b42f1e77c4462130": "Dikte için kullanan herkes erişimi kaybeder.",
   "ecfde332cd778baf": "Anahtarı kaldır",
   "a2f4d7c36423bbe5": "Eşleşen transkripsiyon modeli yok.",
-  "d26940b4c84bc412": "Could not pair directly",
+  "d26940b4c84bc412": "Doğrudan eşleştirilemedi",
   "13ae98076a9970ef": ["Kaldırılsın mı: ", ["route"], "?"],
   "78901263cee625c0": "İzinlerin",
   "d1df54e97a50d299": [["scope"], ": İzinli"],
@@ -12121,11 +12122,11 @@
   "9baafd679777cbfd": "Ana makine bu cihazın girişini reddetti. Bu adresi Rota ekle ile yeniden eşleştir.",
   "7b7075fbefa09a51": [["route"], " rotasını kaldır"],
   "8b2c656056276495": "Otomatik bulundu",
-  "e5b172ccc7d67441": "Paired directly",
-  "58e50732a57c3e94": "Removed when you sign out of T3 Connect or switch accounts.",
+  "e5b172ccc7d67441": "Doğrudan eşleştirildi",
+  "58e50732a57c3e94": "T3 Connect'ten çıkış yaptığında veya hesap değiştirdiğinde kaldırılır.",
   "3d4be11b053efa4a": ["Rota ", ["position"], "/", ["count"]],
   "ebecc712208e02ad": [["address"], " · otomatik bulundu"],
-  "5a6ecd53c23f1ef1": [["address"], " · paired directly"],
+  "5a6ecd53c23f1ef1": [["address"], " · doğrudan eşleştirildi"],
   "369d06ab8037283f": "“Kullanımda” işaretli rota için geçerli. Diğer rotaların izinleri farklı olabilir ve kontrol edilmedi.",
   "09b131a81b2a523b": "OpenRouter ile girişe başlanamadı. Tekrar dene.",
   "02157f2744ed96c4": "OpenRouter bu girişi kabul etmedi. Tekrar giriş yap.",
@@ -12193,7 +12194,7 @@
   "06159fe223ae0433": "Kod bloklarını atla",
   "95be9183d2878d55": "Önizlemeyi durdur",
   "92d17671e6a4dff8": "Önizlemeyi oynat",
-  "5c69c0e16c3619a4": "This is BrainCode. Your agent’s response is ready to read aloud.",
+  "5c69c0e16c3619a4": "Bu BrainCode. Ajanının yanıtı sesli okunmaya hazır.",
   "8ed56457c94b3078": "Seçili ortamda çalışır, bu yüzden yanıtlar ortamdan çıkmadan okunur.",
   "635dac88b4f0e978": [["name"], " indirmesini iptal et"],
   "f3df412f1662e110": ["%", ["percent"], " indirildi"],
@@ -12314,7 +12315,7 @@
   "2e6a07a7d9171845": ["Bildirimler için bu uygulama sürümünde ", ["product"], " gerekir."],
   "ef321515d35aa916": "Bildirimleri etkinleştirmek için daha yeni bir uygulama sürümü kur",
   "a4003c18149ab034": "Ajan bildirimleri bu platformda kullanılamıyor.",
-  "d54834c9ff78cc32": "Could not turn off agent activity updates.",
+  "d54834c9ff78cc32": "Ajan etkinliği güncellemeleri kapatılamadı.",
   "5446e5374cd0f737": "Açık kaynak lisanslarında ara",
   "4a80e125de9c47ab": "Paket aramasını temizle",
   "3b9f6d1b64931317": "Proje web sitesini açar",
@@ -12446,8 +12447,8 @@
   "8fad9df87dfc16db": "Modellerde veya dillerde ara",
   "840f960ceb691cbb": "Yazıya dökme modellerini kapat",
   "0a70d902051d79b2": "Model aramasını temizle",
-  "45ec8af7ad5160ba": "Couldn’t load transcription models",
-  "7ee572efc5170f66": [["environment"], " didn’t return its model list."],
+  "45ec8af7ad5160ba": "Yazıya dökme modelleri yüklenemedi",
+  "7ee572efc5170f66": [["environment"], " model listesini döndürmedi."],
   "e72fc91d7b66d8a9": "Eşleşen model yok",
   "855412abbed9880e": "Yazıya dökme modeli yok",
   "bdd86981622f76e5": "Başka bir ad veya dil dene.",
@@ -12534,9 +12535,9 @@
   "5e1c8b8b6c8dc95c": "preferred microphone tercih edilen mikrofon",
   "344f18b7e0c9de55": "microphone order mikrofon sırası",
   "854d61dc6458ad00": "bluetooth",
-  "4caa6ffee1092bb4": "read aloud",
-  "546215171deda60b": "text to speech",
-  "2146c98fa97a90de": "speech provider",
+  "4caa6ffee1092bb4": "sesli oku",
+  "546215171deda60b": "metinden sese",
+  "2146c98fa97a90de": "konuşma sağlayıcısı",
   "dc845cca193227bc": "pinned projects sabitlenmiş projeler",
   "4152826c1131416d": "translation çeviri",
   "ecda66e1e997fa4d": "english ingilizce",
@@ -12824,8 +12825,8 @@
   "7c5f3c52380bc996": "Geçerli checkout'a geçer",
   "53d01f19a9e8e793": "Yeni worktree'nin içereceği depoları seçer",
   "720e66619feea1db": ["Yeni worktree'deki depolar: ", ["selection"]],
-  "d9c09b63603efb6d": ["Base branch: ", ["branch"]],
-  "cfda2965d282afc2": ["Branch: ", ["branch"]],
+  "d9c09b63603efb6d": ["Temel dal: ", ["branch"]],
+  "cfda2965d282afc2": ["Dal: ", ["branch"]],
   "64338d507e708bef": "Paylaşılan içerik artık gelen kutusunda değil. Bu görev taslağını düzenlemeye devam edebilirsin.",
   "c5b11890aa7f406f": "Ne üzerinde çalışalım?",
   "94b99087ba8d4d56": "Her depo kendi varsayılan branch'inden başlar",
@@ -13409,22 +13410,22 @@
   ],
   "1f8486f9b5a75976": "Kullanım erişimi kaydedilemedi",
   "411d9136c9e0dae3": "Ajan kullanımı gösterilsin mi?",
-  "570936e1e3745b26": "BrainCode reads these from each agent, system-wide. Pick which agents to allow.",
+  "570936e1e3745b26": "BrainCode bunları her ajandan, sistem genelinde okur. Hangi ajanlara izin vereceğini seç.",
   "16d1331d666983ae": "Bunu her ajan için web veya masaüstü Ayarlar → Sağlayıcılar'dan değiştirebilirsin.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "İzin ver",
   "25c7d7571a5d3ccf": "İzin verme",
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], "% used"],
+  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", %", ["used"], " kullanıldı"],
   "97ae0f5d60afd341": [
     "Segment ",
     ["index"],
     ", ",
     ["account"],
-    ", ",
+    ", %",
     ["used"],
-    "% used, ",
+    " kullanıldı, pencerenin %",
     ["timeLeft"],
-    "% of the window left"
+    "'i kaldı"
   ],
   "ab1e5c251a7e98be": ["Dilim ", ["index"], ", ", ["account"], ", %", ["remaining"], " kaldı"],
   "10dd7f02db88e9bd": [
@@ -13464,9 +13465,9 @@
     ["index"],
     ", ",
     ["account"],
-    ", ",
+    ", %",
     ["used"],
-    "% used, ",
+    " kullanıldı, ",
     ["resetsIn"]
   ],
   "e5335fa1b7001d1d": [
@@ -13542,15 +13543,15 @@
       "t": "Text",
       "i": 1,
       "c": [
+        "%",
         {
           "i": 2,
           "v": "v"
-        },
-        "%"
+        }
       ]
     },
     " ",
-    "used"
+    "kullanıldı"
   ],
   "15e5138588b1ae1d": [
     {
@@ -13575,11 +13576,12 @@
   ],
   "726ece0c7139ce8a": "Bu hesap, seçili ortamlarda artık sınır bildirmiyor.",
   "e888395725d21116": [
+    "%",
     {
       "i": 1,
       "v": "v"
     },
-    "% used"
+    " kullanıldı"
   ],
   "3ef5c308620f2dd2": [
     "%",
@@ -13597,12 +13599,12 @@
     }
   ],
   "e38451cf750023a4": [
-    "Even pace: ",
+    "Eşit tempo: şimdiye kadar %",
     {
       "i": 1,
       "v": "v"
     },
-    "% used by now"
+    " kullanılmış olurdu"
   ],
   "d0c561575b60fb4c": [
     "Eşit hızda: şimdiye kadar %",
@@ -13696,7 +13698,7 @@
   "c43ff42b3f7fabea": "Dikte kontrollerini gizler",
   "6cd19936ba9f9f89": "Dikteyi yeniden dene",
   "136e886dfbe5951a": "Ses kaydedici hazır değil. Tekrar dene.",
-  "de0cffc1f97a35eb": "Update BrainCode to transcribe on an environment.",
+  "de0cffc1f97a35eb": "Bir ortamda yazıya dökmek için BrainCode'u güncelle.",
   "60fbd9ca94b40a70": ["Gerekçe: ", ["title"]],
   "5609160185fd6322": [
     {

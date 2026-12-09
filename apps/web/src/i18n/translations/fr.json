@@ -3730,8 +3730,8 @@
   "756cd5b9680a8ab3": "L’objectif a atteint une limite d’utilisation",
   "f3ab6e5bf749dd05": "L’objectif a atteint son budget de tokens",
   "caf3f25b645c4205": "Objectif atteint",
-  "c2c6dc4b52093b02": [["used"], " tokens"],
-  "7c23536b145592bd": [["used"], " / ", ["budget"], " tokens"],
+  "c2c6dc4b52093b02": [["used"], " jetons"],
+  "7c23536b145592bd": [["used"], " / ", ["budget"], " jetons"],
   "74af4f04a85b01e1": [
     [
       "count",
@@ -6207,7 +6207,7 @@
   "2a76ba4c4696a120": "Musique",
   "84523e4bc89b6c95": "Film",
   "347ed011ccf92113": "Image",
-  "143cfe80090c5c1f": "Shopping",
+  "143cfe80090c5c1f": "Achats",
   "60d9ed20e2651553": "Feu",
   "2b54c039e43778f1": "Idée",
   "bfc39d8ddada60e9": "Puzzle",
@@ -7166,7 +7166,7 @@
   "fb8a1e48976d91c6": "Tous les dépôts",
   "b05ec52a0eda3bc3": "vs",
   "9c21691ac8882b97": "Branche",
-  "b829a31946e29c7d": "Remote",
+  "b829a31946e29c7d": "Distant",
   "9cc4c84be333328c": "Aucune ref correspondante.",
   "98ff214e63fcf542": "Automatique",
   "e5463739226a8465": "Distant uniquement",
@@ -7468,7 +7468,7 @@
   "2c9f15303f6643dd": "Fournisseur",
   "662ee5f0f9e31760": "Visibilité",
   "18c4c0ec6803e392": "Avancé",
-  "3c6d1caef66f3135": "Remote",
+  "3c6d1caef66f3135": "Distant",
   "3309a41a16389eaa": "Protocole",
   "52f7c129588fb5af": [
     "Publication du dépôt sur ",
@@ -9470,7 +9470,7 @@
     },
     "."
   ],
-  "06c894eff8be1d35": "App",
+  "06c894eff8be1d35": "Application",
   "121e7b3031ae44fc": [
     {
       "i": 1,
@@ -9834,7 +9834,7 @@
   "f7801b67d901b54d": "Fichiers et dossiers",
   "a1959ad320a84f28": "Commandes",
   "3625049ca3119da9": "Skills",
-  "8f8e68974908693e": "App",
+  "8f8e68974908693e": "Application",
   "1d6a28301430f480": "Skill de l’app",
   "5dbdd54325665f31": "Dépôt",
   "03932b8b4db32023": "Skill du dépôt",
@@ -10382,7 +10382,7 @@
       "i": 4,
       "v": "v"
     },
-    " tokens"
+    " jetons"
   ],
   "1ef62b9636671aea": [
     "Contexte compacté de ",
@@ -12526,7 +12526,7 @@
   "897ab4f1eaf1f32a": "Tokyo",
   "b91973365a9c9ca2": "Fermer les outils",
   "57d944e8e35278d2": "Diagnostics de l’hôte",
-  "d18d5cca3ef8c8a0": "App",
+  "d18d5cca3ef8c8a0": "Application",
   "dafe71617c4db2a2": "Premier plan",
   "df1f1c41bacb6f2f": "https://… ou myapp://",
   "76d8d9d96e5597ac": "Ouvrir",
@@ -12641,7 +12641,7 @@
   "2bee8f4618e777e8": "Retour à l’archive",
   "f22992613247c387": "Dossier parent",
   "ab55ccd558b789f0": "Contenu de l’archive",
-  "1f1e6490165e046e": "Table",
+  "1f1e6490165e046e": "Tableau",
   "34c43b7f8aa5b66c": "Lignes précédentes",
   "3d3c54f5aafdcebf": "0 ligne",
   "5345d290bf65406b": [["start"], "–", ["end"], " sur ", ["total"]],
@@ -13215,7 +13215,7 @@
   "c9cae7bac5f42342": "Charger plus",
   "54f59582f641cbaf": "Tickets",
   "5e187b57c02408b8": "Tickets qui me sont assignés",
-  "d10b9053652c352a": "App",
+  "d10b9053652c352a": "Application",
   "e97ae06dbdd1bb66": "Accès",
   "11940688ec3a7047": "Connexion",
   "f5ccb1b5c018dcf4": "Connectez-vous d’abord à un environnement.",
@@ -15676,9 +15676,9 @@
     ],
     ", son code peut donc différer. Les commits locaux ou le travail non commité maintiennent une extraction là où elle est."
   ],
-  "c16daa997ef15f38": "Merge",
-  "6cc017d9a8cb9ab3": "Squash and merge",
-  "04d5b11def8ab0fe": "Rebase and merge",
+  "c16daa997ef15f38": "Fusionner",
+  "6cc017d9a8cb9ab3": "Squash et fusionner",
+  "04d5b11def8ab0fe": "Rebase et fusionner",
   "861dd46ff249853c": "Fusion fast-forward",
   "cbc1fa5aa9c79e1a": "Corriger dans ce fil",
   "89db2c7440f09a28": "Corriger les remarques dans ce fil",
@@ -18235,7 +18235,7 @@
       "v": "v"
     }
   ],
-  "1a63f2163cf122a4": "setup",
+  "1a63f2163cf122a4": "configuration",
   "cb07d6a2663a0d1d": "Aucune action configurée.",
   "b6153d9339da71e2": "à la clôture",
   "bb6cd3da051f9de8": "aperçu · bureau uniquement",
@@ -19778,7 +19778,7 @@
   "9319e7b0baac7604": "Rétablir par défaut l’option d’empêcher la mise en veille pendant le travail",
   "a468efeb1dea3419": "Inspectez les processus, l’utilisation des ressources et les journaux de cet environnement.",
   "87cd79254ab0a7e9": "Inspectez les processus, l’utilisation des ressources et les journaux d’un environnement à la fois.",
-  "191fbce0f977ee6b": "App",
+  "191fbce0f977ee6b": "Application",
   "479399190a553894": "Organisation",
   "515276a96c03e6f4": [
     "Cet environnement est géré par ",
@@ -22634,7 +22634,7 @@
   "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
   "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
-  "f22f04439026c7a9": "Tokens",
+  "f22f04439026c7a9": "Jetons",
   "ccc3d1ee721610e0": "Pour 1 M de tokens",
   "d2ab31a194e6bdba": "Succès de cache",
   "b8edb943bfbbf168": [["share"], " du coût"],
@@ -22760,7 +22760,7 @@
   "8257030da7a4ad4e": "Modèle",
   "f144193ca84271f5": "Coût",
   "fc41173bcd7495a4": "Part",
-  "b4ae29a86f8a6ade": "Tokens",
+  "b4ae29a86f8a6ade": "Jetons",
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",
   "0a492183a4c7bb3d": "Sans prix",
   "7853bd9e23f25bb6": "Total",

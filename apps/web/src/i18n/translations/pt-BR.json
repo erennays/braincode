@@ -17051,7 +17051,7 @@
   "66d57dda38bd60f6": "Não configurado nesta máquina.",
   "f5b66c481aa3e4df": "Editar",
   "3b20ef0670ae4b0b": "Máquina via SSH",
-  "121ccffacb6b8c6d": "Expo Simulators",
+  "121ccffacb6b8c6d": "Simuladores Expo",
   "130b55a1410a8030": "Pool do Simlock (alfa)",
   "1936a63ac805b25d": "A API da área de transferência não está disponível ao copiar o ID de rastreamento.",
   "03820481d442c134": "Falha ao copiar o ID de rastreamento para a área de transferência.",
@@ -20855,7 +20855,7 @@
   "c2c169478b2c7b13": "Tab indenta. Shift+Tab remove a indentação. Pressione Esc e depois Tab para sair.",
   "054cdb503e11f065": "Tab vai para o próximo controle.",
   "140f925c1dd71f41": [
-    "Ln ",
+    "Lin ",
     {
       "i": 1,
       "v": "v"
@@ -21395,7 +21395,7 @@
     "\" está sendo usada duas vezes."
   ],
   "5f56e603cfa1d39e": "Vários hosts correspondem a este destino SSH. Selecione o ambiente para editar os hosts dele.",
-  "95718a00df63ac3d": "Expo Simulators",
+  "95718a00df63ac3d": "Simuladores Expo",
   "7d2a93d7aab29b08": [
     "Até ",
     [
