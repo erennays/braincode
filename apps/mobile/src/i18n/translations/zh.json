@@ -10405,7 +10405,7 @@
       "t": "s"
     }
   },
-  "51fc154556bc9d5d": "帮助 BrainCode 团队修复连接问题。追踪数据包含耗时、错误类型、此应用会话的 ID 和应用版本，绝不包含你的线程、提示词或代码。可在 设置 > 关于 BrainCode > 诊断 中更改。",
+  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "仅当机器显示此代码时才添加。",
   "ed5a32eddd489a9d": "正在等待机器连接",
   "60886391b6fa0380": "此请求的密钥不匹配。请拒绝它。",
@@ -10563,14 +10563,14 @@
   "7464b878a45eda77": "启动崩溃记录仅在商店版和 TestFlight 版本中保留。",
   "b769ecfb64585798": "崩溃报告",
   "dc7bb245682702c3": "发送崩溃报告",
-  "e98d7b1583b5057c": [
-    "当应用通过 ",
+  "4ab694783f08ad53": [
+    "When the app connects to a computer through ",
     ["product"],
-    " 连接到电脑时，会向 T3 Code 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
+    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
   "93eb8ae0bf209025": "正在读取崩溃日志…",
   "4429ccae147b2b2f": "将报告粘贴到 GitHub issue 中。报告包含应用版本、JavaScript 错误消息和组件堆栈。错误消息可能会引用应用中的值，分享前请先通读。",
-  "58df920ec2681250": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 T3 Code 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
+  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
