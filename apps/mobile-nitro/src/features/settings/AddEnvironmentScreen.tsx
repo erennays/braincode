@@ -24,6 +24,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard, showAlert } from "../../ui/uikit.ts";
 import { CloudEnvironmentRows } from "./EnvironmentRows.tsx";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing.ts";
+import { cloudConfigured } from "../../cloud/config.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
 
 const SCAN_CARD_HEIGHT = 250;
@@ -266,7 +267,7 @@ export function AddEnvironmentScreen() {
           </Text>
         </View>
 
-        <T3ConnectSection key="connect" />
+        {cloudConfigured ? <T3ConnectSection key="connect" /> : null}
       </ScrollPage>
     </View>
   );

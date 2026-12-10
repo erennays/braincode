@@ -2288,13 +2288,6 @@
   "e2b627ac127b8f23": ["서버가 상태 ", ["status"], "을(를) 반환했습니다."],
   "f1717c61ed32a017": "페이지를 불러올 수 없습니다.",
   "c6b699978e3dfc11": "법적 문서를 불러올 수 없습니다",
-  "ca49803f0ea85df9": "연결 진단",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
-  "ae81653f020635c8": "연결 트레이스 보내기",
   "16f7045d6e848fd9": "시작 시 충돌",
   "f10fcce752292110": "충돌 로그 읽는 중…",
   "02a6498aa557646c": "시작 시 충돌 없음",
@@ -10694,7 +10687,6 @@
       "t": "s"
     }
   },
-  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",
   "ed5a32eddd489a9d": "컴퓨터 연결을 기다리는 중",
   "60886391b6fa0380": "이 요청의 키가 일치하지 않습니다. 거부하세요.",
@@ -10854,16 +10846,8 @@
   },
   "464403aea87c6189": "충돌 로그를 사용할 수 없음",
   "7464b878a45eda77": "시작 시 충돌 기록은 스토어 및 TestFlight 빌드에서만 보관됩니다.",
-  "b769ecfb64585798": "충돌 보고서",
-  "dc7bb245682702c3": "충돌 보고서 보내기",
-  "4ab694783f08ad53": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "93eb8ae0bf209025": "충돌 로그 읽는 중…",
   "4429ccae147b2b2f": "보고서를 GitHub 이슈에 붙여 넣으세요. 앱 버전, JavaScript 오류 메시지, 구성 요소 스택이 포함됩니다. 오류 메시지에 앱의 값이 인용될 수 있으므로 공유하기 전에 읽어 보세요.",
-  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "변경 사항을 표시할 수 없습니다",
   "9f5803fbf9c4c9f2": "변경 사항 보기를 다시 불러와 보세요.",
   "6303d25312581389": "변경 사항 다시 시도",
@@ -11026,6 +11010,7 @@
   "94085cbbb38a0351": "창 넓히기",
   "d80ba0b64baf79e6": "창 좁히기",
   "8451b629b604f32b": ["너비 ", ["width"], "포인트"],
+  "ae81653f020635c8": "연결 트레이스 보내기",
   "f5e7433b460e2114": "프로젝트가 추가되지 않았습니다",
   "3b89afbe41e33667": "폴더 경로",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

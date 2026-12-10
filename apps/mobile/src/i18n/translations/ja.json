@@ -2251,13 +2251,6 @@
   "e2b627ac127b8f23": ["サーバーがステータス ", ["status"], " を返しました。"],
   "f1717c61ed32a017": "ページを読み込めませんでした。",
   "c6b699978e3dfc11": "法的文書を読み込めませんでした",
-  "ca49803f0ea85df9": "接続の診断",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
-  "ae81653f020635c8": "接続トレースを送信",
   "16f7045d6e848fd9": "起動時のクラッシュ",
   "f10fcce752292110": "クラッシュログを読み込んでいます…",
   "02a6498aa557646c": "起動時のクラッシュはありません",
@@ -10787,7 +10780,6 @@
       "t": "s"
     }
   },
-  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "マシンにこのコードが表示されている場合のみ追加してください。",
   "ed5a32eddd489a9d": "マシンの接続を待っています",
   "60886391b6fa0380": "このリクエストのキーが一致しません。拒否してください。",
@@ -10946,16 +10938,8 @@
   },
   "464403aea87c6189": "クラッシュログを利用できません",
   "7464b878a45eda77": "起動時のクラッシュの記録は、ストア版と TestFlight 版のビルドでのみ保存されます。",
-  "b769ecfb64585798": "クラッシュレポート",
-  "dc7bb245682702c3": "クラッシュレポートを送信",
-  "4ab694783f08ad53": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "93eb8ae0bf209025": "クラッシュログを読み込んでいます…",
   "4429ccae147b2b2f": "レポートを GitHub の Issue に貼り付けてください。アプリのバージョン、JavaScript のエラーメッセージ、コンポーネントスタックが含まれます。エラーメッセージにはアプリ内の値が含まれる場合があるため、共有する前に内容を確認してください。",
-  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "差分を表示できませんでした",
   "9f5803fbf9c4c9f2": "差分ビューをもう一度読み込んでください。",
   "6303d25312581389": "差分を再試行",
@@ -11116,6 +11100,7 @@
   "94085cbbb38a0351": "ペインを広げる",
   "d80ba0b64baf79e6": "ペインを狭める",
   "8451b629b604f32b": ["幅 ", ["width"], " ポイント"],
+  "ae81653f020635c8": "接続トレースを送信",
   "f5e7433b460e2114": "プロジェクトは追加されませんでした",
   "3b89afbe41e33667": "フォルダーのパス",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
