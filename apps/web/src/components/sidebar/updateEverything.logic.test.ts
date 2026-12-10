@@ -224,7 +224,7 @@ describe("collectChannelSwitchTargets", () => {
       ["behind-desktop", "update BrainCode on that machine"],
       [
         "no-nightly",
-        "Example Corp manages T3 Code updates. Only stable releases can be installed.",
+        "Example Corp manages BrainCode updates. Only stable releases can be installed.",
       ],
     ]);
   });

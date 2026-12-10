@@ -82,7 +82,11 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
     connection,
     status,
     models,
-    loading: modelsResult._tag === "Initial",
+    loading:
+      modelsResult._tag === "Initial" ||
+      (AsyncResult.isFailure(modelsResult) && modelsResult.waiting),
+    failed: AsyncResult.isFailure(modelsResult) && !modelsResult.waiting,
+    retry: refreshModels,
     canManage,
     requested,
     busy,
@@ -120,7 +124,7 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
 export type VoiceModels = ReturnType<typeof useVoiceModels>;
 
 const languageNames = new Map<string, Intl.DisplayNames>();
-function languageLabel(code: string, locale: string) {
+export function languageLabel(code: string, locale: string) {
   if (typeof Intl.DisplayNames !== "function") return code.toUpperCase();
   let names = languageNames.get(locale);
   if (!names)
@@ -331,7 +335,7 @@ export function LocalModelChoice(props: {
             ? gt`Local model · ${{ size: formatBytes(active.size) }}`
             : voice.canManage
               ? gt`No model installed · Choose one to download`
-              : gt`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`
+              : gt`No model installed · Add one using ${{ product: "BrainCode" }} on ${{ environment: props.label }}`
       }
       selected={props.selected}
       onPress={() => {

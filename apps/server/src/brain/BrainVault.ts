@@ -17,7 +17,7 @@ import * as Stream from "effect/Stream";
 
 import * as ServerSettings from "../serverSettings.ts";
 
-export const PROTECTED_BRAIN_ROOT_ENTRIES = [
+const PROTECTED_BRAIN_ROOT_ENTRIES = [
   ".git",
   ".obsidian",
   ".agents",
@@ -41,11 +41,7 @@ const MAX_NOTE_SCAN_DEPTH = 6;
 const MAX_NOTE_COUNT = 2000;
 const GIT_OUTPUT_LIMIT_BYTES = 1_000_000;
 
-export function expandVaultPath(
-  rawPath: string,
-  homeDirectory: string,
-  path: Path.Path,
-): string | null {
+function expandVaultPath(rawPath: string, homeDirectory: string, path: Path.Path): string | null {
   const trimmed = rawPath.trim();
   if (trimmed.length === 0) return null;
   if (trimmed === "~") return path.resolve(homeDirectory);
@@ -69,7 +65,7 @@ export function isPathInsideBrainVault(
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
-export function normalizeBrainRelativePath(relativePath: string): string | null {
+function normalizeBrainRelativePath(relativePath: string): string | null {
   const unified = relativePath.trim().replace(/\\/gu, "/").replace(/^\/+/u, "");
   if (unified.length === 0) return null;
   const segments = unified.split("/").filter((segment) => segment.length > 0 && segment !== ".");
@@ -122,7 +118,7 @@ export function matchProjectNotePath(
   return byFileName?.relativePath ?? null;
 }
 
-export function parseMarkdownTitle(content: string, relativePath: string): string {
+function parseMarkdownTitle(content: string, relativePath: string): string {
   const lines = content.split(/\r?\n/u);
   let startIndex = 0;
   if (lines[0]?.trim() === "---") {
@@ -150,7 +146,13 @@ const runGit = Effect.fn("BrainVault.runGit")(function* (cwd: string, args: Read
   const spawner = spawnerOption.value;
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const child = yield* spawner.spawn(ChildProcess.make("git", [...args], { cwd }));
+      // Note names are literal paths (`[x].md` must not glob), and unquoted output keeps
+      // non-ASCII names comparable with what we scan from disk.
+      const child = yield* spawner.spawn(
+        ChildProcess.make("git", ["-c", "core.quotePath=false", "--literal-pathspecs", ...args], {
+          cwd,
+        }),
+      );
       const [stdout, exitCode] = yield* Effect.all([
         child.stdout.pipe(
           Stream.decodeText(),
@@ -536,6 +538,20 @@ export const writeNote = Effect.fn("BrainVault.writeNote")(function* (input: Bra
   const { resolvedPath, normalized, absolutePath, fileSystem, path } = yield* resolveSafeNoteTarget(
     input.relativePath,
   );
+  if (input.expectedModifiedAtMs !== undefined) {
+    const current = yield* fileSystem.stat(absolutePath).pipe(Effect.orElseSucceed(() => null));
+    const currentModifiedAtMs =
+      current === null ? null : Math.max(0, Option.getOrNull(current.mtime)?.getTime() ?? 0);
+    if (currentModifiedAtMs !== input.expectedModifiedAtMs) {
+      return yield* new BrainVaultError({
+        message:
+          input.expectedModifiedAtMs === null
+            ? `Note "${normalized}" already exists.`
+            : `Note "${normalized}" changed on disk since it was opened.`,
+        code: "conflict",
+      });
+    }
+  }
   const parentDir = path.dirname(absolutePath);
   yield* fileSystem.makeDirectory(parentDir, { recursive: true }).pipe(
     Effect.mapError(

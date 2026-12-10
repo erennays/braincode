@@ -147,7 +147,7 @@ export function NotificationsScreen() {
     }
     void alertOpenSettings(
       mNow(msg("Disable notifications")),
-      mNow(msg`Open system Settings to disable notifications for ${{ product: "T3 Code" }}.`),
+      mNow(msg`Open system Settings to disable notifications for ${{ product: "BrainCode" }}.`),
     );
   };
 
@@ -284,7 +284,11 @@ export function NotificationsScreen() {
           disabled={!accountLoaded || !preferencesLoaded || liveActivityUpdating}
           onChange={(value) => void onLiveActivitiesChange(value)}
         />
-        {!isSignedIn && accountLoaded && preferencesLoaded && preferences.liveActivitiesEnabled ? (
+        {/* The switch reads off until this device registers, so it cannot turn a saved preference off. */}
+        {(!isSignedIn || !deviceRegistered) &&
+        accountLoaded &&
+        preferencesLoaded &&
+        preferences.liveActivitiesEnabled ? (
           <ActionRow
             icon="bolt.circle"
             title={m(msg("Turn off Live Activity preference"))}
@@ -301,7 +305,7 @@ export function NotificationsScreen() {
                 void showAlert(
                   mNow(msg("Couldn't open Settings")),
                   mNow(
-                    msg`Open Android Settings, select ${{ product: "T3 Code" }}, then enable Live Updates in Notifications.`,
+                    msg`Open Android Settings, select ${{ product: "BrainCode" }}, then enable Live Updates in Notifications.`,
                   ),
                 );
               }

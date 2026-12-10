@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useGT } from "gt-react";
 import {
   AlertTriangle,
@@ -29,6 +29,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cn } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
 import { environmentPresentations } from "~/state/presentation";
 import {
   brainEnvironment,
@@ -48,7 +49,7 @@ interface BrainMemoryPanelProps {
 
 const FOLDER_NOTE_FALLBACK = "Projects";
 
-export function BrainMemoryPanel({
+function BrainMemoryPanel({
   environmentId,
   projectName,
   workspaceRoot,
@@ -177,7 +178,11 @@ export function BrainMemoryPanel({
     if (!selectedPath) return;
     const result = await writeNoteCommand({
       environmentId,
-      input: { relativePath: selectedPath, content: draftContent },
+      input: {
+        relativePath: selectedPath,
+        content: draftContent,
+        ...(activeNote ? { expectedModifiedAtMs: activeNote.modifiedAtMs } : {}),
+      },
     });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
@@ -201,6 +206,18 @@ export function BrainMemoryPanel({
 
   const handleRevertNote = async () => {
     if (!selectedPath) return;
+    const api = readLocalApi();
+    if (!api) return;
+    const confirmed = await settlePromise(() =>
+      api.dialogs.confirm(
+        [
+          gt`Revert "${{ path: selectedPath }}"?`,
+          gt`All changes since the last Git commit will be lost, including edits made by agents.`,
+        ].join("\n"),
+        { variant: "destructive" },
+      ),
+    );
+    if (confirmed._tag === "Failure" || !confirmed.value) return;
     const result = await revertNoteCommand({
       environmentId,
       input: { relativePath: selectedPath },
@@ -231,7 +248,7 @@ export function BrainMemoryPanel({
       : `${targetRelativePath.trim()}.md`;
     const result = await writeNoteCommand({
       environmentId,
-      input: { relativePath: normalized, content: initialContent },
+      input: { relativePath: normalized, content: initialContent, expectedModifiedAtMs: null },
     });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);

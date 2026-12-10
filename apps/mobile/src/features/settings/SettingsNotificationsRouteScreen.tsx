@@ -446,7 +446,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
 
     Dialog.alert(
       gt`Disable notifications`,
-      gt`Open system Settings to disable notifications for ${{ product: "T3 Code" }}.`,
+      gt`Open system Settings to disable notifications for ${{ product: "BrainCode" }}.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
@@ -487,11 +487,18 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     );
     if (updateResult._tag === "Failure") {
       setLiveActivityStatus(isSignedIn ? "enabled" : "signed-out");
-      if (!reportPartialEnvironmentUpdate(squashAtomCommandFailure(updateResult))) {
-        reportAtomCommandResult(updateResult, {
-          label: "live activity disable",
-        });
-      }
+      if (isAtomCommandInterrupted(updateResult)) return;
+      const error = squashAtomCommandFailure(updateResult);
+      if (reportPartialEnvironmentUpdate(error)) return;
+      reportAtomCommandResult(updateResult, { label: "live activity disable" });
+      Dialog.alert(
+        Platform.OS === "android"
+          ? gt`Ongoing activity unavailable`
+          : gt`Live Activities unavailable`,
+        error instanceof Error
+          ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+          : gt`Could not turn off agent activity updates.`,
+      );
       return;
     }
     refreshManagedRelayEnvironments();
@@ -586,7 +593,10 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             }
             onValueChange={(enabled) => void handleLiveActivitiesChange(enabled)}
           />
-          {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
+          {/* The switch reads off until this device registers, so it cannot turn a saved preference off. */}
+          {canClearLiveActivitiesPreference &&
+          (liveActivityStatus === "signed-out" ||
+            (liveActivityStatus === "enabled" && !deviceRegistered)) ? (
             <SettingsRow
               icon="bolt.circle"
               label={gt`Turn off Live Activity preference`}
@@ -601,7 +611,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
                 void openAndroidLiveUpdateSettings().catch(() => {
                   Dialog.alert(
                     gt`Couldn't open Settings`,
-                    gt`Open Android Settings, select ${{ product: "T3 Code" }}, then enable Live Updates in Notifications.`,
+                    gt`Open Android Settings, select ${{ product: "BrainCode" }}, then enable Live Updates in Notifications.`,
                   );
                 });
               }}

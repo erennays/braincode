@@ -124,6 +124,9 @@ it.effect("detects git changes and reverts modified notes to the last committed 
         relativePath: "Projects/demo.md",
         content: "# Demo\n\nCommitted state.\n",
       });
+      yield* BrainVault.writeNote({ relativePath: "Projects/[d].md", content: "# Bracket\n" });
+      yield* BrainVault.writeNote({ relativePath: "Projects/d.md", content: "# D\n" });
+      yield* BrainVault.writeNote({ relativePath: "Projects/ş.md", content: "# Ş\n" });
 
       yield* Effect.scoped(
         spawner
@@ -161,6 +164,37 @@ it.effect("detects git changes and reverts modified notes to the last committed 
       const reverted = yield* BrainVault.revertNote({ relativePath: "Projects/demo.md" });
       assert.isTrue(reverted.reverted);
       assert.include(reverted.content, "Committed state.");
+
+      // Note names are literal paths: `[d]` must not glob-match `d.md`, and non-ASCII names
+      // must still be reported as changed.
+      yield* BrainVault.writeNote({ relativePath: "Projects/d.md", content: "# D edited\n" });
+      yield* BrainVault.writeNote({ relativePath: "Projects/ş.md", content: "# Ş edited\n" });
+      yield* BrainVault.revertNote({ relativePath: "Projects/[d].md" });
+      const afterLiteralRevert = yield* BrainVault.readNote({ relativePath: "Projects/d.md" });
+      assert.include(afterLiteralRevert.content, "D edited");
+      const unicodeList = yield* BrainVault.listNotes({});
+      assert.include(unicodeList.vault.changedFiles, "Projects/ş.md");
+
+      const createExisting = yield* Effect.exit(
+        BrainVault.writeNote({
+          relativePath: "Projects/d.md",
+          content: "# New\n",
+          expectedModifiedAtMs: null,
+        }),
+      );
+      assert.isTrue(Exit.isFailure(createExisting));
+      const staleSave = yield* Effect.exit(
+        BrainVault.writeNote({
+          relativePath: "Projects/d.md",
+          content: "# Stale\n",
+          expectedModifiedAtMs: afterLiteralRevert.modifiedAtMs - 1,
+        }),
+      );
+      assert.isTrue(Exit.isFailure(staleSave));
+      assert.include(
+        (yield* BrainVault.readNote({ relativePath: "Projects/d.md" })).content,
+        "D edited",
+      );
     }).pipe(Effect.provide(makeTestLayer(rootDir, rootDir)));
   }).pipe(Effect.provide(NodeServices.layer)),
 );

@@ -240,7 +240,7 @@ function LocalModelMethodRow(props: {
       : canManage
         ? m(msg("No model installed · Choose one to download"))
         : m(
-            msg`No model installed · Add one using ${{ product: "T3 Code" }} on ${{ environment: props.label }}`,
+            msg`No model installed · Add one using ${{ product: "BrainCode" }} on ${{ environment: props.label }}`,
           );
 
   return (
@@ -511,7 +511,7 @@ export function VoiceScreen() {
             permission === "undetermined"
               ? m(msg("Allow microphone access to record and to see your microphones."))
               : m(
-                  msg`Turn on microphone access for ${{ product: "T3 Code" }} in Settings to use voice input.`,
+                  msg`Turn on microphone access for ${{ product: "BrainCode" }} in Settings to use voice input.`,
                 )
           }
         >
@@ -1161,10 +1161,18 @@ export function VoiceModelsScreen() {
       <GroupedSection
         {...(modelsResult._tag === "Initial"
           ? { footer: m(msg("Loading models…")) }
-          : models.length === 0
+          : models.length === 0 && !AsyncResult.isFailure(modelsResult)
             ? { footer: m(msg("This environment has no models to list.")) }
             : {})}
       >
+        {AsyncResult.isFailure(modelsResult) && models.length === 0 ? (
+          <ActionRow
+            icon="arrow.clockwise"
+            title={m(msg("Could not load models · Retry"))}
+            disabled={modelsResult.waiting}
+            onPress={refreshModels}
+          />
+        ) : null}
         {models.map((model) => {
           const percent =
             model.state === "downloading" || model.state === "verifying"

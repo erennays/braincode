@@ -71,6 +71,26 @@ describe("scopeProjectSettingsGroup", () => {
       expect(group).toMatchObject(local);
     },
   );
+
+  it.each([1, 2])("names a scope of %i renamed checkouts after its own members", (count) => {
+    const local = makeProject(localEnvironmentId, { title: "My App", hasCustomTitle: true });
+    const remotes = Array.from({ length: count }, (_, index) =>
+      makeProject(remoteEnvironmentId, {
+        id: ProjectId.make(`remote-project-${index}`),
+        workspaceRoot: `/remote/repo-${index}`,
+        title: "Remote App",
+        hasCustomTitle: true,
+      }),
+    );
+    const group = projectGroup([local, ...remotes]);
+    const members = group.memberProjects.filter(
+      (member) => member.environmentId === remoteEnvironmentId,
+    );
+
+    expect(group.displayName).toBe("owner/repo");
+    expect(scopeProjectSettingsGroup(group, members).displayName).toBe("Remote App");
+    expect(scopeProjectSettingsGroup(group, group.memberProjects).displayName).toBe("owner/repo");
+  });
 });
 
 describe("project removal confirmation", () => {
@@ -114,7 +134,7 @@ describe("project removal confirmation", () => {
     });
     expect(plan.projectThreads).toHaveLength(3);
     expect(plan.confirmationMessage).toBe(
-      'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nEnvironment: Local\nThose threads and any archived threads are deleted from T3 Code. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
+      'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nEnvironment: Local\nThose threads and any archived threads are deleted from BrainCode. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
     );
   });
 });
