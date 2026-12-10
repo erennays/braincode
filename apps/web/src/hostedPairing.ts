@@ -1,5 +1,3 @@
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
-
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 
 export interface HostedPairingRequest {
@@ -10,8 +8,21 @@ export interface HostedPairingRequest {
 
 export type HostedAppChannel = "latest" | "nightly";
 
-export function configuredHostedAppUrl(): string {
-  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
+/** The hosted web app this build was deployed as, if any. BrainCode ships none by default. */
+export function configuredHostedAppUrl(): string | undefined {
+  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || undefined;
+}
+
+/**
+ * Where copied thread and prompt links open: the hosted app, else the BrainCode web app this page
+ * was served from. The desktop app's own scheme is no web address, so it gets app links instead.
+ */
+export function shareableAppUrl(): string | undefined {
+  const hosted = configuredHostedAppUrl();
+  if (hosted) return hosted;
+  if (typeof window === "undefined" || window.location === undefined) return undefined;
+  const { protocol, origin } = window.location;
+  return protocol === "http:" || protocol === "https:" ? origin : undefined;
 }
 
 function configuredBackendUrl(): string {
@@ -44,7 +55,9 @@ export function isHostedStaticApp(url?: URL): boolean {
     return false;
   }
 
-  const hostedOrigin = originFromUrl(configuredHostedAppUrl());
+  const hostedAppUrl = configuredHostedAppUrl();
+  if (hostedAppUrl === undefined) return false;
+  const hostedOrigin = originFromUrl(hostedAppUrl);
   return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;
 }
 
@@ -72,8 +85,10 @@ export function buildHostedPairingUrl(input: {
   readonly host: string;
   readonly token: string;
   readonly label?: string | null;
-}): string {
-  const url = new URL("/pair", configuredHostedAppUrl());
+}): string | null {
+  const hostedAppUrl = configuredHostedAppUrl();
+  if (hostedAppUrl === undefined) return null;
+  const url = new URL("/pair", hostedAppUrl);
   url.searchParams.set("host", input.host);
 
   const label = input.label?.trim();
@@ -86,8 +101,10 @@ export function buildHostedPairingUrl(input: {
 
 export function buildHostedChannelSelectionUrl(input: {
   readonly channel: HostedAppChannel;
-}): string {
-  const url = new URL("/__t3code/channel", configuredHostedAppUrl());
+}): string | null {
+  const hostedAppUrl = configuredHostedAppUrl();
+  if (hostedAppUrl === undefined) return null;
+  const url = new URL("/__t3code/channel", hostedAppUrl);
   url.searchParams.set("channel", input.channel);
   return url.toString();
 }
