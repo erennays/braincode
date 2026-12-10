@@ -186,8 +186,12 @@ const hostedSegment = (id: string) =>
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 
-/** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
-export function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {
+/**
+ * Opens the thread through `origin`, a BrainCode web app. Without one, the `t3-thread://` link
+ * BrainCode clients open themselves; BrainCode has no hosted app of its own.
+ */
+export function hostedThreadLink(ref: ScopedThreadRef, origin?: string): string {
+  if (origin === undefined) return formatThreadLink(ref);
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
   return new URL(path, origin).toString();
 }
