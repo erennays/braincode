@@ -2375,13 +2375,6 @@
   "e2b627ac127b8f23": ["El servidor devolvió el estado ", ["status"], "."],
   "f1717c61ed32a017": "No se pudo cargar la página.",
   "c6b699978e3dfc11": "No se pudieron cargar los documentos legales",
-  "ca49803f0ea85df9": "Diagnóstico de conexión",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
-  "ae81653f020635c8": "Enviar trazas de conexión",
   "16f7045d6e848fd9": "Fallos al iniciar",
   "f10fcce752292110": "Leyendo el registro de fallos…",
   "02a6498aa557646c": "No hay fallos al iniciar",
@@ -11395,7 +11388,6 @@
       "t": "s"
     }
   },
-  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "Añádelo solo si el equipo muestra este código.",
   "ed5a32eddd489a9d": "Esperando a que el equipo se conecte",
   "60886391b6fa0380": "La clave de esta solicitud no coincide. Recházala.",
@@ -11565,16 +11557,8 @@
   },
   "464403aea87c6189": "Registro de fallos no disponible",
   "7464b878a45eda77": "Los registros de fallos al iniciar solo se guardan en las compilaciones de la tienda y de TestFlight.",
-  "b769ecfb64585798": "Informes de fallos",
-  "dc7bb245682702c3": "Enviar informes de fallos",
-  "4ab694783f08ad53": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "93eb8ae0bf209025": "Leyendo el registro de fallos…",
   "4429ccae147b2b2f": "Pega el informe en una incidencia de GitHub. Contiene la versión de la app, el mensaje de error de JavaScript y la pila de componentes. Los mensajes de error pueden citar valores de la app, así que revísalo antes de compartirlo.",
-  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "No se pudo mostrar el diff",
   "9f5803fbf9c4c9f2": "Prueba a cargar de nuevo la vista del diff.",
   "6303d25312581389": "Reintentar diff",
@@ -11738,6 +11722,7 @@
   "94085cbbb38a0351": "Ensanchar panel",
   "d80ba0b64baf79e6": "Estrechar panel",
   "8451b629b604f32b": [["width"], " puntos de ancho"],
+  "ae81653f020635c8": "Enviar trazas de conexión",
   "f5e7433b460e2114": "No se añadió el proyecto",
   "3b89afbe41e33667": "Ruta de la carpeta",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

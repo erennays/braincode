@@ -1,7 +1,7 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+Report vulnerabilities privately through the repository's **Security** tab. The
+[security policy](.github/SECURITY.md) covers how.
 
 The rest of this file is for agents and maintainers auditing BrainCode or triaging
 reports. It defines who is trusted with what, which boundaries a real finding

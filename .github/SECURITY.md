@@ -1,8 +1,7 @@
 # Security policy
 
-Report security vulnerabilities affecting BrainCode or T3 Tools-operated infrastructure to
-[security@t3.codes](mailto:security@t3.codes). Please do not disclose them publicly until we have had
-a reasonable opportunity to investigate and remediate them.
+Report security vulnerabilities in BrainCode privately through GitHub: open the repository's
+**Security** tab and choose **Report a vulnerability**. Please do not disclose them publicly until
+there has been a reasonable chance to investigate and fix them.
 
-See the [full security policy](https://t3.codes/security-policy) for reporting details, scope,
-and safe harbor terms for good-faith research.
+Vulnerabilities in upstream T3 Code itself belong with the T3 Code project, not here.

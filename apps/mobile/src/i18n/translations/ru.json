@@ -2465,13 +2465,6 @@
   "e2b627ac127b8f23": ["Сервер вернул статус ", ["status"], "."],
   "f1717c61ed32a017": "Не удалось загрузить страницу.",
   "c6b699978e3dfc11": "Не удалось загрузить правовые документы",
-  "ca49803f0ea85df9": "Диагностика подключения",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
-  "ae81653f020635c8": "Отправлять трассировки подключения",
   "16f7045d6e848fd9": "Сбои при запуске",
   "f10fcce752292110": "Чтение журнала сбоев…",
   "02a6498aa557646c": "Сбоев при запуске нет",
@@ -12200,7 +12193,6 @@
       "t": "s"
     }
   },
-  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "Добавляйте его, только если компьютер показывает этот код.",
   "ed5a32eddd489a9d": "Ожидание подключения компьютера",
   "60886391b6fa0380": "Ключ этого запроса не совпадает. Отклоните его.",
@@ -12386,16 +12378,8 @@
   },
   "464403aea87c6189": "Журнал сбоев недоступен",
   "7464b878a45eda77": "Записи о сбоях при запуске сохраняются только в сборках из магазина и TestFlight.",
-  "b769ecfb64585798": "Отчёты о сбоях",
-  "dc7bb245682702c3": "Отправлять отчёты о сбоях",
-  "4ab694783f08ad53": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "93eb8ae0bf209025": "Чтение журнала сбоев…",
   "4429ccae147b2b2f": "Вставьте отчёт в issue на GitHub. Он содержит версию приложения, сообщение об ошибке JavaScript и стек компонентов. Сообщения об ошибках могут цитировать значения из приложения, поэтому прочитайте отчёт перед отправкой.",
-  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "Не удалось показать дифф",
   "9f5803fbf9c4c9f2": "Попробуйте загрузить дифф снова.",
   "6303d25312581389": "Повторить дифф",
@@ -12565,6 +12549,7 @@
   "94085cbbb38a0351": "Сделать панель шире",
   "d80ba0b64baf79e6": "Сделать панель уже",
   "8451b629b604f32b": ["Ширина ", ["width"], " pt"],
+  "ae81653f020635c8": "Отправлять трассировки подключения",
   "f5e7433b460e2114": "Проект не добавлен",
   "3b89afbe41e33667": "Путь к папке",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

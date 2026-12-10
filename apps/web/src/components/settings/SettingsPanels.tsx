@@ -2651,7 +2651,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data BrainCode collects.`
+              ? gt`How BrainCode handles your data. It collects no usage data.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={
