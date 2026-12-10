@@ -32,7 +32,7 @@ To connect an agent, install it and sign in first, for example `claude auth logi
 
 ## Documentation
 
-The [user docs](./docs/README.md) come from T3 Code and still use its name. They describe BrainCode too, except for the features listed above.
+The [user docs](./docs/README.md) come from T3 Code. They describe BrainCode too, except for the features listed above.
 
 ## License
 

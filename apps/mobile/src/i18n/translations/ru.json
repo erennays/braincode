@@ -12200,7 +12200,7 @@
       "t": "s"
     }
   },
-  "51fc154556bc9d5d": "Помогает команде BrainCode устранять проблемы с подключением. Трассировки содержат время, типы ошибок, ID этого сеанса приложения и версию приложения, но никогда ваши треды, промпты или код. Это можно изменить в разделе Настройки > О BrainCode > Диагностика.",
+  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "Добавляйте его, только если компьютер показывает этот код.",
   "ed5a32eddd489a9d": "Ожидание подключения компьютера",
   "60886391b6fa0380": "Ключ этого запроса не совпадает. Отклоните его.",
@@ -12388,14 +12388,14 @@
   "7464b878a45eda77": "Записи о сбоях при запуске сохраняются только в сборках из магазина и TestFlight.",
   "b769ecfb64585798": "Отчёты о сбоях",
   "dc7bb245682702c3": "Отправлять отчёты о сбоях",
-  "e98d7b1583b5057c": [
-    "Когда приложение подключается к компьютеру через ",
+  "4ab694783f08ad53": [
+    "When the app connects to a computer through ",
     ["product"],
-    ", оно отправляет команде T3 Code длительность каждого шага, тип ошибки, ID этого сеанса приложения и версию приложения. Трассировки никогда не содержат ваши треды, промпты или код."
+    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
   "93eb8ae0bf209025": "Чтение журнала сбоев…",
   "4429ccae147b2b2f": "Вставьте отчёт в issue на GitHub. Он содержит версию приложения, сообщение об ошибке JavaScript и стек компонентов. Сообщения об ошибках могут цитировать значения из приложения, поэтому прочитайте отчёт перед отправкой.",
-  "58df920ec2681250": "Когда приложение падает или сталкивается с ошибкой, оно отправляет команде T3 Code сообщение об ошибке, трассировку стека, версию приложения, модель устройства и версию ОС. При каждом запуске также отправляются тайминги запуска. Отчёты содержат случайный ID этой установки.",
+  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "Не удалось показать дифф",
   "9f5803fbf9c4c9f2": "Попробуйте загрузить дифф снова.",
   "6303d25312581389": "Повторить дифф",

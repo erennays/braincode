@@ -11442,7 +11442,7 @@
       "t": "s"
     }
   },
-  "51fc154556bc9d5d": "Aide l’équipe BrainCode à résoudre les problèmes de connexion. Les traces contiennent des durées, des types d’erreur, un identifiant de cette session de l’app et la version de l’app, jamais vos fils, prompts ni votre code. Modifiable dans Réglages > À propos de BrainCode > Diagnostic.",
+  "f574745d558229d7": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
   "53d86c6c1d6bd54c": "Ajoutez-la uniquement si la machine affiche ce code.",
   "ed5a32eddd489a9d": "En attente de la connexion de la machine",
   "60886391b6fa0380": "La clé de cette demande ne correspond pas. Refusez-la.",
@@ -11613,14 +11613,14 @@
   "7464b878a45eda77": "Les plantages au démarrage ne sont enregistrés que dans les builds de l’App Store et de TestFlight.",
   "b769ecfb64585798": "Rapports de plantage",
   "dc7bb245682702c3": "Envoyer les rapports de plantage",
-  "e98d7b1583b5057c": [
-    "Quand l’app se connecte à un ordinateur via ",
+  "4ab694783f08ad53": [
+    "When the app connects to a computer through ",
     ["product"],
-    ", elle envoie à l’équipe T3 Code la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
+    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
   "93eb8ae0bf209025": "Lecture du journal des plantages…",
   "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
-  "58df920ec2681250": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe T3 Code le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
+  "bcb7c0ef9e799b6b": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
   "6303d25312581389": "Recharger le diff",

@@ -11256,7 +11256,7 @@
       "t": "s"
     }
   },
-  "51fc154556bc9d5d": "Helps the BrainCode team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About BrainCode > Diagnostics.",
+  "f574745d558229d7": "BrainCode ekibinin bağlantı sorunlarını çözmesine yardım eder. İzler; süreleri, hata türlerini, bu uygulama oturumunun kimliğini ve uygulama sürümünü içerir, konuşmalarını, istemlerini ya da kodunu asla içermez. Bunu Ayarlar > BrainCode Hakkında > Tanılama bölümünden değiştirebilirsin.",
   "53d86c6c1d6bd54c": "Yalnızca makine bu kodu gösteriyorsa ekle.",
   "ed5a32eddd489a9d": "Makinenin bağlanması bekleniyor",
   "60886391b6fa0380": "Bu isteğin anahtarı eşleşmiyor. Reddet.",
@@ -11422,14 +11422,14 @@
   "7464b878a45eda77": "Başlangıç çökme kayıtları yalnızca mağaza ve TestFlight sürümlerinde tutulur.",
   "b769ecfb64585798": "Çökme raporları",
   "dc7bb245682702c3": "Çökme raporlarını gönder",
-  "e98d7b1583b5057c": [
-    "When the app connects to a computer through ",
+  "4ab694783f08ad53": [
+    "Uygulama bir bilgisayara ",
     ["product"],
-    ", it sends the BrainCode team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+    " üzerinden bağlandığında BrainCode ekibine her adımın ne kadar sürdüğünü, varsa hata türünü, bu uygulama oturumunun kimliğini ve uygulama sürümünü gönderir. İzler konuşmalarını, istemlerini ya da kodunu asla içermez."
   ],
   "93eb8ae0bf209025": "Çökme günlüğü okunuyor…",
   "4429ccae147b2b2f": "Raporu bir GitHub issue'suna yapıştır. Uygulama sürümünü, JavaScript hata mesajını ve bileşen yığınını içerir. Hata mesajları uygulamadaki değerlerden alıntı yapabilir, bu yüzden paylaşmadan önce bir göz at.",
-  "58df920ec2681250": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the BrainCode team. Each launch also sends startup timings. Reports carry a random ID for this install.",
+  "bcb7c0ef9e799b6b": "Uygulama çöktüğünde ya da bir hatayla karşılaştığında hata mesajını, yığın izini, uygulama sürümünü, cihaz modelini ve işletim sistemi sürümünü BrainCode ekibine gönderir. Her açılışta başlangıç sürelerini de gönderir. Raporlar bu kuruluma ait rastgele bir kimlik taşır.",
   "1dd993097b000338": "Diff görüntülenemedi",
   "9f5803fbf9c4c9f2": "Diff görünümünü tekrar yüklemeyi dene.",
   "6303d25312581389": "Diff'i yeniden dene",

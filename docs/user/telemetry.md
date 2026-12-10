@@ -1,6 +1,6 @@
 # Product usage data and diagnostics
 
-BrainCode sends no product usage events or relay connection traces unless you opt in with `T3CODE_TELEMETRY_ENABLED=true`. When you opt in, they go to T3 Code's services. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+BrainCode sends no product usage events or relay connection traces unless you opt in with `T3CODE_TELEMETRY_ENABLED=true`. When you opt in, they go to BrainCode's services. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events
 
@@ -10,7 +10,7 @@ The server sends usage events to `ingest.t3.codes` under a hashed random install
 
 - **Server / CLI / desktop**: Telemetry is off by default. Set `T3CODE_TELEMETRY_ENABLED=true` before starting to turn it on. `DO_NOT_TRACK=1` keeps it off even then.
 - **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
-- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About T3 Code → Diagnostics**.
+- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About BrainCode → Diagnostics**.
 
 ## Relay connection diagnostics
 
@@ -18,7 +18,7 @@ T3 Connect sends connection timings, request paths, environment/thread IDs, and 
 
 ## Agent feedback
 
-Optional tool for agents to report T3 Code bugs or missing capabilities. Configure in **Settings → Labs → Agent feedback**:
+Optional tool for agents to report BrainCode bugs or missing capabilities. Configure in **Settings → Labs → Agent feedback**:
 
 - **Off** (default): Feedback tools and `t3 feedback` are disabled.
 - **When I ask**: Agents submit a report only when you ask, shown as an interactive approval card before anything leaves your machine.
