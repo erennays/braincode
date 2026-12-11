@@ -7,6 +7,8 @@ import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
 
+import { relaunchAppImageAfterExit } from "../app/DesktopExitChildren.ts";
+
 export interface ElectronAppMetadata {
   readonly appVersion: string;
   readonly appPath: string;
@@ -51,7 +53,9 @@ export class ElectronApp extends Context.Service<
     readonly requestSingleInstanceLock: Effect.Effect<boolean>;
     readonly quit: Effect.Effect<void>;
     readonly exit: (code: number) => Effect.Effect<void>;
-    readonly relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void>;
+    readonly relaunch: (
+      options: Electron.RelaunchOptions & { readonly fromAppImage?: boolean },
+    ) => Effect.Effect<void>;
     readonly setPath: (
       name: Parameters<Electron.App["setPath"]>[0],
       path: string,
@@ -175,6 +179,10 @@ export const make = ElectronApp.of({
   }),
   relaunch: Effect.fn("ElectronApp.relaunch")(function (options) {
     return Effect.sync(() => {
+      if (options.fromAppImage && options.execPath) {
+        relaunchAppImageAfterExit(process.pid, options.execPath, options.args ?? []);
+        return;
+      }
       Electron.app.relaunch(options);
     });
   }),

@@ -238,6 +238,7 @@ export const make = DesktopLifecycle.of({
       const executablePath = yield* HostProcess.ExecutablePath;
       yield* electronApp.relaunch({
         execPath: Option.getOrElse(environment.appImagePath, () => executablePath),
+        fromAppImage: Option.isSome(environment.appImagePath),
         args: args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
       });
       yield* electronApp.exit(0);
