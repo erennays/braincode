@@ -16500,7 +16500,7 @@
   "23f769dd2971059d": "Şimdi yeniden dene",
   "0d67a123a8dd869d": "Tanıları kopyala",
   "6d8afa770f773281": "Doğrudan rota ekle",
-  "cc02b788b6488cf4": "Tailscale'i algılamak için Network access'i aç.",
+  "cc02b788b6488cf4": "Tailscale'i algılamak için Ağ erişimini aç.",
   "0c2a66276421595f": "MagicDNS üzerinden HTTPS erişimi kurmak için Tailscale'i başlat.",
   "7435b85fbb6eabfe": ["Güncelleme indiriliyor: ", ["version"]],
   "ebe3d7c09c1fc470": ["Güncelleme indirildi: ", ["version"]],
