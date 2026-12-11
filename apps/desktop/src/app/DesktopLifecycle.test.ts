@@ -23,7 +23,7 @@ function layerElectronApp(
   appListeners: Map<string, (...args: readonly unknown[]) => void>,
   quit: Effect.Effect<void> = Effect.void,
   exit: (code: number) => Effect.Effect<void> = () => Effect.void,
-  relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void> = () => Effect.void,
+  relaunch: ElectronApp.ElectronApp["Service"]["relaunch"] = () => Effect.void,
 ) {
   const registerListener = (eventName: string, listener: (...args: readonly unknown[]) => void) =>
     Effect.acquireRelease(
@@ -233,7 +233,8 @@ describe("DesktopLifecycle", () => {
 
   it.effect("relaunches the AppImage without the app link that launched it", () =>
     Effect.gen(function* () {
-      const relaunched = yield* Deferred.make<Electron.RelaunchOptions>();
+      const relaunched =
+        yield* Deferred.make<Parameters<ElectronApp.ElectronApp["Service"]["relaunch"]>[0]>();
       const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
         platform: "linux",
         isDevelopment: false,
@@ -275,6 +276,7 @@ describe("DesktopLifecycle", () => {
       assert.deepEqual(options, {
         execPath: "/home/user/Applications/BrainCode.AppImage",
         args: ["--no-sandbox"],
+        fromAppImage: true,
       });
     }),
   );
