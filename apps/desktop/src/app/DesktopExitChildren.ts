@@ -90,7 +90,8 @@ export const stopZygotesBeforeExit = (pid: number): void => {
 /**
  * Electron's relauncher runs from the AppImage mount as a child that the exit cleanup stops, so
  * it never reopens the app. A shell outside the mount and outside this process tree waits for
- * `pid` (and its single-instance lock) to go, then starts the AppImage.
+ * `pid` (and its single-instance lock) to go, then starts the AppImage. It first closes inherited
+ * fds: one is the old runtime's keepalive pipe, and holding it keeps the old mount alive forever.
  */
 export const relaunchAppImageAfterExit = (
   pid: number,
@@ -98,10 +99,10 @@ export const relaunchAppImageAfterExit = (
   args: ReadonlyArray<string>,
 ): void => {
   NodeChildProcess.spawn(
-    "/bin/sh",
+    "/bin/bash",
     [
       "-c",
-      '(while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; exec "$@") >/dev/null 2>&1 &',
+      '(for fd in /proc/self/fd/*; do fd=${fd##*/}; [ "$fd" -gt 2 ] && eval "exec $fd>&-"; done; while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; exec "$@") >/dev/null 2>&1 &',
       String(pid),
       appImagePath,
       ...args,
