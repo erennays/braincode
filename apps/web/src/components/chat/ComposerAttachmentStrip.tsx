@@ -9,6 +9,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
+  CameraIcon,
   CircleAlertIcon,
   FileIcon,
   FolderIcon,
@@ -751,15 +752,18 @@ export function ComposerQueuedAttachmentRow({
 export function ComposerAttachInput({
   ref,
   onPickFiles,
+  camera = false,
 }: {
   readonly ref: Ref<HTMLInputElement>;
   readonly onPickFiles: (files: File[]) => void;
+  /** Opens the phone's camera for one photo instead of the file picker. */
+  readonly camera?: boolean;
 }) {
   return (
     <input
       ref={ref}
       type="file"
-      multiple
+      {...(camera ? { accept: "image/*", capture: "environment" as const } : { multiple: true })}
       className="hidden"
       onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
@@ -773,15 +777,18 @@ export function ComposerAttachInput({
 export function ComposerAttachButton({
   onOpenPicker,
   onPickFolder,
+  onTakePhoto,
 }: {
   readonly onOpenPicker: () => void;
   /** Present when a folder can be attached; the button then opens a Files / Folder menu. */
   readonly onPickFolder?: (() => void) | undefined;
+  /** Present on touch screens, which have a camera to take a photo with. */
+  readonly onTakePhoto?: (() => void) | undefined;
 }) {
   const gt = useGT();
   // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
   const icon = <PaperclipIcon className="translate-y-px" />;
-  if (onPickFolder === undefined) {
+  if (onPickFolder === undefined && onTakePhoto === undefined) {
     return (
       <SharedTooltipTrigger
         render={
@@ -814,28 +821,34 @@ export function ComposerAttachButton({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={gt`Attach files or a folder`}
+                aria-label={
+                  onPickFolder === undefined ? gt`Attach files` : gt`Attach files or a folder`
+                }
               />
             }
           />
         }
-        label={
-          <>
-            <T>Attach files or a folder</T>
-          </>
-        }
+        label={onPickFolder === undefined ? <T>Attach files</T> : <T>Attach files or a folder</T>}
       >
         {icon}
       </SharedTooltipTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
+        {onTakePhoto === undefined ? null : (
+          <MenuItem onClick={onTakePhoto}>
+            <CameraIcon />
+            <T context="attach menu item, opens the camera">Take photo</T>
+          </MenuItem>
+        )}
         <MenuItem onClick={onOpenPicker}>
           <FileIcon />
           <T context="attach menu item, opens a file picker">Files…</T>
         </MenuItem>
-        <MenuItem onClick={onPickFolder}>
-          <FolderIcon />
-          <T context="attach menu item, opens a folder picker">Folder…</T>
-        </MenuItem>
+        {onPickFolder === undefined ? null : (
+          <MenuItem onClick={onPickFolder}>
+            <FolderIcon />
+            <T context="attach menu item, opens a folder picker">Folder…</T>
+          </MenuItem>
+        )}
       </MenuPopup>
     </Menu>
   );

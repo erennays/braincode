@@ -1252,6 +1252,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const pasteAsTextShortcutUntilRef = useRef(0);
   const composerFormRef = useRef<HTMLFormElement>(null);
   const composerAttachInputRef = useRef<HTMLInputElement>(null);
+  const composerCameraInputRef = useRef<HTMLInputElement>(null);
+  const hasTouchCamera = useMediaQuery({ pointer: "coarse" });
   const composerSurfaceRef = useRef<HTMLDivElement>(null);
   const providerInputRejectedRef = useRef(false);
   const composerSelectLockRef = useRef(false);
@@ -4174,6 +4176,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <ComposerAttachButton
       onOpenPicker={() => composerAttachInputRef.current?.click()}
       onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
+      onTakePhoto={hasTouchCamera ? () => composerCameraInputRef.current?.click() : undefined}
     />
   ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
@@ -4293,6 +4296,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       {showComposerAttachAction ? (
         <ComposerAttachInput
           ref={composerAttachInputRef}
+          onPickFiles={addComposerAttachmentsAndFocus}
+        />
+      ) : null}
+      {showComposerAttachAction && hasTouchCamera ? (
+        <ComposerAttachInput
+          ref={composerCameraInputRef}
+          camera
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}

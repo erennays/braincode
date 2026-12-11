@@ -105,13 +105,10 @@ function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
 
 export const relayUrlConfig = makeRelayUrlConfig();
 
-// BrainCode has no hosted web app, so these are set only by someone who runs one.
+// BrainCode has no hosted web app, so this is set only by someone who runs one.
 export const hostedAppUrlConfig = makePublicValueConfig("T3CODE_HOSTED_APP_URL", "").pipe(
   Config.mapEffect(validateHostedAppUrl),
 );
-
-/** Where agent sign-ins on the T3 Connect address are approved, when a hosted app is set. */
-export const agentApprovalAppUrlConfig = hostedAppUrlConfig;
 
 function validateHostedAppUrl(value: string) {
   try {
