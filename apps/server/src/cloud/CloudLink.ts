@@ -1820,6 +1820,26 @@ const make = Effect.gen(function* () {
     });
   }
 
+  // Data copied from another build can carry its link; never start a tunnel to a relay this build does not use.
+  const configuredRelayUrl = yield* requireRelayUrl.pipe(Effect.option);
+  const storedRelayUrl = yield* secrets
+    .get(RELAY_URL_SECRET)
+    .pipe(Effect.orElseSucceed(() => Option.none<Uint8Array>()));
+  if (
+    Option.isSome(storedRelayUrl) &&
+    (Option.isNone(configuredRelayUrl) ||
+      normalizeSecureRelayUrl(bytesToString(storedRelayUrl.value)) !== configuredRelayUrl.value)
+  ) {
+    yield* unlink().pipe(
+      Effect.tap(() =>
+        Effect.logInfo("Removed a T3 Connect link to a relay this build does not use."),
+      ),
+      Effect.catch((cause) =>
+        Effect.logWarning("Failed to remove a T3 Connect link to an unknown relay", { cause }),
+      ),
+    );
+  }
+
   return CloudLink.of({
     linkProof,
     applyRelayConfig,

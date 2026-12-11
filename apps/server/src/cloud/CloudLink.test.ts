@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import { EnvironmentId } from "@t3tools/contracts";
 import { RELAY_MINT_REQUEST_TYP, signRelayJwt } from "@t3tools/shared/relayJwt";
 import { assert, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -49,6 +50,7 @@ const withService = <A, E>(
     readonly failActivityWrite?: boolean;
     readonly failWriteOf?: string;
     readonly relayFails?: boolean;
+    readonly configuredRelayUrl?: string | null;
     readonly failActivityRead?: boolean;
     readonly failHoldRead?: boolean;
     readonly holdFirstRelayCall?: {
@@ -194,8 +196,32 @@ const withService = <A, E>(
         ),
       ),
       Effect.provideService(FetchHttpClient.Fetch, fetch),
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env:
+              options.configuredRelayUrl === null
+                ? {}
+                : { T3CODE_RELAY_URL: options.configuredRelayUrl ?? "https://relay.test" },
+          }),
+        ),
+      ),
     );
   });
+
+it.effect("drops a link to a relay this build does not use", () =>
+  Effect.gen(function* () {
+    for (const configuredRelayUrl of [null, "https://other-relay.test"]) {
+      yield* withService({ configuredRelayUrl }, ({ stored }) =>
+        Effect.sync(() => {
+          assert.isFalse(stored.has(RELAY_URL_SECRET));
+          assert.isFalse(stored.has(RELAY_ENVIRONMENT_CREDENTIAL_SECRET));
+          assert.isFalse(stored.has(CLOUD_LINKED_USER_ID));
+        }),
+      );
+    }
+  }),
+);
 
 it.effect("tells the relay before saving the hold setting locally", () =>
   withService({}, ({ preferences, stored, relayCalls }) =>
