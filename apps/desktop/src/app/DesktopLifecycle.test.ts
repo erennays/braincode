@@ -231,12 +231,13 @@ describe("DesktopLifecycle", () => {
     }),
   );
 
-  it.effect("relaunches without the app link that launched it", () =>
+  it.effect("relaunches the AppImage without the app link that launched it", () =>
     Effect.gen(function* () {
       const relaunched = yield* Deferred.make<Electron.RelaunchOptions>();
       const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
         platform: "linux",
         isDevelopment: false,
+        appImagePath: Option.some("/home/user/Applications/BrainCode.AppImage"),
       } as DesktopEnvironment.DesktopEnvironment["Service"]);
       const layer = DesktopLifecycle.layer.pipe(
         Layer.provideMerge(
@@ -262,16 +263,19 @@ describe("DesktopLifecycle", () => {
         return yield* Deferred.await(relaunched);
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/BrainCode/t3code"),
+        Effect.provideService(HostProcess.ExecutablePath, "/tmp/.mount_BrainC/t3code"),
         Effect.provideService(HostProcess.Arguments, [
-          "/opt/BrainCode/t3code",
+          "/tmp/.mount_BrainC/t3code",
           "--no-sandbox",
           "T3CODE://pair?token=spent",
           "t3code://new?prompt=hello",
         ]),
       );
 
-      assert.deepEqual(options, { execPath: "/opt/BrainCode/t3code", args: ["--no-sandbox"] });
+      assert.deepEqual(options, {
+        execPath: "/home/user/Applications/BrainCode.AppImage",
+        args: ["--no-sandbox"],
+      });
     }),
   );
 
