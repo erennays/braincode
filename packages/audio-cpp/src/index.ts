@@ -10,6 +10,7 @@ export {
 export {
   AUDIO_CPP_ESPEAK_DATA,
   AUDIO_CPP_VERSION,
+  audioCppReleaseUrl,
   audioCppRuntime,
   type AudioCppRuntime,
 } from "./runtime.ts";

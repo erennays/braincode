@@ -1,5 +1,12 @@
-/** A release of github.com/pingdotgg/audio.cpp, whose `T3 release` workflow builds these libraries. */
+/**
+ * A release of github.com/pingdotgg/audio.cpp, whose `T3 release` workflow builds these libraries.
+ * BrainCode downloads an unmodified copy from its own `audio-<version>` release, so T3 Code
+ * removing a release cannot break read-aloud; the SHA-256 sums below still pin the bytes.
+ */
 export const AUDIO_CPP_VERSION = "t3-2026.11.30";
+
+export const audioCppReleaseUrl = (version: string, filename: string) =>
+  `https://github.com/erennays/braincode/releases/download/audio-${version}/${filename}`;
 
 export type AudioCppRuntime = {
   readonly filename: string;
@@ -25,7 +32,7 @@ const runtime = (
   const filename = `audio-${AUDIO_CPP_VERSION}-lib-${name}`;
   return {
     filename,
-    url: `https://github.com/pingdotgg/audio.cpp/releases/download/${AUDIO_CPP_VERSION}/${filename}`,
+    url: audioCppReleaseUrl(AUDIO_CPP_VERSION, filename),
     size,
     sha256,
     library,
@@ -86,7 +93,7 @@ const RUNTIMES: Readonly<Record<string, AudioCppRuntime>> = {
 /** eSpeak-ng's phoneme tables and dictionaries, for Kokoro, Piper, Kitten TTS, and Inflect. */
 export const AUDIO_CPP_ESPEAK_DATA = {
   filename: `audio-${AUDIO_CPP_VERSION}-espeak-ng-data.bin`,
-  url: `https://github.com/pingdotgg/audio.cpp/releases/download/${AUDIO_CPP_VERSION}/audio-${AUDIO_CPP_VERSION}-espeak-ng-data.bin`,
+  url: audioCppReleaseUrl(AUDIO_CPP_VERSION, `audio-${AUDIO_CPP_VERSION}-espeak-ng-data.bin`),
   size: 18_383_744,
   sha256: "aff34e02fb5c437fe6d8c08ca20b1b1ee2899c40f575e7869681f4244c9fa135",
 };
