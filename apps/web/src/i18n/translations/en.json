@@ -7876,11 +7876,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Failed to snooze threads",
+  "cf2eb95127c7b368": ["Pin (", ["count"], ")"],
   "4155b76a259950e4": ["Settle (", ["count"], ")"],
   "09c559484f1464e3": ["Snooze (", ["count"], ")"],
   "bc5ec5a92e253965": "Custom…",
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Manage tags… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Move to project… (", ["count"], ")"],
+  "93030d5019affec8": ["Auto-settle behavior (", ["count"], ")"],
+  "b342eb56e62beedd": "Follow settings",
+  "8f769eaef1b7d7e8": "Never",
+  "9880288bddc83b5a": ["Archive (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
+  "47ceb9578c6420dc": "Failed to update auto-settle",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Archive ", ["count"], " thread?"],
+        "other": ["Archive ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Failed to archive ", ["count"], " thread"],
+        "other": ["Failed to archive ", ["count"], " threads"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -7896,7 +7924,6 @@
   "d8110806b37e275e": "Could not create thread",
   "d83ad0e030e11756": "Project created",
   "34a59f5a86403a52": "Could not turn thread into a project",
-  "47ceb9578c6420dc": "Failed to update auto-settle",
   "d496164500ab1b6d": "Path unavailable",
   "aed3c03f29d8a756": "This thread does not have a workspace path to copy.",
   "4bc62b1c19ddcfc8": ["Archive thread \"", ["title"], "\"?"],
@@ -8623,8 +8650,6 @@
   "67e4f470a455ad23": ["Filter by ", ["project"]],
   "be9c6f9e4e9bd781": "Turn into project",
   "662e3aee2fab6995": "Auto-settle behavior",
-  "b342eb56e62beedd": "Follow settings",
-  "8f769eaef1b7d7e8": "Never",
   "1f8bf7d711574275": "Thread",
   "53f81ff92ff07943": "Thread ID",
   "875235e18aff9e7e": "Archive thread",
@@ -10954,14 +10979,34 @@
   "56a3cb02e961194c": "No subagents yet",
   "98221e86b713e652": "Checking…",
   "82bae19370780d87": "Check again",
+  "c5d0e2b4d3a42495": ["Moved ", ["moved"], " of ", ["total"], " threads. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread moved"],
+        "other": [["count"], " threads moved"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Destination project",
   "368951bbf0fd9c6e": "Working folder behavior",
   "0ee67c40e79362f8": "Workspace folder missing",
   "32cfc1bf9dd250a7": "Change project folder",
   "23e7449cfd05fb45": "Choose folder",
   "9f7c800f44d9f94c": "Continue without project",
+  "f7096588bc1baa4b": [
+    "Move ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " threads to project"
+  ],
   "8c9cb890056dbc1b": "Move thread to project",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
+  "3903281f8bd70c5e": "Each conversation stays with its thread. Files stay in their current folders.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
   "ae22ce0e0352cfeb": "Change this project's folder instead",
@@ -10974,6 +11019,7 @@
   "da4836fcf77848e8": "Keep current working folder",
   "8837e779df776050": "Move only to the destination sidebar group while continuing in the current folder.",
   "7ac4455553fe632a": "Continue",
+  "f41541771b070247": "Move threads",
   "dbdefddd97dbdbac": "Move thread",
   "2eb5dc55455e0d27": "(empty response)",
   "afe99176d9110617": "Fork from this response",
@@ -21762,6 +21808,14 @@
   "f5f8c03e18405e44": "New tag",
   "c1fdf153780cfba3": ["Remove tag ", ["tag"]],
   "1dacbe4ad95b9eeb": "Thread tags",
+  "815712b6ee70f424": [
+    "Add or remove tags for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " threads."
+  ],
   "f246569a801734d7": [
     "Add or remove tags for ",
     {
@@ -21771,6 +21825,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Assigned tags",
+  "34307b4ee7872e91": "No tag is on all of these threads yet.",
   "d619f55144d17dba": "No tags assigned to this thread yet.",
   "521014e4486f947c": "All existing tags",
   "bd552766bcbbe3b3": "Desktop app",

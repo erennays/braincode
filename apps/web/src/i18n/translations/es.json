@@ -8023,11 +8023,39 @@
     ]
   ],
   "a775ec2c21165f4b": "No se pudieron posponer los hilos",
+  "cf2eb95127c7b368": ["Fijar (", ["count"], ")"],
   "4155b76a259950e4": ["Resolver (", ["count"], ")"],
   "09c559484f1464e3": ["Posponer (", ["count"], ")"],
   "bc5ec5a92e253965": "Personalizado…",
   "0dd9c50df357f591": ["Marcar como no leídos (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Gestionar etiquetas… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Mover a un proyecto… (", ["count"], ")"],
+  "93030d5019affec8": ["Resolución automática (", ["count"], ")"],
+  "b342eb56e62beedd": "Según los ajustes",
+  "8f769eaef1b7d7e8": "Nunca",
+  "9880288bddc83b5a": ["Archivar (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Eliminar (", ["count"], ")"],
+  "47ceb9578c6420dc": "No se pudo actualizar la resolución automática",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Archivar ", ["count"], " hilo?"],
+        "other": ["¿Archivar ", ["count"], " hilos?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No se pudo archivar ", ["count"], " hilo"],
+        "other": ["No se pudieron archivar ", ["count"], " hilos"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -8043,7 +8071,6 @@
   "d8110806b37e275e": "No se pudo crear el hilo",
   "d83ad0e030e11756": "Proyecto creado",
   "34a59f5a86403a52": "No se pudo convertir el hilo en un proyecto",
-  "47ceb9578c6420dc": "No se pudo actualizar la resolución automática",
   "d496164500ab1b6d": "Ruta no disponible",
   "aed3c03f29d8a756": "Este hilo no tiene una ruta de espacio de trabajo para copiar.",
   "4bc62b1c19ddcfc8": ["¿Archivar el hilo \"", ["title"], "\"?"],
@@ -8781,8 +8808,6 @@
   "67e4f470a455ad23": ["Filtrar por ", ["project"]],
   "be9c6f9e4e9bd781": "Convertir en proyecto",
   "662e3aee2fab6995": "Resolución automática",
-  "b342eb56e62beedd": "Según los ajustes",
-  "8f769eaef1b7d7e8": "Nunca",
   "1f8bf7d711574275": "Hilo",
   "53f81ff92ff07943": "ID del hilo",
   "875235e18aff9e7e": "Archivar hilo",
@@ -11119,14 +11144,34 @@
   "56a3cb02e961194c": "Aún no hay subagentes",
   "98221e86b713e652": "Comprobando…",
   "82bae19370780d87": "Volver a comprobar",
+  "c5d0e2b4d3a42495": ["Se movieron ", ["moved"], " de ", ["total"], " hilos. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo movido"],
+        "other": [["count"], " hilos movidos"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Proyecto de destino",
   "368951bbf0fd9c6e": "Comportamiento de la carpeta de trabajo",
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "32cfc1bf9dd250a7": "Cambiar la carpeta del proyecto",
   "23e7449cfd05fb45": "Elegir carpeta",
   "9f7c800f44d9f94c": "Continuar sin proyecto",
+  "f7096588bc1baa4b": [
+    "Mover ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hilos a un proyecto"
+  ],
   "8c9cb890056dbc1b": "Mover el hilo a un proyecto",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
+  "3903281f8bd70c5e": "Cada conversación sigue en su hilo. Los archivos se quedan en sus carpetas actuales.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
   "6837963e9a802a65": "Carpeta actual",
   "ae22ce0e0352cfeb": "Cambiar en su lugar la carpeta de este proyecto",
@@ -11139,6 +11184,7 @@
   "da4836fcf77848e8": "Mantener la carpeta de trabajo actual",
   "8837e779df776050": "Mover solo al grupo de destino de la barra lateral y seguir en la carpeta actual.",
   "7ac4455553fe632a": "Continuar",
+  "f41541771b070247": "Mover hilos",
   "dbdefddd97dbdbac": "Mover hilo",
   "2eb5dc55455e0d27": "(respuesta vacía)",
   "afe99176d9110617": "Bifurcar desde esta respuesta",
@@ -22029,6 +22075,14 @@
   "f5f8c03e18405e44": "Nueva etiqueta",
   "c1fdf153780cfba3": ["Quitar la etiqueta ", ["tag"]],
   "1dacbe4ad95b9eeb": "Etiquetas del hilo",
+  "815712b6ee70f424": [
+    "Añade o quita etiquetas de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hilos."
+  ],
   "f246569a801734d7": [
     "Añade o quita etiquetas de ",
     {
@@ -22038,6 +22092,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Etiquetas asignadas",
+  "34307b4ee7872e91": "Ninguna etiqueta está en todos estos hilos todavía.",
   "d619f55144d17dba": "Este hilo aún no tiene etiquetas asignadas.",
   "521014e4486f947c": "Todas las etiquetas existentes",
   "bd552766bcbbe3b3": "App de escritorio",

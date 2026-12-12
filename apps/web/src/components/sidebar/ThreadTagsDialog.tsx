@@ -24,12 +24,13 @@ import {
 import { Input } from "../ui/input";
 
 export function ThreadTagsDialog({
-  threadKey,
+  threadKeys,
   threadTitle,
   open,
   onOpenChange,
 }: {
-  readonly threadKey: string | null;
+  /** Tags go on every thread; one shared by only some of them reads as partly assigned. */
+  readonly threadKeys: ReadonlyArray<string>;
   readonly threadTitle: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -39,29 +40,33 @@ export function ThreadTagsDialog({
   const [draftTag, setDraftTag] = useState("");
   const threadTagsByKey = useClientSettings((settings) => settings.threadTagsByKey);
 
-  if (!open || threadKey === null) return null;
+  if (!open || threadKeys.length === 0) return null;
 
-  const assignedTags = getThreadTags(threadTagsByKey, threadKey);
+  const isBulk = threadKeys.length > 1;
+  const tagCount = (tag: string) =>
+    threadKeys.filter((key) => getThreadTags(threadTagsByKey, key).includes(tag)).length;
+  const assignedTags = collectAllThreadTags(
+    Object.fromEntries(threadKeys.map((key) => [key, getThreadTags(threadTagsByKey, key)])),
+  ).filter((tag) => tagCount(tag) === threadKeys.length);
   const allKnownTags = collectAllThreadTags(threadTagsByKey);
   const normalizedDraft = normalizeThreadTag(draftTag);
   const canAddDraft = normalizedDraft.length > 0 && !assignedTags.includes(normalizedDraft);
 
+  const applyToAll = (tag: string, assign: boolean) => {
+    let next: Readonly<Record<string, ReadonlyArray<string>>> = threadTagsByKey;
+    for (const key of threadKeys) {
+      next = assign ? addThreadTag(next, key, tag) : removeThreadTag(next, key, tag);
+    }
+    updateClientSettings({ threadTagsByKey: next });
+  };
+
   const handleAdd = () => {
     if (!canAddDraft) return;
-    updateClientSettings({
-      threadTagsByKey: addThreadTag(threadTagsByKey, threadKey, normalizedDraft),
-    });
+    applyToAll(normalizedDraft, true);
     setDraftTag("");
   };
 
-  const handleToggleTag = (tag: string) => {
-    const isAssigned = assignedTags.includes(tag);
-    updateClientSettings({
-      threadTagsByKey: isAssigned
-        ? removeThreadTag(threadTagsByKey, threadKey, tag)
-        : addThreadTag(threadTagsByKey, threadKey, tag),
-    });
-  };
+  const handleToggleTag = (tag: string) => applyToAll(tag, !assignedTags.includes(tag));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -77,9 +82,15 @@ export function ThreadTagsDialog({
             </span>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              Add or remove tags for <Var>{threadTitle}</Var>.
-            </T>
+            {isBulk ? (
+              <T>
+                Add or remove tags for <Var>{threadKeys.length}</Var> threads.
+              </T>
+            ) : (
+              <T>
+                Add or remove tags for <Var>{threadTitle}</Var>.
+              </T>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -132,7 +143,11 @@ export function ThreadTagsDialog({
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                <T>No tags assigned to this thread yet.</T>
+                {isBulk ? (
+                  <T>No tag is on all of these threads yet.</T>
+                ) : (
+                  <T>No tags assigned to this thread yet.</T>
+                )}
               </p>
             )}
 
@@ -144,17 +159,20 @@ export function ThreadTagsDialog({
                 <div className="flex flex-wrap gap-1.5">
                   {allKnownTags.map((tag) => {
                     const selected = assignedTags.includes(tag);
+                    const partial = !selected && tagCount(tag) > 0;
                     return (
                       <button
                         key={tag}
                         type="button"
-                        aria-pressed={selected}
+                        aria-pressed={partial ? "mixed" : selected}
                         onClick={() => handleToggleTag(tag)}
                         className={cn(
                           "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors",
                           selected
                             ? "border-primary bg-primary/15 font-medium text-foreground"
-                            : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                            : partial
+                              ? "border-dashed border-primary/60 text-foreground hover:bg-muted"
+                              : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
                         #{tag}

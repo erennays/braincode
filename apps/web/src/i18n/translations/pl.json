@@ -8785,11 +8785,43 @@
     ]
   ],
   "a775ec2c21165f4b": "Nie udało się uśpić wątków",
+  "cf2eb95127c7b368": ["Przypnij (", ["count"], ")"],
   "4155b76a259950e4": ["Dokończ (", ["count"], ")"],
   "09c559484f1464e3": ["Uśpij (", ["count"], ")"],
   "bc5ec5a92e253965": "Niestandardowe…",
   "0dd9c50df357f591": ["Oznacz jako nieprzeczytane (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Zarządzaj etykietami… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Przenieś do projektu… (", ["count"], ")"],
+  "93030d5019affec8": ["Zachowanie automatycznego dokańczania (", ["count"], ")"],
+  "b342eb56e62beedd": "Zgodnie z ustawieniami",
+  "8f769eaef1b7d7e8": "Nigdy",
+  "9880288bddc83b5a": ["Zarchiwizuj (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Usuń (", ["count"], ")"],
+  "47ceb9578c6420dc": "Nie udało się zaktualizować automatycznego dokańczania",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zarchiwizować ", ["count"], " wątek?"],
+        "few": ["Zarchiwizować ", ["count"], " wątki?"],
+        "many": ["Zarchiwizować ", ["count"], " wątków?"],
+        "other": ["Zarchiwizować ", ["count"], " wątków?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie udało się zarchiwizować ", ["count"], " wątku"],
+        "few": ["Nie udało się zarchiwizować ", ["count"], " wątków"],
+        "many": ["Nie udało się zarchiwizować ", ["count"], " wątków"],
+        "other": ["Nie udało się zarchiwizować ", ["count"], " wątków"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -8807,7 +8839,6 @@
   "d8110806b37e275e": "Nie udało się utworzyć wątku",
   "d83ad0e030e11756": "Projekt utworzony",
   "34a59f5a86403a52": "Nie udało się przekształcić wątku w projekt",
-  "47ceb9578c6420dc": "Nie udało się zaktualizować automatycznego dokańczania",
   "d496164500ab1b6d": "Ścieżka niedostępna",
   "aed3c03f29d8a756": "Ten wątek nie ma ścieżki obszaru roboczego do skopiowania.",
   "4bc62b1c19ddcfc8": ["Zarchiwizować wątek \\\"", ["title"], "\\\"?"],
@@ -9676,8 +9707,6 @@
   "67e4f470a455ad23": ["Filtruj według ", ["project"]],
   "be9c6f9e4e9bd781": "Przekształć w projekt",
   "662e3aee2fab6995": "Zachowanie automatycznego dokańczania",
-  "b342eb56e62beedd": "Zgodnie z ustawieniami",
-  "8f769eaef1b7d7e8": "Nigdy",
   "1f8bf7d711574275": "Wątek",
   "53f81ff92ff07943": "Identyfikator wątku",
   "875235e18aff9e7e": "Zarchiwizuj wątek",
@@ -12118,14 +12147,36 @@
   "56a3cb02e961194c": "Brak subagentów",
   "98221e86b713e652": "Sprawdzanie…",
   "82bae19370780d87": "Sprawdź ponownie",
+  "c5d0e2b4d3a42495": ["Przeniesiono ", ["moved"], " z ", ["total"], " wątków. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Przeniesiono ", ["count"], " wątek"],
+        "few": ["Przeniesiono ", ["count"], " wątki"],
+        "many": ["Przeniesiono ", ["count"], " wątków"],
+        "other": ["Przeniesiono ", ["count"], " wątków"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Projekt docelowy",
   "368951bbf0fd9c6e": "Zachowanie folderu roboczego",
   "0ee67c40e79362f8": "Brak folderu roboczego",
   "32cfc1bf9dd250a7": "Zmień folder projektu",
   "23e7449cfd05fb45": "Wybierz folder",
   "9f7c800f44d9f94c": "Kontynuuj bez projektu",
+  "f7096588bc1baa4b": [
+    "Przenieś wątki (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") do projektu"
+  ],
   "8c9cb890056dbc1b": "Przenieś wątek do projektu",
   "2df76011417604dd": "Ten wątek będzie kontynuowany w pustym folderze. Historia rozmowy zostanie tutaj.",
+  "3903281f8bd70c5e": "Każda rozmowa zostanie w swoim wątku. Pliki pozostaną w bieżących folderach.",
   "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
   "6837963e9a802a65": "Bieżący folder",
   "ae22ce0e0352cfeb": "Zamiast tego zmień folder tego projektu",
@@ -12138,6 +12189,7 @@
   "da4836fcf77848e8": "Zachowaj bieżący folder roboczy",
   "8837e779df776050": "Przenieś tylko do docelowej grupy na pasku bocznym, kontynuując w bieżącym folderze.",
   "7ac4455553fe632a": "Kontynuuj",
+  "f41541771b070247": "Przenieś wątki",
   "dbdefddd97dbdbac": "Przenieś wątek",
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
   "afe99176d9110617": "Forkuj z tej odpowiedzi",
@@ -23605,6 +23657,14 @@
   "f5f8c03e18405e44": "Nowa etykieta",
   "c1fdf153780cfba3": ["Usuń etykietę ", ["tag"]],
   "1dacbe4ad95b9eeb": "Etykiety wątku",
+  "815712b6ee70f424": [
+    "Dodaj lub usuń etykiety wątków (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")."
+  ],
   "f246569a801734d7": [
     "Dodaj lub usuń etykiety dla ",
     {
@@ -23614,6 +23674,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Przypisane etykiety",
+  "34307b4ee7872e91": "Żadna etykieta nie jest jeszcze przypisana do wszystkich tych wątków.",
   "d619f55144d17dba": "Do tego wątku nie przypisano jeszcze żadnych etykiet.",
   "521014e4486f947c": "Wszystkie istniejące etykiety",
   "bd552766bcbbe3b3": "Aplikacja desktopowa",

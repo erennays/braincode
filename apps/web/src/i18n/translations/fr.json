@@ -8066,11 +8066,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Échec du report des fils",
+  "cf2eb95127c7b368": ["Épingler (", ["count"], ")"],
   "4155b76a259950e4": ["Clore (", ["count"], ")"],
   "09c559484f1464e3": ["Reporter (", ["count"], ")"],
   "bc5ec5a92e253965": "Personnalisé…",
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Gérer les étiquettes… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Déplacer vers un projet… (", ["count"], ")"],
+  "93030d5019affec8": ["Comportement de la clôture automatique (", ["count"], ")"],
+  "b342eb56e62beedd": "Suivre les paramètres",
+  "8f769eaef1b7d7e8": "Jamais",
+  "9880288bddc83b5a": ["Archiver (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
+  "47ceb9578c6420dc": "Échec de la mise à jour de la clôture automatique",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Archiver ", ["count"], " fil ?"],
+        "other": ["Archiver ", ["count"], " fils ?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible d’archiver ", ["count"], " fil"],
+        "other": ["Impossible d’archiver ", ["count"], " fils"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -8086,7 +8114,6 @@
   "d8110806b37e275e": "Impossible de créer le fil",
   "d83ad0e030e11756": "Projet créé",
   "34a59f5a86403a52": "Impossible de transformer le fil en projet",
-  "47ceb9578c6420dc": "Échec de la mise à jour de la clôture automatique",
   "d496164500ab1b6d": "Chemin indisponible",
   "aed3c03f29d8a756": "Ce fil n’a pas de chemin d’espace de travail à copier.",
   "4bc62b1c19ddcfc8": ["Archiver le fil « ", ["title"], " » ?"],
@@ -8824,8 +8851,6 @@
   "67e4f470a455ad23": ["Filtrer par ", ["project"]],
   "be9c6f9e4e9bd781": "Transformer en projet",
   "662e3aee2fab6995": "Comportement de la clôture automatique",
-  "b342eb56e62beedd": "Suivre les paramètres",
-  "8f769eaef1b7d7e8": "Jamais",
   "1f8bf7d711574275": "Fil",
   "53f81ff92ff07943": "ID du fil",
   "875235e18aff9e7e": "Archiver le fil",
@@ -11196,14 +11221,34 @@
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
   "98221e86b713e652": "Vérification…",
   "82bae19370780d87": "Vérifier à nouveau",
+  "c5d0e2b4d3a42495": [["moved"], " fils sur ", ["total"], " déplacés. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil déplacé"],
+        "other": [["count"], " fils déplacés"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Projet de destination",
   "368951bbf0fd9c6e": "Comportement du dossier de travail",
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "32cfc1bf9dd250a7": "Changer le dossier du projet",
   "23e7449cfd05fb45": "Choisir un dossier",
   "9f7c800f44d9f94c": "Continuer sans projet",
+  "f7096588bc1baa4b": [
+    "Déplacer ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " fils vers un projet"
+  ],
   "8c9cb890056dbc1b": "Déplacer la conversation vers un projet",
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
+  "3903281f8bd70c5e": "Chaque conversation reste dans son fil. Les fichiers restent dans leurs dossiers actuels.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
   "6837963e9a802a65": "Dossier actuel",
   "ae22ce0e0352cfeb": "Changer plutôt le dossier de ce projet",
@@ -11216,6 +11261,7 @@
   "da4836fcf77848e8": "Conserver le dossier de travail actuel",
   "8837e779df776050": "Déplacer uniquement vers le groupe de destination de la barre latérale, en continuant dans le dossier actuel.",
   "7ac4455553fe632a": "Continuer",
+  "f41541771b070247": "Déplacer les fils",
   "dbdefddd97dbdbac": "Déplacer le fil",
   "2eb5dc55455e0d27": "(réponse vide)",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
@@ -22141,6 +22187,14 @@
   "f5f8c03e18405e44": "Nouvelle étiquette",
   "c1fdf153780cfba3": ["Retirer l’étiquette ", ["tag"]],
   "1dacbe4ad95b9eeb": "Étiquettes du fil",
+  "815712b6ee70f424": [
+    "Ajoutez ou retirez des étiquettes pour ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " fils."
+  ],
   "f246569a801734d7": [
     "Ajoutez ou retirez des étiquettes pour ",
     {
@@ -22150,6 +22204,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Étiquettes attribuées",
+  "34307b4ee7872e91": "Aucune étiquette n’est encore commune à tous ces fils.",
   "d619f55144d17dba": "Aucune étiquette n’est encore attribuée à ce fil.",
   "521014e4486f947c": "Toutes les étiquettes existantes",
   "bd552766bcbbe3b3": "App de bureau",
