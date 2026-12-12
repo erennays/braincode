@@ -17,7 +17,7 @@ const APP_DISPLAY_NAME = isDevelopment ? "BrainCode (Dev)" : "BrainCode (Beta)";
 const APP_BUNDLE_ID = isDevelopment
   ? `dev.erennays.braincode.dev.${devBundleIdSuffix || "local"}`
   : "dev.erennays.braincode";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["braincode-dev"] : ["braincode"];
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,

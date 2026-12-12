@@ -74,21 +74,21 @@ const RELEASE_ASSETS = {
 const VARIANT_CONFIG = {
   development: {
     appName: "BrainCode Dev",
-    scheme: "t3code-dev",
+    scheme: "braincode-dev",
     iosBundleIdentifier: "dev.erennays.braincode.mobile.dev",
     androidPackage: "dev.erennays.braincode.mobile.dev",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
     appName: "BrainCode Preview",
-    scheme: "t3code-preview",
+    scheme: "braincode-preview",
     iosBundleIdentifier: "dev.erennays.braincode.mobile.preview",
     androidPackage: "dev.erennays.braincode.mobile.preview",
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: "BrainCode",
-    scheme: "t3code",
+    scheme: "braincode",
     iosBundleIdentifier: "dev.erennays.braincode.mobile",
     androidPackage: "dev.erennays.braincode.mobile",
     assets: RELEASE_ASSETS,
