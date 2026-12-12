@@ -1,9 +1,9 @@
 name: BrainCode release
 
 # Builds the Linux desktop app on Ubuntu 24.04, so the AppImage runs on that
-# glibc and newer. A v* tag publishes a GitHub release with the update feed
-# (latest-linux.yml) that installed apps check. Other runs only upload the
-# build as a workflow artifact.
+# glibc and newer, and an unsigned Windows installer. A v* tag publishes a
+# GitHub release with the update feeds (latest-linux.yml, latest.yml) that
+# installed apps check. Other runs only upload the builds as artifacts.
 on:
   push:
     tags:
@@ -77,7 +77,6 @@ jobs:
         run: ls -la release
 
       - name: Upload build
-        if: github.ref_type != 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: braincode-linux-x64
@@ -88,12 +87,92 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish release
+  windows:
+    name: Build Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(jq -r .version apps/server/package.json)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # setup-ci-deps restores a Linux-shaped pnpm store, which is slower than
+      # none on Windows (see windows-tests.yml).
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install
+        run: vp install
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Align package versions to release version
         if: github.ref_type == 'tag'
+        run: node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}"
+
+      # Unsigned: Windows shows a SmartScreen warning on first run.
+      - name: Build desktop artifact
+        shell: bash
+        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version "${{ steps.version.outputs.version }}"
+
+      - name: List artifacts
+        shell: bash
+        run: ls -la release
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: braincode-windows-x64
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -la release
           gh release create "$GITHUB_REF_NAME" \
-            --title "BrainCode ${{ steps.version.outputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BrainCode ${GITHUB_REF_NAME#v}" \
             --generate-notes \
-            release/*.AppImage release/*.deb release/latest-linux.yml
+            release/*
