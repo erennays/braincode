@@ -53,7 +53,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall com
                 ? {}
                 : { installedBaseDir: input.installedBaseDir }),
               ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.t3" } : {}),
-              unitPath: "/home/me/.config/systemd/user/t3code.service",
+              unitPath: "/home/me/.config/systemd/user/braincode.service",
               logPath: "/home/me/.t3/userdata/logs/boot-service.log",
             })),
             withStopped: (operation) => operation,
@@ -114,7 +114,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall com
                 supported: true,
                 installed: false,
                 current: false,
-                unitPath: path.join(home, "t3code.service"),
+                unitPath: path.join(home, "braincode.service"),
                 logPath: path.join(home, "boot-service.log"),
               }),
               withStopped: (operation) => operation,
