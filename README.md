@@ -21,18 +21,21 @@ On top of T3 Code it adds:
 
 ## Download
 
-Linux builds are on the [Releases](https://github.com/erennays/braincode/releases) page:
+BrainCode runs your agents on a computer. Your phone, tablet or another computer can connect to it and drive them. They don't need to share an operating system: an iPhone can drive a Windows PC, an Android phone a Mac, or a Linux laptop a Linux desktop.
 
-- **AppImage:** download it, make it executable (`chmod +x BrainCode-x86_64.AppImage`), and run it. It updates itself when a new version is released.
-- **.deb** for Debian and Ubuntu: `sudo apt install ./BrainCode-*.deb`.
+### Computers
 
-Builds need Ubuntu 24.04 or a distribution of the same age or newer. There are no Windows or macOS builds yet; on those, use BrainCode from a browser (below) or build from source.
+| System  | How to get it                                                                                                                                                                                                                                 |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux   | From [Releases](https://github.com/erennays/braincode/releases): the **AppImage** (`chmod +x BrainCode-x86_64.AppImage`, then run it; it updates itself) or the **.deb** (`sudo apt install ./BrainCode-*.deb`). Needs Ubuntu 24.04 or newer. |
+| Windows | The **.exe** installer from [Releases](https://github.com/erennays/braincode/releases). It isn't signed yet, so Windows warns on first launch: choose **More info → Run anyway**.                                                             |
+| macOS   | No ready-made build yet. [Build from source](#build-from-source), or open BrainCode in a browser from another computer (see below).                                                                                                           |
 
-### Use it from a phone, tablet or Mac
+### Phones, tablets and other computers
 
-BrainCode runs on one computer, and any other device can open it in a browser. Your agents keep running on that computer, so it has to stay on.
+Any device with a browser can use BrainCode running on one of your computers. Agents keep running there, so that computer has to stay on.
 
-1. In BrainCode, turn on **Settings → Sharing & access → Network access** for devices on the same Wi‑Fi, or **Tailscale HTTPS** to reach it from anywhere.
+1. On the computer running BrainCode, turn on **Settings → Sharing & access → Network access** for devices on the same Wi‑Fi, or **Tailscale HTTPS** to reach it from anywhere.
 2. Create a pairing link there and open it on the other device.
 3. On an iPhone or iPad, tap **Share → Add to Home Screen** in Safari so BrainCode opens like an app. Android browsers have the same option in their menu.
 
