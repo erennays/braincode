@@ -552,7 +552,7 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
           supported: true,
           installed: false,
           current: false,
-          unitPath: path.join(baseDir, "t3code.service"),
+          unitPath: path.join(baseDir, "braincode.service"),
           logPath: path.join(baseDir, "boot-service.log"),
         }),
       });
@@ -623,7 +623,7 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
           supported: true,
           installed: false,
           current: false,
-          unitPath: path.join(baseDir, "t3code.service"),
+          unitPath: path.join(baseDir, "braincode.service"),
           logPath: path.join(baseDir, "boot-service.log"),
         }),
       });
