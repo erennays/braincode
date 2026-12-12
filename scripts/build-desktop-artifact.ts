@@ -2932,7 +2932,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "BrainCode",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["braincode", "braincode-dev"],
         },
         {
           name: "Web site URL",
@@ -2985,7 +2985,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "BrainCode",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["braincode", "braincode-dev"],
         },
       ],
       desktop: {

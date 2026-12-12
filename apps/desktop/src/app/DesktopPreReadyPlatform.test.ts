@@ -129,7 +129,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.include(identity.desktopEntry ?? "", "Exec=/xdg/dev.erennays.BrainCode/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.desktopEntry ?? "", "Name=BrainCode (Beta)");
-        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
+        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/braincode;");
         assert.include(
           identity.desktopEntry ?? "",
           "Icon=/xdg/icons/dev.erennays.BrainCode.desktop.png",

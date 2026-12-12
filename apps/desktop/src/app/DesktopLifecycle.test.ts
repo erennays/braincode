@@ -268,8 +268,8 @@ describe("DesktopLifecycle", () => {
         Effect.provideService(HostProcess.Arguments, [
           "/tmp/.mount_BrainC/t3code",
           "--no-sandbox",
-          "T3CODE://pair?token=spent",
-          "t3code://new?prompt=hello",
+          "BRAINCODE://pair?token=spent",
+          "braincode://new?prompt=hello",
         ]),
       );
 

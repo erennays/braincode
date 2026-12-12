@@ -4,7 +4,9 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    const desktop = ["t3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
+    const desktop =
+      ["t3code:", "t3code-dev:", "braincode:", "braincode-dev:"].includes(url.protocol) &&
+      url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
       (isLoopbackHost(url.hostname) || url.origin === "https://app.t3.codes");
@@ -30,4 +32,21 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
   } catch {
     return undefined;
   }
+}
+
+const DESKTOP_RENDERER_LINK_SCHEMES: Record<string, string> = {
+  "t3code:": "braincode:",
+  "t3code-dev:": "braincode-dev:",
+};
+
+/**
+ * The address a browser opens to return. T3 Code owns the OS handler for the desktop renderer's
+ * t3code scheme, so a desktop return travels as a braincode link instead.
+ */
+export function providerAuthReturnLink(value: string | undefined): string | undefined {
+  const destination = providerAuthReturnUrl(value);
+  if (!destination) return undefined;
+  const protocol = new URL(destination).protocol;
+  const linkProtocol = DESKTOP_RENDERER_LINK_SCHEMES[protocol];
+  return linkProtocol ? linkProtocol + destination.slice(protocol.length) : destination;
 }

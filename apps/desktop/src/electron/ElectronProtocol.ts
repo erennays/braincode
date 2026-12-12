@@ -23,6 +23,15 @@ export function getDesktopScheme(isDevelopment: boolean): string {
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
 }
 
+// T3 Code registers the t3code scheme for its own links, so the OS link scheme is ours alone.
+// The renderer keeps its t3code origin: its Local Storage and IndexedDB live under it.
+const DESKTOP_PRODUCTION_LINK_SCHEME = "braincode";
+const DESKTOP_DEVELOPMENT_LINK_SCHEME = "braincode-dev";
+
+export function getDesktopLinkScheme(isDevelopment: boolean): string {
+  return isDevelopment ? DESKTOP_DEVELOPMENT_LINK_SCHEME : DESKTOP_PRODUCTION_LINK_SCHEME;
+}
+
 export function getDesktopOrigin(isDevelopment: boolean): string {
   return `${getDesktopScheme(isDevelopment)}://${DESKTOP_HOST}`;
 }
