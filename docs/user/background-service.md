@@ -22,7 +22,7 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 
 ## Local network access
 
-New services bind to localhost only. Run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `t3 up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. Hosted `app.t3.codes` always uses T3 Connect.
+New services bind to localhost only. Run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `t3 up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
 
 ## Configure the service environment
 
@@ -84,7 +84,7 @@ Run `t3 service status` on the host to see the log path and health checks:
 | `service-disabled` / `service-stopped` | Check the log and `systemctl --user status braincode.service`, then run `t3 service install`.                                                     |
 | `restart-pending`                      | Run `t3 service restart` to switch to the newly installed version.                                                                                |
 
-For T3 Connect issues, see [T3 Connect troubleshooting](./t3-connect-troubleshooting.md).
+For connection issues, see [Remote access](./remote-access.md).
 
 ## Reclaim database space
 
