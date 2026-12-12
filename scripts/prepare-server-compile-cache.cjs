@@ -15,6 +15,12 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     console.log("[server-compile-cache] Skipping untrusted bundle");
     return;
   }
+  // Upstream cross-builds Windows on Linux, so its installers never carry this cache
+  // (one file per module), and the Windows payload file limit assumes that.
+  if (electronPlatformName === "win32") {
+    console.log("[server-compile-cache] Skipping Windows target");
+    return;
+  }
   const targetArch = ["ia32", "x64", "armv7l", "arm64", "universal"][arch];
   const runsWithRosetta =
     electronPlatformName === "darwin" &&
