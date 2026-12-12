@@ -7953,11 +7953,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Det gick inte att snooza trådarna",
+  "cf2eb95127c7b368": ["Fäst (", ["count"], ")"],
   "4155b76a259950e4": ["Markera som klar (", ["count"], ")"],
   "09c559484f1464e3": ["Snooza (", ["count"], ")"],
   "bc5ec5a92e253965": "Anpassat…",
   "0dd9c50df357f591": ["Markera som oläst (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Hantera etiketter … (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Flytta till projekt… (", ["count"], ")"],
+  "93030d5019affec8": ["Beteende för automatisk markering som klar (", ["count"], ")"],
+  "b342eb56e62beedd": "Följ inställningarna",
+  "8f769eaef1b7d7e8": "Aldrig",
+  "9880288bddc83b5a": ["Arkivera (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
+  "47ceb9578c6420dc": "Det gick inte att uppdatera automatisk markering som klar",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arkivera ", ["count"], " tråd?"],
+        "other": ["Arkivera ", ["count"], " trådar?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Det gick inte att arkivera ", ["count"], " tråd"],
+        "other": ["Det gick inte att arkivera ", ["count"], " trådar"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -7973,7 +8001,6 @@
   "d8110806b37e275e": "Kunde inte skapa tråd",
   "d83ad0e030e11756": "Projektet skapades",
   "34a59f5a86403a52": "Kunde inte göra om tråden till ett projekt",
-  "47ceb9578c6420dc": "Det gick inte att uppdatera automatisk markering som klar",
   "d496164500ab1b6d": "Sökvägen är inte tillgänglig",
   "aed3c03f29d8a756": "Den här tråden har ingen sökväg till arbetsytan att kopiera.",
   "4bc62b1c19ddcfc8": ["Arkivera tråden ”", ["title"], "”?"],
@@ -8719,8 +8746,6 @@
   "67e4f470a455ad23": ["Filtrera efter ", ["project"]],
   "be9c6f9e4e9bd781": "Gör om till projekt",
   "662e3aee2fab6995": "Beteende för automatisk markering som klar",
-  "b342eb56e62beedd": "Följ inställningarna",
-  "8f769eaef1b7d7e8": "Aldrig",
   "1f8bf7d711574275": "Tråd",
   "53f81ff92ff07943": "Tråd-ID",
   "875235e18aff9e7e": "Arkivera tråd",
@@ -11080,14 +11105,34 @@
   "56a3cb02e961194c": "Inga subagenter ännu",
   "98221e86b713e652": "Kontrollerar…",
   "82bae19370780d87": "Kontrollera igen",
+  "c5d0e2b4d3a42495": [["moved"], " av ", ["total"], " trådar flyttades. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd flyttades"],
+        "other": [["count"], " trådar flyttades"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Målprojekt",
   "368951bbf0fd9c6e": "Beteende för arbetsmapp",
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "32cfc1bf9dd250a7": "Byt projektmapp",
   "23e7449cfd05fb45": "Välj mapp",
   "9f7c800f44d9f94c": "Fortsätt utan projekt",
+  "f7096588bc1baa4b": [
+    "Flytta ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " trådar till ett projekt"
+  ],
   "8c9cb890056dbc1b": "Flytta tråden till ett projekt",
   "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
+  "3903281f8bd70c5e": "Varje konversation följer med sin tråd. Filerna ligger kvar i sina nuvarande mappar.",
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
   "6837963e9a802a65": "Nuvarande mapp",
   "ae22ce0e0352cfeb": "Ändra det här projektets mapp i stället",
@@ -11100,6 +11145,7 @@
   "da4836fcf77848e8": "Behåll nuvarande arbetsmapp",
   "8837e779df776050": "Flytta bara till målgruppen i sidofältet och fortsätt i den nuvarande mappen.",
   "7ac4455553fe632a": "Fortsätt",
+  "f41541771b070247": "Flytta trådar",
   "dbdefddd97dbdbac": "Flytta tråd",
   "2eb5dc55455e0d27": "(tomt svar)",
   "afe99176d9110617": "Forka från det här svaret",
@@ -21917,6 +21963,14 @@
   "f5f8c03e18405e44": "Ny etikett",
   "c1fdf153780cfba3": ["Ta bort etiketten ", ["tag"]],
   "1dacbe4ad95b9eeb": "Trådetiketter",
+  "815712b6ee70f424": [
+    "Lägg till eller ta bort etiketter för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " trådar."
+  ],
   "f246569a801734d7": [
     "Lägg till eller ta bort etiketter för ",
     {
@@ -21926,6 +21980,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Tilldelade etiketter",
+  "34307b4ee7872e91": "Ingen etikett finns på alla dessa trådar än.",
   "d619f55144d17dba": "Inga etiketter har tilldelats den här tråden än.",
   "521014e4486f947c": "Alla befintliga etiketter",
   "bd552766bcbbe3b3": "Skrivbordsapp",

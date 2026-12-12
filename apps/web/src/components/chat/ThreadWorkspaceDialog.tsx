@@ -1,17 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { ProjectId, ScopedThreadRef, ThreadWorkspaceFolderMode } from "@t3tools/contracts";
 import { foldSearchText } from "@t3tools/shared/path";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { FolderCogIcon, FolderXIcon, LayersIcon, SearchIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";
 import { openEditProjectWorkspaceDialog } from "../../state/chatGroupDialog";
-import { useProject, useProjects, useThreadShell } from "../../state/entities";
+import { useProjects, useThreadShells } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import {
   readRecentMoveTargets,
@@ -138,25 +142,54 @@ export function buildThreadWorkspaceMoveTarget(input: {
 export function ThreadWorkspaceDialogHost() {
   const request = useAtomValue(threadWorkspaceDialogAtom);
   return request === null ? null : (
-    <ThreadWorkspaceDialog key={request.thread.threadId + request.mode} request={request} />
+    <ThreadWorkspaceDialog
+      key={request.threads.map((thread) => thread.threadId).join() + request.mode}
+      request={request}
+    />
   );
 }
 
 function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceDialogRequest }) {
-  const { thread, mode } = request;
+  const { threads, mode } = request;
+  const thread = threads[0];
+  const isBulk = threads.length > 1;
   const gt = useGT();
-  const shell = useThreadShell(thread);
-  const current = useProject(shell ? scopeProjectRef(thread.environmentId, shell.projectId) : null);
+  const requestKeys = new Set(threads.map(scopedThreadKey));
+  const shells = useThreadShells().filter((shell) =>
+    requestKeys.has(scopedThreadKey(scopeThreadRef(shell.environmentId, shell.id))),
+  );
+  const allProjects = useProjects();
+  const projectOf = (projectId: ProjectId) =>
+    allProjects.find(
+      (project) => project.environmentId === thread.environmentId && project.id === projectId,
+    );
+  const sources = threads.map((ref) => {
+    const refShell = shells.find((candidate) => candidate.id === ref.threadId);
+    return {
+      ref,
+      source: refShell
+        ? (refShell.worktreePath ?? projectOf(refShell.projectId)?.workspaceRoot)
+        : undefined,
+    };
+  });
+  const shell = shells.length === 1 ? shells[0] : undefined;
+  const current = shell ? projectOf(shell.projectId) : undefined;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const query = foldSearchText(search.trim());
   const [recentTargetIds] = useState(() => readRecentMoveTargets(thread.environmentId));
-  const filteredProjects = useProjects().filter(
+  // A project is no destination only when every thread already lives in its folder.
+  const filteredProjects = allProjects.filter(
     (project) =>
       project.environmentId === thread.environmentId &&
       !project.archivedAt &&
       !project.isScratch &&
-      (project.id !== shell?.projectId || shell.worktreePath !== null) &&
+      !(
+        shells.length > 0 &&
+        shells.every(
+          (candidate) => candidate.projectId === project.id && candidate.worktreePath === null,
+        )
+      ) &&
       (query === "" ||
         foldSearchText(project.title).includes(query) ||
         foldSearchText(project.workspaceRoot).includes(query)),
@@ -167,20 +200,34 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   const [folderMode, setFolderMode] = useState<ThreadWorkspaceFolderMode>("switch");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const source = shell?.worktreePath ?? current?.workspaceRoot;
-  const showScratch = query === "" && !current?.isScratch;
+  // A retry after a partial failure must not move the finished threads again.
+  const [movedKeys, setMovedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const source = sources.length === 1 ? sources[0]!.source : undefined;
+  const showScratch =
+    query === "" &&
+    !(shells.length > 0 && shells.every((candidate) => projectOf(candidate.projectId)?.isScratch));
   const selectedProject = projects.find((project) => project.id === selection);
-  const folderRelationship = selectedProject
-    ? resolveThreadMoveFolderRelationship(source, selectedProject.workspaceRoot)
-    : "unknown";
-  const target = buildThreadWorkspaceMoveTarget({
-    mode,
-    showScratch,
-    selection,
-    selectedProject,
-    source,
-    folderMode,
-  });
+  const relationships = selectedProject
+    ? sources.map((entry) =>
+        resolveThreadMoveFolderRelationship(entry.source, selectedProject.workspaceRoot),
+      )
+    : [];
+  const folderRelationship =
+    relationships.length > 0 && relationships.every((relationship) => relationship === "same")
+      ? "same"
+      : relationships.includes("different")
+        ? "different"
+        : "unknown";
+  const targetFor = (threadSource: string | undefined) =>
+    buildThreadWorkspaceMoveTarget({
+      mode,
+      showScratch,
+      selection,
+      selectedProject,
+      source: threadSource,
+      folderMode,
+    });
+  const target = targetFor(source);
   const searchLabel = gt`Search projects`;
   const close = () => closeThreadWorkspaceDialog(request);
   const openEditCurrentProjectFolder = () => {
@@ -192,22 +239,50 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
     if (!target || pending) return;
     setPending(true);
     setError(null);
-    const result = await move({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.threadId, target },
-    });
+    const moved = new Set(movedKeys);
+    let firstError: string | null = null;
+    for (const entry of sources) {
+      const key = scopedThreadKey(entry.ref);
+      const entryTarget = targetFor(entry.source);
+      if (moved.has(key) || !entryTarget) continue;
+      const result = await move({
+        environmentId: entry.ref.environmentId,
+        input: { threadId: entry.ref.threadId, target: entryTarget },
+      });
+      if (result._tag === "Failure") {
+        if (firstError === null) {
+          firstError =
+            errorDisplayMessage(squashAtomCommandFailure(result), m) ??
+            gt`Could not change the workspace.`;
+        }
+        continue;
+      }
+      moved.add(key);
+    }
     setPending(false);
-    if (result._tag === "Failure") {
+    setMovedKeys(moved);
+    if (moved.size > 0 && selectedProject) {
+      rememberMoveTarget(thread.environmentId, selectedProject.id);
+    }
+    if (firstError !== null) {
       setError(
-        errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-          gt`Could not change the workspace.`,
+        isBulk
+          ? gt`Moved ${{ moved: moved.size }} of ${{ total: sources.length }} threads. ${{ error: firstError }}`
+          : firstError,
       );
       return;
     }
-    if (selectedProject) rememberMoveTarget(thread.environmentId, selectedProject.id);
     toastManager.add({
       type: "success",
-      title: gt`Thread workspace updated`,
+      title: isBulk
+        ? gt`${plural(
+            { count: moved.size },
+            {
+              one: part`${{ count: moved.size }} thread moved`,
+              other: part`${{ count: moved.size }} threads moved`,
+            },
+          )}`
+        : gt`Thread workspace updated`,
     });
     close();
   };
@@ -228,11 +303,21 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
-            {mode === "scratch" ? <T>Continue without project</T> : <T>Move thread to project</T>}
+            {mode === "scratch" ? (
+              <T>Continue without project</T>
+            ) : isBulk ? (
+              <T>
+                Move <Var>{threads.length}</Var> threads to project
+              </T>
+            ) : (
+              <T>Move thread to project</T>
+            )}
           </DialogTitle>
           <DialogDescription>
             {mode === "scratch" ? (
               <T>This thread will continue in an empty folder. Its conversation stays here.</T>
+            ) : isBulk ? (
+              <T>Each conversation stays with its thread. Files stay in their current folders.</T>
             ) : (
               <T>The conversation stays with the thread. Files stay in their current folder.</T>
             )}
@@ -399,7 +484,15 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             <T>Cancel</T>
           </Button>
           <Button type="submit" form="thread-workspace-form" disabled={pending || target === null}>
-            {pending ? <T>Saving…</T> : mode === "scratch" ? <T>Continue</T> : <T>Move thread</T>}
+            {pending ? (
+              <T>Saving…</T>
+            ) : mode === "scratch" ? (
+              <T>Continue</T>
+            ) : isBulk ? (
+              <T>Move threads</T>
+            ) : (
+              <T>Move thread</T>
+            )}
           </Button>
         </DialogFooter>
       </DialogPopup>

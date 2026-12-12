@@ -26,7 +26,8 @@ export const canMoveThreadWorkspaceAtom = Atom.family((environmentId: Environmen
 );
 
 export interface ThreadWorkspaceDialogRequest {
-  readonly thread: ScopedThreadRef;
+  /** One environment's threads; the first is the one the dialog describes. */
+  readonly threads: readonly [ScopedThreadRef, ...ScopedThreadRef[]];
   readonly mode: "project" | "scratch";
 }
 
@@ -36,7 +37,10 @@ export const threadWorkspaceDialogAtom = Atom.make<ThreadWorkspaceDialogRequest 
 
 registerThreadOverlay((threadKey) => {
   const current = appAtomRegistry.get(threadWorkspaceDialogAtom);
-  if (current !== null && scopedThreadKey(current.thread) !== threadKey) {
+  if (
+    current !== null &&
+    !current.threads.some((thread) => scopedThreadKey(thread) === threadKey)
+  ) {
     appAtomRegistry.set(threadWorkspaceDialogAtom, null);
   }
   const palette = useCommandPaletteStore.getState();
@@ -59,7 +63,13 @@ export function openThreadWorkspaceDialog(
     }
     return;
   }
-  appAtomRegistry.set(threadWorkspaceDialogAtom, { thread, mode });
+  appAtomRegistry.set(threadWorkspaceDialogAtom, { threads: [thread], mode });
+}
+
+export function openThreadsWorkspaceDialog(
+  threads: readonly [ScopedThreadRef, ...ScopedThreadRef[]],
+) {
+  appAtomRegistry.set(threadWorkspaceDialogAtom, { threads, mode: "project" });
 }
 
 /** Closes the dialog only while it still shows `request`, so a late move result spares a newer one. */

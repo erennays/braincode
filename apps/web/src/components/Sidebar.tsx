@@ -193,7 +193,11 @@ import {
   openCreateChatGroupDialog,
   openEditProjectWorkspaceDialog,
 } from "../state/chatGroupDialog";
-import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
+import {
+  openThreadsWorkspaceDialog,
+  openThreadWorkspaceDialog,
+  readCanMoveThreadWorkspace,
+} from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import {
   buildThreadRouteParams,
@@ -1120,8 +1124,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const threadTagsByKey = useClientSettings((settings) => settings.threadTagsByKey);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
   const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null);
-  const [taggingThread, setTaggingThread] = useState<{
-    readonly key: string;
+  const [taggingThreads, setTaggingThreads] = useState<{
+    readonly keys: ReadonlyArray<string>;
     readonly title: string;
   } | null>(null);
   const allThreadTags = collectAllThreadTags(threadTagsByKey);
@@ -2867,6 +2871,30 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const unpinMenuItem = buildBulkUnpinContextMenuItem({
         pinnedCount: pinnedSelectedThreads.length,
       });
+      const unpinnedSelectedThreads = selectedThreads.filter(
+        (thread) => serverConfigs.has(thread.environmentId) && thread.pinnedAt == null,
+      );
+      const archivableThreads = selectedThreads.filter((thread) =>
+        threadRuntimeCanArchive(thread.runtime),
+      );
+      // The move dialog lists one environment's projects, so a mixed selection cannot move.
+      const firstEnvironmentId = selectedThreads[0]!.environmentId;
+      const canMoveSelection =
+        selectedThreads.every((thread) => thread.environmentId === firstEnvironmentId) &&
+        readCanMoveThreadWorkspace(firstEnvironmentId);
+      const movableThreads = canMoveSelection
+        ? selectedThreads.filter(
+            (thread) =>
+              thread.lineage.relationshipToParent !== "subagent" &&
+              threadCanStartHandoff(thread.handoff) &&
+              threadRuntimeCanArchive(thread.runtime),
+          )
+        : [];
+      const supportsAutoSettleSelection = selectedThreads.every(
+        (thread) =>
+          serverConfigs.get(thread.environmentId)?.environment.capabilities
+            .threadAutoSettleOptOut === true,
+      );
       // Same rule as the single-thread menu: only a settled, completed run can be marked unread.
       const markUnreadThreads = selectedThreads.filter(
         (thread) =>
@@ -2889,6 +2917,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   groups,
                   disabled: !canOperateThreads(selectedThreads),
                 })
+              : []),
+            ...(unpinnedSelectedThreads.length > 0
+              ? [
+                  {
+                    id: "pin" as const,
+                    label: gt`Pin (${{ count: unpinnedSelectedThreads.length }})`,
+                    disabled: !canOperateThreads(unpinnedSelectedThreads),
+                  },
+                ]
               : []),
             ...(unpinMenuItem
               ? [{ ...unpinMenuItem, disabled: !canOperateThreads(pinnedSelectedThreads) }]
@@ -2940,6 +2977,53 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ]
               : []),
             {
+              id: "manage-tags",
+              label: gt`Manage tags… (${{ count }})`,
+              disabled: !canOperateThreads(selectedThreads),
+            },
+            ...(canMoveSelection
+              ? [
+                  {
+                    id: "move-workspace" as const,
+                    label: gt`Move to project… (${{ count: movableThreads.length }})`,
+                    disabled: movableThreads.length === 0 || !canOperateThreads(movableThreads),
+                  },
+                ]
+              : []),
+            ...(supportsAutoSettleSelection
+              ? [
+                  {
+                    id: "auto-settle" as const,
+                    label: gt`Auto-settle behavior (${{ count }})`,
+                    disabled: !canOperateThreads(selectedThreads),
+                    children: [
+                      {
+                        id: "auto-settle:enabled" as const,
+                        label: gt`Follow settings`,
+                        checked: selectedThreads.every(
+                          (thread) => thread.autoSettleDisabledAt == null,
+                        ),
+                        disabled: !canOperateThreads(selectedThreads),
+                      },
+                      {
+                        id: "auto-settle:disabled" as const,
+                        label: gt({ context: "auto-settle never" })`Never`,
+                        checked: selectedThreads.every(
+                          (thread) => thread.autoSettleDisabledAt != null,
+                        ),
+                        disabled: !canOperateThreads(selectedThreads),
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            {
+              id: "archive",
+              label: gt`Archive (${{ count: archivableThreads.length }})`,
+              separatorBefore: true,
+              disabled: archivableThreads.length === 0 || !canOperateThreads(archivableThreads),
+            },
+            {
               id: "delete",
               label: gt`Delete (${{ count }})`,
               destructive: true,
@@ -2954,16 +3038,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const actionTargets =
         clicked.value === "unpin"
           ? pinnedSelectedThreads
-          : clicked.value === "regenerate-title"
-            ? regeneratableTitleThreads
-            : clicked.value === "settle"
-              ? settlingThreads.flatMap((thread) => {
-                  const current = threadByKeyRef.current.get(
-                    scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
-                  );
-                  return current && current.settledOverride !== "settled" ? [current] : [];
-                })
-              : selectedThreads;
+          : clicked.value === "pin"
+            ? unpinnedSelectedThreads
+            : clicked.value === "archive"
+              ? archivableThreads
+              : clicked.value === "move-workspace"
+                ? movableThreads
+                : clicked.value === "regenerate-title"
+                  ? regeneratableTitleThreads
+                  : clicked.value === "settle"
+                    ? settlingThreads.flatMap((thread) => {
+                        const current = threadByKeyRef.current.get(
+                          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+                        );
+                        return current && current.settledOverride !== "settled" ? [current] : [];
+                      })
+                    : selectedThreads;
       if (clicked.value === "settle" && actionTargets.length === 0) return;
       if (
         clicked.value !== "mark-unread" &&
@@ -2995,6 +3085,93 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               );
         if (preset) {
           await snoozeThreads(selectedThreads, preset);
+        }
+        return;
+      }
+      if (clicked.value === "pin") {
+        // Each pin goes to the top of Pinned, so pin the last thread first.
+        for (const thread of unpinnedSelectedThreads.toReversed()) {
+          attemptPin(scopeThreadRef(thread.environmentId, thread.id));
+        }
+        clearSelection();
+        return;
+      }
+      if (clicked.value === "manage-tags") {
+        clearSelection();
+        setTaggingThreads({ keys: threadKeys, title: "" });
+        return;
+      }
+      if (clicked.value === "move-workspace") {
+        const [first, ...rest] = movableThreads.map((thread) =>
+          scopeThreadRef(thread.environmentId, thread.id),
+        );
+        if (first) openThreadsWorkspaceDialog([first, ...rest]);
+        clearSelection();
+        return;
+      }
+      if (clicked.value === "auto-settle:enabled" || clicked.value === "auto-settle:disabled") {
+        const enabled = clicked.value === "auto-settle:enabled";
+        const results = await Promise.all(
+          selectedThreads.map((thread) =>
+            setThreadAutoSettle(scopeThreadRef(thread.environmentId, thread.id), enabled),
+          ),
+        );
+        const failure = results.find(
+          (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
+        );
+        if (failure?._tag === "Failure") {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`Failed to update auto-settle`,
+              description:
+                thrownErrorMessage(squashAtomCommandFailure(failure), m) ?? gt`An error occurred.`,
+            }),
+          );
+        }
+        clearSelection();
+        return;
+      }
+      if (clicked.value === "archive") {
+        const archiveCount = archivableThreads.length;
+        if (confirmThreadArchive) {
+          const confirmed = await settlePromise(() =>
+            api.dialogs.confirm(
+              gt`${plural(
+                { count: archiveCount },
+                {
+                  one: part`Archive ${{ count: archiveCount }} thread?`,
+                  other: part`Archive ${{ count: archiveCount }} threads?`,
+                },
+              )}`,
+            ),
+          );
+          if (confirmed._tag === "Failure" || !confirmed.value) return;
+        }
+        clearSelection();
+        let failed = 0;
+        let firstError: unknown = null;
+        for (const thread of archivableThreads) {
+          const result = await archiveThread(scopeThreadRef(thread.environmentId, thread.id));
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            failed += 1;
+            if (firstError === null) firstError = squashAtomCommandFailure(result);
+          }
+        }
+        if (failed > 0) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: gt`${plural(
+                { count: failed },
+                {
+                  one: part`Failed to archive ${{ count: failed }} thread`,
+                  other: part`Failed to archive ${{ count: failed }} threads`,
+                },
+              )}`,
+              description: thrownErrorMessage(firstError, m) ?? gt`An error occurred.`,
+            }),
+          );
         }
         return;
       }
@@ -3383,8 +3560,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             startThreadRename(threadRef, thread.title);
             return;
           case "manage-tags":
-            setTaggingThread({
-              key: scopedThreadKey(threadRef),
+            setTaggingThreads({
+              keys: [scopedThreadKey(threadRef)],
               title: thread.title,
             });
             return;
@@ -4576,11 +4753,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       </SidebarContent>
       <SidebarChromeFooter />
       <ThreadTagsDialog
-        threadKey={taggingThread?.key ?? null}
-        threadTitle={taggingThread?.title ?? ""}
-        open={taggingThread !== null}
+        threadKeys={taggingThreads?.keys ?? []}
+        threadTitle={taggingThreads?.title ?? ""}
+        open={taggingThreads !== null}
         onOpenChange={(open) => {
-          if (!open) setTaggingThread(null);
+          if (!open) setTaggingThreads(null);
         }}
       />
     </SidebarFolderDrop>

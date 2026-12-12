@@ -8085,11 +8085,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Threads konnten nicht zurückgestellt werden",
+  "cf2eb95127c7b368": ["Anheften (", ["count"], ")"],
   "4155b76a259950e4": ["Erledigen (", ["count"], ")"],
   "09c559484f1464e3": ["Zurückstellen (", ["count"], ")"],
   "bc5ec5a92e253965": "Benutzerdefiniert…",
   "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Tags verwalten… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["In ein Projekt verschieben… (", ["count"], ")"],
+  "93030d5019affec8": ["Verhalten beim automatischen Erledigen (", ["count"], ")"],
+  "b342eb56e62beedd": "Einstellungen folgen",
+  "8f769eaef1b7d7e8": "Nie",
+  "9880288bddc83b5a": ["Archivieren (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
+  "47ceb9578c6420dc": "Automatisches Erledigen konnte nicht aktualisiert werden",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread archivieren?"],
+        "other": [["count"], " Threads archivieren?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht archiviert werden"],
+        "other": [["count"], " Threads konnten nicht archiviert werden"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -8105,7 +8133,6 @@
   "d8110806b37e275e": "Thread konnte nicht erstellt werden",
   "d83ad0e030e11756": "Projekt erstellt",
   "34a59f5a86403a52": "Thread konnte nicht in ein Projekt umgewandelt werden",
-  "47ceb9578c6420dc": "Automatisches Erledigen konnte nicht aktualisiert werden",
   "d496164500ab1b6d": "Pfad nicht verfügbar",
   "aed3c03f29d8a756": "Dieser Thread hat keinen Arbeitsbereichspfad zum Kopieren.",
   "4bc62b1c19ddcfc8": ["Thread „", ["title"], "“ archivieren?"],
@@ -8836,8 +8863,6 @@
   "67e4f470a455ad23": ["Nach ", ["project"], " filtern"],
   "be9c6f9e4e9bd781": "In Projekt umwandeln",
   "662e3aee2fab6995": "Verhalten beim automatischen Erledigen",
-  "b342eb56e62beedd": "Einstellungen folgen",
-  "8f769eaef1b7d7e8": "Nie",
   "1f8bf7d711574275": "Thread",
   "53f81ff92ff07943": "Thread-ID",
   "875235e18aff9e7e": "Thread archivieren",
@@ -11258,14 +11283,33 @@
   "56a3cb02e961194c": "Noch keine Subagenten",
   "98221e86b713e652": "Wird geprüft…",
   "82bae19370780d87": "Erneut prüfen",
+  "c5d0e2b4d3a42495": [["moved"], " von ", ["total"], " Threads verschoben. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread verschoben"],
+        "other": [["count"], " Threads verschoben"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Zielprojekt",
   "368951bbf0fd9c6e": "Verhalten des Arbeitsordners",
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
   "32cfc1bf9dd250a7": "Projektordner ändern",
   "23e7449cfd05fb45": "Ordner auswählen",
   "9f7c800f44d9f94c": "Ohne Projekt fortfahren",
+  "f7096588bc1baa4b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Threads in ein Projekt verschieben"
+  ],
   "8c9cb890056dbc1b": "Thread in ein Projekt verschieben",
   "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
+  "3903281f8bd70c5e": "Jeder Gesprächsverlauf bleibt in seinem Thread. Die Dateien bleiben in ihren aktuellen Ordnern.",
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
   "6837963e9a802a65": "Aktueller Ordner",
   "ae22ce0e0352cfeb": "Stattdessen den Ordner dieses Projekts ändern",
@@ -11278,6 +11322,7 @@
   "da4836fcf77848e8": "Aktuellen Arbeitsordner beibehalten",
   "8837e779df776050": "Nur in die Ziel-Gruppe der Seitenleiste verschieben und im aktuellen Ordner weiterarbeiten.",
   "7ac4455553fe632a": "Weiter",
+  "f41541771b070247": "Threads verschieben",
   "dbdefddd97dbdbac": "Thread verschieben",
   "2eb5dc55455e0d27": "(leere Antwort)",
   "afe99176d9110617": "Ab dieser Antwort forken",
@@ -22114,6 +22159,14 @@
   "f5f8c03e18405e44": "Neuer Tag",
   "c1fdf153780cfba3": ["Tag ", ["tag"], " entfernen"],
   "1dacbe4ad95b9eeb": "Thread-Tags",
+  "815712b6ee70f424": [
+    "Tags für ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Threads hinzufügen oder entfernen."
+  ],
   "f246569a801734d7": [
     "Tags hinzufügen oder entfernen für ",
     {
@@ -22123,6 +22176,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Zugewiesene Tags",
+  "34307b4ee7872e91": "Noch kein Tag ist allen diesen Threads zugewiesen.",
   "d619f55144d17dba": "Diesem Thread sind noch keine Tags zugewiesen.",
   "521014e4486f947c": "Alle vorhandenen Tags",
   "bd552766bcbbe3b3": "Desktop-App",

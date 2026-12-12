@@ -8015,11 +8015,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Falha ao adiar as threads",
+  "cf2eb95127c7b368": ["Fixar (", ["count"], ")"],
   "4155b76a259950e4": ["Concluir (", ["count"], ")"],
   "09c559484f1464e3": ["Adiar (", ["count"], ")"],
   "bc5ec5a92e253965": "Personalizado…",
   "0dd9c50df357f591": ["Marcar como não lida (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Gerenciar tags… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Mover para projeto… (", ["count"], ")"],
+  "93030d5019affec8": ["Comportamento da conclusão automática (", ["count"], ")"],
+  "b342eb56e62beedd": "Seguir as configurações",
+  "8f769eaef1b7d7e8": "Nunca",
+  "9880288bddc83b5a": ["Arquivar (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Excluir (", ["count"], ")"],
+  "47ceb9578c6420dc": "Falha ao atualizar a conclusão automática",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arquivar ", ["count"], " thread?"],
+        "other": ["Arquivar ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falha ao arquivar ", ["count"], " thread"],
+        "other": ["Falha ao arquivar ", ["count"], " threads"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -8035,7 +8063,6 @@
   "d8110806b37e275e": "Não foi possível criar a thread",
   "d83ad0e030e11756": "Projeto criado",
   "34a59f5a86403a52": "Não foi possível transformar a thread em projeto",
-  "47ceb9578c6420dc": "Falha ao atualizar a conclusão automática",
   "d496164500ab1b6d": "Caminho indisponível",
   "aed3c03f29d8a756": "Esta thread não tem um caminho de workspace para copiar.",
   "4bc62b1c19ddcfc8": ["Arquivar a thread \"", ["title"], "\"?"],
@@ -8801,8 +8828,6 @@
   "67e4f470a455ad23": ["Filtrar por ", ["project"]],
   "be9c6f9e4e9bd781": "Transformar em projeto",
   "662e3aee2fab6995": "Comportamento da conclusão automática",
-  "b342eb56e62beedd": "Seguir as configurações",
-  "8f769eaef1b7d7e8": "Nunca",
   "1f8bf7d711574275": "Thread",
   "53f81ff92ff07943": "ID da thread",
   "875235e18aff9e7e": "Arquivar thread",
@@ -11155,14 +11180,34 @@
   "56a3cb02e961194c": "Nenhum subagente ainda",
   "98221e86b713e652": "Verificando…",
   "82bae19370780d87": "Verificar novamente",
+  "c5d0e2b4d3a42495": [["moved"], " de ", ["total"], " threads movidas. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread movida"],
+        "other": [["count"], " threads movidas"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Projeto de destino",
   "368951bbf0fd9c6e": "Comportamento da pasta de trabalho",
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "32cfc1bf9dd250a7": "Alterar pasta do projeto",
   "23e7449cfd05fb45": "Escolher pasta",
   "9f7c800f44d9f94c": "Continuar sem projeto",
+  "f7096588bc1baa4b": [
+    "Mover ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " threads para projeto"
+  ],
   "8c9cb890056dbc1b": "Mover conversa para projeto",
   "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
+  "3903281f8bd70c5e": "Cada conversa fica com sua thread. Os arquivos ficam nas pastas atuais.",
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
   "6837963e9a802a65": "Pasta atual",
   "ae22ce0e0352cfeb": "Alterar a pasta deste projeto em vez disso",
@@ -11175,6 +11220,7 @@
   "da4836fcf77848e8": "Manter a pasta de trabalho atual",
   "8837e779df776050": "Mover apenas para o grupo de destino na barra lateral, continuando na pasta atual.",
   "7ac4455553fe632a": "Continuar",
+  "f41541771b070247": "Mover threads",
   "dbdefddd97dbdbac": "Mover thread",
   "2eb5dc55455e0d27": "(resposta vazia)",
   "afe99176d9110617": "Criar fork a partir desta resposta",
@@ -22045,6 +22091,14 @@
   "f5f8c03e18405e44": "Nova tag",
   "c1fdf153780cfba3": ["Remover tag ", ["tag"]],
   "1dacbe4ad95b9eeb": "Tags da thread",
+  "815712b6ee70f424": [
+    "Adicione ou remova tags de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " threads."
+  ],
   "f246569a801734d7": [
     "Adicionar ou remover tags de ",
     {
@@ -22054,6 +22108,7 @@
     "."
   ],
   "be6d50b0f11ac510": "Tags atribuídas",
+  "34307b4ee7872e91": "Nenhuma tag está em todas essas threads ainda.",
   "d619f55144d17dba": "Nenhuma tag atribuída a esta thread ainda.",
   "521014e4486f947c": "Todas as tags existentes",
   "bd552766bcbbe3b3": "App desktop",

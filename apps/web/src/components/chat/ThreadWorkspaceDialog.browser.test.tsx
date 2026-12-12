@@ -5,6 +5,8 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { type Locator, page } from "vite-plus/test/browser";
 
@@ -12,11 +14,16 @@ import { act, render } from "../../../test/render";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { chatGroupDialogAtom, closeChatGroupDialog } from "../../state/chatGroupDialog";
 import { projectEnvironment } from "../../state/projects";
-import { openThreadWorkspaceDialog, threadWorkspaceDialogAtom } from "../../state/threadWorkspace";
+import {
+  openThreadsWorkspaceDialog,
+  openThreadWorkspaceDialog,
+  threadWorkspaceDialogAtom,
+} from "../../state/threadWorkspace";
 
 const mocks = vi.hoisted(() => ({
   projects: [] as EnvironmentProject[],
   shell: null as EnvironmentThreadShell | null,
+  extraShells: [] as EnvironmentThreadShell[],
   move: vi.fn(),
 }));
 
@@ -29,7 +36,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
           (project) => project.environmentId === ref.environmentId && project.id === ref.projectId,
         ) ?? null)
       : null,
-  useThreadShell: () => mocks.shell,
+  useThreadShells: () => [...(mocks.shell ? [mocks.shell] : []), ...mocks.extraShells],
 }));
 
 vi.mock(import("../../state/use-atom-command"), () => ({
@@ -73,10 +80,11 @@ function makeProject(
 function makeShell(
   projectId: ProjectId,
   worktreePath: string | null = null,
+  id: ThreadId = THREAD_ID,
 ): EnvironmentThreadShell {
   return {
     environmentId: ENV_ID,
-    id: THREAD_ID,
+    id,
     projectId,
     title: "Study thread",
     branch: null,
@@ -108,6 +116,50 @@ describe("ThreadWorkspaceDialog", () => {
       resolveThreadMoveFolderRelationship("/home/nays/Projeler/notlar", "/home/nays/Brain"),
     ).toBe("different");
     expect(resolveThreadMoveFolderRelationship(undefined, "/home/nays/Brain")).toBe("unknown");
+  });
+
+  it("moves every selected thread and retries only the ones that failed", async () => {
+    const secondThreadId = ThreadId.make("thread-2");
+    mocks.projects = [
+      makeProject(PROJECT_NOTES_ID, "notlar", "/home/nays/Projeler/notlar"),
+      makeProject(PROJECT_BRAIN_DIFF_ID, "Differential Equations", "/home/nays/Brain"),
+    ];
+    mocks.shell = makeShell(PROJECT_NOTES_ID);
+    mocks.extraShells = [makeShell(PROJECT_NOTES_ID, null, secondThreadId)];
+    mocks.move
+      .mockReset()
+      .mockResolvedValueOnce({ _tag: "Success", value: undefined })
+      .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("busy"))))
+      .mockResolvedValue({ _tag: "Success", value: undefined });
+    closeChatGroupDialog();
+    appAtomRegistry.set(threadWorkspaceDialogAtom, null);
+
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ThreadWorkspaceDialogHost />
+      </RegistryContext.Provider>,
+    );
+    await act(() => {
+      openThreadsWorkspaceDialog([
+        scopeThreadRef(ENV_ID, THREAD_ID),
+        scopeThreadRef(ENV_ID, secondThreadId),
+      ]);
+    });
+
+    await expect.element(page.getByText("Move 2 threads to project")).toBeVisible();
+    await press(page.getByText("Differential Equations"));
+    await press(page.getByRole("button", { name: "Move threads" }));
+    await expect.element(page.getByText(/Moved 1 of 2 threads\./)).toBeVisible();
+
+    await press(page.getByRole("button", { name: "Move threads" }));
+    await expect.element(page.getByText("Move 2 threads to project")).not.toBeInTheDocument();
+    expect(appAtomRegistry.get(threadWorkspaceDialogAtom)).toBeNull();
+    expect(mocks.move.mock.calls.map(([call]) => call.input.threadId)).toEqual([
+      THREAD_ID,
+      secondThreadId,
+      secondThreadId,
+    ]);
+    mocks.extraShells = [];
   });
 
   it("shows shared badge, folderMode radio options for different folders, and dispatches keep-folder", async () => {

@@ -7951,11 +7951,39 @@
     ]
   ],
   "a775ec2c21165f4b": "Konuşmalar ertelenemedi",
+  "cf2eb95127c7b368": ["Sabitle (", ["count"], ")"],
   "4155b76a259950e4": ["Sonuçlandır (", ["count"], ")"],
   "09c559484f1464e3": ["Ertele (", ["count"], ")"],
   "bc5ec5a92e253965": "Özel…",
   "0dd9c50df357f591": ["Okunmadı olarak işaretle (", ["count"], ")"],
+  "ee8a27f325c68ff6": ["Etiketleri yönet… (", ["count"], ")"],
+  "fa42b012b8ca6b25": ["Projeye taşı… (", ["count"], ")"],
+  "93030d5019affec8": ["Otomatik sonuçlandırma davranışı (", ["count"], ")"],
+  "b342eb56e62beedd": "Ayarları izle",
+  "8f769eaef1b7d7e8": "Asla",
+  "9880288bddc83b5a": ["Arşivle (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Sil (", ["count"], ")"],
+  "47ceb9578c6420dc": "Otomatik sonuçlandırma güncellenemedi",
+  "09f903630758b13d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma arşivlensin mi?"],
+        "other": [["count"], " konuşma arşivlensin mi?"]
+      }
+    ]
+  ],
+  "5eeb5a69438df013": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma arşivlenemedi"],
+        "other": [["count"], " konuşma arşivlenemedi"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -7971,7 +7999,6 @@
   "d8110806b37e275e": "Konuşma oluşturulamadı",
   "d83ad0e030e11756": "Proje oluşturuldu",
   "34a59f5a86403a52": "Konuşma projeye dönüştürülemedi",
-  "47ceb9578c6420dc": "Otomatik sonuçlandırma güncellenemedi",
   "d496164500ab1b6d": "Yol kullanılamıyor",
   "aed3c03f29d8a756": "Bu konuşmanın kopyalanacak bir çalışma alanı yolu yok.",
   "4bc62b1c19ddcfc8": ["\"", ["title"], "\" konuşması arşivlensin mi?"],
@@ -8691,8 +8718,6 @@
   "67e4f470a455ad23": ["Filtrele: ", ["project"]],
   "be9c6f9e4e9bd781": "Projeye dönüştür",
   "662e3aee2fab6995": "Otomatik sonuçlandırma davranışı",
-  "b342eb56e62beedd": "Ayarları izle",
-  "8f769eaef1b7d7e8": "Asla",
   "1f8bf7d711574275": "Konuşma",
   "53f81ff92ff07943": "Konuşma kimliği",
   "875235e18aff9e7e": "Konuşmayı arşivle",
@@ -11029,14 +11054,33 @@
   "56a3cb02e961194c": "Henüz alt ajan yok",
   "98221e86b713e652": "Kontrol ediliyor…",
   "82bae19370780d87": "Tekrar kontrol et",
+  "c5d0e2b4d3a42495": [["total"], " konuşmadan ", ["moved"], " tanesi taşındı. ", ["error"]],
+  "f04dff3afb9590ae": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konuşma taşındı"],
+        "other": [["count"], " konuşma taşındı"]
+      }
+    ]
+  ],
   "16a8dea865f34121": "Hedef proje",
   "368951bbf0fd9c6e": "Çalışma klasörü davranışı",
   "0ee67c40e79362f8": "Çalışma klasörü eksik",
   "32cfc1bf9dd250a7": "Proje klasörünü değiştir",
   "23e7449cfd05fb45": "Klasör seç",
   "9f7c800f44d9f94c": "Projesiz devam et",
+  "f7096588bc1baa4b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " konuşmayı projeye taşı"
+  ],
   "8c9cb890056dbc1b": "Konuşmayı projeye taşı",
   "2df76011417604dd": "Bu konuşma boş bir klasörde devam edecek. Sohbet geçmişi burada kalır.",
+  "3903281f8bd70c5e": "Her sohbet geçmişi kendi konuşmasıyla kalır. Dosyalar mevcut klasörlerinde kalır.",
   "9ed416604a3e6a5f": "Sohbet geçmişi konuşmayla kalır. Dosyalar mevcut klasöründe kalır.",
   "6837963e9a802a65": "Mevcut klasör",
   "ae22ce0e0352cfeb": "Bunun yerine bu projenin klasörünü değiştir",
@@ -11049,6 +11093,7 @@
   "da4836fcf77848e8": "Mevcut çalışma klasörünü koru",
   "8837e779df776050": "Mevcut klasörde devam ederken yalnızca hedef kenar çubuğu grubuna taşı.",
   "7ac4455553fe632a": "Devam et",
+  "f41541771b070247": "Konuşmaları taşı",
   "dbdefddd97dbdbac": "Konuşmayı taşı",
   "2eb5dc55455e0d27": "(boş yanıt)",
   "afe99176d9110617": "Bu yanıttan fork oluştur",
@@ -21764,6 +21809,13 @@
   "f5f8c03e18405e44": "Yeni etiket",
   "c1fdf153780cfba3": [["tag"], " etiketini kaldır"],
   "1dacbe4ad95b9eeb": "Sohbet etiketleri",
+  "815712b6ee70f424": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " konuşmanın etiketlerini ekle ya da kaldır."
+  ],
   "f246569a801734d7": [
     {
       "i": 1,
@@ -21772,6 +21824,7 @@
     " sohbeti için etiket ekle veya kaldır."
   ],
   "be6d50b0f11ac510": "Atanan etiketler",
+  "34307b4ee7872e91": "Bu konuşmaların hepsinde ortak bir etiket yok.",
   "d619f55144d17dba": "Bu sohbete henüz etiket atanmadı.",
   "521014e4486f947c": "Mevcut tüm etiketler",
   "bd552766bcbbe3b3": "Masaüstü uygulaması",
