@@ -14,6 +14,11 @@ import { openEditProjectWorkspaceDialog } from "../../state/chatGroupDialog";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import {
+  readRecentMoveTargets,
+  rememberMoveTarget,
+  sortMoveTargetProjects,
+} from "./threadMoveRecentTargets";
+import {
   closeThreadWorkspaceDialog,
   openThreadWorkspaceDialog,
   threadWorkspaceDialogAtom,
@@ -145,7 +150,8 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const query = foldSearchText(search.trim());
-  const projects = useProjects().filter(
+  const [recentTargetIds] = useState(() => readRecentMoveTargets(thread.environmentId));
+  const filteredProjects = useProjects().filter(
     (project) =>
       project.environmentId === thread.environmentId &&
       !project.archivedAt &&
@@ -155,6 +161,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
         foldSearchText(project.title).includes(query) ||
         foldSearchText(project.workspaceRoot).includes(query)),
   );
+  const projects = sortMoveTargetProjects(filteredProjects, recentTargetIds);
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
   const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
   const [folderMode, setFolderMode] = useState<ThreadWorkspaceFolderMode>("switch");
@@ -197,6 +204,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
       );
       return;
     }
+    if (selectedProject) rememberMoveTarget(thread.environmentId, selectedProject.id);
     toastManager.add({
       type: "success",
       title: gt`Thread workspace updated`,
