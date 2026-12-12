@@ -35,6 +35,7 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
+  shouldKeepEmptySidebarFolder,
   threadGroupDestinations,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
@@ -965,6 +966,18 @@ describe("groupSidebarThreadsByProject", () => {
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
+  });
+});
+
+describe("shouldKeepEmptySidebarFolder", () => {
+  it("shows empty folders by default, hides the ones the user hid, and keeps pinned ones", () => {
+    const base = { scoped: false, pinned: false, archived: false, showEmpty: true, hidden: false };
+    expect(shouldKeepEmptySidebarFolder(base)).toBe(true);
+    expect(shouldKeepEmptySidebarFolder({ ...base, hidden: true })).toBe(false);
+    expect(shouldKeepEmptySidebarFolder({ ...base, showEmpty: false })).toBe(false);
+    expect(shouldKeepEmptySidebarFolder({ ...base, showEmpty: false, pinned: true })).toBe(true);
+    expect(shouldKeepEmptySidebarFolder({ ...base, archived: true })).toBe(false);
+    expect(shouldKeepEmptySidebarFolder({ ...base, showEmpty: false, scoped: true })).toBe(true);
   });
 });
 

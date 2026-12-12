@@ -1136,6 +1136,18 @@ export function groupSidebarThreadsByProject<
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
 }
 
+export function shouldKeepEmptySidebarFolder(input: {
+  readonly scoped: boolean;
+  readonly pinned: boolean;
+  readonly archived: boolean;
+  readonly showEmpty: boolean;
+  readonly hidden: boolean;
+}): boolean {
+  if (input.scoped) return true;
+  if (input.archived) return false;
+  return input.pinned || (input.showEmpty && !input.hidden);
+}
+
 export type SidebarV2TopStatusKind =
   | "approval"
   | "done"
