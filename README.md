@@ -26,7 +26,17 @@ Linux builds are on the [Releases](https://github.com/erennays/braincode/release
 - **AppImage:** download it, make it executable (`chmod +x BrainCode-x86_64.AppImage`), and run it. It updates itself when a new version is released.
 - **.deb** for Debian and Ubuntu: `sudo apt install ./BrainCode-*.deb`.
 
-Builds need Ubuntu 24.04 or a distribution of the same age or newer. There are no Windows or macOS builds yet; on those, build from source.
+Builds need Ubuntu 24.04 or a distribution of the same age or newer. There are no Windows or macOS builds yet; on those, use BrainCode from a browser (below) or build from source.
+
+### Use it from a phone, tablet or Mac
+
+BrainCode runs on one computer, and any other device can open it in a browser. Your agents keep running on that computer, so it has to stay on.
+
+1. In BrainCode, turn on **Settings → Sharing & access → Network access** for devices on the same Wi‑Fi, or **Tailscale HTTPS** to reach it from anywhere.
+2. Create a pairing link there and open it on the other device.
+3. On an iPhone or iPad, tap **Share → Add to Home Screen** in Safari so BrainCode opens like an app. Android browsers have the same option in their menu.
+
+[Remote access](./docs/user/remote-access.md) covers the details.
 
 To connect an agent, install it and sign in first, for example `claude auth login` or `codex login`. [Provider setup](./docs/user/install.md#providers) has the steps for each agent.
 
