@@ -6,8 +6,8 @@
     {
       "layers": [
         {
-          "image-name": "text.svg",
-          "name": "Text",
+          "image-name": "brain.svg",
+          "name": "Brain",
           "position": {
             "scale": 8.5,
             "translation-in-points": [0, 0]
