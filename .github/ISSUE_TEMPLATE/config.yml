@@ -1,5 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Feature request
-    url: https://github.com/erennays/braincode/discussions/categories/ideas
-    about: Suggest an improvement or new capability in Discussions.
+  - name: Report a security vulnerability
+    url: https://github.com/erennays/braincode/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.

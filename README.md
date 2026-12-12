@@ -19,16 +19,29 @@ On top of T3 Code it adds:
 - **Prevent sleep** while an agent is working (desktop).
 - **No telemetry by default.** Nothing is sent to T3's servers unless you set `T3CODE_TELEMETRY_ENABLED=true`.
 
+## Download
+
+Linux builds are on the [Releases](https://github.com/erennays/braincode/releases) page:
+
+- **AppImage:** download it, make it executable (`chmod +x BrainCode-x86_64.AppImage`), and run it. It updates itself when a new version is released.
+- **.deb** for Debian and Ubuntu: `sudo apt install ./BrainCode-*.deb`.
+
+Builds need Ubuntu 24.04 or a distribution of the same age or newer. There are no Windows or macOS builds yet; on those, build from source.
+
+To connect an agent, install it and sign in first, for example `claude auth login` or `codex login`. [Provider setup](./docs/user/install.md#providers) has the steps for each agent.
+
 ## Build from source
 
-BrainCode has no published builds yet. Set up the toolchain with the [development runbook](./docs/operations/00_development.md#first-checkout), then start it:
+Set up the toolchain with the [development runbook](./docs/operations/00_development.md#first-checkout), then start it:
 
 ```bash
 vp i
 vp run dev
 ```
 
-To connect an agent, install it and sign in first, for example `claude auth login` or `codex login`. [Provider setup](./docs/user/install.md#providers) has the steps for each agent.
+## Contributing
+
+Bug reports, fixes, and ideas are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md). Report security issues privately as described in the [security policy](./.github/SECURITY.md).
 
 ## Documentation
 
@@ -36,7 +49,7 @@ The [user docs](./docs/README.md) come from T3 Code. They describe BrainCode too
 
 ## License
 
-The source code in this repository is licensed under the [MIT License](./LICENSE). It includes the T3 Code source code, Copyright (c) 2026 T3 Tools Inc.
+The source code in this repository is licensed under the [MIT License](./LICENSE). It includes the T3 Code source code, Copyright (c) 2026 T3 Tools Inc., whose notice the license requires every copy to keep.
 
 ## Trademarks and forks
 
