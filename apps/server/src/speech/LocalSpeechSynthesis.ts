@@ -10,6 +10,7 @@ import {
 import {
   AUDIO_CPP_ESPEAK_DATA,
   AUDIO_CPP_VERSION,
+  audioCppReleaseUrl,
   audioCppRuntime,
   type AudioCppRuntime,
 } from "@t3tools/audio-cpp";
@@ -132,7 +133,7 @@ const voiceClip = (id: string, name: string, size: number, sha256: string, text:
         id: "pingdotgg/audio.cpp",
         revision: VOICE_CLIP_RELEASE,
         filename,
-        url: `https://github.com/pingdotgg/audio.cpp/releases/download/${VOICE_CLIP_RELEASE}/${filename}`,
+        url: audioCppReleaseUrl(VOICE_CLIP_RELEASE, filename),
         size,
         sha256,
       },
