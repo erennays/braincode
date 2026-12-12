@@ -349,29 +349,20 @@ private constructor(
       gravity = Gravity.CENTER_VERTICAL
       contentDescription = "BrainCode"
     }
-    val wordmarkId = context.resources.getIdentifier("ic_t3_wordmark", "drawable", context.packageName)
-    if (wordmarkId != 0) {
-      val mark = ImageView(context).apply {
-        setImageResource(wordmarkId)
-        setColorFilter(palette.headerFg)
-        scaleType = ImageView.ScaleType.FIT_CENTER
-      }
-      row.addView(mark, LinearLayout.LayoutParams(dp(context, 25f), dp(context, 15f)))
-    }
-    val codeLabel = TextView(context).apply {
-      text = "Code"
-      setTextColor(palette.headerMuted)
+    val nameLabel = TextView(context).apply {
+      text = "BrainCode"
+      setTextColor(palette.headerFg)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
       typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
       letterSpacing = -0.024f
       maxLines = 1
     }
     row.addView(
-      codeLabel,
+      nameLabel,
       LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT,
-      ).apply { marginStart = dp(context, 5.25f) },
+      ),
     )
     val badge = TextView(context).apply {
       text = "BETA"

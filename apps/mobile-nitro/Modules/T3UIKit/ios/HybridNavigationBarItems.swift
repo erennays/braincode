@@ -1037,21 +1037,12 @@ private final class BrandTitleView: UIView {
     stack.translatesAutoresizingMaskIntoConstraints = false
     addSubview(stack)
 
-    let mark = UIImageView(image: UIImage(named: "T3Wordmark"))
-    mark.tintColor = .label
-    mark.contentMode = .scaleAspectFit
-    mark.translatesAutoresizingMaskIntoConstraints = false
-    NSLayoutConstraint.activate([
-      mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15 * 94.3941 / 56.96),
-    ])
-
     let suffix = UILabel()
     suffix.attributedText = NSAttributedString(
-      string: "Code",
+      string: "BrainCode",
       attributes: [
         .font: UIFont.systemFont(ofSize: 21, weight: .medium),
-        .foregroundColor: UIColor.secondaryLabel,
+        .foregroundColor: UIColor.label,
         .kern: -0.5,
       ])
     suffix.setContentHuggingPriority(.required, for: .horizontal)
@@ -1081,7 +1072,6 @@ private final class BrandTitleView: UIView {
       badge.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -2),
     ])
 
-    stack.addArrangedSubview(mark)
     stack.addArrangedSubview(suffix)
     stack.addArrangedSubview(pill)
 
