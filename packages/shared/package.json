@@ -8,6 +8,10 @@
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
     },
+    "./brainGuard": {
+      "types": "./src/brainGuard.ts",
+      "import": "./src/brainGuard.ts"
+    },
     "./messageTimestamp": {
       "types": "./src/messageTimestamp.ts",
       "import": "./src/messageTimestamp.ts"

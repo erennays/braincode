@@ -1,0 +1,381 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Sync rule: the agent hook CLI runs it before Effect loads.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+const ALLOWED_PREFIXES = [
+  ".obsidian/",
+  ".claude/",
+  ".agents/",
+  ".kiro/",
+  ".codex/",
+  ".opencode/",
+  ".omp/",
+  ".pi/",
+  ".githooks/",
+  ".git/",
+  ".trash/",
+];
+const ALLOWED_FILES = new Set([
+  ".gitignore",
+  ".gitattributes",
+  ".beyin-preferences.json",
+  ".beyin-exclusions.json",
+  ".beyin-runtime.json",
+  ".beyin-version",
+  "beyin.py",
+  "Beyni Guncelle.cmd",
+  "Beyni Güncelle.command",
+  "Beyni Güncelle.sh",
+  "Beyni Güncelle.desktop",
+]);
+const ALLOWED_EXTENSIONS = [".md", ".canvas", ".base"];
+
+const VAULT_COMMANDS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^gh\s+repo\s+clone\b/, "git clone"],
+  [/^(npm|pnpm|yarn|bun)\s+(install|i|add|ci|create|init)\b/, "package install"],
+  [/^npx\s+(create-|degit|giget)/, "project scaffold"],
+  [/^(npm|pnpm|yarn|bun)\s+(x|dlx)\s+create-/, "project scaffold"],
+  [/^pip3?\s+install\b.*(\s-t\s|--target|\s-e\s|--editable)/, "local pip install"],
+  [/^uv\s+(init|add|venv|sync)\b/, "uv setup"],
+  [/^(python3?\s+-m\s+venv\b|virtualenv\b)/, "virtual environment"],
+  [/^cargo\s+(new|init|add|build)\b/, "cargo"],
+  [/^go\s+(mod\s+init|get)\b/, "go module"],
+  [/^wget\b/, "wget download"],
+  [/^curl\b[^|;&]*\s(-o|-O|--output|--remote-name)\b/, "curl download"],
+  [/^(yt-dlp|youtube-dl|aria2c)\b/, "download"],
+  [/^(unzip\b|7z\s+x\b|tar\s+-?[a-z]*x)/, "archive extraction"],
+  [/^(make|cmake|gcc|g\+\+|cc|clang)\b/, "build"],
+];
+
+const READ_TOOLS =
+  /^(read|view_file|list_dir|grep|glob|grep_search|find_by_name|codebase_search|view_.*|read_.*)$/i;
+const SHELL_TOOLS = new Set([
+  "bash",
+  "shell",
+  "exec_command",
+  "local_shell",
+  "run_command",
+  "run_terminal_command",
+]);
+const PATH_KEYS = [
+  "file_path",
+  "path",
+  "notebook_path",
+  "TargetFile",
+  "AbsolutePath",
+  "targetFile",
+  "absolutePath",
+  "filePath",
+];
+const COMMAND_PREFIXES = new Set(["sudo", "env", "command", "exec", "time"]);
+const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?^\s*\2\s*$/gm;
+const PATCH_PATHS = /^\*\*\* (?:Add File|Update File|Move to):\s*(.+)$/gm;
+const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const UNKNOWN_DIR = "/\0unknown";
+
+const expandHome = (value: string) =>
+  value === "~"
+    ? NodeOS.homedir()
+    : value.startsWith("~/")
+      ? NodePath.join(NodeOS.homedir(), value.slice(2))
+      : value;
+
+/** Where a path really is: symlinks of its nearest existing ancestor resolved, the rest appended. */
+function realLocation(target: string): string {
+  try {
+    return NodeFS.realpathSync(target);
+  } catch {
+    const parent = NodePath.dirname(target);
+    return parent === target
+      ? target
+      : NodePath.join(realLocation(parent), NodePath.basename(target));
+  }
+}
+
+const resolveVault = (vaultRoot: string) => realLocation(NodePath.resolve(expandHome(vaultRoot)));
+
+function vaultRelative(vault: string, target: string): string | null {
+  const relative = NodePath.relative(vault, realLocation(NodePath.resolve(target)));
+  if (relative.startsWith("..") || NodePath.isAbsolute(relative)) return null;
+  return relative.split(NodePath.sep).join("/");
+}
+
+function isProtectedIn(vault: string, target: string): boolean {
+  const relative = vaultRelative(vault, target);
+  if (relative === null || relative === "") return false;
+  if (ALLOWED_FILES.has(relative)) return false;
+  if (ALLOWED_PREFIXES.some((prefix) => `${relative}/`.startsWith(prefix))) return false;
+  const name = NodePath.basename(relative).toLowerCase();
+  return !ALLOWED_EXTENSIONS.some((extension) => name.endsWith(extension));
+}
+
+export function isProtectedPath(vaultRoot: string, target: string): boolean {
+  return isProtectedIn(resolveVault(vaultRoot), target);
+}
+
+const insideVault = (vault: string, target: string) => vaultRelative(vault, target) !== null;
+
+/** A shell word as a path, or null when it holds a variable this rule cannot know. */
+function resolveWord(word: string, cwd: string, vars: Map<string, string>): string | null {
+  let value = word.trim().replace(/^['"]|['"]$/g, "");
+  for (const [name, replacement] of [...vars].sort((a, b) => b[0].length - a[0].length)) {
+    value = value.replaceAll(`\${${name}}`, replacement).replaceAll(`$${name}`, replacement);
+  }
+  value = expandHome(value).replace(
+    /\$\{(\w+)\}|\$(\w+)/g,
+    (whole, braced: string | undefined, bare: string | undefined) =>
+      process.env[braced ?? bare ?? ""] ?? whole,
+  );
+  if (value.includes("$") || value.includes("`")) return null;
+  return NodePath.isAbsolute(value) ? value : NodePath.join(cwd, value);
+}
+
+/** Splits a shell line into simple commands on `; & | newline`, honouring quotes. */
+function splitCommands(command: string): string[][] {
+  const text = command.replace(
+    HEREDOC,
+    (_whole, _quote, tag: string, rest: string) => `<<${tag}${rest}`,
+  );
+  const commands: string[][] = [];
+  let current: string[] = [];
+  let word = "";
+  let inWord = false;
+  let quote: "'" | '"' | null = null;
+  const endWord = () => {
+    if (inWord) current.push(word);
+    word = "";
+    inWord = false;
+  };
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else if (quote === '"' && char === "\\" && index + 1 < text.length) word += text[++index];
+      else word += char;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      inWord = true;
+    } else if (char === "\\" && index + 1 < text.length) {
+      word += text[++index];
+      inWord = true;
+    } else if (char === ";" || char === "&" || char === "|" || char === "\n") {
+      endWord();
+      if (current.length > 0) commands.push(current);
+      current = [];
+    } else if (char === " " || char === "\t" || char === "\r") {
+      endWord();
+    } else {
+      word += char;
+      inWord = true;
+    }
+  }
+  if (quote !== null) {
+    return text
+      .split(/&&|\|\||;|\n|\|/)
+      .map((part) => part.trim().split(/\s+/).filter(Boolean))
+      .filter((part) => part.length > 0);
+  }
+  endWord();
+  if (current.length > 0) commands.push(current);
+  return commands;
+}
+
+function assign(vars: Map<string, string>, token: string, cwd: string) {
+  const [name, value = ""] = [
+    token.slice(0, token.indexOf("=")),
+    token.slice(token.indexOf("=") + 1),
+  ];
+  if (/^[/~$.]/.test(value)) {
+    const resolved = resolveWord(value, cwd, vars);
+    if (resolved !== null) vars.set(name, resolved);
+  } else {
+    vars.set(name, value);
+  }
+}
+
+function writeTargets(tokens: string[], cwd: string, vars: Map<string, string>): string[] {
+  const targets: string[] = [];
+  tokens.forEach((token, index) => {
+    const redirect = /^[0-9]?>{1,2}(.*)$/.exec(token);
+    if (redirect === null || token.startsWith("2>&") || token.startsWith(">&")) return;
+    const target = redirect[1] || tokens[index + 1] || "";
+    if (target !== "" && !token.startsWith("2>")) targets.push(target);
+  });
+  const [program] = tokens;
+  if (program === "tee" || program === "touch") {
+    targets.push(...tokens.slice(1).filter((token) => !token.startsWith("-")));
+  } else if (
+    (program === "cp" ||
+      program === "mv" ||
+      program === "ln" ||
+      program === "install" ||
+      program === "rsync") &&
+    tokens.length > 2
+  ) {
+    const destination = tokens.at(-1)!;
+    const resolved = resolveWord(destination, cwd, vars);
+    if (
+      resolved !== null &&
+      NodeFS.existsSync(resolved) &&
+      NodeFS.statSync(resolved).isDirectory()
+    ) {
+      for (const source of tokens.slice(1, -1).filter((token) => !token.startsWith("-"))) {
+        targets.push(NodePath.join(resolved, NodePath.basename(source)));
+      }
+    } else {
+      targets.push(destination);
+    }
+  }
+  if (program === "curl" || program === "wget") {
+    tokens.forEach((token, index) => {
+      if (["-o", "--output", "-O", "-P"].includes(token) && index + 1 < tokens.length) {
+        targets.push(tokens[index + 1]!);
+      }
+    });
+  }
+  return targets;
+}
+
+function checkCommandIn(
+  vault: string,
+  command: string,
+  startCwd: string,
+  vars: Map<string, string>,
+): string | null {
+  let cwd = startCwd;
+  for (let tokens of splitCommands(command)) {
+    while (tokens.length > 0 && ASSIGNMENT.test(tokens[0]!)) {
+      if (tokens.length === 1 || tokens[1] === "export") assign(vars, tokens[0]!, cwd);
+      tokens = tokens.slice(1);
+    }
+    if (tokens[0] === "export" && tokens[1]?.includes("=")) {
+      assign(vars, tokens[1], cwd);
+      continue;
+    }
+    while (tokens.length > 0 && (COMMAND_PREFIXES.has(tokens[0]!) || ASSIGNMENT.test(tokens[0]!))) {
+      tokens = tokens.slice(1);
+    }
+    if (tokens.length === 0) continue;
+    const [program] = tokens;
+    if (program === "cd") {
+      cwd =
+        tokens.length > 1 ? (resolveWord(tokens[1]!, cwd, vars) ?? UNKNOWN_DIR) : NodeOS.homedir();
+      continue;
+    }
+    if (SHELLS.has(program!)) {
+      const flag = tokens.findIndex((token) => /^-[a-z]*c[a-z]*$/.test(token));
+      const script = flag >= 0 ? tokens[flag + 1] : undefined;
+      if (script !== undefined) {
+        const reason = checkCommandIn(vault, script, cwd, vars);
+        if (reason !== null) return reason;
+        continue;
+      }
+    }
+    const line = tokens.join(" ");
+    if (/^(git|gh\s+repo)\s+clone\b/.test(line)) {
+      const args = tokens.filter((token) => !token.startsWith("-"));
+      const rest = args.slice(args.indexOf("clone") + 1);
+      const target = rest.length >= 2 ? resolveWord(rest[1]!, cwd, vars) : cwd;
+      if (target !== null && insideVault(vault, target))
+        return `git clone into the vault (${target})`;
+      continue;
+    }
+    if (insideVault(vault, cwd)) {
+      for (const [pattern, label] of VAULT_COMMANDS) {
+        if (pattern.test(line)) return `${label} in the vault: ${line.slice(0, 80)}`;
+      }
+    }
+    for (const target of writeTargets(tokens, cwd, vars)) {
+      if (target === "/dev/null" || target === "/dev/stderr" || target === "/dev/stdout") continue;
+      const resolved = resolveWord(target, cwd, vars);
+      if (resolved !== null && isProtectedIn(vault, resolved))
+        return `writing a file (${resolved})`;
+    }
+  }
+  return null;
+}
+
+export function checkCommand(vaultRoot: string, command: string, cwd: string): string | null {
+  return checkCommandIn(resolveVault(vaultRoot), command, cwd, new Map());
+}
+
+function checkPatchIn(vault: string, patch: string, cwd: string): string | null {
+  for (const match of patch.matchAll(PATCH_PATHS)) {
+    const target = NodePath.resolve(cwd, expandHome(match[1]!.trim()));
+    if (isProtectedIn(vault, target)) return `writing a file (${target})`;
+  }
+  return null;
+}
+
+export function checkPatch(vaultRoot: string, patch: string, cwd: string): string | null {
+  return checkPatchIn(resolveVault(vaultRoot), patch, cwd);
+}
+
+const textOf = (value: unknown) =>
+  typeof value === "string"
+    ? value
+    : Array.isArray(value)
+      ? value.map(String).join(" ")
+      : undefined;
+
+export interface BrainGuardToolCall {
+  readonly name: string;
+  readonly input: unknown;
+  readonly cwd: string;
+}
+
+/** Why this tool call may not run in the vault, or null. A rule failure allows the call. */
+export function checkToolCall(vaultRoot: string, call: BrainGuardToolCall): string | null {
+  try {
+    if (READ_TOOLS.test(call.name)) return null;
+    const input =
+      typeof call.input === "string"
+        ? { command: call.input }
+        : ((call.input ?? {}) as Record<string, unknown>);
+    const vault = resolveVault(vaultRoot);
+    const name = call.name.toLowerCase();
+    if (SHELL_TOOLS.has(name)) {
+      const raw = input["command"] ?? input["CommandLine"] ?? input["cmd"];
+      const command =
+        Array.isArray(raw) &&
+        raw.length >= 3 &&
+        SHELLS.has(String(raw[0])) &&
+        /^-[a-z]*c[a-z]*$/.test(String(raw[1]))
+          ? String(raw[2])
+          : textOf(raw);
+      const workdir = textOf(input["Cwd"] ?? input["cwd"] ?? input["workdir"]);
+      const cwd =
+        workdir === undefined ? call.cwd : NodePath.resolve(call.cwd, expandHome(workdir));
+      return command === undefined ? null : checkCommandIn(vault, command, cwd, new Map());
+    }
+    if (name === "apply_patch") {
+      const patch = textOf(input["command"] ?? input["input"] ?? input["patch"]);
+      return patch === undefined ? null : checkPatchIn(vault, patch, call.cwd);
+    }
+    for (const key of PATH_KEYS) {
+      const value = input[key];
+      if (typeof value !== "string" || value === "") continue;
+      const target = NodePath.resolve(call.cwd, expandHome(value));
+      if (isProtectedIn(vault, target)) return `writing a file (${target})`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function brainGuardDenyMessage(input: {
+  readonly vaultRoot: string;
+  readonly reason: string;
+  readonly codeFolder: string | null;
+}): string {
+  const tail =
+    input.codeFolder === null
+      ? "Do not retry inside the vault. BrainCode is asking the user to choose a project folder for code; stop and wait for their answer."
+      : `Do this in ${input.codeFolder} instead; the chat stays in Brain. Only notes (.md) go in the vault.`;
+  return `BrainCode keeps code and files out of the Brain vault (${input.vaultRoot}). Blocked: ${input.reason}. ${tail}`;
+}
