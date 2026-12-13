@@ -292,6 +292,21 @@ describe("ClaudeAdapterV2 native resume history", () => {
 });
 
 describe("ClaudeAdapterV2 runtime query policy", () => {
+  it("adds the Brain guard as a PreToolUse hook only when given one", () => {
+    const base = {
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-brain-guard",
+      resume: false,
+      cwd: "/workspace",
+    };
+    const onPreToolUse = async () => ({});
+    const guarded = ClaudeAdapterV2.makeClaudeQueryOptions({ ...base, onPreToolUse });
+    assert.deepEqual(guarded.hooks?.PreToolUse, [
+      { matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash", hooks: [onPreToolUse] },
+    ]);
+    assert.isUndefined(ClaudeAdapterV2.makeClaudeQueryOptions(base).hooks?.PreToolUse);
+  });
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],
