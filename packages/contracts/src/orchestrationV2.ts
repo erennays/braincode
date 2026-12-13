@@ -1923,6 +1923,16 @@ const OrchestrationV2McpSignIn = Schema.Struct({
   requested: Schema.optionalKey(Schema.Literal(true)),
 });
 
+/** BrainCode stopped or moved an agent's write into the user's Brain vault. */
+export const OrchestrationV2BrainGuardNotice = Schema.Struct({
+  reason: Schema.String,
+  vaultRoot: Schema.String,
+  /** Where code goes for this project; null until the user picks a folder. */
+  codeFolder: Schema.NullOr(Schema.String),
+  moved: Schema.Array(Schema.Struct({ from: Schema.String, to: Schema.String })),
+});
+export type OrchestrationV2BrainGuardNotice = typeof OrchestrationV2BrainGuardNotice.Type;
+
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
@@ -2233,6 +2243,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    brainGuard: Schema.optional(OrchestrationV2BrainGuardNotice),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3286,6 +3297,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    brainGuard: Schema.optional(OrchestrationV2BrainGuardNotice),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
