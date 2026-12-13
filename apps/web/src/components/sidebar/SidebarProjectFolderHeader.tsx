@@ -45,17 +45,19 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   group: SidebarProjectSnapshot;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
+  empty: boolean;
   onToggle: (group: SidebarProjectSnapshot) => void;
   onNewThread: (group: SidebarProjectSnapshot) => void;
   onContextMenu: (
     group: SidebarProjectSnapshot,
     position: { x: number; y: number },
     source: ContextMenuSource,
+    empty: boolean,
   ) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { group, collapsed, hiddenThreads } = props;
+  const { group, collapsed, hiddenThreads, empty } = props;
   const rowId = sidebarFolderRowId(group.projectKey);
   const accentColor = useClientSettings((settings) =>
     resolveProjectAccentColor(settings.projectAccentColors, group.projectKey),
@@ -92,6 +94,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             group,
             { x: event.clientX, y: event.clientY },
             contextMenuSourceOf(event),
+            empty,
           );
         }}
         className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -106,9 +109,14 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         <ProjectFavicon
           project={group}
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="size-4 shrink-0"
+          className={cn("size-4 shrink-0", empty && "opacity-50")}
         />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90">
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-medium",
+            empty ? "text-sidebar-foreground/50" : "text-sidebar-foreground/90",
+          )}
+        >
           {group.displayName}
         </span>
         {group.sharedWorkspace === true ? (

@@ -154,7 +154,8 @@ import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, updateClientSettings, useClientSettings } from "../hooks/useSettings";
+import { useRemoveProjectMembers } from "../hooks/useRemoveProjectMembers";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -226,6 +227,7 @@ import {
 import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
+  shouldKeepEmptySidebarFolder,
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
@@ -1117,6 +1119,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
+  const showEmptyFolders = useClientSettings((settings) => settings.boringSidebarShowEmptyFolders);
+  const hiddenFolderKeys = useClientSettings((settings) => settings.boringSidebarHiddenFolders);
   const sidebarCompactRows = useClientSettings((settings) => settings.sidebarCompactRows);
   const sidebarActiveSortByRecent = useClientSettings(
     (settings) => settings.sidebarActiveSortByRecent,
@@ -1431,11 +1435,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const target = entry?.targetProject ?? group;
     void handleNewThread(scopeProjectRef(target.environmentId, target.id));
   });
+  const removeProjectMembers = useRemoveProjectMembers();
   const handleProjectFolderContextMenu = useStableCallback(
     (
       group: SidebarProjectSnapshot,
       position: { x: number; y: number },
       source: ContextMenuSource,
+      empty: boolean,
     ) => {
       const api = readLocalApi();
       if (!api) return;
@@ -1461,6 +1467,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ]
                 : []),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              ...(empty ? [{ id: "hide-empty", label: gt`Hide while empty` }] : []),
+              {
+                id: "remove",
+                label: gt`Remove project`,
+                icon: "trash",
+                destructive: true,
+                separatorBefore: true,
+              },
             ],
             position,
             source,
@@ -1483,6 +1497,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
+            return;
+          case "hide-empty": {
+            const hidden = getClientSettings().boringSidebarHiddenFolders;
+            if (!hidden.includes(group.projectKey)) {
+              void updateClientSettings({
+                boringSidebarHiddenFolders: [...hidden, group.projectKey],
+              });
+            }
+            return;
+          }
+          case "remove":
+            void removeProjectMembers({
+              group,
+              members: group.memberProjects,
+              hasOtherMembers: false,
+              skipConfirmWhenEmpty: true,
+            });
             return;
         }
       })();
@@ -1546,7 +1577,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : scopedProjectGroups
       : null,
     keepEmptyFolders: (group) =>
-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+      shouldKeepEmptySidebarFolder({
+        scoped: scopedProjectGroups.length > 0,
+        pinned: group.pinned,
+        archived: group.archived,
+        showEmpty: showEmptyFolders,
+        hidden: hiddenFolderKeys.includes(group.projectKey),
+      }),
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -4554,6 +4591,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               group={folder.group}
                               collapsed={folder.collapsed}
                               hiddenThreads={folder.hiddenThreads}
+                              empty={
+                                folder.threads.length === 0 && folder.hiddenThreads.length === 0
+                              }
                               onToggle={toggleProjectFolder}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}

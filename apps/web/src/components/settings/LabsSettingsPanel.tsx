@@ -24,6 +24,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -78,6 +79,7 @@ function BoringSidebarRow() {
       {settings.boringSidebarEnabled ? (
         <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
           <BoringSidebarMultilineRow />
+          <BoringSidebarEmptyFoldersRow />
         </div>
       ) : null}
     </SettingsRow>
@@ -128,6 +130,59 @@ function BoringSidebarMultilineRow() {
         />
       }
     />
+  );
+}
+
+function BoringSidebarEmptyFoldersRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const projectGroups = useSettingsProjectGroups();
+  const gt = useGT();
+  const hiddenKeys = settings.boringSidebarHiddenFolders;
+  // Removed projects leave stale keys behind; list only folders that still exist.
+  const hiddenGroups = projectGroups.filter((group) => hiddenKeys.includes(group.projectKey));
+  return (
+    <SettingsRow
+      {...searchableSetting("boring-sidebar-empty-folders")}
+      devicePreference
+      className="px-0 py-2 sm:px-0"
+      description={gt`Show project folders with no active threads, dimmed. Right-click one to hide it until it has a thread, or to remove it.`}
+      control={
+        <Switch
+          checked={settings.boringSidebarShowEmptyFolders}
+          onCheckedChange={(checked) =>
+            updateSettings({ boringSidebarShowEmptyFolders: Boolean(checked) })
+          }
+          aria-label={gt`Show empty projects`}
+        />
+      }
+    >
+      {settings.boringSidebarShowEmptyFolders && hiddenGroups.length > 0 ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {hiddenGroups.map((group) => (
+            <li key={group.projectKey} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                {group.displayName}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  updateSettings({
+                    boringSidebarHiddenFolders: hiddenKeys.filter(
+                      (key) => key !== group.projectKey,
+                    ),
+                  })
+                }
+              >
+                {gt`Show`}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </SettingsRow>
   );
 }
 
