@@ -99,9 +99,10 @@ const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)(
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
+  brainVaultPath = "",
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
-    Layer.provide(ServerSettings.layerTest({}, policy)),
+    Layer.provide(ServerSettings.layerTest({ brainVaultPath }, policy)),
     Layer.provide(layerWorkspaceFolders),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
@@ -252,3 +253,28 @@ it.layer(
     }),
   );
 });
+
+it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "/project-root/"))(
+  "RuntimePolicyV2 in the Brain vault",
+  (it) => {
+    it.effect("tells adapters the vault and the code folder outside it", () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+        const inVault = yield* policy.resolve({
+          thread: makeThread({ now, worktreePath: null }),
+          modelSelection,
+        });
+        assert.deepEqual(inVault.brainGuard, {
+          vaultRoot: "/project-root",
+          codeFolder: "/elsewhere/docs",
+        });
+        const outside = yield* policy.resolve({
+          thread: makeThread({ now, worktreePath: "/work" }),
+          modelSelection,
+        });
+        assert.equal(outside.brainGuard, undefined);
+      }),
+    );
+  },
+);

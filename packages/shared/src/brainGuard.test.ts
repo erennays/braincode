@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import {
   brainGuardDenyMessage,
+  brainGuardFor,
   checkCommand,
   checkPatch,
   checkToolCall,
@@ -219,5 +220,41 @@ describe("brainGuardDenyMessage", () => {
     expect(brainGuardDenyMessage({ vaultRoot: vault, reason: "r", codeFolder: null })).toBe(
       `BrainCode keeps code and files out of the Brain vault (${vault}). Blocked: r. Do not retry inside the vault. BrainCode is asking the user to choose a project folder for code; stop and wait for their answer.`,
     );
+  });
+});
+
+describe("brainGuardFor", () => {
+  it("guards a thread working inside the vault and picks the first code folder outside it", () => {
+    expect(
+      brainGuardFor({
+        cwd: `${vault}/tuxfloe`,
+        vaultSetting: vault,
+        folderPaths: [`${vault}/tuxfloe/notes`, `${outside}/tuxfloe`, `${outside}/other`],
+      }),
+    ).toEqual({ vaultRoot: vault, codeFolder: `${outside}/tuxfloe` });
+    expect(brainGuardFor({ cwd: vault, vaultSetting: vault, folderPaths: [] })).toEqual({
+      vaultRoot: vault,
+      codeFolder: null,
+    });
+  });
+
+  it("matches a vault setting with a trailing slash or a symlink", () => {
+    expect(
+      brainGuardFor({ cwd: `${vault}/tuxfloe`, vaultSetting: `${vault}/`, folderPaths: [] })
+        ?.vaultRoot,
+    ).toBe(vault);
+    expect(
+      brainGuardFor({ cwd: `${vault}/tuxfloe`, vaultSetting: link, folderPaths: [] })?.vaultRoot,
+    ).toBe(vault);
+  });
+
+  it("stays off outside the vault or without a vault setting", () => {
+    expect(brainGuardFor({ cwd: outside, vaultSetting: vault, folderPaths: [] })).toBeUndefined();
+    expect(
+      brainGuardFor({ cwd: `${vault}/tuxfloe`, vaultSetting: "", folderPaths: [] }),
+    ).toBeUndefined();
+    expect(
+      brainGuardFor({ cwd: `${vault}/tuxfloe`, vaultSetting: "   ", folderPaths: [] }),
+    ).toBeUndefined();
   });
 });

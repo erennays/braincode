@@ -379,3 +379,21 @@ export function brainGuardDenyMessage(input: {
       : `Do this in ${input.codeFolder} instead; the chat stays in Brain. Only notes (.md) go in the vault.`;
   return `BrainCode keeps code and files out of the Brain vault (${input.vaultRoot}). Blocked: ${input.reason}. ${tail}`;
 }
+
+export interface BrainGuardScope {
+  readonly vaultRoot: string;
+  readonly codeFolder: string | null;
+}
+
+/** The guard for a thread working in `cwd`, or undefined when it works outside the Brain vault. */
+export function brainGuardFor(input: {
+  readonly cwd: string;
+  readonly vaultSetting: string;
+  readonly folderPaths: ReadonlyArray<string>;
+}): BrainGuardScope | undefined {
+  if (input.vaultSetting.trim() === "") return undefined;
+  const vaultRoot = resolveVault(input.vaultSetting.trim());
+  if (!insideVault(vaultRoot, input.cwd)) return undefined;
+  const codeFolder = input.folderPaths.find((path) => !insideVault(vaultRoot, path));
+  return { vaultRoot, codeFolder: codeFolder ?? null };
+}
