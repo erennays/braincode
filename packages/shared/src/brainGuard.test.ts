@@ -44,6 +44,12 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath(vault, vault)).toBe(false);
   });
 
+  it("allows Brain tool state and editor swap files anywhere in the vault", () => {
+    expect(isProtectedPath(vault, `${vault}/850-Companion/.beyin-compact.lock`)).toBe(false);
+    expect(isProtectedPath(vault, `${vault}/notes/.a.md.swp`)).toBe(false);
+    expect(isProtectedPath(vault, `${vault}/notes/.beyin-cache/x.json`)).toBe(true);
+  });
+
   it("ignores paths outside the vault", () => {
     expect(isProtectedPath(vault, `${outside}/app.py`)).toBe(false);
     expect(isProtectedPath(vault, `${base}/Brain-other/app.py`)).toBe(false);

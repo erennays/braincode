@@ -30,6 +30,8 @@ const ALLOWED_FILES = new Set([
   "Beyni Güncelle.desktop",
 ]);
 const ALLOWED_EXTENSIONS = [".md", ".canvas", ".base"];
+/** Brain's own lock and runtime files, and editors' swap files, are not the agent's work. */
+const ALLOWED_NAMES = [/^\.beyin-[^/]*$/, /\.sw[op]$/];
 
 const VAULT_COMMANDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^gh\s+repo\s+clone\b/, "git clone"],
@@ -108,6 +110,7 @@ function isProtectedIn(vault: string, target: string): boolean {
   if (ALLOWED_FILES.has(relative)) return false;
   if (ALLOWED_PREFIXES.some((prefix) => `${relative}/`.startsWith(prefix))) return false;
   const name = NodePath.basename(relative).toLowerCase();
+  if (ALLOWED_NAMES.some((pattern) => pattern.test(name))) return false;
   return !ALLOWED_EXTENSIONS.some((extension) => name.endsWith(extension));
 }
 

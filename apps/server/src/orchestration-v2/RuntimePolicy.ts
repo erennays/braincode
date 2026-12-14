@@ -110,6 +110,34 @@ const refuseAboveCeiling = (
     : Effect.void;
 };
 
+/** The Brain guard over a thread's folders, as its turns get it, with the folder it runs in. */
+export const resolveThreadBrainGuard = Effect.fn("RuntimePolicyV2.resolveThreadBrainGuard")(
+  function* (thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath">) {
+    const vaultSetting = yield* (yield* ServerSettings.ServerSettingsService).getSettings.pipe(
+      Effect.map((settings) => settings.brainVaultPath),
+      Effect.orElseSucceed(() => ""),
+    );
+    if (vaultSetting.trim() === "") return undefined;
+    const cwd =
+      thread.worktreePath ??
+      Option.getOrUndefined(
+        yield* (yield* ProjectStore.ProjectStoreV2)
+          .get(thread.projectId)
+          .pipe(Effect.orElseSucceed(() => Option.none())),
+      )?.workspaceRoot;
+    if (cwd === undefined) return undefined;
+    const workspace = yield* (yield* WorkspaceFolders.WorkspaceFolders)
+      .forThread({ projectId: thread.projectId, worktreePath: thread.worktreePath })
+      .pipe(Effect.orElseSucceed(() => undefined));
+    const scope = brainGuardFor({
+      cwd,
+      vaultSetting,
+      folderPaths: workspace?.folders.map((folder) => folder.path) ?? [],
+    });
+    return scope === undefined ? undefined : { scope, cwd };
+  },
+);
+
 /** Lays the policy's ceiling over another runtime policy, as `layerFromProjectStore` does. */
 export const layerEnforcingCeiling: Layer.Layer<
   RuntimePolicyV2,
