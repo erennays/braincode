@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import { BrainGuardDialog, claimBrainGuardAutoOpen } from "./BrainGuardDialog";
+import {
+  BrainGuardDialog,
+  claimBrainGuardAutoOpen,
+  dismissBrainGuardAutoOpen,
+} from "./BrainGuardDialog";
 
 const dialog = (overrides: Partial<Parameters<typeof BrainGuardDialog>[0]> = {}) => (
   <BrainGuardDialog
@@ -66,5 +70,7 @@ describe("claimBrainGuardAutoOpen", () => {
     expect(claimBrainGuardAutoOpen("run-1", "notice-a", now - 1_000, now)).toBe(true);
     expect(claimBrainGuardAutoOpen("run-1", "notice-b", now - 500, now)).toBe(false);
     expect(claimBrainGuardAutoOpen("run-2", "notice-c", now - 600_000, now)).toBe(false);
+    dismissBrainGuardAutoOpen("run-1");
+    expect(claimBrainGuardAutoOpen("run-1", "notice-a", now - 1_000, now)).toBe(false);
   });
 });

@@ -51,6 +51,19 @@ export function claimBrainGuardAutoOpen(
   return true;
 }
 
+/** Closing the dialog ends its run's claim, so a remounted card does not open it again. */
+export function dismissBrainGuardAutoOpen(runId: string): void {
+  try {
+    const claims = JSON.parse(sessionStorage.getItem(AUTO_OPEN_STORAGE_KEY) ?? "{}") as Record<
+      string,
+      string
+    >;
+    sessionStorage.setItem(AUTO_OPEN_STORAGE_KEY, JSON.stringify({ ...claims, [runId]: "" }));
+  } catch {
+    // Without storage the dialog opens once per page load.
+  }
+}
+
 const trimSeparators = (value: string) => value.trim().replace(/[\\/]+$/, "");
 
 /** `~/Projects` → location `~`, name `Projects`. */

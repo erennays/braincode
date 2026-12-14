@@ -17,7 +17,12 @@ import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environmen
 import { formatEnvironmentQueryError } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import { BRAIN_GUIDE_URL, BrainGuardDialog, claimBrainGuardAutoOpen } from "./BrainGuardDialog";
+import {
+  BRAIN_GUIDE_URL,
+  BrainGuardDialog,
+  claimBrainGuardAutoOpen,
+  dismissBrainGuardAutoOpen,
+} from "./BrainGuardDialog";
 
 /**
  * What the Brain guard did in a vault thread: the write it stopped or the files it moved out,
@@ -58,6 +63,8 @@ export function BrainGuardCard({
     () =>
       notice.codeFolder === null && claimBrainGuardAutoOpen(runId, noticeId, noticeAt, Date.now()),
   );
+  const [chosenFolder, setChosenFolder] = useState<string | null>(null);
+  const codeFolder = notice.codeFolder ?? chosenFolder;
   const [restored, setRestored] = useState<ReadonlySet<string>>(() => new Set());
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const desktopPickFolder = window.desktopBridge?.pickFolder;
@@ -90,11 +97,11 @@ export function BrainGuardCard({
                 )}`}
           </p>
           <p className="text-sm text-muted-foreground">
-            {notice.codeFolder === null ? (
+            {codeFolder === null ? (
               <T>Brain is for notes. Choose a project folder for this chat's code.</T>
             ) : (
               <T>
-                Code for this chat goes to <Var>{notice.codeFolder}</Var>
+                Code for this chat goes to <Var>{codeFolder}</Var>
               </T>
             )}
           </p>
@@ -140,7 +147,7 @@ export function BrainGuardCard({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        {notice.codeFolder === null && canChoose && thread !== null ? (
+        {codeFolder === null && canChoose && thread !== null ? (
           <Button type="button" size="xs" onClick={() => setDialogOpen(true)}>
             <T>Choose project folder</T>
           </Button>
@@ -157,7 +164,10 @@ export function BrainGuardCard({
       {thread === null || !canChoose ? null : (
         <BrainGuardDialog
           open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
+          onClose={() => {
+            dismissBrainGuardAutoOpen(runId);
+            setDialogOpen(false);
+          }}
           projectTitle={project?.title ?? ""}
           baseDirectory={configuredBase.length > 0 ? configuredBase : null}
           pickFolder={pickFolder}
@@ -166,7 +176,9 @@ export function BrainGuardCard({
               environmentId,
               input: { projectId: thread.projectId, threadId, path },
             });
-            return result._tag === "Failure" ? formatEnvironmentQueryError(result.cause) : null;
+            if (result._tag === "Failure") return formatEnvironmentQueryError(result.cause);
+            setChosenFolder(result.value.path);
+            return null;
           }}
         />
       )}
