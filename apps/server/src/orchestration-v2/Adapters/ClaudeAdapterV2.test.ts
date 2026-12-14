@@ -307,6 +307,24 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isUndefined(ClaudeAdapterV2.makeClaudeQueryOptions(base).hooks?.PreToolUse);
   });
 
+  it("opens a new query once the Brain guard starts covering the thread", () => {
+    const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
+      ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        cwd: "/vault",
+      }),
+    );
+    const unguarded = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, {});
+    const guarded = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
+      queryPolicy,
+      {},
+      undefined,
+      "/vault",
+    );
+    assert.notEqual(guarded, unguarded);
+  });
+
   it.each([
     ["--permission-mode acceptEdits", "acceptEdits"],
     ["--dangerously-skip-permissions", "bypassPermissions"],

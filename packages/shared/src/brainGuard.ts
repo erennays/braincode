@@ -44,7 +44,7 @@ const VAULT_COMMANDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^cargo\s+(new|init|add|build)\b/, "cargo"],
   [/^go\s+(mod\s+init|get)\b/, "go module"],
   [/^wget\b/, "wget download"],
-  [/^curl\b[^|;&]*\s(-o|-O|--output|--remote-name)\b/, "curl download"],
+  [/^curl\b[^|;&]*\s(-[a-zA-Z]*[oO]|--output|--remote-name)\b/, "curl download"],
   [/^(yt-dlp|youtube-dl|aria2c)\b/, "download"],
   [/^(unzip\b|7z\s+x\b|tar\s+-?[a-z]*x)/, "archive extraction"],
   [/^(make|cmake|gcc|g\+\+|cc|clang)\b/, "build"],
@@ -135,13 +135,19 @@ function resolveWord(word: string, cwd: string, vars: Map<string, string>): stri
   return NodePath.isAbsolute(value) ? value : NodePath.join(cwd, value);
 }
 
+interface SimpleCommand {
+  readonly tokens: string[];
+  /** The next command runs only if this one succeeds (`&&`). */
+  readonly andThen: boolean;
+}
+
 /** Splits a shell line into simple commands on `; & | newline`, honouring quotes. */
-function splitCommands(command: string): string[][] {
+function splitCommands(command: string): SimpleCommand[] {
   const text = command.replace(
     HEREDOC,
     (_whole, _quote, tag: string, rest: string) => `<<${tag}${rest}`,
   );
-  const commands: string[][] = [];
+  const commands: SimpleCommand[] = [];
   let current: string[] = [];
   let word = "";
   let inWord = false;
@@ -167,8 +173,18 @@ function splitCommands(command: string): string[][] {
       inWord = true;
     } else if (char === ";" || char === "&" || char === "|" || char === "\n") {
       endWord();
-      if (current.length > 0) commands.push(current);
+      const andThen = char === "&" && text[index + 1] === "&";
+      if (andThen || (char === "|" && text[index + 1] === "|")) index++;
+      if (current.length > 0) commands.push({ tokens: current, andThen });
       current = [];
+    } else if (char === ">") {
+      // `x>file` is a redirect too: the operator starts its own word, after an fd digit.
+      const fd = /^[0-9]$/.test(word) ? word : "";
+      if (fd === "") endWord();
+      word = `${fd}>`;
+      if (text[index + 1] === ">") word += text[++index];
+      inWord = true;
+      endWord();
     } else if (char === " " || char === "\t" || char === "\r") {
       endWord();
     } else {
@@ -180,10 +196,11 @@ function splitCommands(command: string): string[][] {
     return text
       .split(/&&|\|\||;|\n|\|/)
       .map((part) => part.trim().split(/\s+/).filter(Boolean))
-      .filter((part) => part.length > 0);
+      .filter((part) => part.length > 0)
+      .map((tokens) => ({ tokens, andThen: false }));
   }
   endWord();
-  if (current.length > 0) commands.push(current);
+  if (current.length > 0) commands.push({ tokens: current, andThen: false });
   return commands;
 }
 
@@ -235,9 +252,8 @@ function writeTargets(tokens: string[], cwd: string, vars: Map<string, string>):
   }
   if (program === "curl" || program === "wget") {
     tokens.forEach((token, index) => {
-      if (["-o", "--output", "-O", "-P"].includes(token) && index + 1 < tokens.length) {
-        targets.push(tokens[index + 1]!);
-      }
+      const takesFile = ["--output", "-O", "-P"].includes(token) || /^-[a-zA-Z]*o$/.test(token);
+      if (takesFile && index + 1 < tokens.length) targets.push(tokens[index + 1]!);
     });
   }
   return targets;
@@ -249,55 +265,71 @@ function checkCommandIn(
   startCwd: string,
   vars: Map<string, string>,
 ): string | null {
-  let cwd = startCwd;
-  for (let tokens of splitCommands(command)) {
+  // Every folder a command may run in: a failed `cd` leaves the shell where it was.
+  const cwds = new Set([startCwd]);
+  let afterCd: string[] | null = null;
+  for (const { tokens: words, andThen } of splitCommands(command)) {
+    const here: string[] = afterCd ?? [...cwds];
+    if (!andThen) afterCd = null;
+    let tokens = words;
     while (tokens.length > 0 && ASSIGNMENT.test(tokens[0]!)) {
-      if (tokens.length === 1 || tokens[1] === "export") assign(vars, tokens[0]!, cwd);
+      if (tokens.length === 1 || tokens[1] === "export") assign(vars, tokens[0]!, here[0]!);
       tokens = tokens.slice(1);
     }
     if (tokens[0] === "export" && tokens[1]?.includes("=")) {
-      assign(vars, tokens[1], cwd);
+      assign(vars, tokens[1], here[0]!);
       continue;
     }
     while (tokens.length > 0 && (COMMAND_PREFIXES.has(tokens[0]!) || ASSIGNMENT.test(tokens[0]!))) {
       tokens = tokens.slice(1);
     }
     if (tokens.length === 0) continue;
-    const [program] = tokens;
-    if (program === "cd") {
-      cwd =
-        tokens.length > 1 ? (resolveWord(tokens[1]!, cwd, vars) ?? UNKNOWN_DIR) : NodeOS.homedir();
+    if (tokens[0] === "cd") {
+      const next: string[] = here.map((cwd) =>
+        tokens.length > 1 ? (resolveWord(tokens[1]!, cwd, vars) ?? UNKNOWN_DIR) : NodeOS.homedir(),
+      );
+      if (andThen) afterCd = next;
+      for (const cwd of next) cwds.add(cwd);
       continue;
     }
-    if (SHELLS.has(program!)) {
-      const flag = tokens.findIndex((token) => /^-[a-z]*c[a-z]*$/.test(token));
-      const script = flag >= 0 ? tokens[flag + 1] : undefined;
-      if (script !== undefined) {
-        const reason = checkCommandIn(vault, script, cwd, vars);
-        if (reason !== null) return reason;
-        continue;
-      }
+    for (const cwd of here) {
+      const reason = checkSimpleCommand(vault, tokens, cwd, vars);
+      if (reason !== null) return reason;
     }
-    const line = tokens.join(" ");
-    if (/^(git|gh\s+repo)\s+clone\b/.test(line)) {
-      const args = tokens.filter((token) => !token.startsWith("-"));
-      const rest = args.slice(args.indexOf("clone") + 1);
-      const target = rest.length >= 2 ? resolveWord(rest[1]!, cwd, vars) : cwd;
-      if (target !== null && insideVault(vault, target))
-        return `git clone into the vault (${target})`;
-      continue;
+  }
+  return null;
+}
+
+function checkSimpleCommand(
+  vault: string,
+  tokens: string[],
+  cwd: string,
+  vars: Map<string, string>,
+): string | null {
+  const [program] = tokens;
+  if (SHELLS.has(program!)) {
+    const flag = tokens.findIndex((token) => /^-[a-z]*c[a-z]*$/.test(token));
+    const script = flag >= 0 ? tokens[flag + 1] : undefined;
+    if (script !== undefined) return checkCommandIn(vault, script, cwd, vars);
+  }
+  const line = tokens.join(" ");
+  if (/^(git|gh\s+repo)\s+clone\b/.test(line)) {
+    const args = tokens.filter((token) => !token.startsWith("-"));
+    const rest = args.slice(args.indexOf("clone") + 1);
+    const target = rest.length >= 2 ? resolveWord(rest[1]!, cwd, vars) : cwd;
+    return target !== null && insideVault(vault, target)
+      ? `git clone into the vault (${target})`
+      : null;
+  }
+  if (insideVault(vault, cwd)) {
+    for (const [pattern, label] of VAULT_COMMANDS) {
+      if (pattern.test(line)) return `${label} in the vault: ${line.slice(0, 80)}`;
     }
-    if (insideVault(vault, cwd)) {
-      for (const [pattern, label] of VAULT_COMMANDS) {
-        if (pattern.test(line)) return `${label} in the vault: ${line.slice(0, 80)}`;
-      }
-    }
-    for (const target of writeTargets(tokens, cwd, vars)) {
-      if (target === "/dev/null" || target === "/dev/stderr" || target === "/dev/stdout") continue;
-      const resolved = resolveWord(target, cwd, vars);
-      if (resolved !== null && isProtectedIn(vault, resolved))
-        return `writing a file (${resolved})`;
-    }
+  }
+  for (const target of writeTargets(tokens, cwd, vars)) {
+    if (target === "/dev/null" || target === "/dev/stderr" || target === "/dev/stdout") continue;
+    const resolved = resolveWord(target, cwd, vars);
+    if (resolved !== null && isProtectedIn(vault, resolved)) return `writing a file (${resolved})`;
   }
   return null;
 }

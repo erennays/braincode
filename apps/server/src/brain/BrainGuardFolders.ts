@@ -11,12 +11,30 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { ServerConfig } from "../config.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { expandVaultPath } from "./BrainVault.ts";
-import { moveToFreeName } from "./BrainGuardWatcher.ts";
+import { holdingFolder, moveToFreeName } from "./BrainGuardWatcher.ts";
+
+export { holdingFolder };
 
 const isBrainVaultError = Schema.is(BrainVaultError);
+
+const invalidPath = (message: string) => new BrainVaultError({ message, code: "invalid_path" });
+
+const inside = (path: Path.Path, root: string, target: string) => {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+};
+
+const TransfersJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+const decodeTransfers = Schema.decodeUnknownEffect(TransfersJson);
+const encodeTransfers = Schema.encodeEffect(TransfersJson);
+
+/** Where held entries went when a code folder was chosen, keyed by their holding path. */
+const transfersFile = (path: Path.Path, stateDir: string, threadId: string) =>
+  `${holdingFolder(path, stateDir, threadId)}.moves.json`;
 
 const ioError = (message: string) => (cause: unknown) =>
   new BrainVaultError({ message: `${message}: ${String(cause)}`, code: "io_error" });
@@ -68,13 +86,18 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
   function* (input: BrainGuardChooseFolderInput & { readonly commandId: CommandId }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { expand, inside } = yield* vaultContext();
+    const { expand, inside: insideVault } = yield* vaultContext();
+    const thread = yield* (yield* ProjectionStore.ProjectionStoreV2).findThread(input.threadId);
+    if (thread === null || thread.projectId !== input.projectId) {
+      return yield* invalidPath("This chat does not belong to that project.");
+    }
     const folder = expand(input.path);
-    if (yield* inside(folder)) {
-      return yield* new BrainVaultError({
-        message: "Choose a folder outside your Brain vault.",
-        code: "invalid_path",
-      });
+    if (yield* insideVault(folder)) {
+      return yield* invalidPath("Choose a folder outside your Brain vault.");
+    }
+    const { stateDir } = yield* ServerConfig;
+    if (inside(path, path.resolve(stateDir), path.resolve(folder))) {
+      return yield* invalidPath("Choose a folder outside BrainCode's own data.");
     }
     yield* fs
       .makeDirectory(folder, { recursive: true })
@@ -94,12 +117,18 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
             }),
         ),
       );
-    const { stateDir } = yield* ServerConfig;
-    const holding = path.join(stateDir, "brain-holding", path.basename(input.threadId));
+    const holding = holdingFolder(path, stateDir, thread.id);
     if (yield* fs.exists(holding)) {
+      const transfers = yield* readTransfers(transfersFile(path, stateDir, thread.id));
       for (const name of yield* fs.readDirectory(holding)) {
-        yield* moveToFreeName(path.join(holding, name), path.join(folder, name));
+        const held = path.join(holding, name);
+        const moved = yield* moveToFreeName(held, path.join(folder, name));
+        transfers[held] = moved;
       }
+      yield* fs.writeFileString(
+        transfersFile(path, stateDir, thread.id),
+        yield* encodeTransfers(transfers),
+      );
       yield* fs.remove(holding, { recursive: true });
     }
     return { path: folder };
@@ -109,26 +138,52 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
   ),
 );
 
-/** Puts an entry the guard moved back where it was, when nothing has taken its place. */
+const readTransfers = Effect.fn("BrainGuardFolders.readTransfers")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => "{}"));
+  const transfers: Record<string, string> = {
+    ...(yield* decodeTransfers(text).pipe(Effect.orElseSucceed(() => ({})))),
+  };
+  return transfers;
+});
+
+/** Puts an entry the guard moved for this thread back where it was, when nothing took its place. */
 export const restore = Effect.fn("BrainGuardFolders.restore")(
-  function* (input: BrainGuardRestoreInput) {
+  function* (
+    input: BrainGuardRestoreInput,
+    /** Tells a running watcher to leave the entry where the user put it. */
+    keep: (entry: string) => void = () => {},
+  ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { inside } = yield* vaultContext();
-    if (!(yield* inside(input.from))) {
-      return yield* new BrainVaultError({
-        message: "Only files moved out of the Brain vault can be put back.",
-        code: "invalid_path",
-      });
+    const { inside: insideVault } = yield* vaultContext();
+    const records = yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadRecords(
+      input.threadId,
+      ["turnItems"],
+    );
+    const recorded = records.turnItems.some(
+      (item) =>
+        item.type === "system_notice" &&
+        item.brainGuard?.moved.some((move) => move.from === input.from && move.to === input.to),
+    );
+    if (!recorded || !(yield* insideVault(input.from))) {
+      return yield* invalidPath(
+        "Only files BrainCode moved out of this chat's Brain can be put back.",
+      );
     }
-    if (!(yield* fs.exists(input.to)) || (yield* fs.exists(input.from))) {
+    const { stateDir } = yield* ServerConfig;
+    const current = (yield* fs.exists(input.to))
+      ? input.to
+      : (yield* readTransfers(transfersFile(path, stateDir, input.threadId)))[input.to];
+    if (current === undefined || !(yield* fs.exists(current)) || (yield* fs.exists(input.from))) {
       return yield* new BrainVaultError({
         message: `"${input.from}" cannot be put back: it is already there, or the moved copy is gone.`,
         code: "conflict",
       });
     }
+    keep(input.from);
     yield* fs.makeDirectory(path.dirname(input.from), { recursive: true });
-    yield* fs.rename(input.to, input.from);
+    yield* fs.rename(current, input.from);
     return {};
   },
   Effect.mapError((cause) =>

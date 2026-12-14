@@ -2354,8 +2354,16 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               );
         const brainGuard = input.runtimePolicy.brainGuard;
+        // One app-server serves every thread of this instance, so a later Brain thread may reuse
+        // a process a normal thread started: the hook goes on whenever a Brain vault is set.
+        const brainVaultSet = Option.isSome(serverSettings)
+          ? yield* serverSettings.value.getSettings.pipe(
+              Effect.map((settings) => settings.brainVaultPath.trim() !== ""),
+              Effect.orElseSucceed(() => false),
+            )
+          : false;
         const brainGuardCommand =
-          brainGuard === undefined
+          brainGuard === undefined && !brainVaultSet
             ? undefined
             : codexBrainGuardCommand(
                 yield* resolveSelfInvocation().pipe(Effect.provideService(Path.Path, path)),
@@ -2376,22 +2384,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ? {}
             : { extraArgs: codexBrainGuardLaunchArgs(brainGuardCommand) }),
         });
-        if (brainGuardCommand !== undefined && input.runtimePolicy.cwd !== null) {
-          yield* trustCodexBrainGuardHook(
-            { request: (method, params) => client.request(method, params as never) },
-            input.runtimePolicy.cwd,
-            brainGuardCommand,
-          ).pipe(
-            Effect.tap((trust) =>
-              trust === "missing"
-                ? Effect.logWarning("Codex did not list the Brain guard hook.")
-                : Effect.void,
-            ),
-            Effect.catch((cause) =>
-              Effect.logWarning("Failed to trust the Codex Brain guard hook.", { cause }),
-            ),
-          );
-        }
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(
           new Map<string, NonNullable<CodexTurnStartParams["additionalContext"]>>(),
@@ -2510,6 +2502,29 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         );
         // A failed open is discarded, so the next turn spawns the updated binary.
         if (adapterOptions.compatibility !== undefined) yield* ensureInitialized;
+        if (brainGuardCommand !== undefined && input.runtimePolicy.cwd !== null) {
+          // Codex answers hooks/list only after initialize.
+          yield* ensureInitialized
+            .pipe(
+              Effect.andThen(
+                trustCodexBrainGuardHook(
+                  { request: (method, params) => client.request(method, params as never) },
+                  input.runtimePolicy.cwd,
+                  brainGuardCommand,
+                ),
+              ),
+            )
+            .pipe(
+              Effect.tap((trust) =>
+                trust === "missing"
+                  ? Effect.logWarning("Codex did not list the Brain guard hook.")
+                  : Effect.void,
+              ),
+              Effect.catch((cause) =>
+                Effect.logWarning("Failed to trust the Codex Brain guard hook.", { cause }),
+              ),
+            );
+        }
         // Failing the event stream makes the session manager release this app-server.
         // Queue.fail lets readers take items already buffered before they see the failure.
         // Buffered events drain before the session manager drops this runtime; refuse work meanwhile.

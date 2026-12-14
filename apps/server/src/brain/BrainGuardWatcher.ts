@@ -1,4 +1,4 @@
-import type { OrchestrationV2AppThread, ThreadId } from "@t3tools/contracts";
+import type { OrchestrationV2AppThread, RunId, ThreadId } from "@t3tools/contracts";
 import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
 import { isProtectedPath, type BrainGuardScope } from "@t3tools/shared/brainGuard";
 import * as Clock from "effect/Clock";
@@ -46,6 +46,10 @@ export interface MoveOutOfVaultInput {
   readonly destinationRoot: string;
   readonly turnStartedAtMs: number;
 }
+
+/** Where the guard keeps a thread's files until the user chooses its code folder. */
+export const holdingFolder = (path: Path.Path, stateDir: string, threadId: string) =>
+  path.join(stateDir, "brain-holding", encodeURIComponent(threadId).replaceAll(".", "%2E"));
 
 /** Moves `target` to `wanted`, or to `name (2).ext`, `(3)`… when that name is taken. */
 export const moveToFreeName = Effect.fn("BrainGuardWatcher.moveToFreeName")(function* (
@@ -141,6 +145,7 @@ export const moveOutOfVault = Effect.fn("BrainGuardWatcher.moveOutOfVault")(func
 
 interface WatchedThread {
   readonly threadId: ThreadId;
+  readonly runId: RunId;
   readonly scope: BrainGuardScope;
   readonly cwd: string;
   readonly turnStartedAtMs: number;
@@ -148,7 +153,11 @@ interface WatchedThread {
 
 export class BrainGuardWatcher extends Context.Service<
   BrainGuardWatcher,
-  { readonly start: () => Effect.Effect<void, never, Scope.Scope> }
+  {
+    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
+    /** Leaves `entry` in the vault: the user put it back on purpose. */
+    readonly exempt: (entry: string) => void;
+  }
 >()("t3/brain/BrainGuardWatcher") {}
 
 const make = Effect.gen(function* () {
@@ -166,6 +175,7 @@ const make = Effect.gen(function* () {
     | ServerSettings.ServerSettingsService
   >();
   const threads = new Map<ThreadId, WatchedThread>();
+  const exempted = new Set<string>();
 
   const ownerOf = (entry: string, vaultRoot: string) => {
     const candidates = [...threads.values()].filter(
@@ -178,20 +188,37 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // The user can choose the code folder mid-turn; later files go there, not to holding.
+  const withCurrentCodeFolder = Effect.fn("BrainGuardWatcher.withCurrentCodeFolder")(function* (
+    owner: WatchedThread | undefined,
+  ) {
+    if (owner === undefined || owner.scope.codeFolder !== null) return owner;
+    const thread = yield* projections
+      .findThread(owner.threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    const resolved = thread === null ? undefined : yield* resolveThreadBrainGuard(thread);
+    if (resolved?.scope.codeFolder == null || threads.get(owner.threadId) !== owner) return owner;
+    const updated = { ...owner, scope: resolved.scope };
+    threads.set(owner.threadId, updated);
+    return updated;
+  });
+
   const sweep = Effect.fn("BrainGuardWatcher.sweep")(function* (
     vaultRoot: string,
     entries: ReadonlyArray<string>,
   ) {
     const moved = new Map<WatchedThread, Array<{ from: string; to: string }>>();
     for (const entry of new Set(entries)) {
-      const owner = ownerOf(entry, vaultRoot);
+      if ([...exempted].some((kept) => entry === kept || entry.startsWith(`${kept}${path.sep}`))) {
+        continue;
+      }
+      const owner = yield* withCurrentCodeFolder(ownerOf(entry, vaultRoot));
       if (owner === undefined) continue;
       const result = yield* moveOutOfVault({
         vaultRoot,
         entry,
         threadCwd: owner.cwd,
-        destinationRoot:
-          owner.scope.codeFolder ?? path.join(stateDir, "brain-holding", owner.threadId),
+        destinationRoot: owner.scope.codeFolder ?? holdingFolder(path, stateDir, owner.threadId),
         turnStartedAtMs: owner.turnStartedAtMs,
       }).pipe(
         Effect.catch((cause) =>
@@ -233,23 +260,36 @@ const make = Effect.gen(function* () {
 
   const start = Effect.fn("BrainGuardWatcher.start")(function* () {
     const watchers = yield* FiberMap.make<string>();
-    const release = Effect.fn("BrainGuardWatcher.release")(function* (threadId: ThreadId) {
+    const releases = yield* FiberMap.make<ThreadId>();
+    const release = Effect.fn("BrainGuardWatcher.release")(function* (
+      threadId: ThreadId,
+      runId: RunId,
+    ) {
       const thread = threads.get(threadId);
-      if (thread === undefined) return;
+      if (thread === undefined || thread.runId !== runId) return;
       threads.delete(threadId);
       const vaultRoot = thread.scope.vaultRoot;
       if (![...threads.values()].some((other) => other.scope.vaultRoot === vaultRoot)) {
+        exempted.clear();
         yield* FiberMap.remove(watchers, vaultRoot);
       }
     });
     const watch = Effect.fn("BrainGuardWatcher.watch")(function* (
       thread: OrchestrationV2AppThread,
+      runId: RunId,
       startedAtMs: number,
     ) {
       const resolved = yield* resolveThreadBrainGuard(thread);
       if (resolved === undefined) return;
       const { scope, cwd } = resolved;
-      threads.set(thread.id, { threadId: thread.id, scope, cwd, turnStartedAtMs: startedAtMs });
+      yield* FiberMap.remove(releases, thread.id);
+      threads.set(thread.id, {
+        threadId: thread.id,
+        runId,
+        scope,
+        cwd,
+        turnStartedAtMs: startedAtMs,
+      });
       yield* FiberMap.run(watchers, scope.vaultRoot, { onlyIfMissing: true })(
         watchVault(scope.vaultRoot),
       );
@@ -257,8 +297,19 @@ const make = Effect.gen(function* () {
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
         if (event.type !== "run.created" && event.type !== "run.updated") return Effect.void;
-        if (isTerminalRunStatus(event.payload.status)) return release(event.threadId);
-        if (threads.has(event.threadId)) return Effect.void;
+        const runId = event.payload.id;
+        if (isTerminalRunStatus(event.payload.status)) {
+          // Files written just before the run ended are still in the sweep's 300 ms batch.
+          return threads.get(event.threadId)?.runId === runId
+            ? FiberMap.run(
+                releases,
+                event.threadId,
+              )(Effect.sleep("1 second").pipe(Effect.andThen(release(event.threadId, runId)))).pipe(
+                Effect.asVoid,
+              )
+            : Effect.void;
+        }
+        if (threads.get(event.threadId)?.runId === runId) return Effect.void;
         const { startedAt } = event.payload;
         return Effect.all([
           projections.findThread(event.threadId),
@@ -267,7 +318,7 @@ const make = Effect.gen(function* () {
             : Effect.succeed(DateTime.toEpochMillis(startedAt)),
         ]).pipe(
           Effect.flatMap(([thread, startedAtMs]) =>
-            thread === null ? Effect.void : watch(thread, startedAtMs),
+            thread === null ? Effect.void : watch(thread, runId, startedAtMs),
           ),
           Effect.catchCause((cause) =>
             Effect.logWarning("Brain guard could not read the thread.", { cause }),
@@ -277,7 +328,12 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return BrainGuardWatcher.of({ start });
+  return BrainGuardWatcher.of({
+    start,
+    exempt: (entry) => {
+      exempted.add(path.resolve(entry));
+    },
+  });
 });
 
 export const layer = Layer.effect(BrainGuardWatcher, make);

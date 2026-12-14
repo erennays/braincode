@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import { ServerConfig } from "../config.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BrainGuardFolders from "./BrainGuardFolders.ts";
@@ -21,6 +22,8 @@ const withVault = <A, E>(
     readonly root: string;
     readonly vault: string;
     readonly updates: Array<ProjectService.ProjectUpdateInput>;
+    /** Moves the thread's Brain guard notices record. */
+    readonly moves: Array<{ from: string; to: string }>;
   }) => Effect.Effect<
     A,
     E,
@@ -29,6 +32,7 @@ const withVault = <A, E>(
     | ServerConfig
     | ServerSettings.ServerSettingsService
     | ProjectService.ProjectService
+    | ProjectionStore.ProjectionStoreV2
   >,
 ) =>
   Effect.gen(function* () {
@@ -38,7 +42,9 @@ const withVault = <A, E>(
     const vault = path.join(root, "Brain");
     yield* fs.makeDirectory(vault, { recursive: true });
     const updates: Array<ProjectService.ProjectUpdateInput> = [];
-    return yield* body({ root, vault, updates }).pipe(
+    const moves: Array<{ from: string; to: string }> = [];
+    const thread = { id: threadId, projectId };
+    return yield* body({ root, vault, updates, moves }).pipe(
       Effect.provide(
         Layer.mergeAll(
           ServerSettings.layerTest({ brainVaultPath: vault }),
@@ -49,6 +55,19 @@ const withVault = <A, E>(
                 updates.push(input);
                 return {} as never;
               }),
+          }),
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            findThread: (id) => Effect.succeed(id === threadId ? (thread as never) : null),
+            getThreadRecords: () =>
+              Effect.succeed({
+                thread,
+                turnItems: [
+                  {
+                    type: "system_notice",
+                    brainGuard: { vaultRoot: vault, codeFolder: null, reason: "", moved: moves },
+                  },
+                ],
+              } as never),
           }),
           Layer.succeed(HostProcess.HomeDirectory, root),
         ),
@@ -78,7 +97,7 @@ describe("BrainGuardFolders.chooseFolder", () => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const { stateDir } = yield* ServerConfig;
-        const holding = path.join(stateDir, "brain-holding", threadId);
+        const holding = BrainGuardFolders.holdingFolder(path, stateDir, threadId);
         yield* fs.makeDirectory(path.join(holding, "scraper"), { recursive: true });
         yield* fs.writeFileString(path.join(holding, "scraper/main.py"), "x");
         yield* fs.writeFileString(path.join(holding, "app.py"), "new");
@@ -102,6 +121,39 @@ describe("BrainGuardFolders.chooseFolder", () => {
     ),
   );
 
+  it.effect(
+    "refuses a thread it does not know, a thread of another project, and its own data",
+    () =>
+      withVault(({ root, updates }) =>
+        Effect.gen(function* () {
+          const folder = `${root}/Projects/x`;
+          const unknown = yield* BrainGuardFolders.chooseFolder({
+            projectId,
+            threadId: ThreadId.make(".."),
+            path: folder,
+            commandId,
+          }).pipe(Effect.flip);
+          assert.equal(unknown.code, "invalid_path");
+          const otherProject = yield* BrainGuardFolders.chooseFolder({
+            projectId: ProjectId.make("project-other"),
+            threadId,
+            path: folder,
+            commandId,
+          }).pipe(Effect.flip);
+          assert.equal(otherProject.code, "invalid_path");
+          const { stateDir } = yield* ServerConfig;
+          const ownData = yield* BrainGuardFolders.chooseFolder({
+            projectId,
+            threadId,
+            path: `${stateDir}/brain-holding`,
+            commandId,
+          }).pipe(Effect.flip);
+          assert.equal(ownData.code, "invalid_path");
+          assert.lengthOf(updates, 0);
+        }),
+      ),
+  );
+
   it.effect("makes a folder that does not exist yet, with ~ for the home folder", () =>
     withVault(({ root }) =>
       Effect.gen(function* () {
@@ -122,7 +174,7 @@ describe("BrainGuardFolders.chooseFolder", () => {
 
 describe("BrainGuardFolders.restore", () => {
   it.effect("puts a moved entry back, and refuses when the vault has that name again", () =>
-    withVault(({ root, vault }) =>
+    withVault(({ root, vault, moves }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -130,6 +182,7 @@ describe("BrainGuardFolders.restore", () => {
         yield* fs.makeDirectory(path.dirname(moved), { recursive: true });
         yield* fs.writeFileString(moved, "x");
         const from = path.join(vault, "tuxfloe", "app.py");
+        moves.push({ from, to: moved });
 
         yield* BrainGuardFolders.restore({ threadId, from, to: moved });
         assert.isTrue(yield* fs.exists(from));
@@ -145,19 +198,51 @@ describe("BrainGuardFolders.restore", () => {
     ),
   );
 
-  it.effect("only restores into the vault", () =>
-    withVault(({ root }) =>
+  it.effect("only restores a move the guard recorded for that thread", () =>
+    withVault(({ root, vault, moves }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const moved = path.join(root, "a.py");
         yield* fs.writeFileString(moved, "x");
-        const error = yield* BrainGuardFolders.restore({
+        const outsideFrom = path.join(root, "elsewhere", "a.py");
+        moves.push({ from: outsideFrom, to: moved });
+        const outside = yield* BrainGuardFolders.restore({
           threadId,
-          from: path.join(root, "elsewhere", "a.py"),
+          from: outsideFrom,
           to: moved,
         }).pipe(Effect.flip);
-        assert.equal(error.code, "invalid_path");
+        assert.equal(outside.code, "invalid_path");
+        const unrecorded = yield* BrainGuardFolders.restore({
+          threadId,
+          from: path.join(vault, "a.py"),
+          to: moved,
+        }).pipe(Effect.flip);
+        assert.equal(unrecorded.code, "invalid_path");
+        assert.isTrue(yield* fs.exists(moved));
+      }),
+    ),
+  );
+
+  it.effect("finds a held entry after it went to the chosen folder", () =>
+    withVault(({ root, vault, moves }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { stateDir } = yield* ServerConfig;
+        const held = path.join(BrainGuardFolders.holdingFolder(path, stateDir, threadId), "app.py");
+        yield* fs.makeDirectory(path.dirname(held), { recursive: true });
+        yield* fs.writeFileString(held, "new");
+        const folder = path.join(root, "Projects", "chosen");
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* fs.writeFileString(path.join(folder, "app.py"), "old");
+        const from = path.join(vault, "app.py");
+        moves.push({ from, to: held });
+        yield* BrainGuardFolders.chooseFolder({ projectId, threadId, path: folder, commandId });
+
+        yield* BrainGuardFolders.restore({ threadId, from, to: held });
+        assert.equal(yield* fs.readFileString(from), "new");
+        assert.equal(yield* fs.readFileString(path.join(folder, "app.py")), "old");
       }),
     ),
   );

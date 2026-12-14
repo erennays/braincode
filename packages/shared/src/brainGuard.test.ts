@@ -91,6 +91,14 @@ describe("checkCommand", () => {
     expect(checkCommand(vault, "touch $UNKNOWN_DIR/a.js", vault)).toBeNull();
   });
 
+  it("keeps the old folder for commands that run even when cd fails", () => {
+    expect(checkCommand(vault, "cd /definitely-missing-dir; touch app.py", vault)).toMatch(
+      /app\.py/,
+    );
+    expect(checkCommand(vault, `cd ${outside} || touch app.py`, vault)).toMatch(/app\.py/);
+    expect(checkCommand(vault, `cd ${outside} && touch app.py && npm install`, vault)).toBeNull();
+  });
+
   it("checks write targets", () => {
     expect(checkCommand(vault, "echo x > a.json", vault)).toMatch(/a\.json/);
     expect(checkCommand(vault, `echo x >> ${vault}/b.py`, "/")).toMatch(/b\.py/);
@@ -99,6 +107,14 @@ describe("checkCommand", () => {
     expect(checkCommand(vault, `curl -o ${vault}/e.bin https://x`, "/")).toMatch(/e\.bin/);
     expect(checkCommand(vault, "echo hi > n.md", vault)).toBeNull();
     expect(checkCommand(vault, "ls 2>/dev/null > /dev/null", vault)).toBeNull();
+    expect(checkCommand(vault, "printf x>app.py", vault)).toMatch(/app\.py/);
+    expect(checkCommand(vault, "printf x>>app.py", vault)).toMatch(/app\.py/);
+    expect(checkCommand(vault, "printf '%s' 'x>app.py'", vault)).toBeNull();
+    expect(checkCommand(vault, "ls 2>/dev/null", vault)).toBeNull();
+    expect(checkCommand(vault, "curl -sLo output.bin https://example.com/file", vault)).toMatch(
+      /curl/,
+    );
+    expect(checkCommand(vault, `curl -sLo ${vault}/f.bin https://x`, "/")).toMatch(/f\.bin/);
   });
 
   it("checks git clone targets", () => {

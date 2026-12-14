@@ -90,6 +90,21 @@ it.layer(layer)("BrainGuardNotices", (it) => {
     }),
   );
 
+  it.effect("stops repeating blocks after a few, but always records a move", () =>
+    Effect.gen(function* () {
+      written.length = 0;
+      const notices = yield* BrainGuardNotices.BrainGuardNotices;
+      for (let index = 0; index < 25; index++) yield* notices.announce(running, notice);
+      const blocks = written.length;
+      yield* notices.announce(running, {
+        ...notice,
+        moved: [{ from: "/vault/c.py", to: "/p/c.py" }],
+      });
+      assert.isBelow(blocks, 25);
+      assert.equal(written.length, blocks + 1);
+    }),
+  );
+
   it.effect("writes nothing when the thread has no active run", () =>
     Effect.gen(function* () {
       written.length = 0;

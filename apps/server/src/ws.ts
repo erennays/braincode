@@ -1,5 +1,6 @@
 import {
   AgentToolsListError,
+  BrainVaultError,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -191,6 +192,7 @@ import { shellReplayFromChanges } from "./orchestration-v2/ShellChangeLog.ts";
 import {
   ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
   ProjectionStoreThreadNotFoundError,
+  ProjectionStoreV2,
 } from "./orchestration-v2/ProjectionStore.ts";
 import {
   coalesceLiveUpdatedEvents,
@@ -260,6 +262,7 @@ import { parseBase64DataUrl } from "./imageMime.ts";
 import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as BrainGuardFolders from "./brain/BrainGuardFolders.ts";
+import { BrainGuardWatcher } from "./brain/BrainGuardWatcher.ts";
 import * as BrainVault from "./brain/BrainVault.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
@@ -2019,6 +2022,18 @@ export const layerWsRpc = (
   Layer.effectContext(
     Effect.gen(function* () {
       const currentSessionId = currentSession.sessionId;
+      const brainGuardProjections = yield* Effect.serviceOption(ProjectionStoreV2);
+      const brainGuardWatcher = yield* Effect.serviceOption(BrainGuardWatcher);
+      const withBrainGuard = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        Option.match(brainGuardProjections, {
+          onNone: () =>
+            Effect.fail(
+              new BrainVaultError({ message: "The Brain guard is not running.", code: "io_error" }),
+            ),
+          onSome: (projections) => Effect.provideService(effect, ProjectionStoreV2, projections),
+        });
+      const keepRestored = (entry: string) =>
+        Option.map(brainGuardWatcher, (watcher) => watcher.exempt(entry));
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
       const intakeContext = yield* Effect.context<
@@ -4062,9 +4077,12 @@ export const layerWsRpc = (
         [WS_METHODS.brainRevertNote]: (input) => BrainVault.revertNote(input),
         [WS_METHODS.brainGuardChooseFolder]: (input) =>
           serverCommandId("brain-guard-folder").pipe(
-            Effect.flatMap((commandId) => BrainGuardFolders.chooseFolder({ ...input, commandId })),
+            Effect.flatMap((commandId) =>
+              withBrainGuard(BrainGuardFolders.chooseFolder({ ...input, commandId })),
+            ),
           ),
-        [WS_METHODS.brainGuardRestore]: (input) => BrainGuardFolders.restore(input),
+        [WS_METHODS.brainGuardRestore]: (input) =>
+          withBrainGuard(BrainGuardFolders.restore(input, keepRestored)),
         [WS_METHODS.workspaceListFolders]: (input) => workspaceFolders.list(input),
         [WS_METHODS.workspaceScanFolders]: (input) => workspaceFolders.scan(input),
         [WS_METHODS.workspaceTaskFolder]: (input) =>
@@ -4753,6 +4771,8 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const projectionStore = yield* Effect.serviceOption(ProjectionStoreV2);
+    const brainGuardWatcher = yield* Effect.serviceOption(BrainGuardWatcher);
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -4863,7 +4883,19 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
-              Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay),
+                  Option.match(projectionStore, {
+                    onNone: () => Layer.empty,
+                    onSome: (projections) => Layer.succeed(ProjectionStoreV2, projections),
+                  }),
+                  Option.match(brainGuardWatcher, {
+                    onNone: () => Layer.empty,
+                    onSome: (watcher) => Layer.succeed(BrainGuardWatcher, watcher),
+                  }),
+                ),
+              ),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(

@@ -49,14 +49,36 @@ describe("ACP Brain guard", () => {
     assert.equal(acpPermissionDisposition(policy, request), "deny");
     assert.include(acpBrainGuardReason(policy, request) ?? "", "a.ts");
     assert.equal(acpPermissionDisposition(policy, commandRequest("npm install left-pad")), "deny");
-    assert.equal(acpClientExecuteDisposition(policy, "npm init -y"), "deny");
+    assert.equal(
+      acpClientExecuteDisposition(policy, { command: "npm", args: ["init", "-y"] }),
+      "deny",
+    );
+  });
+
+  it("checks a terminal's arguments one by one, in the folder it runs in", () => {
+    const shell = { command: "sh", args: ["-c", "touch a.ts"] };
+    assert.equal(acpClientExecuteDisposition(policy, shell), "deny");
+    const elsewhere = NodePath.resolve(process.cwd(), "acp-brain-code");
+    const install = { command: "npm", args: ["install"], cwd: elsewhere };
+    assert.equal(acpClientExecuteDisposition(policy, install), "allow");
+  });
+
+  it("checks known locations even when the raw input names no path", () => {
+    const request: EffectAcpSchema.RequestPermissionRequest = {
+      ...permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]),
+    };
+    const withEmptyRaw = { ...request, toolCall: { ...request.toolCall, rawInput: { path: "" } } };
+    assert.equal(acpPermissionDisposition(policy, withEmptyRaw), "deny");
   });
 
   it("leaves notes, reads and threads outside the vault alone", () => {
     const note = permissionRequest("edit", [{ path: NodePath.join(vault, "n.md") }]);
     assert.equal(acpPermissionDisposition(policy, note), "allow");
     assert.equal(acpPermissionDisposition(policy, commandRequest("ls -la")), "allow");
-    assert.equal(acpClientExecuteDisposition(policy, "git status"), "allow");
+    assert.equal(
+      acpClientExecuteDisposition(policy, { command: "git", args: ["status"] }),
+      "allow",
+    );
     const { brainGuard: _brainGuard, ...unguarded } = policy;
     const code = permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]);
     assert.equal(acpPermissionDisposition(unguarded, code), "allow");

@@ -9093,8 +9093,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         const guardClientTerminalCreate = (request: EffectAcpSchema.CreateTerminalRequest) =>
           clientPolicyContext.pipe(
             Effect.flatMap(({ policy, turnKey }) => {
-              const command = [request.command, ...(request.args ?? [])].join(" ");
-              const brainGuardReason = acpClientExecuteBrainGuardReason(policy, command);
+              const brainGuardReason = acpClientExecuteBrainGuardReason(policy, request);
               if (policy.brainGuard !== undefined && brainGuardReason !== undefined) {
                 return refuseBrainGuardBlock(policy.brainGuard, brainGuardReason);
               }

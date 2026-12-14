@@ -8,6 +8,7 @@ import {
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
+  ServerSettingsError,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -96,13 +97,34 @@ const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)(
     Effect.succeed(input.worktreePath === null ? trackedWorkspace : noWorkspace),
 });
 
+/** Set to make settings reads fail, as an unreadable stored secret does. */
+let settingsUnreadable = false;
+
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
   brainVaultPath = "",
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
-    Layer.provide(ServerSettings.layerTest({ brainVaultPath }, policy)),
+    Layer.provide(
+      Layer.effect(
+        ServerSettings.ServerSettingsService,
+        Effect.map(ServerSettings.ServerSettingsService, (settings) => ({
+          ...settings,
+          getSettings: Effect.suspend(() =>
+            settingsUnreadable
+              ? Effect.fail(
+                  new ServerSettingsError({
+                    settingsPath: "settings.json",
+                    operation: "read-secret",
+                    cause: "unreadable",
+                  }),
+                )
+              : settings.getSettings,
+          ),
+        })),
+      ).pipe(Layer.provide(ServerSettings.layerTest({ brainVaultPath }, policy))),
+    ),
     Layer.provide(layerWorkspaceFolders),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
@@ -274,6 +296,20 @@ it.layer(layerWithPolicy(undefined, layerWorkspaceFoldersTest, "/project-root/")
           modelSelection,
         });
         assert.equal(outside.brainGuard, undefined);
+      }),
+    );
+
+    it.effect("keeps guarding when a later settings read fails", () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+        const thread = makeThread({ now, worktreePath: null });
+        yield* policy.resolve({ thread, modelSelection });
+        settingsUnreadable = true;
+        const unreadable = yield* policy
+          .resolve({ thread, modelSelection })
+          .pipe(Effect.ensuring(Effect.sync(() => (settingsUnreadable = false))));
+        assert.equal(unreadable.brainGuard?.vaultRoot, "/project-root");
       }),
     );
   },

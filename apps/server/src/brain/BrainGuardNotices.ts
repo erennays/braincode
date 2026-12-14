@@ -11,7 +11,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 
 export { BrainGuardNotices };
 
-/** A runaway agent can retry a blocked write many times; the thread shows the first few. */
+/** A runaway agent can retry a blocked write many times; the thread shows the first few blocks. */
 const MAX_NOTICES_PER_RUN = 20;
 
 const noticeMessage = (notice: OrchestrationV2BrainGuardNotice) =>
@@ -36,7 +36,8 @@ const make = Effect.gen(function* () {
       const count = (countByRun.get(run.id) ?? 0) + 1;
       if (count === 1 && countByRun.size >= 256) countByRun.clear();
       countByRun.set(run.id, count);
-      if (count > MAX_NOTICES_PER_RUN) return;
+      // A move always gets its notice: it carries the paths "Put back" needs.
+      if (count > MAX_NOTICES_PER_RUN && notice.moved.length === 0) return;
       const now = yield* DateTime.now;
       const signal = `brain-guard:${count}`;
       const commandId = CommandId.make(`command:${signal}:${run.id}`);

@@ -332,8 +332,8 @@ export function acpBrainGuardReason(
     if (command !== null) return command;
   }
   const changedPaths = acpChangedPathsOfToolCall(request.toolCall);
-  if (changedPaths === "unknown") return undefined;
-  for (const path of changedPaths) {
+  const known = (request.toolCall.locations ?? []).map((location) => location.path);
+  for (const path of changedPaths === "unknown" ? known : [...known, ...changedPaths]) {
     const reason = checkToolCall(guard.vaultRoot, { name: "write", input: { path }, cwd });
     if (reason !== null) return reason;
   }
@@ -369,9 +369,9 @@ export function acpMcpToolApprovalElicitationDisposition(
 
 export function acpClientExecuteDisposition(
   runtimePolicy: AcpRuntimePolicy,
-  command?: string,
+  terminal?: AcpClientTerminal,
 ): AcpPermissionDisposition {
-  if (acpClientExecuteBrainGuardReason(runtimePolicy, command) !== undefined) return "deny";
+  if (acpClientExecuteBrainGuardReason(runtimePolicy, terminal) !== undefined) return "deny";
   return acpOperationDisposition(runtimePolicy, { kind: "execute", changedPaths: [] });
 }
 
@@ -405,11 +405,23 @@ export function makeAcpClientPolicyGrants(): AcpClientPolicyGrants {
   };
 }
 
+export interface AcpClientTerminal {
+  readonly command: string;
+  readonly args?: ReadonlyArray<string> | null | undefined;
+  readonly cwd?: string | null | undefined;
+}
+
+const shellWord = (word: string) =>
+  /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+
+/** Why the Brain guard refuses this terminal, checked in the folder it will run in, or undefined. */
 export function acpClientExecuteBrainGuardReason(
   runtimePolicy: AcpRuntimePolicy,
-  command: string | undefined,
+  terminal: AcpClientTerminal | undefined,
 ): string | undefined {
   const guard = runtimePolicy.brainGuard;
-  if (guard === undefined || command === undefined) return undefined;
-  return checkCommand(guard.vaultRoot, command, runtimePolicy.cwd ?? guard.vaultRoot) ?? undefined;
+  if (guard === undefined || terminal === undefined) return undefined;
+  const command = [terminal.command, ...(terminal.args ?? [])].map(shellWord).join(" ");
+  const cwd = terminal.cwd ?? runtimePolicy.cwd ?? guard.vaultRoot;
+  return checkCommand(guard.vaultRoot, command, cwd) ?? undefined;
 }

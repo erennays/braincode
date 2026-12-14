@@ -110,13 +110,26 @@ const refuseAboveCeiling = (
     : Effect.void;
 };
 
+// A settings read can fail on an unreadable stored secret; the guard keeps the last vault it saw.
+let lastVaultSetting = "";
+
+const readVaultSetting = (settings: ServerSettings.ServerSettingsService["Service"]) =>
+  settings.getSettings.pipe(
+    Effect.map((value) => {
+      lastVaultSetting = value.brainVaultPath;
+      return lastVaultSetting;
+    }),
+    Effect.catch((cause) =>
+      Effect.logWarning("Brain guard could not read settings; using the last vault folder.", {
+        cause: cause._tag,
+      }).pipe(Effect.as(lastVaultSetting)),
+    ),
+  );
+
 /** The Brain guard over a thread's folders, as its turns get it, with the folder it runs in. */
 export const resolveThreadBrainGuard = Effect.fn("RuntimePolicyV2.resolveThreadBrainGuard")(
   function* (thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath">) {
-    const vaultSetting = yield* (yield* ServerSettings.ServerSettingsService).getSettings.pipe(
-      Effect.map((settings) => settings.brainVaultPath),
-      Effect.orElseSucceed(() => ""),
-    );
+    const vaultSetting = yield* readVaultSetting(yield* ServerSettings.ServerSettingsService);
     if (vaultSetting.trim() === "") return undefined;
     const cwd =
       thread.worktreePath ??
@@ -220,10 +233,7 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
-        const vaultSetting = yield* serverSettings.getSettings.pipe(
-          Effect.map((settings) => settings.brainVaultPath),
-          Effect.orElseSucceed(() => ""),
-        );
+        const vaultSetting = yield* readVaultSetting(serverSettings);
         const brainGuard = brainGuardFor({
           cwd,
           vaultSetting,

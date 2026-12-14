@@ -71,6 +71,7 @@ import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { resolveProviderCompatibility } from "../../provider/providerCompatibility.ts";
 import * as CodexAdapterV2 from "./CodexAdapterV2.ts";
@@ -1114,6 +1115,9 @@ describe("CodexAdapterV2 Brain guard", () => {
                   ...client,
                   request: (method, params) => {
                     requests.push({ method, params });
+                    if (method === "initialize") {
+                      return Effect.succeed({ userAgent: "codex/0.200.0" } as never);
+                    }
                     if (method === "hooks/list") {
                       const command = openInput.extraArgs?.at(-1) ?? "";
                       return Effect.succeed({
@@ -1198,6 +1202,9 @@ describe("CodexAdapterV2 Brain guard", () => {
         },
       );
       assert.deepStrictEqual(scopes, { "/vault": brainGuard });
+      const order = requests.map((request) => request.method);
+      assert.isBelow(order.indexOf("initialize"), order.indexOf("hooks/list"));
+      assert.notEqual(order.indexOf("initialize"), -1);
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -1206,6 +1213,29 @@ describe("CodexAdapterV2 Brain guard", () => {
           McpProviderSessions.layer,
           NodeServices.layer,
           NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("launches the hook outside the vault too once a Brain vault is set", () =>
+    Effect.gen(function* () {
+      // One Codex app-server serves every thread; a later Brain thread reuses it.
+      const { extraArgs, scopes } = yield* openWithPolicy(
+        "brain-guard-shared",
+        CODEX_TEST_RUNTIME_POLICY,
+      );
+      assert.include(extraArgs[0]?.join(" ") ?? "", "__brain-guard");
+      assert.isUndefined(scopes);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+          ServerSettings.layerTest({ brainVaultPath: "/vault" }),
         ),
       ),
     ),
