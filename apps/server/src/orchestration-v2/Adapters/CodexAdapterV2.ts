@@ -59,6 +59,8 @@ import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { BrainGuardScope } from "@t3tools/shared/brainGuard";
+import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import {
   COMPUTER_USE_TOOL_SOURCE,
   dynamicToolSurface,
@@ -146,6 +148,15 @@ import {
 } from "../../provider/EventNdjsonLogger.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
+import * as BrainGuardNotices from "../../brain/BrainGuardNotices.ts";
+import {
+  codexBrainGuardCommand,
+  codexBrainGuardLaunchArgs,
+  codexBrainGuardReason,
+  isCodexBrainGuardRun,
+  trustCodexBrainGuardHook,
+  updateCodexBrainGuardScopes,
+} from "../../brain/codexBrainGuard.ts";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
@@ -1720,6 +1731,7 @@ export interface CodexAppServerClientFactoryShape {
     readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
     readonly settings: CodexSettings;
     readonly environment: NodeJS.ProcessEnv;
+    readonly extraArgs?: ReadonlyArray<string>;
   }) => Effect.Effect<
     CodexClient.CodexAppServerClient["Service"],
     ProviderAdapter.ProviderAdapterOpenSessionError,
@@ -2126,7 +2138,7 @@ export const layerAppServerClientFactory: Layer.Layer<
         }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
         const { command, unit } = yield* makeCodexAppServerSpawnCommand({
           command: binaryPath,
-          args,
+          args: [...args, ...(input.extraArgs ?? [])],
           env: environment,
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
@@ -2282,6 +2294,35 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     threadId === null ? Effect.undefined : mcpSessions.read(threadId);
   const { clientFactory, digest, fileSystem, idAllocator, serverConfig } = adapterOptions;
   const continuationRequests = adapterOptions.continuationRequests;
+  const brainGuardNotices = yield* Effect.serviceOption(BrainGuardNotices.BrainGuardNotices);
+  const brainGuardScopesDir = `${serverConfig.stateDir}/brain-guard`;
+  const brainGuardScopesFile = `${brainGuardScopesDir}/codex-scopes.json`;
+  const brainGuardScopesLock = yield* Semaphore.make(1);
+  const path = yield* Path.Path;
+  // Folders this adapter scoped, so turns outside the vault never touch the disk.
+  const brainGuardCwds = new Set<string>();
+  // The hook reads this file by its thread's cwd, so one trusted command serves every session.
+  const saveBrainGuardScope = Effect.fn("CodexAdapterV2.saveBrainGuardScope")(
+    function* (cwd: string, scope: BrainGuardScope | undefined) {
+      const exists = yield* fileSystem.exists(brainGuardScopesFile);
+      if (scope === undefined && !exists) return;
+      const current = exists ? yield* fileSystem.readFileString(brainGuardScopesFile) : undefined;
+      const next = updateCodexBrainGuardScopes(current, cwd, scope);
+      if (next === current) return;
+      yield* fileSystem.makeDirectory(brainGuardScopesDir, { recursive: true });
+      yield* fileSystem.writeFileString(brainGuardScopesFile, next);
+    },
+    (effect) => brainGuardScopesLock.withPermit(effect),
+    Effect.catch((cause) =>
+      Effect.logWarning("Failed to update the Codex Brain guard scopes.", { cause }),
+    ),
+  );
+  const writeBrainGuardScope = (cwd: string | null, scope: BrainGuardScope | undefined) => {
+    if (cwd === null || (scope === undefined && !brainGuardCwds.has(cwd))) return Effect.void;
+    if (scope === undefined) brainGuardCwds.delete(cwd);
+    else brainGuardCwds.add(cwd);
+    return saveBrainGuardScope(cwd, scope);
+  };
   // Codex restarts a thread's MCP servers on each resume, and an idle thread or app-server
   // is released after minutes, so a server that keeps failing would repeat its notice.
   const shownMcpStartupFailures = new Map<string, Map<string, string>>();
@@ -2312,6 +2353,18 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     }),
                 ),
               );
+        const brainGuard = input.runtimePolicy.brainGuard;
+        const brainGuardCommand =
+          brainGuard === undefined
+            ? undefined
+            : codexBrainGuardCommand(
+                yield* resolveSelfInvocation().pipe(Effect.provideService(Path.Path, path)),
+                brainGuardScopesFile,
+                yield* HostProcess.Platform,
+              );
+        if (brainGuard !== undefined) {
+          yield* writeBrainGuardScope(input.runtimePolicy.cwd, brainGuard);
+        }
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
@@ -2319,7 +2372,26 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           runtimePolicy: input.runtimePolicy,
           settings: resolvedRuntime?.config ?? adapterOptions.settings,
           environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          ...(brainGuardCommand === undefined
+            ? {}
+            : { extraArgs: codexBrainGuardLaunchArgs(brainGuardCommand) }),
         });
+        if (brainGuardCommand !== undefined && input.runtimePolicy.cwd !== null) {
+          yield* trustCodexBrainGuardHook(
+            { request: (method, params) => client.request(method, params as never) },
+            input.runtimePolicy.cwd,
+            brainGuardCommand,
+          ).pipe(
+            Effect.tap((trust) =>
+              trust === "missing"
+                ? Effect.logWarning("Codex did not list the Brain guard hook.")
+                : Effect.void,
+            ),
+            Effect.catch((cause) =>
+              Effect.logWarning("Failed to trust the Codex Brain guard hook.", { cause }),
+            ),
+          );
+        }
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(
           new Map<string, NonNullable<CodexTurnStartParams["additionalContext"]>>(),
@@ -5824,6 +5896,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 .map((entry) => entry.text.trim())
                 .filter(Boolean)
                 .join("\n");
+            const brainGuard = context.input.runtimePolicy.brainGuard;
+            if (
+              brainGuard !== undefined &&
+              isCodexBrainGuardRun(payload.run.statusMessage) &&
+              payload.run.status === "blocked"
+            ) {
+              const reason = codexBrainGuardReason(entryText("feedback") || entryText("error"));
+              yield* Option.match(brainGuardNotices, {
+                onNone: () => Effect.void,
+                onSome: (notices) =>
+                  notices.announce(context.input.threadId, { ...brainGuard, reason, moved: [] }),
+              });
+              return;
+            }
             const source = payload.run.source === undefined ? "" : ` (${payload.run.source})`;
             const hookLabel = `${payload.run.eventName} hook${source}`;
             const warning = entryText("warning");
@@ -8502,6 +8588,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             codexInput: ReadonlyArray<CodexSchema.V2TurnStartParams__UserInput>,
           ) {
             const threadId = yield* getNativeThreadId(turnInput.providerThread);
+            yield* writeBrainGuardScope(
+              turnInput.runtimePolicy.cwd,
+              turnInput.runtimePolicy.brainGuard,
+            );
             // A thread can reach its first turn without ensureThread or resumeThread, like a fork.
             if (!appThreadByNativeThread.has(threadId)) {
               appThreadByNativeThread.set(threadId, turnInput.threadId);
