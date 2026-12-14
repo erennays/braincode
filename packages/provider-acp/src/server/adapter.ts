@@ -92,6 +92,12 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
+import {
+  brainGuardDenyMessage,
+  checkToolCall,
+  type BrainGuardScope,
+} from "@t3tools/shared/brainGuard";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import {
   applyAcpAgentTerminalUpdate,
@@ -117,6 +123,8 @@ import {
   type AcpToolCallState,
 } from "./runtimeModel.ts";
 import {
+  acpBrainGuardReason,
+  acpClientExecuteBrainGuardReason,
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
   acpChangedPathsOfToolCall,
@@ -2700,6 +2708,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
   const host = yield* ProviderHost.ProviderHost;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   yield* mcpSessions.recoversToolResultImages(options.instanceId);
+  const brainGuardNotices = yield* Effect.serviceOption(BrainGuardNotices);
   const { flavor, selfInvocation: self } = options;
   const callLauncher = yield* writeAcpMcpCallLauncher(host.paths.stateDir);
   const resolveExecutable = yield* SpawnExecutableResolution;
@@ -9064,25 +9073,50 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ),
           );
 
-        const guardClientTerminalCreate = clientPolicyContext.pipe(
-          Effect.flatMap(({ policy, turnKey }) => {
-            const disposition = acpClientExecuteDisposition(policy);
-            if (
-              disposition === "allow" ||
-              (disposition === "ask" && clientPolicyGrants.allowsExecute(turnKey))
-            ) {
-              return Effect.void;
-            }
-            return denyClientRequest("terminal/create", disposition);
-          }),
-        );
+        // Every ACP agent passes here, so the Brain guard holds whatever the provider's own policy.
+        const announceBrainGuardBlock = (guard: BrainGuardScope, reason: string) =>
+          Option.match(brainGuardNotices, {
+            onNone: () => Effect.void,
+            onSome: (notices) => notices.announce(input.threadId, { ...guard, reason, moved: [] }),
+          });
+        const refuseBrainGuardBlock = (guard: BrainGuardScope, reason: string) =>
+          announceBrainGuardBlock(guard, reason).pipe(
+            Effect.andThen(
+              Effect.fail(
+                EffectAcpErrors.AcpRequestError.internalError(
+                  brainGuardDenyMessage({ ...guard, reason }),
+                ),
+              ),
+            ),
+          );
+
+        const guardClientTerminalCreate = (request: EffectAcpSchema.CreateTerminalRequest) =>
+          clientPolicyContext.pipe(
+            Effect.flatMap(({ policy, turnKey }) => {
+              const command = [request.command, ...(request.args ?? [])].join(" ");
+              const brainGuardReason = acpClientExecuteBrainGuardReason(policy, command);
+              if (policy.brainGuard !== undefined && brainGuardReason !== undefined) {
+                return refuseBrainGuardBlock(policy.brainGuard, brainGuardReason);
+              }
+              const disposition = acpClientExecuteDisposition(policy);
+              if (
+                disposition === "allow" ||
+                (disposition === "ask" && clientPolicyGrants.allowsExecute(turnKey))
+              ) {
+                return Effect.void;
+              }
+              return denyClientRequest("terminal/create", disposition);
+            }),
+          );
 
         const wireAcpRuntimeTerminalHandlers = Effect.fnUntraced(function* (
           targetRuntime: AcpSessionRuntime.AcpSessionRuntime["Service"],
         ) {
           if (clientTerminals === undefined) return;
           yield* targetRuntime.handleCreateTerminal((request) =>
-            guardClientTerminalCreate.pipe(Effect.andThen(clientTerminals.create(request))),
+            guardClientTerminalCreate(request).pipe(
+              Effect.andThen(clientTerminals.create(request)),
+            ),
           );
           yield* targetRuntime.handleTerminalOutput(clientTerminals.output);
           yield* targetRuntime.handleTerminalWaitForExit(clientTerminals.waitForExit);
@@ -9212,7 +9246,20 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             if (writeTextFile !== undefined) {
               yield* targetRuntime.handleWriteTextFile((request) =>
                 clientPolicyContext.pipe(
-                  Effect.flatMap(({ policy }) => writeTextFile(request, policy.cwd)),
+                  Effect.flatMap(({ policy }) => {
+                    const guard = policy.brainGuard;
+                    const brainGuardReason =
+                      guard === undefined
+                        ? null
+                        : checkToolCall(guard.vaultRoot, {
+                            name: "write",
+                            input: { path: request.path },
+                            cwd: policy.cwd ?? guard.vaultRoot,
+                          });
+                    return guard === undefined || brainGuardReason === null
+                      ? writeTextFile(request, policy.cwd)
+                      : refuseBrainGuardBlock(guard, brainGuardReason);
+                  }),
                 ),
               );
             }
@@ -9276,7 +9323,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               const dispositionFor = (
                 policy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
                 request: EffectAcpSchema.RequestPermissionRequest,
-              ) => (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request);
+              ) =>
+                acpBrainGuardReason(policy, request) === undefined
+                  ? (flavor.permissionDisposition ?? acpPermissionDisposition)(policy, request)
+                  : "deny";
               // Kiro leaves the kind off the permission request for a `tool_call` it already
               // sent, so policy takes it and the call's changed paths from that tool. Tool ids
               // are only unique within a session and these are the root session's tools, so
@@ -9310,14 +9360,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   const context = followsAgentWorkState
                     ? yield* Ref.get(activeTurn)
                     : yield* activeContext;
-                  const disposition = dispositionFor(
-                    context?.input.runtimePolicy ?? latestRuntimePolicy,
-                    policyRequest(
-                      params.sessionId === (yield* Ref.get(activeSessionId))
-                        ? context?.tools.get(params.toolCall.toolCallId)
-                        : undefined,
-                    ),
+                  const policy = context?.input.runtimePolicy ?? latestRuntimePolicy;
+                  const request = policyRequest(
+                    params.sessionId === (yield* Ref.get(activeSessionId))
+                      ? context?.tools.get(params.toolCall.toolCallId)
+                      : undefined,
                   );
+                  const disposition = dispositionFor(policy, request);
                   if (disposition === "allow") {
                     const optionId = selectAutoApprovedPermissionOption(answerableParams);
                     return {
@@ -9329,6 +9378,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     };
                   }
                   if (disposition === "deny") {
+                    const brainGuardReason = acpBrainGuardReason(policy, request);
+                    if (policy.brainGuard !== undefined && brainGuardReason !== undefined) {
+                      yield* announceBrainGuardBlock(policy.brainGuard, brainGuardReason);
+                    }
                     const optionId = selectPermissionOptionId(answerableParams, "decline");
                     return {
                       _tag: "Immediate" as const,

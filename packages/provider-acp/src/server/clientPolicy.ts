@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import type { RuntimeMode } from "@t3tools/contracts";
+import { checkCommand, checkToolCall, type BrainGuardScope } from "@t3tools/shared/brainGuard";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -10,6 +11,7 @@ export interface AcpRuntimePolicy {
   readonly approvalPolicy?: unknown;
   readonly sandboxPolicy?: unknown;
   readonly workspace?: { readonly extraRoots: ReadonlyArray<string> } | undefined;
+  readonly brainGuard?: BrainGuardScope | undefined;
 }
 
 export type AcpPermissionDisposition = "allow" | "ask" | "deny";
@@ -306,10 +308,43 @@ function isAcpMutationKind(toolKind: string): boolean {
   return toolKind === "edit" || toolKind === "delete" || toolKind === "move";
 }
 
+/** Why the Brain guard refuses this request, whatever the runtime mode, or undefined. */
+export function acpBrainGuardReason(
+  runtimePolicy: AcpRuntimePolicy,
+  request: EffectAcpSchema.RequestPermissionRequest,
+): string | undefined {
+  const guard = runtimePolicy.brainGuard;
+  if (guard === undefined) return undefined;
+  const cwd = runtimePolicy.cwd ?? guard.vaultRoot;
+  if (request.subject?.type === "command") {
+    const { command, cwd: commandCwd } = request.subject;
+    if (typeof command !== "string") return undefined;
+    return (
+      checkCommand(guard.vaultRoot, command, typeof commandCwd === "string" ? commandCwd : cwd) ??
+      undefined
+    );
+  }
+  const kind = request.toolCall.kind ?? "other";
+  if (isAcpReadKind(kind)) return undefined;
+  const input = unknownRecord(request.toolCall.rawInput);
+  if (input !== undefined) {
+    const command = checkToolCall(guard.vaultRoot, { name: "shell", input, cwd });
+    if (command !== null) return command;
+  }
+  const changedPaths = acpChangedPathsOfToolCall(request.toolCall);
+  if (changedPaths === "unknown") return undefined;
+  for (const path of changedPaths) {
+    const reason = checkToolCall(guard.vaultRoot, { name: "write", input: { path }, cwd });
+    if (reason !== null) return reason;
+  }
+  return undefined;
+}
+
 export function acpPermissionDisposition(
   runtimePolicy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
 ): AcpPermissionDisposition {
+  if (acpBrainGuardReason(runtimePolicy, request) !== undefined) return "deny";
   return acpOperationDisposition(runtimePolicy, {
     kind: request.subject?.type === "command" ? "execute" : request.toolCall.kind,
     changedPaths: acpChangedPathsOfToolCall(request.toolCall),
@@ -334,7 +369,9 @@ export function acpMcpToolApprovalElicitationDisposition(
 
 export function acpClientExecuteDisposition(
   runtimePolicy: AcpRuntimePolicy,
+  command?: string,
 ): AcpPermissionDisposition {
+  if (acpClientExecuteBrainGuardReason(runtimePolicy, command) !== undefined) return "deny";
   return acpOperationDisposition(runtimePolicy, { kind: "execute", changedPaths: [] });
 }
 
@@ -366,4 +403,13 @@ export function makeAcpClientPolicyGrants(): AcpClientPolicyGrants {
     },
     allowsExecute: (turnKey) => sessionExecute || (turnKey !== null && turnExecute === turnKey),
   };
+}
+
+export function acpClientExecuteBrainGuardReason(
+  runtimePolicy: AcpRuntimePolicy,
+  command: string | undefined,
+): string | undefined {
+  const guard = runtimePolicy.brainGuard;
+  if (guard === undefined || command === undefined) return undefined;
+  return checkCommand(guard.vaultRoot, command, runtimePolicy.cwd ?? guard.vaultRoot) ?? undefined;
 }

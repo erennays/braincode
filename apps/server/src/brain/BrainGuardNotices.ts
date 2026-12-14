@@ -1,6 +1,6 @@
 import { CommandId, type OrchestrationV2BrainGuardNotice, type ThreadId } from "@t3tools/contracts";
+import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -9,19 +9,10 @@ import * as Predicate from "effect/Predicate";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 
+export { BrainGuardNotices };
+
 /** A runaway agent can retry a blocked write many times; the thread shows the first few. */
 const MAX_NOTICES_PER_RUN = 20;
-
-export class BrainGuardNotices extends Context.Service<
-  BrainGuardNotices,
-  {
-    /** Shows the thread that BrainCode stopped or moved a write into the Brain vault. */
-    readonly announce: (
-      threadId: ThreadId,
-      notice: OrchestrationV2BrainGuardNotice,
-    ) => Effect.Effect<void>;
-  }
->()("t3/brain/BrainGuardNotices") {}
 
 const noticeMessage = (notice: OrchestrationV2BrainGuardNotice) =>
   notice.moved.length === 0

@@ -8,6 +8,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodePath from "node:path";
 
 import {
+  acpBrainGuardReason,
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
   acpPermissionDisposition,
@@ -29,6 +30,39 @@ function permissionRequest(
     },
   };
 }
+
+describe("ACP Brain guard", () => {
+  const vault = NodePath.resolve(process.cwd(), "acp-brain-vault");
+  const policy: AcpRuntimePolicy = {
+    runtimeMode: "full-access",
+    cwd: vault,
+    brainGuard: { vaultRoot: vault, codeFolder: null },
+  };
+  const commandRequest = (command: string): EffectAcpSchema.RequestPermissionRequest => ({
+    options: [],
+    sessionId: "permission-session",
+    toolCall: { kind: "execute", rawInput: { command }, toolCallId: "permission-tool-call" },
+  });
+
+  it("denies writing code into the vault even in full access", () => {
+    const request = permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]);
+    assert.equal(acpPermissionDisposition(policy, request), "deny");
+    assert.include(acpBrainGuardReason(policy, request) ?? "", "a.ts");
+    assert.equal(acpPermissionDisposition(policy, commandRequest("npm install left-pad")), "deny");
+    assert.equal(acpClientExecuteDisposition(policy, "npm init -y"), "deny");
+  });
+
+  it("leaves notes, reads and threads outside the vault alone", () => {
+    const note = permissionRequest("edit", [{ path: NodePath.join(vault, "n.md") }]);
+    assert.equal(acpPermissionDisposition(policy, note), "allow");
+    assert.equal(acpPermissionDisposition(policy, commandRequest("ls -la")), "allow");
+    assert.equal(acpClientExecuteDisposition(policy, "git status"), "allow");
+    const { brainGuard: _brainGuard, ...unguarded } = policy;
+    const code = permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]);
+    assert.equal(acpPermissionDisposition(unguarded, code), "allow");
+    assert.isUndefined(acpBrainGuardReason(unguarded, code));
+  });
+});
 
 describe("acpPermissionDisposition", () => {
   const cwd = NodePath.resolve(process.cwd(), "acp-permission-workspace");
