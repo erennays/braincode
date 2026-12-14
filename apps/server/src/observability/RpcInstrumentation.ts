@@ -220,6 +220,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.brainReadNote]: "workspace",
   [WS_METHODS.brainWriteNote]: "workspace",
   [WS_METHODS.brainRevertNote]: "workspace",
+  [WS_METHODS.brainGuardChooseFolder]: "workspace",
+  [WS_METHODS.brainGuardRestore]: "workspace",
   [WS_METHODS.workspaceListFolders]: "workspace",
   [WS_METHODS.workspaceScanFolders]: "workspace",
   [WS_METHODS.workspaceTaskFolder]: "workspace",

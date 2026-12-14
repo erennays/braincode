@@ -259,6 +259,7 @@ import {
 import { parseBase64DataUrl } from "./imageMime.ts";
 import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
+import * as BrainGuardFolders from "./brain/BrainGuardFolders.ts";
 import * as BrainVault from "./brain/BrainVault.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
@@ -4059,6 +4060,11 @@ export const layerWsRpc = (
         [WS_METHODS.brainReadNote]: (input) => BrainVault.readNote(input),
         [WS_METHODS.brainWriteNote]: (input) => BrainVault.writeNote(input),
         [WS_METHODS.brainRevertNote]: (input) => BrainVault.revertNote(input),
+        [WS_METHODS.brainGuardChooseFolder]: (input) =>
+          serverCommandId("brain-guard-folder").pipe(
+            Effect.flatMap((commandId) => BrainGuardFolders.chooseFolder({ ...input, commandId })),
+          ),
+        [WS_METHODS.brainGuardRestore]: (input) => BrainGuardFolders.restore(input),
         [WS_METHODS.workspaceListFolders]: (input) => workspaceFolders.list(input),
         [WS_METHODS.workspaceScanFolders]: (input) => workspaceFolders.scan(input),
         [WS_METHODS.workspaceTaskFolder]: (input) =>

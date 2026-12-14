@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const BrainVaultStatus = Schema.Struct({
   configuredPath: Schema.String,
@@ -85,6 +85,30 @@ export const BrainRevertNoteResult = Schema.Struct({
   reverted: Schema.Boolean,
 });
 export type BrainRevertNoteResult = typeof BrainRevertNoteResult.Type;
+
+/** Where a Brain thread's code goes: a folder outside the vault, tracked by the thread's project. */
+export const BrainGuardChooseFolderInput = Schema.Struct({
+  projectId: ProjectId,
+  threadId: ThreadId,
+  path: TrimmedNonEmptyString,
+});
+export type BrainGuardChooseFolderInput = typeof BrainGuardChooseFolderInput.Type;
+
+export const BrainGuardChooseFolderResult = Schema.Struct({
+  path: TrimmedNonEmptyString,
+});
+export type BrainGuardChooseFolderResult = typeof BrainGuardChooseFolderResult.Type;
+
+/** Puts back an entry the Brain guard moved out of the vault. */
+export const BrainGuardRestoreInput = Schema.Struct({
+  threadId: ThreadId,
+  from: TrimmedNonEmptyString,
+  to: TrimmedNonEmptyString,
+});
+export type BrainGuardRestoreInput = typeof BrainGuardRestoreInput.Type;
+
+export const BrainGuardRestoreResult = Schema.Struct({});
+export type BrainGuardRestoreResult = typeof BrainGuardRestoreResult.Type;
 
 export const BrainVaultErrorCode = Schema.Literals([
   "not_configured",

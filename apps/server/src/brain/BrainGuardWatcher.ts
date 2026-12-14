@@ -47,6 +47,32 @@ export interface MoveOutOfVaultInput {
   readonly turnStartedAtMs: number;
 }
 
+/** Moves `target` to `wanted`, or to `name (2).ext`, `(3)`… when that name is taken. */
+export const moveToFreeName = Effect.fn("BrainGuardWatcher.moveToFreeName")(function* (
+  target: string,
+  wanted: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const isFile = (yield* fs.stat(target)).type !== "Directory";
+  const extension = isFile ? path.extname(wanted) : "";
+  const stem = wanted.slice(0, wanted.length - extension.length);
+  let destination = wanted;
+  for (let copy = 2; yield* fs.exists(destination); copy++) {
+    destination = `${stem} (${copy})${extension}`;
+  }
+  yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
+  // Another disk refuses a rename, so the entry is copied and then removed.
+  yield* fs
+    .rename(target, destination)
+    .pipe(
+      Effect.catch(() =>
+        fs.copy(target, destination).pipe(Effect.andThen(fs.remove(target, { recursive: true }))),
+      ),
+    );
+  return destination;
+});
+
 /**
  * Moves what the turn left at `entry` out of the vault: the highest new folder that holds no note
  * (a generated folder whole), or else the file itself. Notes and older entries stay.
@@ -109,23 +135,7 @@ export const moveOutOfVault = Effect.fn("BrainGuardWatcher.moveOutOfVault")(func
   const fromCwd = path.relative(threadCwd, target);
   const relative =
     fromCwd.startsWith("..") || path.isAbsolute(fromCwd) ? path.relative(vault, target) : fromCwd;
-  const wanted = path.join(input.destinationRoot, relative);
-  const isFile = (yield* fs.stat(target)).type !== "Directory";
-  const extension = isFile ? path.extname(wanted) : "";
-  const stem = wanted.slice(0, wanted.length - extension.length);
-  let destination = wanted;
-  for (let copy = 2; yield* fs.exists(destination); copy++) {
-    destination = `${stem} (${copy})${extension}`;
-  }
-  yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
-  // Another disk refuses a rename, so the entry is copied and then removed.
-  yield* fs
-    .rename(target, destination)
-    .pipe(
-      Effect.catch(() =>
-        fs.copy(target, destination).pipe(Effect.andThen(fs.remove(target, { recursive: true }))),
-      ),
-    );
+  const destination = yield* moveToFreeName(target, path.join(input.destinationRoot, relative));
   return { from: target, to: destination };
 });
 

@@ -41,7 +41,11 @@ const MAX_NOTE_SCAN_DEPTH = 6;
 const MAX_NOTE_COUNT = 2000;
 const GIT_OUTPUT_LIMIT_BYTES = 1_000_000;
 
-function expandVaultPath(rawPath: string, homeDirectory: string, path: Path.Path): string | null {
+export function expandVaultPath(
+  rawPath: string,
+  homeDirectory: string,
+  path: Path.Path,
+): string | null {
   const trimmed = rawPath.trim();
   if (trimmed.length === 0) return null;
   if (trimmed === "~") return path.resolve(homeDirectory);
