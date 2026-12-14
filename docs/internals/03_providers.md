@@ -59,6 +59,14 @@ and permission claims match what the protocol can enforce.
   turn is open; an open turn, even one being stopped, would read it as starting.
   Nothing an adapter emits during `openSession` is visible, because the session is not attached yet.
   Turn start republishes `runtime.providerSession`, so a phase that spans it must be on that record.
+- **Honour `runtimePolicy.brainGuard`.** In a thread under the user's Brain vault the policy
+  carries the vault root and the thread's code folder. Refuse writes and commands that would put
+  code or files in the vault before they run, in every runtime mode, with the rule in
+  `@t3tools/shared/brainGuard`: Claude does it in a `PreToolUse` hook, Codex through a launch-level
+  hook that BrainCode trusts in the user's Codex config (Codex ignores trust given per session), and
+  every ACP flavor in the shared adapter, ahead of its own permission rule. Report a block through
+  the `BrainGuardNotices` service. A provider that cannot refuse in advance is covered only by
+  `BrainGuardWatcher`, which moves new files out of the vault while a run is active.
 - **Reject conversation rollback before touching files** when the provider cannot roll back its
   conversation (see [checkpoints](./01_architecture.md#turn-completion-and-checkpoints)).
 

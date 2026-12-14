@@ -12,12 +12,32 @@ BrainCode runs the coding agents on your machine and gives them one interface. I
 
 On top of T3 Code it adds:
 
-- **Brain panel.** Read, edit, and revert the Markdown notes of your second brain (an Obsidian-compatible folder such as `~/Brain`) next to the chat. Each project opens its own note.
+- **Brain panel.** Read, edit, and revert the Markdown notes of your second brain (an Obsidian-compatible folder such as `~/Brain`) next to the chat. Each project opens its own note. See [Brain: your second brain](#brain-your-second-brain).
 - **Chat groups.** Group chats in the sidebar while they share one working folder, and move a chat between groups with or without its files.
 - **Turkish interface**, alongside the languages T3 Code ships.
 - **Organizing threads.** Pin messages, tag threads, color projects, sort by recent activity, and use compact rows.
 - **Prevent sleep** while an agent is working (desktop).
 - **No telemetry by default.** Nothing is sent to T3's servers unless you set `T3CODE_TELEMETRY_ENABLED=true`.
+
+## Brain: your second brain
+
+Brain is a folder of Markdown notes, such as `~/Brain`, that you and your agents share. It works with Obsidian. You can chat with an agent inside Brain to plan, take notes, or ask what you did last week, and the notes stay in one place.
+
+**Set it up.** Open **Settings → Threads → New projects** and fill in **Brain vault folder** (for example `~/Brain`). Then create a chat group whose working folder is your Brain, or any folder inside it. Every chat in that group runs in Brain.
+
+**Brain is for notes, not code.** Notes (`.md`, `.canvas`, `.base`) belong in Brain. Code, downloads, packages and other files do not: they make the vault slow to sync, hard to search, and easy to break. So when a chat runs in Brain, BrainCode keeps every agent from putting them there, whichever agent you use:
+
+- **It stops the write.** Claude, Codex and the ACP agents (Antigravity, Grok, Kiro, fx and others) are refused when they try to write a code file in the vault, or run something that fills it, such as `npm install`, `git clone`, `uv init`, `cargo new`, `wget` or `curl -o`. The agent is told why and where to work instead. This holds in every permission mode, including full access.
+- **It moves what slips through.** While an agent is working, BrainCode watches the vault. Anything new that isn't a note is moved out: a new folder moves whole (unless it holds a note), and a single file moves by itself. Agents it can't stop in advance are covered this way too.
+- **It tells you.** The chat shows what was stopped or moved, with **Put back** for each moved file.
+
+**Where code goes.** The first time this happens in a chat, BrainCode asks you to choose a project folder, by default `~/Projects/<project name>` (named in your language). The folder is added to the chat's project, so agents can write there, and anything BrainCode moved is put in it. The chat itself stays in Brain. Until you choose, moved files wait in BrainCode's own data folder.
+
+**What stays allowed.** Reading anything, writing notes, and Brain's own setup: `.obsidian/`, `.git/`, `.claude/`, `.codex/`, `.agents/` and similar folders, `.gitignore`, and Brain's tool files. A `pip install` that installs outside the vault is allowed too.
+
+**Limits.** Only files created while an agent is working are moved; files you add yourself between turns stay. Moving a file away while a long install is still running can make that install fail; run it again in the project folder. If you change the Brain vault folder while a Codex chat is open, start a new chat so Codex picks up the rule.
+
+**Codex trust line.** Codex runs a hook only after you trust it. For a chat in Brain, BrainCode adds its own guard as a Codex hook and records your trust for that one hook in your Codex config (`~/.codex/config.toml`, or `$CODEX_HOME/config.toml`), under `[hooks.state."…"]` with a `trusted_hash`. It writes nothing else there. If BrainCode is installed somewhere else, the hook's command changes and BrainCode trusts the new one the same way. To remove it, delete that entry.
 
 ## Download
 
