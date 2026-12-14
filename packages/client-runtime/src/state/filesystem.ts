@@ -348,5 +348,15 @@ export function createBrainEnvironmentAtoms<R, E>(
       label: "environment-data:brain:revert-note",
       tag: WS_METHODS.brainRevertNote,
     }),
+    /** Makes a folder outside the vault the Brain thread's code folder. */
+    guardChooseFolder: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:brain:guard-choose-folder",
+      tag: WS_METHODS.brainGuardChooseFolder,
+    }),
+    /** Puts back what the Brain guard moved out of the vault. */
+    guardRestore: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:brain:guard-restore",
+      tag: WS_METHODS.brainGuardRestore,
+    }),
   };
 }

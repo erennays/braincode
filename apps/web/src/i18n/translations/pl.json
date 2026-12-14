@@ -10586,6 +10586,46 @@
   "2188eee8f81b0f51": "Otwórz subagenta",
   "b90e87f4b7125237": "Szczegóły",
   "16dc67f5429d8bae": "Praca w tle",
+  "912409ed464d2426": ["BrainCode nie wpuścił tego do Twojego Brain: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode przeniósł ", ["count"], " plik poza Twój Brain"],
+        "few": ["BrainCode przeniósł ", ["count"], " pliki poza Twój Brain"],
+        "many": ["BrainCode przeniósł ", ["count"], " plików poza Twój Brain"],
+        "other": ["BrainCode przeniósł ", ["count"], " pliku poza Twój Brain"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain jest na notatki. Wybierz folder projektu na kod tego czatu.",
+  "57627d2f76c28066": [
+    "Kod tego czatu trafia do ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Przywróć",
+  "8c1a5b75cb382160": "Wybierz folder projektu",
+  "87c04383a00a9f93": "Przeczytaj przewodnik Brain",
+  "d0fd24d0e53103fa": "Projekty",
+  "6181ecad30184e23": "Ten czat działa w Twoim Brain",
+  "efd799a077da98dc": "Brain jest na notatki. Kod i pliki trafiają do osobnego folderu projektu, a czat zostaje w Brain.",
+  "3af2ade82accd529": "Lokalizacja",
+  "eae58180a746ce5a": "Wybierz…",
+  "36b5b57c2ddb3857": "Nazwa folderu",
+  "d9a936c31223fc86": "Podfolder",
+  "121d6f66be7f850d": [
+    "Kod trafi do ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Nie teraz",
+  "d9bf21557789a4f2": "Użyj tego folderu",
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
   "3a630343c380cc91": "Wyjścia terminala nie można dodać do odpowiedzi na pytanie.",
   "f18898795b277134": "Najpierw odpowiedz na pytanie albo je odrzuć, a następnie dodaj je do czatu.",
@@ -11072,7 +11112,6 @@
   "f857fb59247dda45": "Przenieść ten wątek na inny komputer?",
   "1ad453f8658db1fe": "Przenosi się z rozmową i kodem, łącznie z niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "6b2743e5e1d65c18": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
-  "21d0ab2cb7685f9c": "Nie teraz",
   "599ad83173ef7607": "Przenieś",
   "8d565e4ae2a09706": "Powiąż i przenieś",
   "7a8be2a02eeeb420": ["Rozwinięty podgląd: ", ["title"]],

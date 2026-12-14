@@ -9532,6 +9532,44 @@
   "2188eee8f81b0f51": "Alt ajanı aç",
   "b90e87f4b7125237": "Ayrıntılar",
   "16dc67f5429d8bae": "Arka plan işi",
+  "912409ed464d2426": ["BrainCode bunu Brain'inin dışında tuttu: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode ", ["count"], " dosyayı Brain'inin dışına taşıdı"],
+        "other": ["BrainCode ", ["count"], " dosyayı Brain'inin dışına taşıdı"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain notlar içindir. Bu sohbetin kodu için bir proje klasörü seç.",
+  "57627d2f76c28066": [
+    "Bu sohbetin kodu şuraya gidiyor: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Geri koy",
+  "8c1a5b75cb382160": "Proje klasörü seç",
+  "87c04383a00a9f93": "Brain rehberini oku",
+  "d0fd24d0e53103fa": "Projeler",
+  "6181ecad30184e23": "Bu sohbet Brain'inde çalışıyor",
+  "efd799a077da98dc": "Brain notlar içindir. Kod ve dosyalar ayrı bir proje klasörüne gider; sohbetin Brain'de kalır.",
+  "3af2ade82accd529": "Konum",
+  "eae58180a746ce5a": "Seç…",
+  "36b5b57c2ddb3857": "Klasör adı",
+  "d9a936c31223fc86": "Alt klasör",
+  "121d6f66be7f850d": [
+    "Kod şuraya gidecek: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Şimdi değil",
+  "d9bf21557789a4f2": "Bu klasörü kullan",
   "cd4d7b3556bc9fdf": "Yapıştırılan görselin kopyalanması bitmedi. Biraz sonra tekrar yapıştır.",
   "3a630343c380cc91": "Terminal çıktısı bir soru cevabına eklenemez.",
   "f18898795b277134": "Önce soruyu cevapla veya kapat, sonra sohbete ekle.",
@@ -9994,7 +10032,6 @@
   "f857fb59247dda45": "Bu konuşma başka bir makineye taşınsın mı?",
   "1ad453f8658db1fe": "Sohbeti ve kodu, commit'lenmemiş değişiklikler dahil, birlikte taşınır. Bu kopya salt okunur olur.",
   "6b2743e5e1d65c18": "Yalnızca bu makinede ajan çalıştırabilen biri bunu taşıyabilir veya reddedebilir.",
-  "21d0ab2cb7685f9c": "Şimdi değil",
   "599ad83173ef7607": "Taşı",
   "8d565e4ae2a09706": "Bağla ve taşı",
   "7a8be2a02eeeb420": ["Genişletilmiş önizleme: ", ["title"]],

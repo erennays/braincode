@@ -9480,6 +9480,44 @@
   "2188eee8f81b0f51": "Open subagent",
   "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Background work",
+  "912409ed464d2426": ["BrainCode kept this out of your Brain: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode moved ", ["count"], " file out of your Brain"],
+        "other": ["BrainCode moved ", ["count"], " files out of your Brain"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain is for notes. Choose a project folder for this chat's code.",
+  "57627d2f76c28066": [
+    "Code for this chat goes to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Put back",
+  "8c1a5b75cb382160": "Choose project folder",
+  "87c04383a00a9f93": "Read the Brain guide",
+  "d0fd24d0e53103fa": "Projects",
+  "6181ecad30184e23": "This chat runs in your Brain",
+  "efd799a077da98dc": "Brain is for notes. Code and files go in a separate project folder, and your chat stays in Brain.",
+  "3af2ade82accd529": "Location",
+  "eae58180a746ce5a": "Choose…",
+  "36b5b57c2ddb3857": "Folder name",
+  "d9a936c31223fc86": "Subfolder",
+  "121d6f66be7f850d": [
+    "Code will go to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Not now",
+  "d9bf21557789a4f2": "Use this folder",
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
   "3a630343c380cc91": "Terminal output can't be added to a question answer.",
   "f18898795b277134": "Answer or dismiss the question first, then add it to chat.",
@@ -9932,7 +9970,6 @@
   "f857fb59247dda45": "Move this thread to another machine?",
   "1ad453f8658db1fe": "It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
-  "21d0ab2cb7685f9c": "Not now",
   "599ad83173ef7607": "Move",
   "8d565e4ae2a09706": "Link and move",
   "7a8be2a02eeeb420": ["Expanded ", ["title"], " preview"],
