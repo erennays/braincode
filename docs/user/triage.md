@@ -17,6 +17,6 @@ t3 triage --agent codex --model <model-id>
 t3 triage --agent antigravity
 ```
 
-If the `t3` command isn't set up yet, because the desktop app never finished its first start, open an [issue](https://github.com/erennays/braincode/issues/new/choose) by hand instead.
+If the `t3` command isn't set up yet, or it starts T3 Code because that is installed too, open an [issue](https://github.com/erennays/braincode/issues/new/choose) by hand instead.
 
 Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; T3's managed ACP runtime does not include the standalone terminal CLI).

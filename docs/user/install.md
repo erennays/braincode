@@ -23,7 +23,7 @@ The command is called `t3`, as in T3 Code, which BrainCode is built on. The desk
 - **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 - **Start a server without the desktop window**: Run `t3 serve`, or `t3` to open the web app too. Run `t3 --help` for all commands, or see the [CLI reference](./cli.md).
 
-> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes. Those install T3 Code, not BrainCode. BrainCode has no separate download of the command yet, so on a machine without the desktop app, [build from source](#build-from-source).
+> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes. Those install T3 Code, not BrainCode. If T3 Code is already on this computer, `t3` may still start T3 Code: BrainCode leaves an existing command alone. BrainCode has no separate download of the command yet, so on a machine without the desktop app, [build from source](#build-from-source).
 
 ### Build from source
 
@@ -32,9 +32,11 @@ This starts a server you use in the browser. It also covers Intel Macs and machi
 ```bash
 # On Windows, add: -c core.longpaths=true
 git clone https://github.com/erennays/braincode
-cd braincode && vp i && vp run build:desktop
+cd braincode && vp i && vp run --filter t3 build
 node apps/server/dist/bin.mjs
 ```
+
+To use it from other devices, start it with `node apps/server/dist/bin.mjs serve --lan`, then run `node apps/server/dist/bin.mjs pair` in a second terminal for a pairing link. Wherever these docs say `t3`, use `node apps/server/dist/bin.mjs`.
 
 ### Windows Subsystem for Linux
 

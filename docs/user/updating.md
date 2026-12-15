@@ -28,10 +28,11 @@ In the desktop app, change **Settings → About → Update track** to switch con
 
 ## Update a connected server manually
 
-| Situation                           | Action                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically). |
-| Server built from source            | Pull the new version, build it again, and restart the server.                                  |
+| Situation                | Action                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Desktop server           | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically). |
+| Background service       | Not available yet. See [Background service](./background-service.md).                          |
+| Server built from source | Pull the new version, build it again, and restart the server.                                  |
 
 Each server checks npm/Homebrew/pnpm using its own local registry and proxy settings.
 
