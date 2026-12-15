@@ -1,10 +1,10 @@
 # Product usage data and diagnostics
 
-BrainCode sends no product usage events or relay connection traces unless you opt in with `T3CODE_TELEMETRY_ENABLED=true`. When you opt in, they go to BrainCode's services. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+BrainCode sends no product usage events or relay connection traces unless you opt in with `T3CODE_TELEMETRY_ENABLED=true`. When you opt in, they go to T3 Code's services, because BrainCode has none of its own. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events
 
-The server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
+After you opt in, the server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
 
 ## Turn telemetry on or off
 

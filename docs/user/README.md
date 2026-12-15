@@ -1,5 +1,4 @@
 ---
-# Publishes this page at t3.codes/docs.
 slug: index
 ---
 
@@ -9,7 +8,7 @@ Welcome to BrainCode. This guide explains how BrainCode works, what you need bef
 
 ## How BrainCode works
 
-BrainCode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (served by your BrainCode server), and **mobile** (iOS and Android).
+BrainCode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (served by your BrainCode server), and your **phone** (in the browser).
 
 ![Desktop, web, and phone clients connect to the BrainCode server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 
@@ -43,7 +42,7 @@ BrainCode is an open-source control plane for coding agents. It gives the coding
 
 ### Getting started
 
-- [Install BrainCode](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
+- [Install BrainCode](./install.md) — Desktop app, `t3` command, phones, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Threads from older BrainCode versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.

@@ -2,7 +2,7 @@
 
 Try an agent’s UI changes in your everyday BrainCode window, or use a build of your own fork. Switching frontends reloads the window. Your servers and running agents keep working, and the desktop app keeps its connections and preferences. Save any unsent work first.
 
-> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. See the [limits on T3 Tools’ liability](https://t3.codes/terms-of-service#liability).
+> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. BrainCode comes without any warranty; see the [license](https://github.com/erennays/braincode/blob/main/LICENSE).
 
 ## Watch your agent’s edits live
 
@@ -23,7 +23,7 @@ running while you work.
 Open **View → Use Custom Frontend…** in the desktop app. On Windows and Linux, tap **Alt** to show the menu. Paste a development server URL or a build folder path, then choose **Trust and Use**. BrainCode remembers this choice on this device.
 
 - **Live edits** — In a compatible BrainCode checkout, run `vp run dev:web` and paste the **Local** URL. React and CSS changes usually appear without a page reload. Changes outside a component can reload the whole window.
-- **Built files** — Paste the full path to the folder containing `index.html`, such as `~/projects/t3code/apps/web/dist`, or choose **Browse…**. BrainCode watches the folder and reloads when the build changes.
+- **Built files** — Paste the full path to the folder containing `index.html`, such as `~/projects/braincode/apps/web/dist`, or choose **Browse…**. BrainCode watches the folder and reloads when the build changes.
 
 Use a checkout compatible with your desktop app and servers. The URL option requires BrainCode’s Vite plugin. For other build tools, use a build folder.
 
@@ -60,7 +60,7 @@ conflicts you resolved before I reload.
 
 **If you’re an agent following this guide**, work in the fork’s checkout.
 
-1. Add `https://github.com/pingdotgg/t3code.git` as the `upstream` remote if it’s missing, then run `git fetch upstream --tags`.
+1. Add `https://github.com/erennays/braincode.git` as the `upstream` remote if it’s missing, then run `git fetch upstream --tags`.
 2. The release tag is `v` followed by the installed version, such as `v0.1.16-nightly.20261208.5905`. If no such tag exists, stop and tell the user. Their app may be a local or preview build.
 3. Commit or set aside uncommitted work, then rebase the fork’s branch onto the tag with `git rebase <tag>`. Resolve conflicts by keeping the fork’s intent while adopting upstream’s new APIs. Never push to `upstream`.
 4. Run `vp i`, then `vp run typecheck`, and fix any errors the rebase introduced.

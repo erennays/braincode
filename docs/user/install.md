@@ -1,69 +1,39 @@
 # Install BrainCode
 
-BrainCode runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install BrainCode on the machine where your agents will run first.
+BrainCode runs coding agents on your computer (or server) and lets you control them from the desktop app or a browser, including the one on your phone. Install BrainCode on the machine where your agents will run first.
 
 ## Requirements
 
 You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch BrainCode first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
-## Command line
-
-Install the `t3` command to `~/.local/bin`:
-
-```bash
-# macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-```powershell
-# Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
-```
-
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
-
-| Task                          | Command                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
-
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
-
-### Intel Macs
-
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
-
-```bash
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
-node apps/server/dist/bin.mjs
-```
-
 ## Desktop app
 
-Download from [GitHub Releases](https://github.com/pingdotgg/t3code/releases) or install via a package manager:
+Download BrainCode from [Releases](https://github.com/erennays/braincode/releases):
 
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
+| System  | File                                                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux   | **AppImage**: `chmod +x BrainCode-*.AppImage`, then run it. **.deb**: `sudo apt install ./BrainCode-*.deb`. Needs Ubuntu 24.04 or newer, x64. |
+| Windows | **.exe** installer, x64. It isn't signed yet, so Windows warns on first launch: choose **More info → Run anyway**.                            |
+| macOS   | No ready-made build yet. [Build from source](#build-from-source).                                                                             |
 
-- **Linux AppImage**: `chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage` (x86_64 and ARM64). `.deb` self-updates with a password prompt; update AUR packages via your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+### Command line
 
-### The `t3` command
-
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+The command is called `t3`, as in T3 Code, which BrainCode is built on. The desktop app bundles it and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
 
 - **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Start a server without the desktop window**: Run `t3 serve`, or `t3` to open the web app too. Run `t3 --help` for all commands, or see the [CLI reference](./cli.md).
+
+> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes, and don't run `t3 update`. Those install T3 Code, not BrainCode.
+
+### Build from source
+
+Follow the [development runbook](https://github.com/erennays/braincode/blob/main/docs/operations/00_development.md#first-checkout), then:
+
+```bash
+git clone https://github.com/erennays/braincode
+cd braincode && vp i && vp run build:desktop
+node apps/server/dist/bin.mjs
+```
 
 ### Windows Subsystem for Linux
 
@@ -71,10 +41,7 @@ Select a WSL distro in **Settings → Sharing & access** to run agents and proje
 
 ## Mobile app
 
-Install from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code) (QR codes are also in **Settings → About → Mobile app**). The mobile app connects to a server on another machine via [remote access](./remote-access.md).
-
-- Store builds work with both Stable and Nightly servers. Optional Android beta APKs are under [Android beta releases](https://github.com/pingdotgg/t3code/releases?q=android-beta-).
-- If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
+BrainCode has no app in the App Store or Google Play yet. On a phone or tablet, open BrainCode in the browser through [remote access](./remote-access.md). On an iPhone or iPad, tap **Share → Add to Home Screen** in Safari so it opens like an app; Android browsers have the same option in their menu.
 
 ## Providers
 

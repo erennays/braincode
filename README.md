@@ -15,7 +15,7 @@ On top of T3 Code it adds:
 - **Brain panel.** Read, edit, and revert the Markdown notes of your second brain (an Obsidian-compatible folder such as `~/Brain`) next to the chat. Each project opens its own note.
 - **Chat groups.** Group chats in the sidebar while they share one working folder, and move a chat between groups with or without its files.
 - **Turkish interface**, alongside the languages T3 Code ships.
-- **Organizing threads.** Pin messages, tag threads, color projects, sort by recent activity, and use compact rows.
+- **Organizing threads.** Pin messages, tag threads, color projects, sort by recent activity, and use compact rows. Select several threads to pin, tag, move, or archive them together. Empty project folders show dimmed, so you can hide or remove them.
 - **Prevent sleep** while an agent is working (desktop).
 - **No telemetry by default.** Nothing is sent to T3's servers unless you set `T3CODE_TELEMETRY_ENABLED=true`.
 
@@ -58,11 +58,11 @@ Bug reports, fixes, and ideas are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.
 
 ## Documentation
 
-The [user docs](./docs/README.md) come from T3 Code. They describe BrainCode too, except for the features listed above.
+The [user docs](./docs/README.md) cover installing and using BrainCode. They come from T3 Code, so the features listed above are mostly described here instead.
 
 ## License
 
-The source code in this repository is licensed under the [MIT License](./LICENSE). It includes the T3 Code source code, Copyright (c) 2026 T3 Tools Inc., whose notice the license requires every copy to keep.
+The source code in this repository is licensed under the [MIT License](./LICENSE). It includes the T3 Code source code, Copyright (c) 2026 T3 Tools Inc., whose notice the license requires every copy to keep, and changes by the BrainCode contributors.
 
 ## Trademarks and forks
 
