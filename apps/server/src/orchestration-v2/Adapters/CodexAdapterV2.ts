@@ -369,6 +369,9 @@ const decodeCodexBackgroundTerminalsListResponse = Schema.decodeUnknownEffect(
 const CODEX_BRAIN_GUARD_TRUST_TIMEOUT = "10 seconds";
 // Every Codex instance on this server writes the same scopes file.
 const brainGuardScopesLock = Semaphore.makeUnsafe(1);
+// Entries known to be absent from that file, by file and folder. Others are checked once, as one
+// can be left from before a restart; after that, turns outside the vault never touch the disk.
+const absentBrainGuardScopes = new Set<string>();
 const CODEX_INITIALIZE_TIMEOUT = "30 seconds";
 const CodexThreadSampleResponse = Schema.Struct({ text: Schema.NullOr(Schema.String) });
 const decodeCodexThreadSampleResponse = Schema.decodeUnknownEffect(CodexThreadSampleResponse);
@@ -2301,17 +2304,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   const brainGuardScopesDir = `${serverConfig.stateDir}/brain-guard`;
   const brainGuardScopesFile = `${brainGuardScopesDir}/codex-scopes.json`;
   const path = yield* Path.Path;
-  // Folders known to have no scope in the file. Others are checked once, as an entry can be
-  // left from before a restart; after that, turns outside the vault never touch the disk.
-  const unguardedCwds = new Set<string>();
   // The hook reads this file by its thread's cwd, so one trusted command serves every session.
   const saveBrainGuardScope = Effect.fn("CodexAdapterV2.saveBrainGuardScope")(
     function* (cwd: string, scope: BrainGuardScope | undefined) {
-      if (scope === undefined && unguardedCwds.has(cwd)) return;
-      unguardedCwds.delete(cwd);
+      const entry = `${brainGuardScopesFile}\0${cwd}`;
+      if (scope === undefined && absentBrainGuardScopes.has(entry)) return;
+      absentBrainGuardScopes.delete(entry);
       const exists = yield* fileSystem.exists(brainGuardScopesFile);
       if (scope === undefined && !exists) {
-        unguardedCwds.add(cwd);
+        absentBrainGuardScopes.add(entry);
         return;
       }
       const current = exists ? yield* fileSystem.readFileString(brainGuardScopesFile) : undefined;
@@ -2321,7 +2322,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         yield* fileSystem.writeFileString(brainGuardScopesFile, next);
       }
       // Only once the file is written, so a failed removal is tried again.
-      if (scope === undefined) unguardedCwds.add(cwd);
+      if (scope === undefined) absentBrainGuardScopes.add(entry);
     },
     (effect) => brainGuardScopesLock.withPermit(effect),
     Effect.catch((cause) =>
