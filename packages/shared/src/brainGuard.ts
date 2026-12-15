@@ -74,6 +74,7 @@ const COMMAND_PREFIXES = new Set(["sudo", "env", "command", "exec", "time"]);
 const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?^\s*\2\s*$/gm;
 const PATCH_PATHS = /^\*\*\* (?:Add File|Update File|Move to):\s*(.+)$/gm;
+const SHELL_BLOCK = /^(?:if|for|while|until|case|select|function|\{.*|\(.*|.*\(\).*)$/;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const UNKNOWN_DIR = "/\0unknown";
 
@@ -143,8 +144,8 @@ interface SimpleCommand {
   readonly tokens: string[];
   /** The next command runs only if this one succeeds (`&&`). */
   readonly andThen: boolean;
-  /** The next command runs only if this one fails (`||`). */
-  readonly orElse: boolean;
+  /** It runs in the shell itself, whatever the commands around it do. */
+  readonly certain: boolean;
 }
 
 /** Splits a shell line into simple commands on `; & | newline`, honouring quotes. */
@@ -158,6 +159,7 @@ function splitCommands(command: string): SimpleCommand[] {
   let word = "";
   let inWord = false;
   let quote: "'" | '"' | null = null;
+  let before = ";";
   const endWord = () => {
     if (inWord) current.push(word);
     word = "";
@@ -180,9 +182,15 @@ function splitCommands(command: string): SimpleCommand[] {
     } else if (char === ";" || char === "&" || char === "|" || char === "\n") {
       endWord();
       const andThen = char === "&" && text[index + 1] === "&";
-      const orElse = char === "|" && text[index + 1] === "|";
-      if (andThen || orElse) index++;
-      if (current.length > 0) commands.push({ tokens: current, andThen, orElse });
+      const separator = text[index + 1] === char && char !== "\n" ? char + char : char;
+      index += separator.length - 1;
+      if (current.length > 0) {
+        const certain = /^[;\n]/.test(before) && /^(?:[;\n]|&&)/.test(separator);
+        commands.push({ tokens: current, andThen, certain });
+        before = separator;
+      } else if (separator !== "\n") {
+        before = separator;
+      }
       current = [];
     } else if (char === ">") {
       // `x>file` is a redirect too: the operator starts its own word, after an fd digit.
@@ -204,11 +212,16 @@ function splitCommands(command: string): SimpleCommand[] {
       .split(/&&|\|\||;|\n|\|/)
       .map((part) => part.trim().split(/\s+/).filter(Boolean))
       .filter((part) => part.length > 0)
-      .map((tokens) => ({ tokens, andThen: false, orElse: true }));
+      .map((tokens) => ({ tokens, andThen: false, certain: false }));
   }
   endWord();
-  if (current.length > 0) commands.push({ tokens: current, andThen: false, orElse: false });
-  return commands;
+  if (current.length > 0) {
+    commands.push({ tokens: current, andThen: false, certain: /^[;\n]/.test(before) });
+  }
+  // Inside a block, a subshell or a function, nothing is sure to run here.
+  return commands.some(({ tokens }) => SHELL_BLOCK.test(tokens[0]!))
+    ? commands.map((entry) => ({ ...entry, certain: false }))
+    : commands;
 }
 
 function assign(vars: Map<string, string>, token: string, cwd: string) {
@@ -275,8 +288,15 @@ interface ShellState {
 // Each state costs synchronous path lookups, and this runs inside the server for Claude.
 const MAX_SHELL_STATES = 64;
 
-const isDirectory = (path: string) =>
-  NodeFS.statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+/** Whether `cd` into this path works: a folder that is there and may be entered. */
+function canEnter(path: string): boolean {
+  try {
+    NodeFS.accessSync(path, NodeFS.constants.X_OK);
+    return NodeFS.statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
 
 function distinctStates(states: ReadonlyArray<ShellState>): ShellState[] {
   return [
@@ -295,7 +315,7 @@ function checkCommandIn(
   // Every state a command may run in: a failed `cd` leaves the shell where it was.
   let states: ShellState[] = [{ cwd: startCwd, vars: new Map(startVars) }];
   let afterCd: ShellState[] | null = null;
-  for (const { tokens: words, andThen, orElse } of splitCommands(command)) {
+  for (const { tokens: words, andThen, certain } of splitCommands(command)) {
     const here: ShellState[] = afterCd ?? states;
     if (!andThen) afterCd = null;
     let tokens = words;
@@ -321,9 +341,9 @@ function checkCommandIn(
             : NodeOS.homedir(),
         vars: new Map(vars),
       }));
-      // A `cd` into a folder that is there works, so the old one is out, unless `||` follows.
+      // Only a `cd` that surely ran and worked takes the old folder out.
       const left = new Set(
-        orElse ? [] : here.filter((_state, index) => isDirectory(next[index]!.cwd)),
+        certain ? here.filter((_state, index) => canEnter(next[index]!.cwd)) : [],
       );
       states = distinctStates([...states.filter((state) => !left.has(state)), ...next]);
       if (states.length > MAX_SHELL_STATES)

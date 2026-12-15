@@ -110,6 +110,27 @@ describe("checkCommand", () => {
     );
   });
 
+  it("keeps the old folder when a cd may not have run or worked", () => {
+    const locked = NodePath.join(outside, "locked");
+    NodeFS.mkdirSync(locked, { recursive: true, mode: 0o000 });
+    for (const script of [
+      'cd "$BG_REVIEW_UNSET"; printf x >app.py',
+      `cd ${locked}; printf x >app.py`,
+      `cd . || cd ${outside}; printf x >app.py`,
+      `false && cd ${outside}; printf x >app.py`,
+      `cd ${outside} | cat; printf x >app.py`,
+      `cd ${outside} & printf x >app.py`,
+      `if false\nthen\ncd ${outside}\nfi\nprintf x >app.py`,
+    ]) {
+      expect(
+        checkToolCall(vault, { name: "Bash", input: { command: script }, cwd: vault }),
+        script,
+      ).toMatch(/app\.py/);
+    }
+    NodeFS.chmodSync(locked, 0o700);
+    expect(checkCommand(vault, `cd ${outside}; printf x >app.py`, vault)).toBeNull();
+  });
+
   it("refuses a command with more folder changes than it can follow", () => {
     const hops = Array.from({ length: 14 }, (_, index) => `cd hop${index}`).join("; ");
     expect(checkCommand(vault, `${hops}; true`, vault)).toMatch(/folder changes/);

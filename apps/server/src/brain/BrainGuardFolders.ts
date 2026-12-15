@@ -160,8 +160,8 @@ const transferredTo = (
 export const restore = Effect.fn("BrainGuardFolders.restore")(
   function* (
     input: BrainGuardRestoreInput,
-    /** Tells a running watcher to leave the entry where the user put it. */
-    keep: (entry: string) => void = () => {},
+    /** Tells a running watcher to leave the entry where the user put it; returns the undo. */
+    keep: (entry: string) => () => void = () => () => {},
   ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -195,8 +195,11 @@ export const restore = Effect.fn("BrainGuardFolders.restore")(
         code: "conflict",
       });
     }
-    keep(input.from);
-    yield* moveToFreeName(current, input.from);
+    const undoKeep = keep(input.from);
+    const restored = yield* moveToFreeName(current, input.from).pipe(
+      Effect.onError(() => Effect.sync(undoKeep)),
+    );
+    if (restored !== input.from) keep(restored);
     return {};
   },
   Effect.mapError((cause) =>

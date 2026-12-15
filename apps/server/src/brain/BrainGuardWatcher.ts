@@ -157,8 +157,8 @@ export class BrainGuardWatcher extends Context.Service<
   BrainGuardWatcher,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
-    /** Leaves `entry` in the vault: the user put it back on purpose. */
-    readonly exempt: (entry: string) => void;
+    /** Leaves `entry` in the vault: the user put it back on purpose. Returns the undo. */
+    readonly exempt: (entry: string) => () => void;
   }
 >()("t3/brain/BrainGuardWatcher") {}
 
@@ -298,12 +298,17 @@ const make = Effect.gen(function* () {
       if (resolved === undefined) return;
       const { scope, cwd } = resolved;
       yield* FiberMap.remove(releases, thread.id);
+      const previous = threads.get(thread.id);
       threads.set(thread.id, {
         threadId: thread.id,
         runId,
         scope,
         cwd,
-        turnStartedAtMs: startedAtMs,
+        // Files of the run before may still wait for a sweep; they must not pass as old ones.
+        turnStartedAtMs:
+          previous !== undefined && (pending.get(previous.scope.vaultRoot) ?? 0) > 0
+            ? Math.min(previous.turnStartedAtMs, startedAtMs)
+            : startedAtMs,
       });
       yield* FiberMap.run(watchers, scope.vaultRoot, { onlyIfMissing: true })(
         watchVault(scope.vaultRoot),
@@ -347,7 +352,9 @@ const make = Effect.gen(function* () {
   return BrainGuardWatcher.of({
     start,
     exempt: (entry) => {
-      exempted.add(path.resolve(entry));
+      const kept = path.resolve(entry);
+      exempted.add(kept);
+      return () => void exempted.delete(kept);
     },
   });
 });

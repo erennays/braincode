@@ -2033,7 +2033,10 @@ export const layerWsRpc = (
           onSome: (projections) => Effect.provideService(effect, ProjectionStoreV2, projections),
         });
       const keepRestored = (entry: string) =>
-        Option.map(brainGuardWatcher, (watcher) => watcher.exempt(entry));
+        Option.match(brainGuardWatcher, {
+          onNone: () => () => {},
+          onSome: (watcher) => watcher.exempt(entry),
+        });
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
       const intakeContext = yield* Effect.context<

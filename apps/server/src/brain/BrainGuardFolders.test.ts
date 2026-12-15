@@ -205,7 +205,19 @@ describe("BrainGuardFolders.restore", () => {
         const from = path.join(vault, "tuxfloe", "app.py");
         moves.push({ from, to: moved });
 
-        yield* BrainGuardFolders.restore({ threadId, from, to: moved });
+        const kept = new Set<string>();
+        const keep = (entry: string) => {
+          kept.add(entry);
+          return () => void kept.delete(entry);
+        };
+        // A file where the folder should be makes the move fail.
+        yield* fs.writeFileString(path.dirname(from), "in the way");
+        yield* BrainGuardFolders.restore({ threadId, from, to: moved }, keep).pipe(Effect.flip);
+        assert.equal(kept.size, 0);
+        yield* fs.remove(path.dirname(from));
+
+        yield* BrainGuardFolders.restore({ threadId, from, to: moved }, keep);
+        assert.deepEqual([...kept], [from]);
         assert.isTrue(yield* fs.exists(from));
         assert.isFalse(yield* fs.exists(moved));
 

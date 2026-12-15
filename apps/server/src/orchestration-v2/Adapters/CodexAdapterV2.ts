@@ -2301,21 +2301,27 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   const brainGuardScopesDir = `${serverConfig.stateDir}/brain-guard`;
   const brainGuardScopesFile = `${brainGuardScopesDir}/codex-scopes.json`;
   const path = yield* Path.Path;
-  // Folders this adapter scoped, so turns outside the vault never touch the disk.
-  const brainGuardCwds = new Set<string>();
+  // Folders known to have no scope in the file. Others are checked once, as an entry can be
+  // left from before a restart; after that, turns outside the vault never touch the disk.
+  const unguardedCwds = new Set<string>();
   // The hook reads this file by its thread's cwd, so one trusted command serves every session.
   const saveBrainGuardScope = Effect.fn("CodexAdapterV2.saveBrainGuardScope")(
     function* (cwd: string, scope: BrainGuardScope | undefined) {
+      if (scope === undefined && unguardedCwds.has(cwd)) return;
+      unguardedCwds.delete(cwd);
       const exists = yield* fileSystem.exists(brainGuardScopesFile);
-      if (scope === undefined && !exists) return;
+      if (scope === undefined && !exists) {
+        unguardedCwds.add(cwd);
+        return;
+      }
       const current = exists ? yield* fileSystem.readFileString(brainGuardScopesFile) : undefined;
       const next = updateCodexBrainGuardScopes(current, cwd, scope);
       if (next !== current) {
         yield* fileSystem.makeDirectory(brainGuardScopesDir, { recursive: true });
         yield* fileSystem.writeFileString(brainGuardScopesFile, next);
       }
-      // Forgotten only once the file is written, so a failed removal is tried again.
-      if (scope === undefined) brainGuardCwds.delete(cwd);
+      // Only once the file is written, so a failed removal is tried again.
+      if (scope === undefined) unguardedCwds.add(cwd);
     },
     (effect) => brainGuardScopesLock.withPermit(effect),
     Effect.catch((cause) =>
@@ -2323,8 +2329,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     ),
   );
   const writeBrainGuardScope = (cwd: string | null, scope: BrainGuardScope | undefined) => {
-    if (cwd === null || (scope === undefined && !brainGuardCwds.has(cwd))) return Effect.void;
-    if (scope !== undefined) brainGuardCwds.add(cwd);
+    if (cwd === null) return Effect.void;
     return saveBrainGuardScope(cwd, scope);
   };
   // Codex restarts a thread's MCP servers on each resume, and an idle thread or app-server
