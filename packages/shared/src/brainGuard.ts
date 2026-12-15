@@ -77,6 +77,10 @@ const PATCH_PATHS = /^\*\*\* (?:Add File|Update File|Move to):\s*(.+)$/gm;
 const SHELL_BLOCK = /^(?:if|for|while|until|case|select|function|\{.*|\(.*|.*\(\).*)$/;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const UNKNOWN_DIR = "/\0unknown";
+/** A variable value `resolveWord` never resolves. */
+const UNKNOWN_VALUE = "`";
+/** What may follow `cd <folder>` without being able to stop it. */
+const HARMLESS_REDIRECTS = /^(?:[12]?> \/dev\/null ?)*$/;
 
 const expandHome = (value: string) =>
   value === "~"
@@ -160,6 +164,16 @@ function splitCommands(command: string): SimpleCommand[] {
   let inWord = false;
   let quote: "'" | '"' | null = null;
   let before = ";";
+  // Inside `$(…)`, `(…)` or backticks a command runs in a subshell, not in this shell.
+  let depth = 0;
+  let backtick = false;
+  let startsNested = false;
+  const nest = (index: number) => {
+    const char = text[index];
+    if (char === "`") backtick = !backtick;
+    else if (char === "(" && (quote === null || text[index - 1] === "$")) depth++;
+    else if (char === ")" && depth > 0) depth--;
+  };
   const endWord = () => {
     if (inWord) current.push(word);
     word = "";
@@ -170,7 +184,10 @@ function splitCommands(command: string): SimpleCommand[] {
     if (quote !== null) {
       if (char === quote) quote = null;
       else if (quote === '"' && char === "\\" && index + 1 < text.length) word += text[++index];
-      else word += char;
+      else {
+        if (quote === '"') nest(index);
+        word += char;
+      }
       continue;
     }
     if (char === "'" || char === '"') {
@@ -185,13 +202,14 @@ function splitCommands(command: string): SimpleCommand[] {
       const separator = text[index + 1] === char && char !== "\n" ? char + char : char;
       index += separator.length - 1;
       if (current.length > 0) {
-        const certain = /^[;\n]/.test(before) && /^(?:[;\n]|&&)/.test(separator);
+        const certain = !startsNested && /^[;\n]/.test(before) && /^(?:[;\n]|&&)/.test(separator);
         commands.push({ tokens: current, andThen, certain });
         before = separator;
       } else if (separator !== "\n") {
         before = separator;
       }
       current = [];
+      startsNested = depth > 0 || backtick;
     } else if (char === ">") {
       // `x>file` is a redirect too: the operator starts its own word, after an fd digit.
       const fd = /^[0-9]$/.test(word) ? word : "";
@@ -203,6 +221,7 @@ function splitCommands(command: string): SimpleCommand[] {
     } else if (char === " " || char === "\t" || char === "\r") {
       endWord();
     } else {
+      nest(index);
       word += char;
       inWord = true;
     }
@@ -216,7 +235,11 @@ function splitCommands(command: string): SimpleCommand[] {
   }
   endWord();
   if (current.length > 0) {
-    commands.push({ tokens: current, andThen: false, certain: /^[;\n]/.test(before) });
+    commands.push({
+      tokens: current,
+      andThen: false,
+      certain: !startsNested && /^[;\n]/.test(before),
+    });
   }
   // Inside a block, a subshell or a function, nothing is sure to run here.
   return commands.some(({ tokens }) => SHELL_BLOCK.test(tokens[0]!))
@@ -230,8 +253,7 @@ function assign(vars: Map<string, string>, token: string, cwd: string) {
     token.slice(token.indexOf("=") + 1),
   ];
   if (/^[/~$.]/.test(value)) {
-    const resolved = resolveWord(value, cwd, vars);
-    if (resolved !== null) vars.set(name, resolved);
+    vars.set(name, resolveWord(value, cwd, vars) ?? UNKNOWN_VALUE);
   } else {
     vars.set(name, value);
   }
@@ -287,6 +309,7 @@ interface ShellState {
 
 // Each state costs synchronous path lookups, and this runs inside the server for Claude.
 const MAX_SHELL_STATES = 64;
+const TOO_MANY_STATES = "a command with too many folder changes to check";
 
 /** Whether `cd` into this path works: a folder that is there and may be entered. */
 function canEnter(path: string): boolean {
@@ -316,22 +339,40 @@ function checkCommandIn(
   let states: ShellState[] = [{ cwd: startCwd, vars: new Map(startVars) }];
   let afterCd: ShellState[] | null = null;
   for (const { tokens: words, andThen, certain } of splitCommands(command)) {
-    const here: ShellState[] = afterCd ?? states;
+    let here: ShellState[] = afterCd ?? states;
     if (!andThen) afterCd = null;
     let tokens = words;
+    const setVariable = (token: string, sure: boolean) => {
+      const name = token.slice(0, token.indexOf("="));
+      const assigned = here.map(({ cwd, vars }) => {
+        const next = new Map(vars);
+        assign(next, token, cwd);
+        return { cwd, vars: next };
+      });
+      // The old value matters only where a path in it, or in the new one, is used.
+      const used = new RegExp(`\\$\\{?${name}\\b`).test(command);
+      const isPath = (state: ShellState) => state.vars.get(name)?.startsWith("/") === true;
+      const fork = !sure && used && [...here, ...assigned].some(isPath);
+      const replaced = new Set(fork ? [] : here);
+      states = distinctStates([...states.filter((state) => !replaced.has(state)), ...assigned]);
+      here = states.filter((state) => assigned.includes(state));
+      if (andThen) afterCd = here;
+    };
     while (tokens.length > 0 && ASSIGNMENT.test(tokens[0]!)) {
-      if (tokens.length === 1 || tokens[1] === "export") {
-        for (const state of here) assign(state.vars, tokens[0]!, state.cwd);
+      if (tokens.length === 1 || tokens[1] === "export" || /\$\(|`/.test(tokens[0]!)) {
+        setVariable(tokens[0]!, certain);
       }
       tokens = tokens.slice(1);
     }
     if (tokens[0] === "export" && tokens[1]?.includes("=")) {
-      for (const state of here) assign(state.vars, tokens[1], state.cwd);
+      setVariable(tokens[1], certain && words.length === 2);
+      if (states.length > MAX_SHELL_STATES) return TOO_MANY_STATES;
       continue;
     }
     while (tokens.length > 0 && (COMMAND_PREFIXES.has(tokens[0]!) || ASSIGNMENT.test(tokens[0]!))) {
       tokens = tokens.slice(1);
     }
+    if (states.length > MAX_SHELL_STATES) return TOO_MANY_STATES;
     if (tokens.length === 0) continue;
     if (tokens[0] === "cd") {
       const next: ShellState[] = here.map(({ cwd, vars }) => ({
@@ -341,13 +382,12 @@ function checkCommandIn(
             : NodeOS.homedir(),
         vars: new Map(vars),
       }));
-      // Only a `cd` that surely ran and worked takes the old folder out.
-      const left = new Set(
-        certain ? here.filter((_state, index) => canEnter(next[index]!.cwd)) : [],
-      );
+      // Only a plain `cd` that surely ran and worked takes the old folder out.
+      const sure =
+        certain && words[0] === "cd" && HARMLESS_REDIRECTS.test(words.slice(2).join(" "));
+      const left = new Set(sure ? here.filter((_state, index) => canEnter(next[index]!.cwd)) : []);
       states = distinctStates([...states.filter((state) => !left.has(state)), ...next]);
-      if (states.length > MAX_SHELL_STATES)
-        return "a command with too many folder changes to check";
+      if (states.length > MAX_SHELL_STATES) return TOO_MANY_STATES;
       if (andThen) afterCd = states.filter((state) => next.includes(state));
       continue;
     }

@@ -206,13 +206,18 @@ describe("BrainGuardFolders.restore", () => {
         moves.push({ from, to: moved });
 
         const kept = new Set<string>();
+        let undone = 0;
         const keep = (entry: string) => {
           kept.add(entry);
-          return () => void kept.delete(entry);
+          return () => {
+            undone++;
+            kept.delete(entry);
+          };
         };
-        // A file where the folder should be makes the move fail.
-        yield* fs.writeFileString(path.dirname(from), "in the way");
+        // A folder link to nowhere passes the checks, then makes the move itself fail.
+        yield* fs.symlink(path.join(vault, "missing"), path.dirname(from));
         yield* BrainGuardFolders.restore({ threadId, from, to: moved }, keep).pipe(Effect.flip);
+        assert.equal(undone, 1);
         assert.equal(kept.size, 0);
         yield* fs.remove(path.dirname(from));
 

@@ -113,9 +113,28 @@ describe("checkCommand", () => {
   it("keeps the old folder when a cd may not have run or worked", () => {
     const locked = NodePath.join(outside, "locked");
     NodeFS.mkdirSync(locked, { recursive: true, mode: 0o000 });
+    // Root, and any user on Windows, can enter a folder without permissions.
+    let lockable = false;
+    try {
+      NodeFS.accessSync(locked, NodeFS.constants.X_OK);
+    } catch {
+      lockable = true;
+    }
     for (const script of [
       'cd "$BG_REVIEW_UNSET"; printf x >app.py',
-      `cd ${locked}; printf x >app.py`,
+      ...(lockable ? [`cd ${locked}; printf x >app.py`] : []),
+      `cd ${outside} < /missing; printf x >app.py`,
+      `cd ${outside} > /missing/log; printf x >app.py`,
+      `echo $(true; cd ${outside}; true); printf x >app.py`,
+      `echo \`true; cd ${outside}; true\`; printf x >app.py`,
+      `echo "$(echo "a; cd ${outside}; b")"; printf x >app.py`,
+      `env cd ${outside}; printf x >app.py`,
+      `false && D=${outside}; cd "$D"; printf x >app.py`,
+      `D=${outside} | cat; cd "$D"; printf x >app.py`,
+      `false && export D=${outside}; cd "$D"; printf x >app.py`,
+      `D=${outside}; D=$BG_REVIEW_UNSET; cd "$D"; printf x >app.py`,
+      `D=${outside}; D=$(git config x); cd "$D"; printf x >app.py`,
+      `D=${vault}; false && D=${outside}; cd ${outside}; printf x >$D/app.py`,
       `cd . || cd ${outside}; printf x >app.py`,
       `false && cd ${outside}; printf x >app.py`,
       `cd ${outside} | cat; printf x >app.py`,
@@ -128,7 +147,15 @@ describe("checkCommand", () => {
       ).toMatch(/app\.py/);
     }
     NodeFS.chmodSync(locked, 0o700);
-    expect(checkCommand(vault, `cd ${outside}; printf x >app.py`, vault)).toBeNull();
+    for (const script of [
+      `cd ${outside}; printf x >app.py`,
+      `cd ${outside} 2>/dev/null; printf x >app.py`,
+      `cd ${outside}; V=$(git rev-parse HEAD); echo "$(date) (now)"; printf x >app.py`,
+      `true && D=${outside} && cd $D && printf x >app.py`,
+      `if true; then A=/a; B=/b; C=/c; D=/d; E=/e; F=/f; G=/g; H=/h; fi; echo $A`,
+    ]) {
+      expect(checkCommand(vault, script, vault), script).toBeNull();
+    }
   });
 
   it("refuses a command with more folder changes than it can follow", () => {
