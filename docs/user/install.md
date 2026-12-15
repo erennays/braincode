@@ -36,7 +36,9 @@ cd braincode && vp i && vp run --filter t3 build
 node apps/server/dist/bin.mjs
 ```
 
-To use it from other devices, start it with `node apps/server/dist/bin.mjs serve --lan`, then run `node apps/server/dist/bin.mjs pair` in a second terminal for a pairing link. Wherever these docs say `t3`, use `node apps/server/dist/bin.mjs`.
+To use it from other devices, start it with `node apps/server/dist/bin.mjs serve --lan`, then run `node apps/server/dist/bin.mjs pair` in a second terminal, also from the `braincode` folder, for a pairing link. Only do this on a network you trust: the connection is plain HTTP, so others on the network could read the traffic. For an encrypted connection, see [remote access](./remote-access.md).
+
+Wherever these docs say `t3`, use `node apps/server/dist/bin.mjs`. Outside the `braincode` folder, write the full path to `bin.mjs`.
 
 ### Windows Subsystem for Linux
 
