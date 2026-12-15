@@ -61,7 +61,7 @@ No. BrainCode focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
 
-BrainCode sends no product usage events. See [Product usage data](./telemetry.md).
+BrainCode sends no product usage events by default. You can send them to your own service by setting it up yourself. See [Product usage data](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 
