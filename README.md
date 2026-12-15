@@ -35,7 +35,7 @@ Brain is a folder of Markdown notes, such as `~/Brain`, that you and your agents
 
 **What stays allowed.** Reading anything, writing notes, and Brain's own setup: `.obsidian/`, `.git/`, `.claude/`, `.codex/`, `.agents/` and similar folders, `.gitignore`, and Brain's tool files. A `pip install` that installs outside the vault is allowed too.
 
-**Limits.** Only files created while an agent is working are moved; files you add yourself between turns stay. Moving a file away while a long install is still running can make that install fail; run it again in the project folder. If you change the Brain vault folder while a Codex chat is open, start a new chat so Codex picks up the rule.
+**Limits.** Only files created while an agent is working are moved; files you add yourself between turns stay. Moving a file away while a long install is still running can make that install fail; run it again in the project folder. If you set a Brain vault folder for the first time while Codex is running, restart BrainCode so Codex picks up the rule; until then only the watcher covers Codex.
 
 **Codex trust line.** Codex runs a hook only after you trust it. For a chat in Brain, BrainCode adds its own guard as a Codex hook and records your trust for that one hook in your Codex config (`~/.codex/config.toml`, or `$CODEX_HOME/config.toml`), under `[hooks.state."…"]` with a `trusted_hash`. It writes nothing else there. If BrainCode is installed somewhere else, the hook's command changes and BrainCode trusts the new one the same way. To remove it, delete that entry.
 

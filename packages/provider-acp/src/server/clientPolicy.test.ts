@@ -69,6 +69,23 @@ describe("ACP Brain guard", () => {
     };
     const withEmptyRaw = { ...request, toolCall: { ...request.toolCall, rawInput: { path: "" } } };
     assert.equal(acpPermissionDisposition(policy, withEmptyRaw), "deny");
+    const diffOnly = {
+      ...request,
+      toolCall: {
+        kind: "edit" as const,
+        toolCallId: "permission-tool-call",
+        content: [{ type: "diff" as const, path: NodePath.join(vault, "a.ts"), newText: "x" }],
+        rawInput: { path: "" },
+      },
+    };
+    assert.equal(acpPermissionDisposition(policy, diffOnly), "deny");
+  });
+
+  it("reads a terminal's command as shell source when the client runs it that way", () => {
+    const source = { command: "printf x > a.ts", shellCommands: true };
+    assert.equal(acpClientExecuteDisposition(policy, source), "deny");
+    const program = { command: "printf", args: ["x > a.ts"], shellCommands: true };
+    assert.equal(acpClientExecuteDisposition(policy, program), "allow");
   });
 
   it("leaves notes, reads and threads outside the vault alone", () => {

@@ -4,6 +4,7 @@ import {
   type BrainGuardRestoreInput,
   type CommandId,
 } from "@t3tools/contracts";
+import { leavesFolder } from "@t3tools/shared/brainGuard";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,10 +24,8 @@ const isBrainVaultError = Schema.is(BrainVaultError);
 
 const invalidPath = (message: string) => new BrainVaultError({ message, code: "invalid_path" });
 
-const inside = (path: Path.Path, root: string, target: string) => {
-  const relative = path.relative(root, target);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
-};
+const inside = (path: Path.Path, root: string, target: string) =>
+  !leavesFolder(path.relative(root, target));
 
 const TransfersJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 const decodeTransfers = Schema.decodeUnknownEffect(TransfersJson);
@@ -71,11 +70,10 @@ const vaultContext = Effect.fn("BrainGuardFolders.vaultContext")(function* () {
   }
   const vaultReal = yield* realLocation(vault);
   const expand = (target: string) => expandVaultPath(target, home, path) ?? path.resolve(target);
-  const inside = Effect.fn("BrainGuardFolders.insideVault")(function* (target: string) {
-    const relative = path.relative(vaultReal, yield* realLocation(target));
-    return !relative.startsWith("..") && !path.isAbsolute(relative);
+  const insideVault = Effect.fn("BrainGuardFolders.insideVault")(function* (target: string) {
+    return inside(path, vaultReal, yield* realLocation(target));
   });
-  return { expand, inside };
+  return { expand, insideVault };
 });
 
 /**
@@ -86,7 +84,7 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
   function* (input: BrainGuardChooseFolderInput & { readonly commandId: CommandId }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { expand, inside: insideVault } = yield* vaultContext();
+    const { expand, insideVault } = yield* vaultContext();
     const thread = yield* (yield* ProjectionStore.ProjectionStoreV2).findThread(input.threadId);
     if (thread === null || thread.projectId !== input.projectId) {
       return yield* invalidPath("This chat does not belong to that project.");
@@ -96,7 +94,7 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
       return yield* invalidPath("Choose a folder outside your Brain vault.");
     }
     const { stateDir } = yield* ServerConfig;
-    if (inside(path, path.resolve(stateDir), path.resolve(folder))) {
+    if (inside(path, yield* realLocation(path.resolve(stateDir)), yield* realLocation(folder))) {
       return yield* invalidPath("Choose a folder outside BrainCode's own data.");
     }
     yield* fs
@@ -119,17 +117,15 @@ export const chooseFolder = Effect.fn("BrainGuardFolders.chooseFolder")(
       );
     const holding = holdingFolder(path, stateDir, thread.id);
     if (yield* fs.exists(holding)) {
-      const transfers = yield* readTransfers(transfersFile(path, stateDir, thread.id));
+      const file = transfersFile(path, stateDir, thread.id);
+      const transfers = yield* readTransfers(file);
       for (const name of yield* fs.readDirectory(holding)) {
         const held = path.join(holding, name);
-        const moved = yield* moveToFreeName(held, path.join(folder, name));
-        transfers[held] = moved;
+        transfers[held] = yield* moveToFreeName(held, path.join(folder, name));
+        // Saved after each move, so a later failure does not lose the ones already made.
+        yield* fs.writeFileString(file, yield* encodeTransfers(transfers));
       }
-      yield* fs.writeFileString(
-        transfersFile(path, stateDir, thread.id),
-        yield* encodeTransfers(transfers),
-      );
-      yield* fs.remove(holding, { recursive: true });
+      // The emptied folder stays: a sweep in progress may still be putting a file there.
     }
     return { path: folder };
   },
@@ -147,6 +143,19 @@ const readTransfers = Effect.fn("BrainGuardFolders.readTransfers")(function* (fi
   return transfers;
 });
 
+/** Where a held entry is now: moved by itself, or inside a folder that moved whole. */
+const transferredTo = (
+  path: Path.Path,
+  transfers: Readonly<Record<string, string>>,
+  held: string,
+): string | undefined => {
+  for (let part = held; path.dirname(part) !== part; part = path.dirname(part)) {
+    const moved = transfers[part];
+    if (moved !== undefined) return path.join(moved, path.relative(part, held));
+  }
+  return undefined;
+};
+
 /** Puts an entry the guard moved for this thread back where it was, when nothing took its place. */
 export const restore = Effect.fn("BrainGuardFolders.restore")(
   function* (
@@ -156,10 +165,11 @@ export const restore = Effect.fn("BrainGuardFolders.restore")(
   ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { inside: insideVault } = yield* vaultContext();
+    const { insideVault } = yield* vaultContext();
     const records = yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadRecords(
       input.threadId,
       ["turnItems"],
+      { turnItemTypes: ["system_notice"] },
     );
     const recorded = records.turnItems.some(
       (item) =>
@@ -174,7 +184,11 @@ export const restore = Effect.fn("BrainGuardFolders.restore")(
     const { stateDir } = yield* ServerConfig;
     const current = (yield* fs.exists(input.to))
       ? input.to
-      : (yield* readTransfers(transfersFile(path, stateDir, input.threadId)))[input.to];
+      : transferredTo(
+          path,
+          yield* readTransfers(transfersFile(path, stateDir, input.threadId)),
+          input.to,
+        );
     if (current === undefined || !(yield* fs.exists(current)) || (yield* fs.exists(input.from))) {
       return yield* new BrainVaultError({
         message: `"${input.from}" cannot be put back: it is already there, or the moved copy is gone.`,
@@ -182,8 +196,7 @@ export const restore = Effect.fn("BrainGuardFolders.restore")(
       });
     }
     keep(input.from);
-    yield* fs.makeDirectory(path.dirname(input.from), { recursive: true });
-    yield* fs.rename(current, input.from);
+    yield* moveToFreeName(current, input.from);
     return {};
   },
   Effect.mapError((cause) =>

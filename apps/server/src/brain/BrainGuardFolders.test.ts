@@ -116,7 +116,7 @@ describe("BrainGuardFolders.chooseFolder", () => {
         assert.deepEqual(updates[0]?.trackFolders, [{ path: folder, name: "scraper-home" }]);
         assert.isTrue(yield* fs.exists(path.join(folder, "scraper/main.py")));
         assert.equal(yield* fs.readFileString(path.join(folder, "app (2).py")), "new");
-        assert.isFalse(yield* fs.exists(holding));
+        assert.lengthOf(yield* fs.readDirectory(holding), 0);
       }),
     ),
   );
@@ -152,6 +152,27 @@ describe("BrainGuardFolders.chooseFolder", () => {
           assert.lengthOf(updates, 0);
         }),
       ),
+  );
+
+  it.effect("refuses BrainCode's own data behind a symlink", () =>
+    withVault(({ root, updates }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { stateDir } = yield* ServerConfig;
+        yield* fs.makeDirectory(stateDir, { recursive: true });
+        const link = path.join(root, "state-link");
+        yield* fs.symlink(stateDir, link);
+        const error = yield* BrainGuardFolders.chooseFolder({
+          projectId,
+          threadId,
+          path: path.join(link, "code"),
+          commandId,
+        }).pipe(Effect.flip);
+        assert.equal(error.code, "invalid_path");
+        assert.lengthOf(updates, 0);
+      }),
+    ),
   );
 
   it.effect("makes a folder that does not exist yet, with ~ for the home folder", () =>
@@ -243,6 +264,29 @@ describe("BrainGuardFolders.restore", () => {
         yield* BrainGuardFolders.restore({ threadId, from, to: held });
         assert.equal(yield* fs.readFileString(from), "new");
         assert.equal(yield* fs.readFileString(path.join(folder, "app.py")), "old");
+      }),
+    ),
+  );
+
+  it.effect("finds a held file after its whole folder went to the chosen one", () =>
+    withVault(({ root, vault, moves }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { stateDir } = yield* ServerConfig;
+        const held = path.join(
+          BrainGuardFolders.holdingFolder(path, stateDir, threadId),
+          "src/app.py",
+        );
+        yield* fs.makeDirectory(path.dirname(held), { recursive: true });
+        yield* fs.writeFileString(held, "new");
+        const from = path.join(vault, "src/app.py");
+        moves.push({ from, to: held });
+        const folder = path.join(root, "Projects", "chosen");
+        yield* BrainGuardFolders.chooseFolder({ projectId, threadId, path: folder, commandId });
+
+        yield* BrainGuardFolders.restore({ threadId, from, to: held });
+        assert.equal(yield* fs.readFileString(from), "new");
       }),
     ),
   );

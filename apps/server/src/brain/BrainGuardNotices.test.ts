@@ -18,6 +18,7 @@ import * as BrainGuardNotices from "./BrainGuardNotices.ts";
 
 const running = ThreadId.make("thread-running");
 const idle = ThreadId.make("thread-idle");
+const ended = ThreadId.make("thread-ended");
 const written: Array<OrchestrationV2DomainEvent> = [];
 
 const layer = BrainGuardNotices.layer.pipe(
@@ -27,11 +28,11 @@ const layer = BrainGuardNotices.layer.pipe(
         getThreadRecords: (threadId) =>
           Effect.succeed({
             runs:
-              threadId === running
+              threadId === running || threadId === ended
                 ? [
                     {
                       id: RunId.make("run-a"),
-                      status: "running",
+                      status: threadId === running ? "running" : "completed",
                       rootNodeId: null,
                       providerThreadId: ProviderThreadId.make("provider-thread-a"),
                       providerInstanceId: ProviderInstanceId.make("claude"),
@@ -111,6 +112,18 @@ it.layer(layer)("BrainGuardNotices", (it) => {
       const notices = yield* BrainGuardNotices.BrainGuardNotices;
       yield* notices.announce(idle, notice);
       assert.equal(written.length, 0);
+    }),
+  );
+
+  it.effect("records a move on the run that owned it, even once that run ended", () =>
+    Effect.gen(function* () {
+      written.length = 0;
+      const notices = yield* BrainGuardNotices.BrainGuardNotices;
+      const moved = { ...notice, moved: [{ from: "/vault/c.py", to: "/p/c.py" }] };
+      yield* notices.announce(ended, moved, RunId.make("run-a"));
+      assert.equal(written.length, 1);
+      yield* notices.announce(ended, notice);
+      assert.equal(written.length, 1);
     }),
   );
 });

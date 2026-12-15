@@ -1,4 +1,9 @@
-import { CommandId, type OrchestrationV2BrainGuardNotice, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  type OrchestrationV2BrainGuardNotice,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
@@ -25,16 +30,22 @@ const make = Effect.gen(function* () {
   const ids = yield* IdAllocator.IdAllocatorV2;
   const countByRun = new Map<string, number>();
   const announce = Effect.fn("BrainGuardNotices.announce")(
-    function* (threadId: ThreadId, notice: OrchestrationV2BrainGuardNotice) {
+    function* (threadId: ThreadId, notice: OrchestrationV2BrainGuardNotice, runId?: RunId) {
       const records = yield* projections.getThreadRecords(threadId, ["runs"]);
-      const run = records.runs.findLast(
-        (candidate) =>
-          (candidate.status === "running" || candidate.status === "waiting") &&
-          candidate.providerThreadId !== null,
+      const run = records.runs.findLast((candidate) =>
+        runId !== undefined
+          ? candidate.id === runId
+          : (candidate.status === "running" || candidate.status === "waiting") &&
+            candidate.providerThreadId !== null,
       );
       if (run === undefined) return;
       const count = (countByRun.get(run.id) ?? 0) + 1;
-      if (count === 1 && countByRun.size >= 256) countByRun.clear();
+      // Re-inserting keeps active runs last, so only long-quiet ones are dropped.
+      countByRun.delete(run.id);
+      for (const oldest of countByRun.keys()) {
+        if (countByRun.size < 256) break;
+        countByRun.delete(oldest);
+      }
       countByRun.set(run.id, count);
       // A move always gets its notice: it carries the paths "Put back" needs.
       if (count > MAX_NOTICES_PER_RUN && notice.moved.length === 0) return;

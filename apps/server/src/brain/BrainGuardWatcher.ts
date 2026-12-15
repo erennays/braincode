@@ -1,6 +1,6 @@
 import type { OrchestrationV2AppThread, RunId, ThreadId } from "@t3tools/contracts";
 import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
-import { isProtectedPath, type BrainGuardScope } from "@t3tools/shared/brainGuard";
+import { isProtectedPath, leavesFolder, type BrainGuardScope } from "@t3tools/shared/brainGuard";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -45,6 +45,8 @@ export interface MoveOutOfVaultInput {
   readonly threadCwd: string;
   readonly destinationRoot: string;
   readonly turnStartedAtMs: number;
+  /** Entries the user put back; they and the folders holding them stay. */
+  readonly kept?: Iterable<string>;
 }
 
 /** Where the guard keeps a thread's files until the user chooses its code folder. */
@@ -110,13 +112,14 @@ export const moveOutOfVault = Effect.fn("BrainGuardWatcher.moveOutOfVault")(func
 
   // The folder the chat runs in, and every folder above it, stay where they are.
   const threadCwd = path.resolve(input.threadCwd);
-  const holdsCwd = (folder: string) =>
-    threadCwd === folder || threadCwd.startsWith(`${folder}${path.sep}`);
-  if (holdsCwd(entry)) return null;
+  const kept = [...(input.kept ?? [])];
+  const mustStay = (folder: string) =>
+    [threadCwd, ...kept].some((held) => held === folder || held.startsWith(`${folder}${path.sep}`));
+  if (mustStay(entry) || kept.some((held) => entry.startsWith(`${held}${path.sep}`))) return null;
   const ancestors: Array<string> = [];
   for (
     let parent = path.dirname(entry);
-    parent.startsWith(`${vault}${path.sep}`) && !holdsCwd(parent);
+    parent.startsWith(`${vault}${path.sep}`) && !mustStay(parent);
     parent = path.dirname(parent)
   ) {
     ancestors.push(parent);
@@ -137,8 +140,7 @@ export const moveOutOfVault = Effect.fn("BrainGuardWatcher.moveOutOfVault")(func
   }
 
   const fromCwd = path.relative(threadCwd, target);
-  const relative =
-    fromCwd.startsWith("..") || path.isAbsolute(fromCwd) ? path.relative(vault, target) : fromCwd;
+  const relative = leavesFolder(fromCwd) ? path.relative(vault, target) : fromCwd;
   const destination = yield* moveToFreeName(target, path.join(input.destinationRoot, relative));
   return { from: target, to: destination };
 });
@@ -176,6 +178,12 @@ const make = Effect.gen(function* () {
   >();
   const threads = new Map<ThreadId, WatchedThread>();
   const exempted = new Set<string>();
+  /** Vault entries seen but not swept yet; a run keeps its watcher until they are. */
+  const pending = new Map<string, number>();
+  const addPending = (vaultRoot: string, count: number) =>
+    Effect.sync(() => {
+      pending.set(vaultRoot, (pending.get(vaultRoot) ?? 0) + count);
+    });
 
   const ownerOf = (entry: string, vaultRoot: string) => {
     const candidates = [...threads.values()].filter(
@@ -209,9 +217,6 @@ const make = Effect.gen(function* () {
   ) {
     const moved = new Map<WatchedThread, Array<{ from: string; to: string }>>();
     for (const entry of new Set(entries)) {
-      if ([...exempted].some((kept) => entry === kept || entry.startsWith(`${kept}${path.sep}`))) {
-        continue;
-      }
       const owner = yield* withCurrentCodeFolder(ownerOf(entry, vaultRoot));
       if (owner === undefined) continue;
       const result = yield* moveOutOfVault({
@@ -220,6 +225,7 @@ const make = Effect.gen(function* () {
         threadCwd: owner.cwd,
         destinationRoot: owner.scope.codeFolder ?? holdingFolder(path, stateDir, owner.threadId),
         turnStartedAtMs: owner.turnStartedAtMs,
+        kept: exempted,
       }).pipe(
         Effect.catch((cause) =>
           Effect.logWarning("Brain guard could not move a file out of the vault.", {
@@ -236,11 +242,11 @@ const make = Effect.gen(function* () {
         Option.match(notices, {
           onNone: () => Effect.void,
           onSome: (service) =>
-            service.announce(owner.threadId, {
-              ...owner.scope,
-              reason: "files left in the vault",
-              moved: entriesMoved,
-            }),
+            service.announce(
+              owner.threadId,
+              { ...owner.scope, reason: "files left in the vault", moved: entriesMoved },
+              owner.runId,
+            ),
         }),
       { discard: true },
     );
@@ -250,12 +256,16 @@ const make = Effect.gen(function* () {
     fs.watch(vaultRoot, { recursive: true }).pipe(
       Stream.filter((event) => event._tag !== "Remove"),
       Stream.map((event) => path.resolve(vaultRoot, event.path)),
+      Stream.tap(() => addPending(vaultRoot, 1)),
       // An install writes thousands of files; one sweep takes the burst after it settles.
       Stream.groupedWithin(10_000, "300 millis"),
-      Stream.runForEach((entries) => sweep(vaultRoot, entries)),
+      Stream.runForEach((entries) =>
+        sweep(vaultRoot, entries).pipe(Effect.ensuring(addPending(vaultRoot, -entries.length))),
+      ),
       Effect.catchCause((cause) =>
         Effect.logWarning("Brain guard stopped watching the vault.", { vaultRoot, cause }),
       ),
+      Effect.ensuring(Effect.sync(() => pending.delete(vaultRoot))),
     );
 
   const start = Effect.fn("BrainGuardWatcher.start")(function* () {
@@ -265,6 +275,11 @@ const make = Effect.gen(function* () {
       threadId: ThreadId,
       runId: RunId,
     ) {
+      const owned = threads.get(threadId);
+      if (owned === undefined) return;
+      // Files written just before the run ended may still be on their way to a sweep.
+      yield* Effect.sleep("1 second");
+      while ((pending.get(owned.scope.vaultRoot) ?? 0) > 0) yield* Effect.sleep("1 second");
       const thread = threads.get(threadId);
       if (thread === undefined || thread.runId !== runId) return;
       threads.delete(threadId);
@@ -299,15 +314,16 @@ const make = Effect.gen(function* () {
         if (event.type !== "run.created" && event.type !== "run.updated") return Effect.void;
         const runId = event.payload.id;
         if (isTerminalRunStatus(event.payload.status)) {
-          // Files written just before the run ended are still in the sweep's 300 ms batch.
           return threads.get(event.threadId)?.runId === runId
             ? FiberMap.run(
                 releases,
                 event.threadId,
-              )(Effect.sleep("1 second").pipe(Effect.andThen(release(event.threadId, runId)))).pipe(
-                Effect.asVoid,
-              )
+              )(release(event.threadId, runId)).pipe(Effect.asVoid)
             : Effect.void;
+        }
+        // A queued run writes nothing yet and must not take over from the active one.
+        if (event.payload.status === "preparing" || event.payload.status === "queued") {
+          return Effect.void;
         }
         if (threads.get(event.threadId)?.runId === runId) return Effect.void;
         const { startedAt } = event.payload;

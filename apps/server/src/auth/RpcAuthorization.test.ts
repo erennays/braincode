@@ -2,6 +2,7 @@ import {
   AuthEnvironmentMaintainScope,
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
+  AuthFilesystemWriteScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
@@ -25,6 +26,7 @@ import {
   RunId,
   WS_METHODS,
   WsRpcGroup,
+  clientRpcRequiredScopes,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -87,6 +89,13 @@ describe("RPC authorization scopes", () => {
   it("still lets readers load settings the way installed Swift clients ask", () => {
     expect(requiredScopeForRpcMethod("server.getSettings")).toBe(AuthOrchestrationReadScope);
   });
+});
+
+it("lets only a session that may change projects choose a Brain chat's code folder", () => {
+  expect(clientRpcRequiredScopes(WS_METHODS.brainGuardChooseFolder, undefined)).toEqual([
+    AuthFilesystemWriteScope,
+    AuthOrchestrationOperateScope,
+  ]);
 });
 
 it("requires operate permission for host retry while preserving read-only listing", () => {

@@ -98,9 +98,13 @@ function realLocation(target: string): string {
 
 const resolveVault = (vaultRoot: string) => realLocation(NodePath.resolve(expandHome(vaultRoot)));
 
+/** Whether a relative path climbs out of its base; a name like `..cache` does not. */
+export const leavesFolder = (relative: string) =>
+  /^\.\.(?:[\\/]|$)/.test(relative) || NodePath.isAbsolute(relative);
+
 function vaultRelative(vault: string, target: string): string | null {
   const relative = NodePath.relative(vault, realLocation(NodePath.resolve(target)));
-  if (relative.startsWith("..") || NodePath.isAbsolute(relative)) return null;
+  if (leavesFolder(relative)) return null;
   return relative.split(NodePath.sep).join("/");
 }
 
@@ -139,6 +143,8 @@ interface SimpleCommand {
   readonly tokens: string[];
   /** The next command runs only if this one succeeds (`&&`). */
   readonly andThen: boolean;
+  /** The next command runs only if this one fails (`||`). */
+  readonly orElse: boolean;
 }
 
 /** Splits a shell line into simple commands on `; & | newline`, honouring quotes. */
@@ -174,8 +180,9 @@ function splitCommands(command: string): SimpleCommand[] {
     } else if (char === ";" || char === "&" || char === "|" || char === "\n") {
       endWord();
       const andThen = char === "&" && text[index + 1] === "&";
-      if (andThen || (char === "|" && text[index + 1] === "|")) index++;
-      if (current.length > 0) commands.push({ tokens: current, andThen });
+      const orElse = char === "|" && text[index + 1] === "|";
+      if (andThen || orElse) index++;
+      if (current.length > 0) commands.push({ tokens: current, andThen, orElse });
       current = [];
     } else if (char === ">") {
       // `x>file` is a redirect too: the operator starts its own word, after an fd digit.
@@ -197,10 +204,10 @@ function splitCommands(command: string): SimpleCommand[] {
       .split(/&&|\|\||;|\n|\|/)
       .map((part) => part.trim().split(/\s+/).filter(Boolean))
       .filter((part) => part.length > 0)
-      .map((tokens) => ({ tokens, andThen: false }));
+      .map((tokens) => ({ tokens, andThen: false, orElse: true }));
   }
   endWord();
-  if (current.length > 0) commands.push({ tokens: current, andThen: false });
+  if (current.length > 0) commands.push({ tokens: current, andThen: false, orElse: false });
   return commands;
 }
 
@@ -259,25 +266,47 @@ function writeTargets(tokens: string[], cwd: string, vars: Map<string, string>):
   return targets;
 }
 
+/** One state the shell may be in: its folder, and the variables as assigned there. */
+interface ShellState {
+  readonly cwd: string;
+  readonly vars: Map<string, string>;
+}
+
+// Each state costs synchronous path lookups, and this runs inside the server for Claude.
+const MAX_SHELL_STATES = 64;
+
+const isDirectory = (path: string) =>
+  NodeFS.statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+
+function distinctStates(states: ReadonlyArray<ShellState>): ShellState[] {
+  return [
+    ...new Map(
+      states.map((state) => [JSON.stringify([state.cwd, ...state.vars]), state] as const),
+    ).values(),
+  ];
+}
+
 function checkCommandIn(
   vault: string,
   command: string,
   startCwd: string,
-  vars: Map<string, string>,
+  startVars: Map<string, string>,
 ): string | null {
-  // Every folder a command may run in: a failed `cd` leaves the shell where it was.
-  const cwds = new Set([startCwd]);
-  let afterCd: string[] | null = null;
-  for (const { tokens: words, andThen } of splitCommands(command)) {
-    const here: string[] = afterCd ?? [...cwds];
+  // Every state a command may run in: a failed `cd` leaves the shell where it was.
+  let states: ShellState[] = [{ cwd: startCwd, vars: new Map(startVars) }];
+  let afterCd: ShellState[] | null = null;
+  for (const { tokens: words, andThen, orElse } of splitCommands(command)) {
+    const here: ShellState[] = afterCd ?? states;
     if (!andThen) afterCd = null;
     let tokens = words;
     while (tokens.length > 0 && ASSIGNMENT.test(tokens[0]!)) {
-      if (tokens.length === 1 || tokens[1] === "export") assign(vars, tokens[0]!, here[0]!);
+      if (tokens.length === 1 || tokens[1] === "export") {
+        for (const state of here) assign(state.vars, tokens[0]!, state.cwd);
+      }
       tokens = tokens.slice(1);
     }
     if (tokens[0] === "export" && tokens[1]?.includes("=")) {
-      assign(vars, tokens[1], here[0]!);
+      for (const state of here) assign(state.vars, tokens[1], state.cwd);
       continue;
     }
     while (tokens.length > 0 && (COMMAND_PREFIXES.has(tokens[0]!) || ASSIGNMENT.test(tokens[0]!))) {
@@ -285,14 +314,24 @@ function checkCommandIn(
     }
     if (tokens.length === 0) continue;
     if (tokens[0] === "cd") {
-      const next: string[] = here.map((cwd) =>
-        tokens.length > 1 ? (resolveWord(tokens[1]!, cwd, vars) ?? UNKNOWN_DIR) : NodeOS.homedir(),
+      const next: ShellState[] = here.map(({ cwd, vars }) => ({
+        cwd:
+          tokens.length > 1
+            ? (resolveWord(tokens[1]!, cwd, vars) ?? UNKNOWN_DIR)
+            : NodeOS.homedir(),
+        vars: new Map(vars),
+      }));
+      // A `cd` into a folder that is there works, so the old one is out, unless `||` follows.
+      const left = new Set(
+        orElse ? [] : here.filter((_state, index) => isDirectory(next[index]!.cwd)),
       );
-      if (andThen) afterCd = next;
-      for (const cwd of next) cwds.add(cwd);
+      states = distinctStates([...states.filter((state) => !left.has(state)), ...next]);
+      if (states.length > MAX_SHELL_STATES)
+        return "a command with too many folder changes to check";
+      if (andThen) afterCd = states.filter((state) => next.includes(state));
       continue;
     }
-    for (const cwd of here) {
+    for (const { cwd, vars } of here) {
       const reason = checkSimpleCommand(vault, tokens, cwd, vars);
       if (reason !== null) return reason;
     }

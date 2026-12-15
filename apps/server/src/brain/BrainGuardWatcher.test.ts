@@ -1,11 +1,32 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import {
+  type OrchestrationV2BrainGuardNotice,
+  type OrchestrationV2DomainEvent,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
 import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 
-import { moveOutOfVault } from "./BrainGuardWatcher.ts";
+import { ServerConfig } from "../config.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
+import * as BrainGuardWatcher from "./BrainGuardWatcher.ts";
+
+const { moveOutOfVault } = BrainGuardWatcher;
 
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -21,18 +42,32 @@ const setup = Effect.gen(function* () {
     fs
       .makeDirectory(path.dirname(path.join(vault, relative)), { recursive: true })
       .pipe(Effect.andThen(fs.writeFileString(path.join(vault, relative), text)));
-  const move = (relative: string) =>
+  const move = (relative: string, kept: ReadonlyArray<string> = []) =>
     moveOutOfVault({
       vaultRoot: vault,
       entry: path.join(vault, relative),
       threadCwd: project,
       destinationRoot: destination,
       turnStartedAtMs,
+      kept: kept.map((entry) => path.join(vault, entry)),
     });
   return { fs, path, vault, project, destination, turnStartedAtMs, write, move };
 });
 
 describe("moveOutOfVault", () => {
+  it.live("leaves an entry the user put back, also when its new folder comes up", () =>
+    Effect.gen(function* () {
+      const { fs, path, project, write, move } = yield* setup;
+      yield* write("tuxfloe/src/app.py");
+      yield* write("tuxfloe/src/other.py");
+      assert.isNull(yield* move("tuxfloe/src", ["tuxfloe/src/app.py"]));
+      assert.isNull(yield* move("tuxfloe/src/app.py", ["tuxfloe/src/app.py"]));
+      const other = yield* move("tuxfloe/src/other.py", ["tuxfloe/src/app.py"]);
+      assert.equal(other?.from, path.join(project, "src/other.py"));
+      assert.isTrue(yield* fs.exists(path.join(project, "src/app.py")));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.live("moves a file the turn wrote and leaves the folder that was there", () =>
     Effect.gen(function* () {
       const { fs, path, project, destination, write, move } = yield* setup;
@@ -127,6 +162,101 @@ describe("moveOutOfVault", () => {
       });
       assert.isNull(result);
       assert.isTrue(yield* fs.exists(path.join(project, "old.py")));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("BrainGuardWatcher", () => {
+  const threadId = ThreadId.make("thread-brain");
+  const runA = RunId.make("run-a");
+  const runB = RunId.make("run-b");
+
+  /** A started watcher whose run events and vault events the test sends itself. */
+  const startWatcher = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "brain-guard-runs-" });
+    const vault = path.join(root, "Brain");
+    const code = path.join(root, "Projects");
+    yield* fs.makeDirectory(vault);
+    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    const vaultEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
+    const watching = yield* Deferred.make<void>();
+    const stopped = yield* Deferred.make<void>();
+    const announced = yield* Queue.unbounded<{
+      readonly runId: RunId | undefined;
+      readonly notice: OrchestrationV2BrainGuardNotice;
+    }>();
+    const thread = { id: threadId, projectId: ProjectId.make("p"), worktreePath: vault };
+    const layer = BrainGuardWatcher.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(Orchestrator.OrchestratorV2)({ streamDomainEvents: Stream.fromQueue(events) }),
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            findThread: () => Effect.succeed(thread as never),
+          }),
+          Layer.mock(ProjectStore.ProjectStoreV2)({}),
+          Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+            forThread: () => Effect.succeed({ folders: [{ path: code }] } as never),
+          }),
+          ServerSettings.layerTest({ brainVaultPath: vault }),
+          ServerConfig.layerTest(root, root),
+          Layer.succeed(BrainGuardNotices, {
+            announce: (_threadId, notice, runId) =>
+              Queue.offer(announced, { runId, notice }).pipe(Effect.asVoid),
+          }),
+        ),
+      ),
+      Layer.provide(
+        Layer.succeed(FileSystem.FileSystem, {
+          ...fs,
+          watch: () =>
+            Stream.unwrap(
+              Deferred.succeed(watching, undefined).pipe(Effect.as(Stream.fromQueue(vaultEvents))),
+            ).pipe(Stream.ensuring(Deferred.succeed(stopped, undefined))),
+        }),
+      ),
+    );
+    const watcher = yield* Layer.build(layer).pipe(
+      Effect.map((context) => Context.get(context, BrainGuardWatcher.BrainGuardWatcher)),
+    );
+    yield* watcher.start();
+    const run = (id: RunId, status: string) =>
+      Queue.offer(events, {
+        type: "run.updated",
+        threadId,
+        payload: { id, status, startedAt: null },
+      } as never);
+    const write = (name: string) =>
+      fs
+        .writeFileString(path.join(vault, name), "x")
+        .pipe(Effect.andThen(Queue.offer(vaultEvents, { _tag: "Create", path: name })));
+    return { run, write, watching, stopped, announced };
+  });
+
+  it.live("keeps the active run as owner while another run queues and is cancelled", () =>
+    Effect.gen(function* () {
+      const { run, write, watching, announced } = yield* startWatcher;
+      yield* run(runA, "running");
+      yield* Deferred.await(watching);
+      yield* run(runB, "queued");
+      yield* run(runB, "cancelled");
+      yield* write("app.py");
+      const { runId, notice } = yield* Queue.take(announced);
+      assert.equal(runId, runA);
+      assert.lengthOf(notice.moved, 1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("moves what a run wrote just before it ended, then stops watching", () =>
+    Effect.gen(function* () {
+      const { run, write, watching, stopped, announced } = yield* startWatcher;
+      yield* run(runA, "running");
+      yield* Deferred.await(watching);
+      yield* write("late.py");
+      yield* run(runA, "completed");
+      assert.equal((yield* Queue.take(announced)).runId, runA);
+      yield* Deferred.await(stopped);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

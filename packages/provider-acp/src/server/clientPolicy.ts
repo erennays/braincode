@@ -121,6 +121,16 @@ export function acpChangedPathsOfToolCall(toolCall: {
   readonly content?: unknown;
   readonly rawInput?: unknown;
 }): AcpChangedPaths {
+  const { paths, complete } = readToolCallPaths(toolCall);
+  return complete && paths.size <= MAX_ACP_CHANGED_PATHS ? [...paths] : "unknown";
+}
+
+/** Every path the call names, and whether those are all the files it changes. */
+function readToolCallPaths(toolCall: {
+  readonly locations?: unknown;
+  readonly content?: unknown;
+  readonly rawInput?: unknown;
+}): { readonly paths: ReadonlySet<string>; readonly complete: boolean } {
   const paths = new Set<string>();
   let complete = true;
   const requirePath = (value: unknown) => {
@@ -181,7 +191,7 @@ export function acpChangedPathsOfToolCall(toolCall: {
       if (value !== undefined && value !== null) requirePath(value);
     }
   }
-  return complete && paths.size <= MAX_ACP_CHANGED_PATHS ? [...paths] : "unknown";
+  return { paths, complete };
 }
 
 interface AcpPolicyOperation {
@@ -331,9 +341,7 @@ export function acpBrainGuardReason(
     const command = checkToolCall(guard.vaultRoot, { name: "shell", input, cwd });
     if (command !== null) return command;
   }
-  const changedPaths = acpChangedPathsOfToolCall(request.toolCall);
-  const known = (request.toolCall.locations ?? []).map((location) => location.path);
-  for (const path of changedPaths === "unknown" ? known : [...known, ...changedPaths]) {
+  for (const path of readToolCallPaths(request.toolCall).paths) {
     const reason = checkToolCall(guard.vaultRoot, { name: "write", input: { path }, cwd });
     if (reason !== null) return reason;
   }
@@ -409,6 +417,8 @@ export interface AcpClientTerminal {
   readonly command: string;
   readonly args?: ReadonlyArray<string> | null | undefined;
   readonly cwd?: string | null | undefined;
+  /** The client runs a command without arguments as shell source. */
+  readonly shellCommands?: boolean | undefined;
 }
 
 const shellWord = (word: string) =>
@@ -421,7 +431,11 @@ export function acpClientExecuteBrainGuardReason(
 ): string | undefined {
   const guard = runtimePolicy.brainGuard;
   if (guard === undefined || terminal === undefined) return undefined;
-  const command = [terminal.command, ...(terminal.args ?? [])].map(shellWord).join(" ");
+  const args = terminal.args ?? [];
+  const command =
+    terminal.shellCommands === true && args.length === 0
+      ? terminal.command
+      : [terminal.command, ...args].map(shellWord).join(" ");
   const cwd = terminal.cwd ?? runtimePolicy.cwd ?? guard.vaultRoot;
   return checkCommand(guard.vaultRoot, command, cwd) ?? undefined;
 }

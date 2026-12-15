@@ -366,6 +366,9 @@ const decodeCodexBackgroundTerminalsListResponse = Schema.decodeUnknownEffect(
   CodexBackgroundTerminalsListResponse,
 );
 // Initialize normally answers in under a second; leave room for a slow first launch.
+const CODEX_BRAIN_GUARD_TRUST_TIMEOUT = "10 seconds";
+// Every Codex instance on this server writes the same scopes file.
+const brainGuardScopesLock = Semaphore.makeUnsafe(1);
 const CODEX_INITIALIZE_TIMEOUT = "30 seconds";
 const CodexThreadSampleResponse = Schema.Struct({ text: Schema.NullOr(Schema.String) });
 const decodeCodexThreadSampleResponse = Schema.decodeUnknownEffect(CodexThreadSampleResponse);
@@ -2297,7 +2300,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   const brainGuardNotices = yield* Effect.serviceOption(BrainGuardNotices.BrainGuardNotices);
   const brainGuardScopesDir = `${serverConfig.stateDir}/brain-guard`;
   const brainGuardScopesFile = `${brainGuardScopesDir}/codex-scopes.json`;
-  const brainGuardScopesLock = yield* Semaphore.make(1);
   const path = yield* Path.Path;
   // Folders this adapter scoped, so turns outside the vault never touch the disk.
   const brainGuardCwds = new Set<string>();
@@ -2308,9 +2310,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
       if (scope === undefined && !exists) return;
       const current = exists ? yield* fileSystem.readFileString(brainGuardScopesFile) : undefined;
       const next = updateCodexBrainGuardScopes(current, cwd, scope);
-      if (next === current) return;
-      yield* fileSystem.makeDirectory(brainGuardScopesDir, { recursive: true });
-      yield* fileSystem.writeFileString(brainGuardScopesFile, next);
+      if (next !== current) {
+        yield* fileSystem.makeDirectory(brainGuardScopesDir, { recursive: true });
+        yield* fileSystem.writeFileString(brainGuardScopesFile, next);
+      }
+      // Forgotten only once the file is written, so a failed removal is tried again.
+      if (scope === undefined) brainGuardCwds.delete(cwd);
     },
     (effect) => brainGuardScopesLock.withPermit(effect),
     Effect.catch((cause) =>
@@ -2319,8 +2324,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   );
   const writeBrainGuardScope = (cwd: string | null, scope: BrainGuardScope | undefined) => {
     if (cwd === null || (scope === undefined && !brainGuardCwds.has(cwd))) return Effect.void;
-    if (scope === undefined) brainGuardCwds.delete(cwd);
-    else brainGuardCwds.add(cwd);
+    if (scope !== undefined) brainGuardCwds.add(cwd);
     return saveBrainGuardScope(cwd, scope);
   };
   // Codex restarts a thread's MCP servers on each resume, and an idle thread or app-server
@@ -2504,26 +2508,24 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         if (adapterOptions.compatibility !== undefined) yield* ensureInitialized;
         if (brainGuardCommand !== undefined && input.runtimePolicy.cwd !== null) {
           // Codex answers hooks/list only after initialize.
-          yield* ensureInitialized
-            .pipe(
-              Effect.andThen(
-                trustCodexBrainGuardHook(
-                  { request: (method, params) => client.request(method, params as never) },
-                  input.runtimePolicy.cwd,
-                  brainGuardCommand,
-                ),
-              ),
-            )
-            .pipe(
-              Effect.tap((trust) =>
-                trust === "missing"
-                  ? Effect.logWarning("Codex did not list the Brain guard hook.")
-                  : Effect.void,
-              ),
-              Effect.catch((cause) =>
-                Effect.logWarning("Failed to trust the Codex Brain guard hook.", { cause }),
-              ),
-            );
+          yield* ensureInitialized.pipe(
+            Effect.andThen(
+              trustCodexBrainGuardHook(
+                { request: (method, params) => client.request(method, params as never) },
+                input.runtimePolicy.cwd,
+                brainGuardCommand,
+              ).pipe(Effect.timeout(CODEX_BRAIN_GUARD_TRUST_TIMEOUT)),
+            ),
+            Effect.tap((trust) =>
+              trust === "missing"
+                ? Effect.logWarning("Codex did not list the Brain guard hook.")
+                : Effect.void,
+            ),
+            // The vault watcher still covers the session, so Codex stays usable without the hook.
+            Effect.catch((cause) =>
+              Effect.logWarning("Failed to trust the Codex Brain guard hook.", { cause }),
+            ),
+          );
         }
         // Failing the event stream makes the session manager release this app-server.
         // Queue.fail lets readers take items already buffered before they see the failure.

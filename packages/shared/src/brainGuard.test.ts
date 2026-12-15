@@ -42,6 +42,7 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath(vault, `${vault}/beyin.py`)).toBe(false);
     expect(isProtectedPath(vault, `${vault}/.gitignore`)).toBe(false);
     expect(isProtectedPath(vault, vault)).toBe(false);
+    expect(isProtectedPath(vault, `${vault}/..cache/app.py`)).toBe(true);
   });
 
   it("allows Brain tool state and editor swap files anywhere in the vault", () => {
@@ -97,6 +98,23 @@ describe("checkCommand", () => {
     );
     expect(checkCommand(vault, `cd ${outside} || touch app.py`, vault)).toMatch(/app\.py/);
     expect(checkCommand(vault, `cd ${outside} && touch app.py && npm install`, vault)).toBeNull();
+  });
+
+  it("reads a variable in the folder its command ran in", () => {
+    NodeFS.mkdirSync(NodePath.join(vault, "deep/er"), { recursive: true });
+    expect(checkCommand(vault, "cd deep/er; D=../..; printf x >$D/app.py", vault)).toMatch(
+      /app\.py/,
+    );
+    expect(checkCommand(vault, "cd new/er; export D=../..; printf x >$D/app.py", vault)).toMatch(
+      /app\.py/,
+    );
+  });
+
+  it("refuses a command with more folder changes than it can follow", () => {
+    const hops = Array.from({ length: 14 }, (_, index) => `cd hop${index}`).join("; ");
+    expect(checkCommand(vault, `${hops}; true`, vault)).toMatch(/folder changes/);
+    const visits = Array.from({ length: 30 }, () => "cd tuxfloe; ls; cd ..").join("; ");
+    expect(checkCommand(vault, visits, vault)).toBeNull();
   });
 
   it("checks write targets", () => {
