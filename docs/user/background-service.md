@@ -2,6 +2,8 @@
 
 Run BrainCode as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
+> **Not available in BrainCode yet.** The service installs its own copy of the `t3` command from BrainCode's releases, and those don't include one yet, so `t3 service install` stops with an error. Until then, leave the desktop app open, or run `t3 serve` in a terminal. On a machine without the desktop app, [build from source](./install.md#build-from-source) and run `node apps/server/dist/bin.mjs serve`.
+
 ## Manage the service
 
 Set up the `t3` command first ([Command line](./install.md#command-line)), then run these commands on the host machine:
