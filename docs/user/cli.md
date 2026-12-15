@@ -21,7 +21,7 @@ See [Install BrainCode](./install.md#command-line): the desktop app sets the com
 | Command                       | Description                                                                                                                                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 service`                  | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update [version]`         | Not for BrainCode yet: it installs T3 Code. See [Updating BrainCode](./updating.md).                                                                |
+| `t3 update [version]`         | Not available yet: BrainCode releases have no separate `t3` download. See [Updating BrainCode](./updating.md).                                      |
 | `t3 install` / `t3 uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.braincode/userdata`).                                                         |
 
 ## Threads, projects, and workflows

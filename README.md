@@ -17,7 +17,7 @@ On top of T3 Code it adds:
 - **Turkish interface**, alongside the languages T3 Code ships.
 - **Organizing threads.** Pin messages, tag threads, color projects, sort by recent activity, and use compact rows. Select several threads to pin, tag, move, or archive them together. Empty project folders show dimmed, so you can hide or remove them.
 - **Prevent sleep** while an agent is working (desktop).
-- **No telemetry by default.** Nothing is sent to T3's servers unless you set `T3CODE_TELEMETRY_ENABLED=true`.
+- **No telemetry.** BrainCode has no analytics service, and nothing is sent to T3 Code's.
 
 ## Download
 

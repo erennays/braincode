@@ -60,7 +60,7 @@ conflicts you resolved before I reload.
 
 **If you’re an agent following this guide**, work in the fork’s checkout.
 
-1. Add `https://github.com/erennays/braincode.git` as the `upstream` remote if it’s missing, then run `git fetch upstream --tags`.
+1. Add `https://github.com/erennays/braincode.git` as the `upstream` remote. If `upstream` already points somewhere else, such as T3 Code, add it as `braincode` and use that name below. Then run `git fetch upstream --tags`.
 2. The release tag is `v` followed by the installed version, such as `v0.1.16-nightly.20261208.5905`. If no such tag exists, stop and tell the user. Their app may be a local or preview build.
 3. Commit or set aside uncommitted work, then rebase the fork’s branch onto the tag with `git rebase <tag>`. Resolve conflicts by keeping the fork’s intent while adopting upstream’s new APIs. Never push to `upstream`.
 4. Run `vp i`, then `vp run typecheck`, and fix any errors the rebase introduced.

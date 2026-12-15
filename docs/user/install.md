@@ -14,7 +14,7 @@ Download BrainCode from [Releases](https://github.com/erennays/braincode/release
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Linux   | **AppImage**: `chmod +x BrainCode-*.AppImage`, then run it. **.deb**: `sudo apt install ./BrainCode-*.deb`. Needs Ubuntu 24.04 or newer, x64. |
 | Windows | **.exe** installer, x64. It isn't signed yet, so Windows warns on first launch: choose **More info → Run anyway**.                            |
-| macOS   | No ready-made build yet. [Build from source](#build-from-source).                                                                             |
+| macOS   | No ready-made app yet. [Build from source](#build-from-source) and use BrainCode in your browser.                                             |
 
 ### Command line
 
@@ -23,13 +23,14 @@ The command is called `t3`, as in T3 Code, which BrainCode is built on. The desk
 - **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 - **Start a server without the desktop window**: Run `t3 serve`, or `t3` to open the web app too. Run `t3 --help` for all commands, or see the [CLI reference](./cli.md).
 
-> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes, and don't run `t3 update`. Those install T3 Code, not BrainCode.
+> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes. Those install T3 Code, not BrainCode. BrainCode has no separate download of the command yet, so on a machine without the desktop app, [build from source](#build-from-source).
 
 ### Build from source
 
-Follow the [development runbook](https://github.com/erennays/braincode/blob/main/docs/operations/00_development.md#first-checkout), then:
+This starts a server you use in the browser. It also covers Intel Macs and machines without a screen. Install [Vite+](https://viteplus.dev/guide/) first, then:
 
 ```bash
+# On Windows, add: -c core.longpaths=true
 git clone https://github.com/erennays/braincode
 cd braincode && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs

@@ -1,14 +1,14 @@
 # Product usage data and diagnostics
 
-BrainCode sends no product usage events or relay connection traces unless you opt in with `T3CODE_TELEMETRY_ENABLED=true`. When you opt in, they go to T3 Code's services, because BrainCode has none of its own. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+BrainCode has no analytics service and sends no product usage events. They are sent only if you run your own collector and set all three of `T3CODE_TELEMETRY_ENABLED=true`, `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events
 
-After you opt in, the server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
+With those set, the server sends usage events to your host under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
 
 ## Turn telemetry on or off
 
-- **Server / CLI / desktop**: Telemetry is off by default. Set `T3CODE_TELEMETRY_ENABLED=true` before starting to turn it on. `DO_NOT_TRACK=1` keeps it off even then.
+- **Server / CLI / desktop**: Telemetry is off by default. Set the three variables above before starting to turn it on. `DO_NOT_TRACK=1` keeps it off even then.
 - **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
 - **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About BrainCode → Diagnostics**.
 

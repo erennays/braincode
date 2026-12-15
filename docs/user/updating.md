@@ -2,7 +2,7 @@
 
 BrainCode clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
-> **BrainCode updates itself only through the desktop app.** The Linux AppImage and .deb and the Windows installer get new versions from [BrainCode's releases](https://github.com/erennays/braincode/releases). `t3 update` and `npx t3` install T3 Code instead, so don't use them.
+> **BrainCode updates itself only through the desktop app.** The Linux AppImage and .deb and the Windows installer get new versions from [BrainCode's releases](https://github.com/erennays/braincode/releases). `t3 update` does not work yet, because those releases have no separate `t3` download. `npx t3` runs T3 Code, not BrainCode.
 
 ## Update everything at once
 
