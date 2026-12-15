@@ -131,7 +131,10 @@ const insideVault = (vault: string, target: string) => vaultRelative(vault, targ
 
 /** A shell word as a path, or null when it holds a variable this rule cannot know. */
 function resolveWord(word: string, cwd: string, vars: Map<string, string>): string | null {
-  let value = word.trim().replace(/^['"]|['"]$/g, "");
+  let value = word
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/\$\(pwd\)|`pwd`|\$\{PWD\}|\$PWD\b/g, () => cwd);
   for (const [name, replacement] of [...vars].sort((a, b) => b[0].length - a[0].length)) {
     value = value.replaceAll(`\${${name}}`, replacement).replaceAll(`$${name}`, replacement);
   }
@@ -252,7 +255,7 @@ function assign(vars: Map<string, string>, token: string, cwd: string) {
     token.slice(0, token.indexOf("=")),
     token.slice(token.indexOf("=") + 1),
   ];
-  if (/^[/~$.]/.test(value)) {
+  if (/^[/~$.`]/.test(value)) {
     vars.set(name, resolveWord(value, cwd, vars) ?? UNKNOWN_VALUE);
   } else {
     vars.set(name, value);
@@ -349,13 +352,16 @@ function checkCommandIn(
         assign(next, token, cwd);
         return { cwd, vars: next };
       });
-      // The old value matters only where a path in it, or in the new one, is used.
+      // An assignment that may not run, or whose value can't be read, keeps the old value too. That
+      // matters only where a path in either one is used.
       const used = new RegExp(`\\$\\{?${name}\\b`).test(command);
       const isPath = (state: ShellState) => state.vars.get(name)?.startsWith("/") === true;
-      const fork = !sure && used && [...here, ...assigned].some(isPath);
+      const unread = assigned.some(({ vars }) => vars.get(name) === UNKNOWN_VALUE);
+      const fork = (!sure || unread) && used && [...here, ...assigned].some(isPath);
       const replaced = new Set(fork ? [] : here);
+      const going = new Set(fork && unread ? [...here, ...assigned] : assigned);
       states = distinctStates([...states.filter((state) => !replaced.has(state)), ...assigned]);
-      here = states.filter((state) => assigned.includes(state));
+      here = states.filter((state) => going.has(state));
       if (andThen) afterCd = here;
     };
     while (tokens.length > 0 && ASSIGNMENT.test(tokens[0]!)) {
@@ -364,8 +370,9 @@ function checkCommandIn(
       }
       tokens = tokens.slice(1);
     }
-    if (tokens[0] === "export" && tokens[1]?.includes("=")) {
-      setVariable(tokens[1], certain && words.length === 2);
+    const exported = tokens[0] === "export" ? tokens[1] : undefined;
+    if (exported !== undefined && ASSIGNMENT.test(exported)) {
+      setVariable(exported, certain && words.length === 2);
       if (states.length > MAX_SHELL_STATES) return TOO_MANY_STATES;
       continue;
     }
