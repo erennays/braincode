@@ -8163,10 +8163,10 @@
   "99764ff16fb386f2": ["To urządzenie nie ma uprawnień do dostępu do ", ["host"]],
   "052c17a825110a93": ["BrainCode na ", ["host"], " nie zaakceptował tego urządzenia"],
   "08aaae3114890b45": ["BrainCode na ", ["host"], " nie odpowiedział"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     "Na ",
     ["host"],
-    " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `t3 connect status`."
+    " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `braincode connect status`."
   ],
   "96ef0655889e6e1e": "Połącz to urządzenie z internetem. BrainCode połączy się ponownie sam.",
   "7e0d05573b3ff4cf": "Odczekaj chwilę. BrainCode ponowi próbę sam.",
@@ -8183,8 +8183,8 @@
     ["host"],
     " otwórz Ustawienia > Udostępnianie i dostęp i zatwierdź to urządzenie."
   ],
-  "f3e316ff9ac84c8f": [
-    "Albo uruchom `t3 auth connect-device approve ",
+  "a2f07fe14b5f50df": [
+    "Albo uruchom `braincode auth connect-device approve ",
     ["code"],
     "` na ",
     ["host"],
@@ -8926,20 +8926,20 @@
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
-  "90164b8a5bf68c9f": [
-    "Nie udało się potwierdzić, że serwer wznowił działanie na t3@",
+  "355cc2b9ed4dad53": [
+    "Nie udało się potwierdzić, że serwer wznowił działanie na braincode@",
     ["version"],
     ". Połącz się ponownie, aby sprawdzić wynik aktualizacji."
   ],
-  "0c081aa150cccda2": [
-    "Aktualizacja t3@",
+  "042a901063d15d34": [
+    "Aktualizacja braincode@",
     ["version"],
     " zakończyła się, zanim serwer przyjął ponowne uruchomienie."
   ],
   "a21dc78925a16ea3": "Aplikacja desktopowa wznowiła działanie bez zainstalowania przygotowanej aktualizacji.",
-  "a39fc2719a7760d6": ["Aktualizacja t3@", ["version"], " została zacommitowana."],
-  "94a4108f41bb9fa7": ["Aktualizacja t3@", ["version"], " została wycofana."],
-  "b0e78051d0f50f7d": ["Aktualizacja t3@", ["version"], " nie powiodła się."],
+  "27fdccb63309fd66": ["Aktualizacja braincode@", ["version"], " została zacommitowana."],
+  "6ea2f573846b4fef": ["Aktualizacja braincode@", ["version"], " została wycofana."],
+  "d28bbb2001f7882a": ["Aktualizacja braincode@", ["version"], " nie powiodła się."],
   "271334d88b8554f9": "Aktualizacja serwera nie powiodła się.",
   "65a0c52354e19a48": [
     "Ten build ",
@@ -12434,10 +12434,10 @@
   "ce40c21be0818962": "Kopiuje identyfikator trace'a",
   "c084c4ddc415080e": ["Skopiuj identyfikator trace'a ", ["traceId"]],
   "5cfe84c84ebab779": ["Połącz z ", ["environment"]],
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     "Utwórz kod parowania na ",
     ["environment"],
-    ", w jego Ustawieniach → Udostępnianie i dostęp albo poleceniem `t3 auth pairing create`, i wpisz go tutaj."
+    ", w jego Ustawieniach → Udostępnianie i dostęp albo poleceniem `braincode auth pairing create`, i wpisz go tutaj."
   ],
   "7faad0b047fe4aa9": "Zeskanuj kod QR",
   "b39cfcc77695cca9": "Albo wpisz go",

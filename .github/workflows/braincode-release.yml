@@ -73,6 +73,22 @@ jobs:
       - name: Build desktop artifact
         run: node scripts/build-desktop-artifact.ts --platform linux --target AppImage --arch x64 --build-version "${{ steps.version.outputs.version }}"
 
+      # The Linux archive ships libatomic.so.1 and points the command's RUNPATH at it.
+      - name: Install patchelf
+        run: command -v patchelf || sudo apt-get install -y patchelf
+
+      # `braincode update`, the install scripts and the background service download this.
+      - name: Build command archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          monitor="$RUNNER_TEMP/cli-resource-monitor/linux-x64"
+          mkdir -p "$monitor"
+          cp "native/resource-monitor/target/x86_64-unknown-linux-gnu/release/t3-resource-monitor" "$monitor/"
+          node apps/server/scripts/cli.ts build-exe --verbose
+          node scripts/build-cli-archive.ts --platform linux --arch x64 --version "${{ steps.version.outputs.version }}" --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release
+          node scripts/smoke-cli-archive.ts --archive release/braincode-*-x64.* --expect-version "${{ steps.version.outputs.version }}"
+
       - name: List artifacts
         run: ls -la release
 
@@ -83,6 +99,7 @@ jobs:
           path: |
             release/*.AppImage
             release/*.deb
+            release/braincode-*.tar.gz
             release/latest-linux.yml
           if-no-files-found: error
           retention-days: 7
@@ -139,6 +156,18 @@ jobs:
         shell: bash
         run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version "${{ steps.version.outputs.version }}"
 
+      # `braincode update`, the install scripts and the background service download this.
+      - name: Build command archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          monitor="$RUNNER_TEMP/cli-resource-monitor/win32-x64"
+          mkdir -p "$monitor"
+          cp "native/resource-monitor/target/x86_64-pc-windows-msvc/release/t3-resource-monitor.exe" "$monitor/"
+          node apps/server/scripts/cli.ts build-exe --verbose
+          node scripts/build-cli-archive.ts --platform win --arch x64 --version "${{ steps.version.outputs.version }}" --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release
+          node scripts/smoke-cli-archive.ts --archive release/braincode-*-x64.* --expect-version "${{ steps.version.outputs.version }}"
+
       - name: List artifacts
         shell: bash
         run: ls -la release
@@ -150,6 +179,7 @@ jobs:
           path: |
             release/*.exe
             release/*.exe.blockmap
+            release/braincode-*.zip
             release/latest.yml
           if-no-files-found: error
           retention-days: 7
@@ -170,6 +200,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd release && sha256sum braincode-*.tar.gz braincode-*.zip > SHA256SUMS)
           ls -la release
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \

@@ -2750,9 +2750,9 @@
   "99764ff16fb386f2": ["Bu cihazın ", ["host"], " erişimi için izni yok"],
   "052c17a825110a93": [["host"], " üzerindeki BrainCode bu cihazı kabul etmedi"],
   "08aaae3114890b45": [["host"], " üzerindeki BrainCode yanıt vermedi"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     ["host"],
-    " üzerinde Ayarlar > Paylaşım ve erişim bölümünü kontrol et ya da `t3 connect status` çalıştır."
+    " üzerinde Ayarlar > Paylaşım ve erişim bölümünü kontrol et ya da `braincode connect status` çalıştır."
   ],
   "96ef0655889e6e1e": "Bu cihazı internete bağla. BrainCode kendiliğinden yeniden bağlanır.",
   "7e0d05573b3ff4cf": "Bir dakika bekle. BrainCode kendiliğinden yeniden dener.",
@@ -2767,10 +2767,10 @@
     ["host"],
     " ortamına zaten bağlı bir cihazda Ayarlar > Paylaşım ve erişim bölümünü aç ve bu cihazı onayla."
   ],
-  "f3e316ff9ac84c8f": [
+  "a2f07fe14b5f50df": [
     "Ya da ",
     ["host"],
-    " üzerinde `t3 auth connect-device approve ",
+    " üzerinde `braincode auth connect-device approve ",
     ["code"],
     "` çalıştır."
   ],
@@ -3497,20 +3497,20 @@
   "bc5b3e98befaf0e5": ["Ortam çevrimdışı: ", ["environmentId"]],
   "a73d2c3ed489108b": ["Ortam engellendi: ", ["environmentId"]],
   "c1600e511e771dce": ["Ortam bağlı değil: ", ["environmentId"]],
-  "90164b8a5bf68c9f": [
-    "Sunucunun t3@",
+  "355cc2b9ed4dad53": [
+    "Sunucunun braincode@",
     ["version"],
     " sürümünde devam ettiği doğrulanamadı. Güncelleme sonucunu kontrol etmek için yeniden bağlan."
   ],
-  "0c081aa150cccda2": [
-    "t3@",
+  "042a901063d15d34": [
+    "braincode@",
     ["version"],
     " güncellemesi, sunucu yeniden başlatmayı kabul etmeden bitti."
   ],
   "a21dc78925a16ea3": "Masaüstü uygulaması hazırlanan güncellemeyi kurmadan devam etti.",
-  "a39fc2719a7760d6": ["t3@", ["version"], " güncellemesi tamamlandı."],
-  "94a4108f41bb9fa7": ["t3@", ["version"], " güncellemesi geri alındı."],
-  "b0e78051d0f50f7d": ["t3@", ["version"], " güncellemesi başarısız oldu."],
+  "27fdccb63309fd66": ["braincode@", ["version"], " güncellemesi tamamlandı."],
+  "6ea2f573846b4fef": ["braincode@", ["version"], " güncellemesi geri alındı."],
+  "d28bbb2001f7882a": ["braincode@", ["version"], " güncellemesi başarısız oldu."],
   "271334d88b8554f9": "Sunucu güncellemesi başarısız oldu.",
   "65a0c52354e19a48": [
     "Bu derleme (",
@@ -7429,19 +7429,19 @@
   "bc8ab792af1d656f": "Bilgisayarında çalıştır:",
   "0ba14e4e920cfa00": "Ya da masaüstü uygulamasını indir",
   "0e79b7a6508a6286": "Sonra",
-  "363b9991fa23d36b": [
+  "d20fb7f14a2c6ceb": [
     "Zaten ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "braincode"
     },
     " kuruluysa kurulumu atla. Kurulumdan sonra ",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "braincode"
     },
     " bulunamazsa kurulum aracının belirttiği klasörü PATH'ine ekle."
   ],
@@ -7874,7 +7874,7 @@
   "ec8df24926ead85a": [["serverLabel"], " güncellemesi başarısız oldu"],
   "29a18fcd5f9d57b0": [["serverLabel"], " güncellendi"],
   "4b827101f8a6eebf": ["Masaüstü uygulaması yeniden başlatıldı, sürüm: ", ["version"], "."],
-  "a3bb3a0a88263cca": ["t3@", ["version"], " üzerinde yeniden bağlanıldı."],
+  "7876a60c631d807e": ["braincode@", ["version"], " üzerinde yeniden bağlanıldı."],
   "90d7f42565532a9d": "Güncelleme komutu kopyalanırken Clipboard API kullanılamıyor.",
   "a44c52a5872e5f6a": "Güncelleme komutu panoya kopyalanamadı.",
   "d301890d58e8e79d": "Yeniden başlatma komutu kopyalanırken Clipboard API kullanılamıyor.",
@@ -7887,17 +7887,17 @@
   "4b615738deb70c94": "Tümünü güncelle",
   "fcd997c4fbc229c5": "Güncelleme komutu kopyalandı",
   "8b21f11b7c0996f8": "Yeniden başlatma komutu kopyalandı",
-  "9aebed060b7e8b35": [
+  "6d8910a45dd9f2d2": [
     ["serverLabel"],
     " üzerinde `",
     ["command"],
-    "` komutunu çalıştır, sonra t3'ü her zamanki seçeneklerinle yeniden başlat."
+    "` komutunu çalıştır, sonra braincode'u her zamanki seçeneklerinle yeniden başlat."
   ],
-  "966bdcf0e0beaf09": [
+  "f31934d77cb8590f": [
     ["serverLabel"],
-    " üzerinde t3'ü durdur, sonra aynı alt komut ve seçeneklerle `",
+    " üzerinde braincode'u durdur, sonra aynı alt komut ve seçeneklerle `",
     ["command"],
-    "` kullanarak yeniden başlat. Bu, kurulu t3 komutunu güncellemez."
+    "` kullanarak yeniden başlat. Bu, kurulu braincode komutunu güncellemez."
   ],
   "bb3c0629dd10fa7b": "Güncelleme komutu kopyalanamadı",
   "9bfe6ec8acae1f52": [
@@ -9237,8 +9237,8 @@
   "1b97c33e42a717f1": "Taslağın ortamı, transkript temizliği için kullanılamıyor.",
   "1db011556ef33d67": "Özgün transkript eklendi.",
   "6efe47ed9a984825": "Transkript temizliği başarısız oldu",
-  "148bdf408bc16284": "t3 komutu kullanılamıyor.",
-  "1fd1fd941607f813": "t3 komut durumu yüklenemedi.",
+  "0b4dfa5eef9522c4": "braincode komutu kullanılamıyor.",
+  "5f88e716b863e87a": "braincode komut durumu yüklenemedi.",
   "9b0bc9933df21dd0": "Masaüstü ağ erişimi kullanılamıyor.",
   "cd762e21e23327b2": "Masaüstü sunucu erişim durumu yüklenemedi.",
   "fdc822182cb2f080": "Duyurulan masaüstü uç noktaları yüklenemedi.",
@@ -9378,13 +9378,13 @@
   ],
   "c54cc9c75db9dc58": "Yalnızca az önce başlattığın bir girişi onayla.",
   "e9f4b93c4ec30453": "Giriş kodu",
-  "5152b21eb0f7d0cb": [
+  "219e66494a5dfd04": [
     "Bir tane almak için BrainCode'u başka bir uygulamada kullan (MCP), Ayarlar → Paylaşım ve erişim bölümüne bak ya da bu makinede",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "braincode auth pairing create"
     },
     " komutunu çalıştır."
   ],
@@ -12072,7 +12072,7 @@
   "c246e33dafd359cc": "Ekle",
   "6e9c8c936d00accd": "Yetkilendirme isteği",
   "574d77de110f6229": "Bu connect bağlantısı eksik",
-  "44a4ac4b96c80f53": "Bağlantıda yetkilendirme isteği yok. Terminalinde `t3 connect` komutunu yeniden çalıştır ve yeni yazdırılan URL'yi aç.",
+  "e4b7e5e1abc5b735": "Bağlantıda yetkilendirme isteği yok. Terminalinde `braincode connect` komutunu yeniden çalıştır ve yeni yazdırılan URL'yi aç.",
   "07f8d431b51259fc": "Tarayıcı yetkilendirmesi",
   "4875506ed308b0d1": "Terminalin bağlanıyor",
   "1bde34f41322fad2": "CLI'n için T3 Connect yetkilendirmesine yönlendiriliyor…",
@@ -13530,7 +13530,7 @@
     "çalıştır."
   ],
   "9d9b9624c7bd95df": "Diğer klasörler",
-  "cf0f6af764c149e2": [
+  "4e935c7479c8c7b4": [
     {
       "i": 1,
       "v": "v"
@@ -13540,15 +13540,15 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "braincode"
     }
   ],
-  "aa11fcec9c893353": [
+  "2ac04bee832689d1": [
     "Her terminalden ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "braincode"
     },
     " kullan. Şuraya tek satır ekler:",
     " ",
@@ -15845,9 +15845,9 @@
   "5cfe84c84ebab779": ["Bağlan: ", ["environment"]],
   "92d06a062c5b5236": "Ortam ekle",
   "57523972fdd8efe5": "Bu makineyi Tailscale adı gibi başka bir adres üzerinden yeniden eşleştir. İkinci bir makine eklemek yerine mevcut rotalara katılır.",
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     ["environment"],
-    " üzerinde Ayarlar → Sharing & access içinden ya da `t3 auth pairing create` ile bir eşleştirme kodu oluştur ve buraya gir."
+    " üzerinde Ayarlar → Sharing & access içinden ya da `braincode auth pairing create` ile bir eşleştirme kodu oluştur ve buraya gir."
   ],
   "b8202934a70c3f04": "Bu istemciyle başka bir ortamı eşleştir.",
   "6376c778fad07067": "Bir backend ana makinesi ve eşleştirme kodu gir.",
@@ -16367,15 +16367,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "t3 kurulamadı",
-  "53d25c6a8148e181": "t3 kaldırılamadı",
-  "c5e4d388ae5d901d": "t3 PATH'e eklenemedi",
-  "6a5107ebe426a946": [
+  "582de89f5cbb0ffd": "braincode kurulamadı",
+  "e18c4e48a3a0d6c3": "braincode kaldırılamadı",
+  "775028ecc98321b3": "braincode PATH'e eklenemedi",
+  "b813829595140103": [
     "Yeni bir terminalde ",
     ["path"],
-    " konumundaki başka bir t3 önce çalışır. BrainCode'unkini kullanmak için onu kaldır."
+    " konumundaki başka bir braincode önce çalışır. BrainCode'unkini kullanmak için onu kaldır."
   ],
-  "472b74b224a379d0": "BrainCode'un CLI'sini herhangi bir terminalden `t3` olarak çalıştır.",
+  "fde3ead8e5bcb045": "BrainCode'un CLI'sini herhangi bir terminalden `braincode` olarak çalıştır.",
   "497204e7b2dfae2d": ["Şuraya kuruldu: ", ["path"], ". Kullanmak için yeni bir terminal aç."],
   "08a21c563e58a6e1": [
     "Şuraya kuruldu: ",
@@ -16385,13 +16385,13 @@
     " içinde PATH'e eklendi. Kullanmak için yeni bir terminal aç."
   ],
   "0f4950bf5da43e32": ["Şuraya kuruldu: ", ["path"], ". Burası henüz PATH'inde değil."],
-  "06d1d1d6663b2bf2": [
+  "e5d6a81fd068bed2": [
     "Şuraya kuruldu: ",
     ["path"],
-    ". Burası henüz PATH'inde değil. `t3` çalıştırmak için klasörünü PATH'ine ekle."
+    ". Burası henüz PATH'inde değil. `braincode` çalıştırmak için klasörünü PATH'ine ekle."
   ],
-  "9fcba6ab75be131d": "Kaldır",
-  "5a7141d30e272792": "Kur",
+  "65840c4a7aa9372c": "Kaldır",
+  "2e3fb55865fa7879": "Kur",
   "73076e4b1abe7154": "OpenRouter modeli",
   "3dd684fce2f7fd48": "Transkripsiyon modellerinde ara",
   "d6a83a50104ff552": "Bu değişiklik kaydedilemedi. Bağlantını kontrol edip tekrar dene.",
@@ -17805,7 +17805,7 @@
     ["target"],
     " ortamına tam erişimle bağlanır, bu yüzden eşleştirme kodunu o alır. Yapıştırılacak kod yok."
   ],
-  "d7417ba9f3a49bf5": "Oradaki Sharing & access bölümünden ya da t3 pair ile",
+  "a0a4895daa03d296": "Oradaki Sharing & access bölümünden ya da braincode pair ile",
   "6cb06b0b48367329": [["target"], " ortamını da geri bağla: ", ["source"]],
   "0af6c0790a164197": [
     ["target"],
@@ -18877,7 +18877,7 @@
   "217b8df0fc8e3f8c": "MCP URL'si kopyalanırken Clipboard API kullanılamıyor.",
   "1cd9f4b9279781b9": "MCP URL'si panoya kopyalanamadı.",
   "874677ba5dd6e121": "MCP URL'si kopyalandı",
-  "1c2db511899e1153": ["Bir ajana ekle, ör. claude mcp add --transport http t3 ", ["url"]],
+  "95d68cf763c1aac3": ["Bir ajana ekle, ör. claude mcp add --transport http braincode ", ["url"]],
   "2fb402f2177b704f": "MCP URL'si kopyalanamadı",
   "98bf1d8f67015315": "İz kimliği kopyalanamadı",
   "5e7f506d8ccf54bb": "Yeniden başlatılıyor",
@@ -18933,8 +18933,8 @@
   "ab9e1df2e5b6ad0b": "T3 Connect açık ama diğer cihazlar bu ortama ulaşamıyor.",
   "62af7bbbac72b205": "T3 Connect açık. Erişilebilirlik henüz kontrol edilmedi.",
   "fecead165d17a845": "T3 Connect eşitlenmemiş. Bu ortam yalnızca ajan etkinliğini yayınlamak için bağlı, bu yüzden diğer cihazlar bağlanamıyor. Onarmak için T3 Connect'i aç.",
-  "96c9afd98d0a44c0": "Bu ortam T3 Connect'ten kaldırıldı. Yeniden bağlamak için ana makinede `t3 connect link` komutunu çalıştır.",
-  "2191846d3dcdba6d": "Ana makinede `t3 connect link` komutunu çalıştır, sonra orada BrainCode'u yeniden başlat.",
+  "04c0385864e6aaf8": "Bu ortam T3 Connect'ten kaldırıldı. Yeniden bağlamak için ana makinede `braincode connect link` komutunu çalıştır.",
+  "968325cc5fce6913": "Ana makinede `braincode connect link` komutunu çalıştır, sonra orada BrainCode'u yeniden başlat.",
   "6e2e0ba1e1976ebf": "Etkinliği mobil bildirimlere ve Live Activities'e göndermek için giriş yap.",
   "ca17332d83eb1bd3": "T3 Connect olmadan etkinliği mobil bildirimlere ve Live Activities'e gönder.",
   "d7034d415686736e": "Ajan etkinliğini mobil istemcilere yayınla",
@@ -21427,7 +21427,7 @@
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate üretilen konuşma başlıkları istem özel stil adlandırma yeniden adlandır yeniden üret",
   "4a586e2689f2d497": "about check for updates download install upgrade release hakkında güncellemeleri denetle indir yükle yükselt sürüm",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease sürüm kanalı kararlı son nightly ön sürüm",
-  "57e546f4a6e5972e": "t3 command t3 komutu",
+  "065fd3976f5eee85": "braincode command braincode komutu",
   "53950e7deed2d40e": "cli terminal shell path install command line cli terminal kabuk yol yükle komut satırı",
   "91b2507cf21becbe": "Mobil uygulama",
   "9fd00997254ee3c0": "phone tablet iPhone iPad iOS Android App Store Google Play QR telefon tablet iPhone iPad iOS Android App Store Google Play QR",

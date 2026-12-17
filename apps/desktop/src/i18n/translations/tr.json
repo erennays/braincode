@@ -38,25 +38,25 @@
   "39fd065cbbd764b5": "BrainCode bu açılışta Windows arka ucunu kullanacak ve uygulama bir sonraki açılışta WSL'i yeniden deneyecek.",
   "1d2cdba7f33a334f": "WSL arka ucu başlatılamadı",
   "ebe99a1f560c10d5": "BrainCode'un açılabilmesi için Windows arka ucuna geçiliyor. WSL dağıtımı düzeltildiğinde Ayarlar > Paylaşım ve erişim bölümünden WSL arka ucunu yeniden etkinleştirin.",
-  "11e0c88e4cc9db73": "Başka bir BrainCode sunucusu (örneğin arka plan hizmeti) bu veri dizinini kullanıyor veya daha eski bir arka plan hizmeti buna ayarlı. O sunucuyu durdurun ya da `t3 update` deneyin. Eski başlatıcı güncelleyemezse `t3 service uninstall` çalıştırın ve isterseniz güncel CLI'dan `t3 service install` ile yeniden kurun. Ardından BrainCode'u yeniden açın.",
-  "b622e9dc2c037aee": [
+  "999cad24c0555d55": "Başka bir BrainCode sunucusu (örneğin arka plan hizmeti) bu veri dizinini kullanıyor veya daha eski bir arka plan hizmeti buna ayarlı. O sunucuyu durdurun ya da `braincode update` deneyin. Eski başlatıcı güncelleyemezse `braincode service uninstall` çalıştırın ve isterseniz güncel CLI'dan `braincode service install` ile yeniden kurun. Ardından BrainCode'u yeniden açın.",
+  "83241be8f30b01b5": [
     "BrainCode arka plan hizmeti bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", sürüm ",
     ["version"],
-    "). `t3 service uninstall` ile durdurup BrainCode'u yeniden açın."
+    "). `braincode service uninstall` ile durdurup BrainCode'u yeniden açın."
   ],
-  "72e3a80b71b0dba0": [
+  "0f554d6e02206b12": [
     "BrainCode arka plan hizmeti bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). `t3 service uninstall` ile durdurup BrainCode'u yeniden açın."
+    "). `braincode service uninstall` ile durdurup BrainCode'u yeniden açın."
   ],
-  "e7640df54a2c2916": [
-    "Başka bir BrainCode sunucusu (ör. `t3 serve` veya SSH) bu dizini kullanıyor (PID ",
+  "778f6bc0c3f0ba9d": [
+    "Başka bir BrainCode sunucusu (ör. `braincode serve` veya SSH) bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -64,8 +64,8 @@
     ["version"],
     "). Sunucuyu durdurup BrainCode'u yeniden açın."
   ],
-  "5f626c3db833d75e": [
-    "Başka bir BrainCode sunucusu (ör. `t3 serve` veya SSH) bu dizini kullanıyor (PID ",
+  "44a93e8f6a90cda3": [
+    "Başka bir BrainCode sunucusu (ör. `braincode serve` veya SSH) bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
     ["port"],
