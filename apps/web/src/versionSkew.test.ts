@@ -9,12 +9,11 @@ const MISMATCH_HINT =
 
 describe("versionSkew", () => {
   it("updates only the proven install and safely quotes its paths", () => {
+    // The npm package named braincode is someone else's, so npm and runner installs get no npm command.
     expect(manualServerUpdateCommand("0.0.45", { kind: "npm-global", prefix: "/opt/node" })).toBe(
-      "npm install --global --prefix '/opt/node' braincode@0.0.45",
+      "braincode update 0.0.45",
     );
-    expect(
-      manualServerUpdateCommand("0.0.45", { kind: "npm-global", prefix: "/opt/maria's node" }),
-    ).toBe("npm install --global --prefix '/opt/maria'\\''s node' braincode@0.0.45");
+    expect(manualServerUpdateCommand("0.0.45", { kind: "npx" })).toBe("braincode update 0.0.45");
     expect(
       manualServerUpdateCommand("0.0.45", {
         kind: "t3-launcher",

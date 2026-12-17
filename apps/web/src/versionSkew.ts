@@ -106,16 +106,12 @@ export function manualServerUpdateCommand(
   installation?: ServerInstallation,
 ): string {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-  if (installation?.kind === "npm-global") {
-    return `npm install --global --prefix ${quote(installation.prefix)} braincode@${targetVersion}`;
-  }
   if (installation?.kind === "t3-launcher") {
     // An inherited T3CODE_HOME would otherwise send the update to a home the launcher is not in.
     return `${quote(installation.launcher)} update --base-dir ${quote(installation.baseDir)} ${targetVersion}`;
   }
-  const runner =
-    installation?.kind === "pnpm-dlx" ? "pnpm dlx" : installation?.kind === "bunx" ? "bunx" : "npx";
-  return `${runner} braincode@${targetVersion}`;
+  // BrainCode is not on npm, and the npm package named braincode is someone else's.
+  return `braincode update ${targetVersion}`;
 }
 
 export function buildVersionMismatchDismissalKey(
