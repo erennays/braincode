@@ -1,5 +1,7 @@
 # Guest links
 
+Guest links need T3 Connect, which BrainCode's releases do not include. In those builds the option is hidden.
+
 Share a single thread with a teammate in their browser—no account required. Guests see messages and agent activity stream live, and any message they send waits for your approval before running.
 
 ## Prerequisites and sharing

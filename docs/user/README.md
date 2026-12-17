@@ -34,7 +34,7 @@ BrainCode is an open-source control plane for coding agents. It gives the coding
 1. **Install BrainCode** on the machine where your agents will run ([Install BrainCode](./install.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `braincode up` on the host or enable **T3 Connect** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
+4. **Optional — connect your phone or another computer**: Run `braincode up --lan` on the host, or pair over your network or Tailscale ([Remote access](./remote-access.md)).
 
 ---
 
