@@ -44,7 +44,7 @@ export function LabsSettingsPanel() {
         <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         {/* Clerk is only mounted when this build has T3 Connect. */}
-        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
+        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRowWithoutConnect />}
         <LinkedEnvironmentsRow />
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
@@ -228,6 +228,13 @@ function GuestLinksRowWithSignIn() {
       }
     />
   );
+}
+
+/** Without T3 Connect guests cannot arrive, so the row stays only to turn an old switch off. */
+function GuestLinksRowWithoutConnect() {
+  const settings = useScopedSettings();
+  const mixed = useScopedSettingsMixed(["guestSharingEnabled"]);
+  return settings.guestSharingEnabled || mixed ? <GuestLinksRow /> : null;
 }
 
 function GuestLinksRow() {

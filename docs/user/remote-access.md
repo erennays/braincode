@@ -2,6 +2,8 @@
 
 Drive BrainCode from your phone, browser, or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
+BrainCode's releases do not include T3 Connect, so reach the host over your network, Tailscale, or SSH below. Sections that mention T3 Connect apply only to builds that include it.
+
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
