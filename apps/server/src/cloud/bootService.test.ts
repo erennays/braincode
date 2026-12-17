@@ -788,33 +788,35 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect("restart and install leave a service that serves another T3 home alone", () =>
-    Effect.gen(function* () {
-      const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
-      const plan = yield* service.install();
-      const unit = yield* fs.readFileString(plan.unitPath);
-      const path = yield* Path.Path;
-      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-other-home-" });
+  it.effect(
+    "restart and install leave a service that serves another BrainCode data folder alone",
+    () =>
+      Effect.gen(function* () {
+        const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
+        const plan = yield* service.install();
+        const unit = yield* fs.readFileString(plan.unitPath);
+        const path = yield* Path.Path;
+        const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-other-home-" });
 
-      const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".t3"));
-      commands.length = 0;
-      expect(yield* other.restart).toBe("skipped");
-      const refused = yield* other.install().pipe(Effect.flip);
-      expect(refused._tag).toBe("BootServiceOtherBaseDirError");
-      // The CLI prints a user message without a stack trace.
-      expect(CliError.getUserMessage(refused)).toBe(refused.message);
-      expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-      expect(commands).toEqual([]);
-      expect((yield* other.status).otherBaseDir).toBe(baseDir);
+        const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".t3"));
+        commands.length = 0;
+        expect(yield* other.restart).toBe("skipped");
+        const refused = yield* other.install().pipe(Effect.flip);
+        expect(refused._tag).toBe("BootServiceOtherBaseDirError");
+        // The CLI prints a user message without a stack trace.
+        expect(CliError.getUserMessage(refused)).toBe(refused.message);
+        expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
+        expect(commands).toEqual([]);
+        expect((yield* other.status).otherBaseDir).toBe(baseDir);
 
-      const quoted = yield* makeService(undefined, "1.2.3", path.join(otherHome, 'T3 "Data"'));
-      commands.length = 0;
-      const unloadable = yield* quoted.install().pipe(Effect.flip);
-      expect(unloadable._tag).toBe("BootServiceBaseDirUnsupportedError");
-      expect(CliError.getUserMessage(unloadable)).toBe(unloadable.message);
-      expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-      expect(commands).toEqual([]);
-    }),
+        const quoted = yield* makeService(undefined, "1.2.3", path.join(otherHome, 'T3 "Data"'));
+        commands.length = 0;
+        const unloadable = yield* quoted.install().pipe(Effect.flip);
+        expect(unloadable._tag).toBe("BootServiceBaseDirUnsupportedError");
+        expect(CliError.getUserMessage(unloadable)).toBe(unloadable.message);
+        expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
+        expect(commands).toEqual([]);
+      }),
   );
 
   it.effect("hands the whole install to systemd without changing the running service", () =>
@@ -1193,27 +1195,29 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect("puts the runtime an update installs on PATH through a symlinked T3 home", () =>
-    Effect.gen(function* () {
-      const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
-      const path = yield* Path.Path;
-      const linkedBaseDir = path.join(home, "t3-link");
-      yield* fs.symlink(baseDir, linkedBaseDir);
-      const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
-      // The update runs through the link while PATH still names 1.2.3 by its physical path.
-      const updated = yield* makeService(
-        `/usr/bin:${runtime.versionDir}:/bin`,
-        "1.2.4",
-        linkedBaseDir,
-        false,
-        pinnedRuntimePaths(path, linkedBaseDir, "1.2.3", "darwin").entryPath,
-      );
-      const plan = yield* updated.install();
+  it.effect(
+    "puts the runtime an update installs on PATH through a symlinked BrainCode data folder",
+    () =>
+      Effect.gen(function* () {
+        const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
+        const path = yield* Path.Path;
+        const linkedBaseDir = path.join(home, "t3-link");
+        yield* fs.symlink(baseDir, linkedBaseDir);
+        const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
+        // The update runs through the link while PATH still names 1.2.3 by its physical path.
+        const updated = yield* makeService(
+          `/usr/bin:${runtime.versionDir}:/bin`,
+          "1.2.4",
+          linkedBaseDir,
+          false,
+          pinnedRuntimePaths(path, linkedBaseDir, "1.2.3", "darwin").entryPath,
+        );
+        const plan = yield* updated.install();
 
-      expect(yield* fs.readFileString(plan.unitPath)).toContain(
-        `    <key>PATH</key>\n    <string>/usr/bin:${installed}:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>`,
-      );
-    }),
+        expect(yield* fs.readFileString(plan.unitPath)).toContain(
+          `    <key>PATH</key>\n    <string>/usr/bin:${installed}:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>`,
+        );
+      }),
   );
 
   it.effect("leaves project and package runner directories off the launch agent PATH", () =>

@@ -13,7 +13,7 @@ export const FEEDBACK_TRACE_TURNS = 5;
 const reportFields = {
   kind: AgentFeedbackKind,
   subject: Schema.String.annotate({
-    description: "T3 tool name, `braincode` command, or `general`.",
+    description: "BrainCode tool name, `braincode` command, or `general`.",
   }),
   expected: FeedbackText,
   actual: FeedbackText,

@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "BrainCode kunde inte starta",
-  "eb7a98801da6a8d7": "Den här T3-hemkatalogen är inte tillgänglig",
+  "e810958676eaac61": "Den här T3-hemkatalogen är inte tillgänglig",
   "e18e9fd9b352ae8e": "Ange rotadressen till en aktiv BrainCode-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
@@ -47,8 +47,8 @@
   "39fd065cbbd764b5": "BrainCode använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "ebe99a1f560c10d5": "Faller tillbaka på Windows-backend så att BrainCode kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "999cad24c0555d55": "En annan BrainCode-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `braincode update`. Om den äldre startaren inte kan uppdatera kör du `braincode service uninstall` och installerar eventuellt om med `braincode service install` från ett aktuellt CLI. Använd installationsskriptet om `braincode` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan BrainCode igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "83241be8f30b01b5": [
+  "fddb6842ce60b30e": "En annan BrainCode-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `braincode update`. Om den äldre startaren inte kan uppdatera kör du `braincode service uninstall` och installerar eventuellt om med `braincode service install` från ett aktuellt CLI. Använd installationsskriptet om `braincode` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan BrainCode igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
+  "d46a72fd07454145": [
     "BrainCodes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",
@@ -57,14 +57,14 @@
     ["version"],
     "). Stoppa den med `braincode service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna BrainCode igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "0f554d6e02206b12": [
+  "299ad3fc9ec3f1b2": [
     "BrainCodes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Stoppa den med `braincode service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna BrainCode igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "778f6bc0c3f0ba9d": [
+  "4811625f4208b6d2": [
     "En annan BrainCode-server (till exempel `braincode serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",
@@ -73,7 +73,7 @@
     ["version"],
     "). Om en BrainCode-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna BrainCode igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
-  "44a93e8f6a90cda3": [
+  "b5cacc75a56761db": [
     "En annan BrainCode-server (till exempel `braincode serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",

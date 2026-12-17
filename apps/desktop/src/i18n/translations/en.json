@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "BrainCode failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
+  "e810958676eaac61": "This BrainCode data folder is unavailable",
   "e18e9fd9b352ae8e": "Enter the root URL of a running BrainCode development server on this device, your LAN or your tailnet.",
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",
   "2fcf62b16083c240": "Could not save the frontend preference",
@@ -43,25 +43,25 @@
   "39fd065cbbd764b5": "BrainCode will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "ebe99a1f560c10d5": "Falling back to the Windows backend so BrainCode can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "999cad24c0555d55": "Another BrainCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `braincode update`. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "83241be8f30b01b5": [
-    "The BrainCode background service is using this T3 home (PID ",
+  "fddb6842ce60b30e": "Another BrainCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `braincode update`. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's BrainCode data folder to each command. Then reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "d46a72fd07454145": [
+    "The BrainCode background service is using this BrainCode data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `braincode service uninstall`, passing `--base-dir` with this T3 home, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `braincode service uninstall`, passing `--base-dir` with this BrainCode data folder, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "0f554d6e02206b12": [
-    "The BrainCode background service is using this T3 home (PID ",
+  "299ad3fc9ec3f1b2": [
+    "The BrainCode background service is using this BrainCode data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `braincode service uninstall`, passing `--base-dir` with this T3 home, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `braincode service uninstall`, passing `--base-dir` with this BrainCode data folder, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "778f6bc0c3f0ba9d": [
-    "Another BrainCode server (for example `braincode serve`, or one started over SSH) is using this T3 home (PID ",
+  "4811625f4208b6d2": [
+    "Another BrainCode server (for example `braincode serve`, or one started over SSH) is using this BrainCode data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -69,8 +69,8 @@
     ["version"],
     "). If a BrainCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "44a93e8f6a90cda3": [
-    "Another BrainCode server (for example `braincode serve`, or one started over SSH) is using this T3 home (PID ",
+  "b5cacc75a56761db": [
+    "Another BrainCode server (for example `braincode serve`, or one started over SSH) is using this BrainCode data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],

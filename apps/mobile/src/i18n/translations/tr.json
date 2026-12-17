@@ -2570,7 +2570,7 @@
   "27c4ea0622dd8d08": "Henüz bağlı ortam yok.",
   "20fb17df3ae85930": "Eklemek için + simgesine dokun.",
   "30744965b7824336": "Kapalı",
-  "a0027242afc82925": "Ajanlar T3 ekibine geri bildirim göndermez.",
+  "f32b1b3c4799b250": "Ajanlar BrainCode ekibine geri bildirim göndermez.",
   "67b629d0f2dcabdb": "Ben istediğimde",
   "0c642bfe7530bfda": "İstediğinde kısa bir rapor görürsün ve onaylarsan gönderilir.",
   "7649181bd2173f19": "Otomatik",
@@ -2584,8 +2584,8 @@
   "1c1929d5704758d3": "Bağlı ortamlar",
   "c7bf5f50c9f01bd4": "Bir makinedeki ajanların diğer makinelerinde çalışmasına, onların da bunda çalışmasına izin ver. Her makine için aç. Kapalıyken bağlantı üzerinden yeni bir şey başlamaz; çalışan görevler biter.",
   "eaa192350a5a77de": "Hızlı worktree checkout'u",
-  "852caba091be79ab": "Mac'te yeni worktree'leri her dosyayı yazmak yerine T3 ana klasöründe önbelleğe alınmış bir checkout'tan klonla. Yapamadığında Git'in normal checkout'unu kullanır. Kapatmak önbelleği siler.",
-  "6bcab932555ed08c": "Raporlar T3 ekibine gider. İstediğin bir rapor önce sana, son turların özetiyle bir kartta gösterilir. Raporun ilgili olduğu turların mesajlarını eklemek için oradaki Konuşmayı dahil et'i aç.",
+  "7e237ec14d330328": "Mac'te yeni worktree'leri her dosyayı yazmak yerine BrainCode ana klasöründe önbelleğe alınmış bir checkout'tan klonla. Yapamadığında Git'in normal checkout'unu kullanır. Kapatmak önbelleği siler.",
+  "7b5d0d63464a2dfb": "Reports go to the BrainCode team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "e16a9dad2a2b646f": "Beta özelliklerini denemek için bir ortama bağlan.",
   "115808deb6cce3ae": "Beta: Ajan geri bildirimi",
   "0679c5c182b11ff5": ["Beta: Ajan geri bildirimi · ", ["label"]],
@@ -3625,8 +3625,8 @@
   "334d39ccc4da3883": "Değerleri güvenle gir",
   "60bdf5a1798475b3": "Güvenle gir",
   "11635de46626cc0f": "Reddet",
-  "40a7e6fe2f6fce24": "T3 ekibine geri bildirim",
-  "04c01f2b2fd9f85e": "Bu rapor T3 ekibine gönderilsin mi?",
+  "e9d6024f81ceb3d3": "BrainCode ekibine geri bildirim",
+  "436bcee56a6da9f3": "Bu rapor BrainCode ekibine gönderilsin mi?",
   "b8cf226928423636": "Makinenden çıkan her şey bu. Gönder'e dokunmadıkça hiçbir şey gönderilmez.",
   "840a2c62208b6191": "Konuşmayı dahil et",
   "3edaf4f782a485b3": "Yalnızca bu makinede ajan çalıştırabilen biri gönderebilir ya da reddedebilir.",
@@ -7776,7 +7776,7 @@
   "805d4132c9755233": "Sürümler henüz kontrol edilmedi. Ana makineye yeniden bağlan ve sürümleri kontrol et.",
   "ee8f10f9673d9aa2": "Güncelleme bekliyor. Gerekli araçlar bir sonraki kullanımda otomatik kurulur. Ana makinenin ağ erişimi olmalı; eski bir kurulum yedek olarak kullanılmaz.",
   "97ecf466ac79272d": "Gerekli araçlar gerektiğinde otomatik kurulur. Sürümleri kontrol etmek hiçbir şey kurmaz ya da başlatmaz.",
-  "6f99299bcc321604": "Bu ortamın T3 sunucusu, kendisi ve SSH ana makineleri için cihaz aracı sürümlerini kendisi seçer. Daha yeni araç sürümleri almak için o sunucuyu güncelle; yalnızca tarayıcını ya da mobil uygulamanı güncellemek uzak sunucuyu güncellemez.",
+  "ccc078821c037e3b": "Bu ortamın BrainCode sunucusu, kendisi ve SSH ana makineleri için cihaz aracı sürümlerini kendisi seçer. Daha yeni araç sürümleri almak için o sunucuyu güncelle; yalnızca tarayıcını ya da mobil uygulamanı güncellemek uzak sunucuyu güncellemez.",
   "eb6ece736b73c30b": "Ortam isteğini yetkilendirecek bir DPoP imzalayıcı yok.",
   "1cc3606699b32265": "Ortam isteği yetkilendirme kanıtı oluşturulamadı.",
   "b99d23b1147d1483": "Ortam isteği için kullanılabilir bir relay yetkilendirme servisi yok.",
@@ -9046,87 +9046,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "6d1f7310ddada133": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşmaları oluşturma tamamlandı",
-        "declined": "T3 konuşmaları oluşturma reddedildi",
-        "failed": "T3 konuşmaları oluşturma başarısız oldu",
-        "inProgress": "T3 konuşmaları oluşturma sürüyor",
-        "other": "T3 konuşmaları oluşturma sürüyor",
-        "stopped": "T3 konuşmaları oluşturma durduruldu"
+        "completed": "BrainCode konuşmaları oluşturma tamamlandı",
+        "declined": "BrainCode konuşmaları oluşturma reddedildi",
+        "failed": "BrainCode konuşmaları oluşturma başarısız oldu",
+        "inProgress": "BrainCode konuşmaları oluşturma sürüyor",
+        "other": "BrainCode konuşmaları oluşturma sürüyor",
+        "stopped": "BrainCode konuşmaları oluşturma durduruldu"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "8e64593b0b2893dc": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşması başlatma tamamlandı",
-        "declined": "T3 konuşması başlatma reddedildi",
-        "failed": "T3 konuşması başlatma başarısız oldu",
-        "inProgress": "T3 konuşması başlatma sürüyor",
-        "other": "T3 konuşması başlatma sürüyor",
-        "stopped": "T3 konuşması başlatma durduruldu"
+        "completed": "BrainCode konuşması başlatma tamamlandı",
+        "declined": "BrainCode konuşması başlatma reddedildi",
+        "failed": "BrainCode konuşması başlatma başarısız oldu",
+        "inProgress": "BrainCode konuşması başlatma sürüyor",
+        "other": "BrainCode konuşması başlatma sürüyor",
+        "stopped": "BrainCode konuşması başlatma durduruldu"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "b4c6cb711fa3275b": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşmalarını listeleme tamamlandı",
-        "declined": "T3 konuşmalarını listeleme reddedildi",
-        "failed": "T3 konuşmalarını listeleme başarısız oldu",
-        "inProgress": "T3 konuşmalarını listeleme sürüyor",
-        "other": "T3 konuşmalarını listeleme sürüyor",
-        "stopped": "T3 konuşmalarını listeleme durduruldu"
+        "completed": "BrainCode konuşmalarını listeleme tamamlandı",
+        "declined": "BrainCode konuşmalarını listeleme reddedildi",
+        "failed": "BrainCode konuşmalarını listeleme başarısız oldu",
+        "inProgress": "BrainCode konuşmalarını listeleme sürüyor",
+        "other": "BrainCode konuşmalarını listeleme sürüyor",
+        "stopped": "BrainCode konuşmalarını listeleme durduruldu"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "28586ed8a28d4775": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşması okuma tamamlandı",
-        "declined": "T3 konuşması okuma reddedildi",
-        "failed": "T3 konuşması okuma başarısız oldu",
-        "inProgress": "T3 konuşması okuma sürüyor",
-        "other": "T3 konuşması okuma sürüyor",
-        "stopped": "T3 konuşması okuma durduruldu"
+        "completed": "BrainCode konuşması okuma tamamlandı",
+        "declined": "BrainCode konuşması okuma reddedildi",
+        "failed": "BrainCode konuşması okuma başarısız oldu",
+        "inProgress": "BrainCode konuşması okuma sürüyor",
+        "other": "BrainCode konuşması okuma sürüyor",
+        "stopped": "BrainCode konuşması okuma durduruldu"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d0ab78fa6a596550": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşmasına gönderme tamamlandı",
-        "declined": "T3 konuşmasına gönderme reddedildi",
-        "failed": "T3 konuşmasına gönderme başarısız oldu",
-        "inProgress": "T3 konuşmasına gönderme sürüyor",
-        "other": "T3 konuşmasına gönderme sürüyor",
-        "stopped": "T3 konuşmasına gönderme durduruldu"
+        "completed": "BrainCode konuşmasına gönderme tamamlandı",
+        "declined": "BrainCode konuşmasına gönderme reddedildi",
+        "failed": "BrainCode konuşmasına gönderme başarısız oldu",
+        "inProgress": "BrainCode konuşmasına gönderme sürüyor",
+        "other": "BrainCode konuşmasına gönderme sürüyor",
+        "stopped": "BrainCode konuşmasına gönderme durduruldu"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "ed0ff672689dfc64": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşmasını bekleme tamamlandı",
-        "declined": "T3 konuşmasını bekleme reddedildi",
-        "failed": "T3 konuşmasını bekleme başarısız oldu",
-        "inProgress": "T3 konuşmasını bekleme sürüyor",
-        "other": "T3 konuşmasını bekleme sürüyor",
-        "stopped": "T3 konuşmasını bekleme durduruldu"
+        "completed": "BrainCode konuşmasını bekleme tamamlandı",
+        "declined": "BrainCode konuşmasını bekleme reddedildi",
+        "failed": "BrainCode konuşmasını bekleme başarısız oldu",
+        "inProgress": "BrainCode konuşmasını bekleme sürüyor",
+        "other": "BrainCode konuşmasını bekleme sürüyor",
+        "stopped": "BrainCode konuşmasını bekleme durduruldu"
       }
     ]
   ],
@@ -9158,17 +9158,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "7f7e7c85ed289eac": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşmasını kesme tamamlandı",
-        "declined": "T3 konuşmasını kesme reddedildi",
-        "failed": "T3 konuşmasını kesme başarısız oldu",
-        "inProgress": "T3 konuşmasını kesme sürüyor",
-        "other": "T3 konuşmasını kesme sürüyor",
-        "stopped": "T3 konuşmasını kesme durduruldu"
+        "completed": "BrainCode konuşmasını kesme tamamlandı",
+        "declined": "BrainCode konuşmasını kesme reddedildi",
+        "failed": "BrainCode konuşmasını kesme başarısız oldu",
+        "inProgress": "BrainCode konuşmasını kesme sürüyor",
+        "other": "BrainCode konuşmasını kesme sürüyor",
+        "stopped": "BrainCode konuşmasını kesme durduruldu"
       }
     ]
   ],
@@ -9816,17 +9816,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "55815e7133aacab1": [
     [
       "status",
       "select",
       {
-        "completed": "T3 konuşma üst verisini güncelleme tamamlandı",
-        "declined": "T3 konuşma üst verisini güncelleme reddedildi",
-        "failed": "T3 konuşma üst verisini güncelleme başarısız oldu",
-        "inProgress": "T3 konuşma üst verisini güncelleme sürüyor",
-        "other": "T3 konuşma üst verisini güncelleme sürüyor",
-        "stopped": "T3 konuşma üst verisini güncelleme durduruldu"
+        "completed": "BrainCode konuşma üst verisini güncelleme tamamlandı",
+        "declined": "BrainCode konuşma üst verisini güncelleme reddedildi",
+        "failed": "BrainCode konuşma üst verisini güncelleme başarısız oldu",
+        "inProgress": "BrainCode konuşma üst verisini güncelleme sürüyor",
+        "other": "BrainCode konuşma üst verisini güncelleme sürüyor",
+        "stopped": "BrainCode konuşma üst verisini güncelleme durduruldu"
       }
     ]
   ],
@@ -10308,10 +10308,10 @@
   "c5c1adaefe61ac3b": "Bu bağlantı, BrainCode'un okuyamadığı bir pull request'i gösteriyor.",
   "7e2a2a42f64ae9aa": "Bu bağlantıda istem yok.",
   "3cef42813793eb19": "Bu bağlantı, BrainCode'un okuyamadığı bir depoyu gösteriyor.",
-  "f6dd82054d2c8b75": [
+  "ef3090331796b9d9": [
     "Durdurduktan sonra ",
     ["environment"],
-    " kaydı OpenRouter'a gönderir. Modelini kimin çalıştıracağını OpenRouter seçer. T3 sıfır veri saklama ister; OpenRouter hesabın güvenlik amaçlı saklamaya izin verebilir."
+    " kaydı OpenRouter'a gönderir. Modelini kimin çalıştıracağını OpenRouter seçer. BrainCode sıfır veri saklama ister; OpenRouter hesabın güvenlik amaçlı saklamaya izin verebilir."
   ],
   "3dddfb8a85fbfab9": [
     "Durdurduktan sonra ",
@@ -10356,15 +10356,15 @@
   "40c8e225eed10ca7": "Zamanlanmış görevi güncelle",
   "0e50139ae52e8574": "Zamanlanmış görevi sil",
   "426e688beafeafb5": "Gizli değer iste",
-  "65c6ae1b8c479bd9": "T3 konuşmaları oluştur",
-  "0bf893cf81f4d690": "T3 konuşması başlat",
-  "991645bf3b64de7e": "T3 konuşmalarını listele",
-  "fd3ad10da61be23e": "T3 konuşması oku",
-  "a4ec28193a956093": "T3 konuşmasına gönder",
-  "aff5dac41c1f2c66": "T3 konuşmasını bekle",
+  "090f9f74a9143e06": "BrainCode konuşmaları oluştur",
+  "cd07610840a46016": "BrainCode konuşması başlat",
+  "cf812ede490fcc60": "BrainCode konuşmalarını listele",
+  "1a89c3ea97bbbe66": "BrainCode konuşması oku",
+  "e7aa3eccd68a8bd2": "BrainCode konuşmasına gönder",
+  "03d9c28cd60493a2": "BrainCode konuşmasını bekle",
   "6c0f36e93d8e8707": "İş akışını durdur",
   "ad9eee7524568002": "Arka plan beklemelerini güncelle",
-  "19b48fcc52328f1a": "T3 konuşmasını kes",
+  "275af95ffde10b85": "BrainCode konuşmasını kes",
   "c2df5bdda884d8bc": "Konuşmayı git worktree'ye devret",
   "d27ed5407327d529": "Konuşma worktree durumunu al",
   "fc504215ae399b8d": "Önizleme tarayıcısı durumunu al",
@@ -10411,7 +10411,7 @@
   "b8f026420851a65e": "Konuşma içeriğinde ara",
   "5f92fd5ae0997594": "Konuşma aktarımlarını oku",
   "51dba0dc3fafe4af": "Konuşmayı düzenle",
-  "aabc7679b1936396": "T3 konuşma üst verisini güncelle",
+  "2c8434f4bae1698e": "BrainCode konuşma üst verisini güncelle",
   "bfe15d7f26aa7012": "Çalışma alanı branch'lerini listele",
   "509b376752a0aaac": "Önizleme sekmelerini listele",
   "289a225a6b746ff3": "Önizleme sekmesini kapat",
@@ -12460,7 +12460,7 @@
   "c8c52fccfab3ed12": "Etkin olmayan günler",
   "bd1801b4c1402c9f": "Otomatik sonuçlandırma varsayılanları farklı",
   "a39859173ceced06": "Çalışan ve izlenen konuşmaları Çalışıyor bölümüne topla. Sana ihtiyaç duyduklarında listenin en üstüne dönerler. Bu açıkken etkin konuşmalar zamana göre sıralanır ve taşınamaz.",
-  "3a260203f2c67208": "Raporlar T3 ekibine gider. İstediğin bir rapor önce sana bir kartta, son turların özetiyle gösterilir. Raporun ilgili olduğu turların mesajlarını eklemek için orada Konuşmayı dahil et'i aç.",
+  "c4188089e16aedc0": "Raporlar BrainCode ekibine gider. İstediğin bir rapor önce sana, son turların özetiyle bir kartta gösterilir. Raporun ilgili olduğu turların mesajlarını eklemek için oradaki Konuşmayı dahil et'i aç.",
   "dd96626316161779": ["İndirilsin mi: ", ["model"], "?"],
   "99efdf5c165f63db": [
     "Ortam: ",
@@ -12625,7 +12625,7 @@
   ],
   "cd33167e7c49cac0": "Bu işlem kayıtlı bir konuşma gerektirir.",
   "bd011a70a5d3a000": "Pull yapılamadı",
-  "4e0710d19dfc2e7e": "Bu rapor T3 ekibine gönderilsin mi?",
+  "7a6caea4a0f6afaa": "Send this report to the BrainCode team?",
   "bddfc683c21e1362": "Makinenden çıkan her şey bu. Gönder'e dokunmadıkça hiçbir şey gönderilmez.",
   "bf19826f81484328": "Konuşmayı dahil et",
   "ddb7e6f8ce99e657": "Bunu yalnızca bu makinede ajan çalıştırabilen biri gönderebilir veya reddedebilir.",

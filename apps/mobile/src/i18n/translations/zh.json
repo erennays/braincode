@@ -2471,7 +2471,7 @@
   "27c4ea0622dd8d08": "尚未连接任何环境。",
   "20fb17df3ae85930": "轻点 + 添加一个。",
   "30744965b7824336": "关闭",
-  "a0027242afc82925": "智能体不会向 T3 团队发送反馈。",
+  "f32b1b3c4799b250": "智能体不会向 BrainCode 团队发送反馈。",
   "67b629d0f2dcabdb": "当我要求时",
   "0c642bfe7530bfda": "当你要求时，会先看到一份简短报告，经你批准后再发送。",
   "7649181bd2173f19": "自动",
@@ -2485,8 +2485,8 @@
   "1c1929d5704758d3": "关联环境",
   "c7bf5f50c9f01bd4": "让一台机器上的智能体在你的其他机器上工作，也让其他机器的智能体在它上面工作。请在每台机器上开启此功能。关闭时，不会通过关联启动新任务；正在运行的任务会继续完成。",
   "eaa192350a5a77de": "快速创建工作树",
-  "852caba091be79ab": "在 Mac 上，从缓存在 T3 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
-  "6bcab932555ed08c": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
+  "7e237ec14d330328": "在 Mac 上，从缓存在 BrainCode 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
+  "7b5d0d63464a2dfb": "Reports go to the BrainCode team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "e16a9dad2a2b646f": "连接一个环境以试用其测试版功能。",
   "115808deb6cce3ae": "测试版：智能体反馈",
   "0679c5c182b11ff5": ["测试版：智能体反馈 · ", ["label"]],
@@ -3440,8 +3440,8 @@
   "334d39ccc4da3883": "安全输入值",
   "60bdf5a1798475b3": "安全输入",
   "11635de46626cc0f": "拒绝",
-  "40a7e6fe2f6fce24": "给 T3 团队的反馈",
-  "04c01f2b2fd9f85e": "将这份报告发送给 T3 团队？",
+  "e9d6024f81ceb3d3": "给 BrainCode 团队的反馈",
+  "436bcee56a6da9f3": "将这份报告发送给 BrainCode 团队？",
   "b8cf226928423636": "只有这些内容会从你的机器发送出去。轻点“发送”前，不会发送任何内容。",
   "840a2c62208b6191": "包含对话",
   "3edaf4f782a485b3": "只有能在这台机器上运行智能体的人，才能发送或拒绝这份报告。",
@@ -7152,7 +7152,7 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "6f99299bcc321604": "此环境的 T3 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "ccc078821c037e3b": "此环境的 BrainCode 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
   "eb6ece736b73c30b": "没有可用于授权环境请求的 DPoP 签名器。",
   "1cc3606699b32265": "无法创建环境请求授权证明。",
   "b99d23b1147d1483": "没有可用于此环境请求的中继授权服务。",
@@ -8351,87 +8351,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "6d1f7310ddada133": [
     [
       "status",
       "select",
       {
-        "completed": "已创建 T3 会话",
-        "declined": "已拒绝创建 T3 会话",
-        "failed": "创建 T3 会话失败",
-        "inProgress": "正在创建 T3 会话",
-        "other": "正在创建 T3 会话",
-        "stopped": "已停止创建 T3 会话"
+        "completed": "已创建 BrainCode 会话",
+        "declined": "已拒绝创建 BrainCode 会话",
+        "failed": "创建 BrainCode 会话失败",
+        "inProgress": "正在创建 BrainCode 会话",
+        "other": "正在创建 BrainCode 会话",
+        "stopped": "已停止创建 BrainCode 会话"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "8e64593b0b2893dc": [
     [
       "status",
       "select",
       {
-        "completed": "已启动 T3 会话",
-        "declined": "已拒绝启动 T3 会话",
-        "failed": "启动 T3 会话失败",
-        "inProgress": "正在启动 T3 会话",
-        "other": "正在启动 T3 会话",
-        "stopped": "已停止启动 T3 会话"
+        "completed": "已启动 BrainCode 会话",
+        "declined": "已拒绝启动 BrainCode 会话",
+        "failed": "启动 BrainCode 会话失败",
+        "inProgress": "正在启动 BrainCode 会话",
+        "other": "正在启动 BrainCode 会话",
+        "stopped": "已停止启动 BrainCode 会话"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "b4c6cb711fa3275b": [
     [
       "status",
       "select",
       {
-        "completed": "已列出 T3 会话",
-        "declined": "已拒绝列出 T3 会话",
-        "failed": "列出 T3 会话失败",
-        "inProgress": "正在列出 T3 会话",
-        "other": "正在列出 T3 会话",
-        "stopped": "已停止列出 T3 会话"
+        "completed": "已列出 BrainCode 会话",
+        "declined": "已拒绝列出 BrainCode 会话",
+        "failed": "列出 BrainCode 会话失败",
+        "inProgress": "正在列出 BrainCode 会话",
+        "other": "正在列出 BrainCode 会话",
+        "stopped": "已停止列出 BrainCode 会话"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "28586ed8a28d4775": [
     [
       "status",
       "select",
       {
-        "completed": "已读取 T3 会话",
-        "declined": "已拒绝读取 T3 会话",
-        "failed": "读取 T3 会话失败",
-        "inProgress": "正在读取 T3 会话",
-        "other": "正在读取 T3 会话",
-        "stopped": "已停止读取 T3 会话"
+        "completed": "已读取 BrainCode 会话",
+        "declined": "已拒绝读取 BrainCode 会话",
+        "failed": "读取 BrainCode 会话失败",
+        "inProgress": "正在读取 BrainCode 会话",
+        "other": "正在读取 BrainCode 会话",
+        "stopped": "已停止读取 BrainCode 会话"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d0ab78fa6a596550": [
     [
       "status",
       "select",
       {
-        "completed": "已发送到 T3 会话",
-        "declined": "已拒绝发送到 T3 会话",
-        "failed": "发送到 T3 会话失败",
-        "inProgress": "正在发送到 T3 会话",
-        "other": "正在发送到 T3 会话",
-        "stopped": "已停止发送到 T3 会话"
+        "completed": "已发送到 BrainCode 会话",
+        "declined": "已拒绝发送到 BrainCode 会话",
+        "failed": "发送到 BrainCode 会话失败",
+        "inProgress": "正在发送到 BrainCode 会话",
+        "other": "正在发送到 BrainCode 会话",
+        "stopped": "已停止发送到 BrainCode 会话"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "ed0ff672689dfc64": [
     [
       "status",
       "select",
       {
-        "completed": "已等待 T3 会话",
-        "declined": "已拒绝等待 T3 会话",
-        "failed": "等待 T3 会话失败",
-        "inProgress": "正在等待 T3 会话",
-        "other": "正在等待 T3 会话",
-        "stopped": "已停止等待 T3 会话"
+        "completed": "已等待 BrainCode 会话",
+        "declined": "已拒绝等待 BrainCode 会话",
+        "failed": "等待 BrainCode 会话失败",
+        "inProgress": "正在等待 BrainCode 会话",
+        "other": "正在等待 BrainCode 会话",
+        "stopped": "已停止等待 BrainCode 会话"
       }
     ]
   ],
@@ -8463,17 +8463,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "7f7e7c85ed289eac": [
     [
       "status",
       "select",
       {
-        "completed": "已请求中断 T3 会话",
-        "declined": "已拒绝中断 T3 会话",
-        "failed": "中断 T3 会话失败",
-        "inProgress": "正在中断 T3 会话",
-        "other": "正在中断 T3 会话",
-        "stopped": "已停止中断 T3 会话"
+        "completed": "已请求中断 BrainCode 会话",
+        "declined": "已拒绝中断 BrainCode 会话",
+        "failed": "中断 BrainCode 会话失败",
+        "inProgress": "正在中断 BrainCode 会话",
+        "other": "正在中断 BrainCode 会话",
+        "stopped": "已停止中断 BrainCode 会话"
       }
     ]
   ],
@@ -9121,17 +9121,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "55815e7133aacab1": [
     [
       "status",
       "select",
       {
-        "completed": "已更新 T3 会话元数据",
-        "declined": "已拒绝更新 T3 会话元数据",
-        "failed": "更新 T3 会话元数据失败",
-        "inProgress": "正在更新 T3 会话元数据",
-        "other": "正在更新 T3 会话元数据",
-        "stopped": "已停止更新 T3 会话元数据"
+        "completed": "已更新 BrainCode 会话元数据",
+        "declined": "已拒绝更新 BrainCode 会话元数据",
+        "failed": "更新 BrainCode 会话元数据失败",
+        "inProgress": "正在更新 BrainCode 会话元数据",
+        "other": "正在更新 BrainCode 会话元数据",
+        "stopped": "已停止更新 BrainCode 会话元数据"
       }
     ]
   ],
@@ -9609,10 +9609,10 @@
   "c5c1adaefe61ac3b": "此链接指向 BrainCode 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "3cef42813793eb19": "此链接指向 BrainCode 无法读取的仓库。",
-  "f6dd82054d2c8b75": [
+  "ef3090331796b9d9": [
     "停止录音后，",
     ["environment"],
-    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。T3 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。BrainCode 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
   ],
   "3dddfb8a85fbfab9": [
     "停止后，",
@@ -9657,15 +9657,15 @@
   "40c8e225eed10ca7": "更新定时任务",
   "0e50139ae52e8574": "删除定时任务",
   "426e688beafeafb5": "请求凭据",
-  "65c6ae1b8c479bd9": "创建 T3 会话",
-  "0bf893cf81f4d690": "启动 T3 会话",
-  "991645bf3b64de7e": "列出 T3 会话",
-  "fd3ad10da61be23e": "读取 T3 会话",
-  "a4ec28193a956093": "发送到 T3 会话",
-  "aff5dac41c1f2c66": "等待 T3 会话",
+  "090f9f74a9143e06": "创建 BrainCode 会话",
+  "cd07610840a46016": "启动 BrainCode 会话",
+  "cf812ede490fcc60": "列出 BrainCode 会话",
+  "1a89c3ea97bbbe66": "读取 BrainCode 会话",
+  "e7aa3eccd68a8bd2": "发送到 BrainCode 会话",
+  "03d9c28cd60493a2": "等待 BrainCode 会话",
   "6c0f36e93d8e8707": "停止工作流",
   "ad9eee7524568002": "更新后台等待",
-  "19b48fcc52328f1a": "中断 T3 会话",
+  "275af95ffde10b85": "中断 BrainCode 会话",
   "c2df5bdda884d8bc": "将会话移交给 Git 工作树",
   "d27ed5407327d529": "获取会话工作树状态",
   "fc504215ae399b8d": "获取预览浏览器状态",
@@ -9712,7 +9712,7 @@
   "b8f026420851a65e": "搜索会话内容",
   "5f92fd5ae0997594": "读取会话传输",
   "51dba0dc3fafe4af": "整理会话",
-  "aabc7679b1936396": "更新 T3 会话元数据",
+  "2c8434f4bae1698e": "更新 BrainCode 会话元数据",
   "bfe15d7f26aa7012": "列出工作区分支",
   "509b376752a0aaac": "列出预览标签页",
   "289a225a6b746ff3": "关闭预览标签页",
@@ -11547,7 +11547,7 @@
   "c8c52fccfab3ed12": "不活跃天数",
   "bd1801b4c1402c9f": "自动搞定默认值不一致",
   "a39859173ceced06": "将正在执行和监控的会话收起到“工作中”分组。需要你处理时，它们会回到列表顶部。开启后，活跃会话按时间排序，且无法移动。",
-  "3a260203f2c67208": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
+  "c4188089e16aedc0": "报告会发送给 BrainCode 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
   "dd96626316161779": ["下载 ", ["model"], "？"],
   "99efdf5c165f63db": [["environment"], " 将下载 ", ["size"], " 并将其用作转写模型。"],
   "75aebd806f505fd2": "无法下载模型",
@@ -11707,7 +11707,7 @@
   ],
   "cd33167e7c49cac0": "此操作需要已保存的会话。",
   "bd011a70a5d3a000": "无法拉取",
-  "4e0710d19dfc2e7e": "将这份报告发送给 T3 团队？",
+  "7a6caea4a0f6afaa": "Send this report to the BrainCode team?",
   "bddfc683c21e1362": "只有这些内容会从你的机器发送出去。轻点“发送”前，不会发送任何内容。",
   "bf19826f81484328": "包含对话",
   "ddb7e6f8ce99e657": "只有能在这台机器上运行智能体的人，才能发送或拒绝这份报告。",

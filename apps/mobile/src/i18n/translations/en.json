@@ -2577,7 +2577,7 @@
   "27c4ea0622dd8d08": "No environments connected yet.",
   "20fb17df3ae85930": "Tap + to add one.",
   "30744965b7824336": "Off",
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
+  "f32b1b3c4799b250": "Agents send no feedback to the BrainCode team.",
   "67b629d0f2dcabdb": "When I ask",
   "0c642bfe7530bfda": "When you ask, you see a short report and send it if you approve.",
   "7649181bd2173f19": "Automatic",
@@ -2591,8 +2591,8 @@
   "1c1929d5704758d3": "Linked environments",
   "c7bf5f50c9f01bd4": "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "6bcab932555ed08c": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
+  "7e237ec14d330328": "On a Mac, clone new worktrees from a checkout cached in the BrainCode data folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7b5d0d63464a2dfb": "Reports go to the BrainCode team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "115808deb6cce3ae": "Beta: Agent feedback",
   "0679c5c182b11ff5": ["Beta: Agent feedback · ", ["label"]],
@@ -3627,8 +3627,8 @@
   "334d39ccc4da3883": "Enter values securely",
   "60bdf5a1798475b3": "Enter securely",
   "11635de46626cc0f": "Decline",
-  "40a7e6fe2f6fce24": "Feedback for the T3 team",
-  "04c01f2b2fd9f85e": "Send this report to the T3 team?",
+  "e9d6024f81ceb3d3": "Feedback for the BrainCode team",
+  "436bcee56a6da9f3": "Send this report to the BrainCode team?",
   "b8cf226928423636": "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
   "840a2c62208b6191": "Include the conversation",
   "3edaf4f782a485b3": "Only someone who can run agents on this machine can send or decline it.",
@@ -7771,7 +7771,7 @@
   "805d4132c9755233": "Versions have not been checked. Reconnect the host and check versions.",
   "ee8f10f9673d9aa2": "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
   "97ecf466ac79272d": "Required tools are installed automatically when needed. Checking versions does not install or start anything.",
-  "6f99299bcc321604": "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "ccc078821c037e3b": "This environment's BrainCode server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
   "eb6ece736b73c30b": "No DPoP signer is available to authorize the environment request.",
   "1cc3606699b32265": "Could not create the environment request authorization proof.",
   "b99d23b1147d1483": "No relay authorization service is available for the environment request.",
@@ -9015,87 +9015,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "6d1f7310ddada133": [
     [
       "status",
       "select",
       {
-        "completed": "Created T3 threads",
-        "declined": "Declined to create T3 threads",
-        "failed": "Failed to create T3 threads",
-        "inProgress": "Creating T3 threads",
-        "other": "Creating T3 threads",
-        "stopped": "Stopped creating T3 threads"
+        "completed": "Created BrainCode threads",
+        "declined": "Declined to create BrainCode threads",
+        "failed": "Failed to create BrainCode threads",
+        "inProgress": "Creating BrainCode threads",
+        "other": "Creating BrainCode threads",
+        "stopped": "Stopped creating BrainCode threads"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "8e64593b0b2893dc": [
     [
       "status",
       "select",
       {
-        "completed": "Started a T3 thread",
-        "declined": "Declined to start a T3 thread",
-        "failed": "Failed to start a T3 thread",
-        "inProgress": "Starting a T3 thread",
-        "other": "Starting a T3 thread",
-        "stopped": "Stopped starting a T3 thread"
+        "completed": "Started a BrainCode thread",
+        "declined": "Declined to start a BrainCode thread",
+        "failed": "Failed to start a BrainCode thread",
+        "inProgress": "Starting a BrainCode thread",
+        "other": "Starting a BrainCode thread",
+        "stopped": "Stopped starting a BrainCode thread"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "b4c6cb711fa3275b": [
     [
       "status",
       "select",
       {
-        "completed": "Listed T3 threads",
-        "declined": "Declined to list T3 threads",
-        "failed": "Failed to list T3 threads",
-        "inProgress": "Listing T3 threads",
-        "other": "Listing T3 threads",
-        "stopped": "Stopped listing T3 threads"
+        "completed": "Listed BrainCode threads",
+        "declined": "Declined to list BrainCode threads",
+        "failed": "Failed to list BrainCode threads",
+        "inProgress": "Listing BrainCode threads",
+        "other": "Listing BrainCode threads",
+        "stopped": "Stopped listing BrainCode threads"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "28586ed8a28d4775": [
     [
       "status",
       "select",
       {
-        "completed": "Read a T3 thread",
-        "declined": "Declined to read a T3 thread",
-        "failed": "Failed to read a T3 thread",
-        "inProgress": "Reading a T3 thread",
-        "other": "Reading a T3 thread",
-        "stopped": "Stopped reading a T3 thread"
+        "completed": "Read a BrainCode thread",
+        "declined": "Declined to read a BrainCode thread",
+        "failed": "Failed to read a BrainCode thread",
+        "inProgress": "Reading a BrainCode thread",
+        "other": "Reading a BrainCode thread",
+        "stopped": "Stopped reading a BrainCode thread"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d0ab78fa6a596550": [
     [
       "status",
       "select",
       {
-        "completed": "Sent to a T3 thread",
-        "declined": "Declined to send to a T3 thread",
-        "failed": "Failed to send to a T3 thread",
-        "inProgress": "Sending to a T3 thread",
-        "other": "Sending to a T3 thread",
-        "stopped": "Stopped sending to a T3 thread"
+        "completed": "Sent to a BrainCode thread",
+        "declined": "Declined to send to a BrainCode thread",
+        "failed": "Failed to send to a BrainCode thread",
+        "inProgress": "Sending to a BrainCode thread",
+        "other": "Sending to a BrainCode thread",
+        "stopped": "Stopped sending to a BrainCode thread"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "ed0ff672689dfc64": [
     [
       "status",
       "select",
       {
-        "completed": "Waited for a T3 thread",
-        "declined": "Declined to wait for a T3 thread",
-        "failed": "Failed to wait for a T3 thread",
-        "inProgress": "Waiting for a T3 thread",
-        "other": "Waiting for a T3 thread",
-        "stopped": "Stopped waiting for a T3 thread"
+        "completed": "Waited for a BrainCode thread",
+        "declined": "Declined to wait for a BrainCode thread",
+        "failed": "Failed to wait for a BrainCode thread",
+        "inProgress": "Waiting for a BrainCode thread",
+        "other": "Waiting for a BrainCode thread",
+        "stopped": "Stopped waiting for a BrainCode thread"
       }
     ]
   ],
@@ -9127,17 +9127,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "7f7e7c85ed289eac": [
     [
       "status",
       "select",
       {
-        "completed": "Requested an interrupt of a T3 thread",
-        "declined": "Declined to interrupt a T3 thread",
-        "failed": "Failed to interrupt a T3 thread",
-        "inProgress": "Interrupting a T3 thread",
-        "other": "Interrupting a T3 thread",
-        "stopped": "Stopped interrupting a T3 thread"
+        "completed": "Requested an interrupt of a BrainCode thread",
+        "declined": "Declined to interrupt a BrainCode thread",
+        "failed": "Failed to interrupt a BrainCode thread",
+        "inProgress": "Interrupting a BrainCode thread",
+        "other": "Interrupting a BrainCode thread",
+        "stopped": "Stopped interrupting a BrainCode thread"
       }
     ]
   ],
@@ -9785,17 +9785,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "55815e7133aacab1": [
     [
       "status",
       "select",
       {
-        "completed": "Updated T3 thread metadata",
-        "declined": "Declined to update T3 thread metadata",
-        "failed": "Failed to update T3 thread metadata",
-        "inProgress": "Updating T3 thread metadata",
-        "other": "Updating T3 thread metadata",
-        "stopped": "Stopped updating T3 thread metadata"
+        "completed": "Updated BrainCode thread metadata",
+        "declined": "Declined to update BrainCode thread metadata",
+        "failed": "Failed to update BrainCode thread metadata",
+        "inProgress": "Updating BrainCode thread metadata",
+        "other": "Updating BrainCode thread metadata",
+        "stopped": "Stopped updating BrainCode thread metadata"
       }
     ]
   ],
@@ -10277,10 +10277,10 @@
   "c5c1adaefe61ac3b": "This link names a pull request BrainCode cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "3cef42813793eb19": "This link names a repository BrainCode cannot read.",
-  "f6dd82054d2c8b75": [
+  "ef3090331796b9d9": [
     "After you stop, ",
     ["environment"],
-    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. T3 requests zero data retention; your OpenRouter account may allow safety retention."
+    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. BrainCode requests zero data retention; your OpenRouter account may allow safety retention."
   ],
   "3dddfb8a85fbfab9": [
     "After you stop, ",
@@ -10325,15 +10325,15 @@
   "40c8e225eed10ca7": "Update a scheduled task",
   "0e50139ae52e8574": "Delete a scheduled task",
   "426e688beafeafb5": "Ask for a secret",
-  "65c6ae1b8c479bd9": "Create T3 threads",
-  "0bf893cf81f4d690": "Start a T3 thread",
-  "991645bf3b64de7e": "List T3 threads",
-  "fd3ad10da61be23e": "Read a T3 thread",
-  "a4ec28193a956093": "Send to a T3 thread",
-  "aff5dac41c1f2c66": "Wait for a T3 thread",
+  "090f9f74a9143e06": "Create BrainCode threads",
+  "cd07610840a46016": "Start a BrainCode thread",
+  "cf812ede490fcc60": "List BrainCode threads",
+  "1a89c3ea97bbbe66": "Read a BrainCode thread",
+  "e7aa3eccd68a8bd2": "Send to a BrainCode thread",
+  "03d9c28cd60493a2": "Wait for a BrainCode thread",
   "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
-  "19b48fcc52328f1a": "Interrupt a T3 thread",
+  "275af95ffde10b85": "Interrupt a BrainCode thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
   "d27ed5407327d529": "Get thread worktree status",
   "fc504215ae399b8d": "Get preview browser status",
@@ -10380,7 +10380,7 @@
   "b8f026420851a65e": "Search thread content",
   "5f92fd5ae0997594": "Read thread transfers",
   "51dba0dc3fafe4af": "Organize a thread",
-  "aabc7679b1936396": "Update T3 thread metadata",
+  "2c8434f4bae1698e": "Update BrainCode thread metadata",
   "bfe15d7f26aa7012": "List workspace branches",
   "509b376752a0aaac": "List preview tabs",
   "289a225a6b746ff3": "Close a preview tab",
@@ -12417,7 +12417,7 @@
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
   "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
-  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
+  "c4188089e16aedc0": "Reports go to the BrainCode team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "dd96626316161779": ["Download ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12581,7 +12581,7 @@
   ],
   "cd33167e7c49cac0": "This action needs a saved thread.",
   "bd011a70a5d3a000": "Could not pull",
-  "4e0710d19dfc2e7e": "Send this report to the T3 team?",
+  "7a6caea4a0f6afaa": "Send this report to the BrainCode team?",
   "bddfc683c21e1362": "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
   "bf19826f81484328": "Include the conversation",
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",

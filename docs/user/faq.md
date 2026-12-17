@@ -57,7 +57,7 @@ Yes. Add another provider instance in **Settings → Providers** with its own en
 
 No. BrainCode focuses on frontier coding agents.
 
-## Does my code go to T3 servers?
+## Does my code go to BrainCode servers?
 
 No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
 

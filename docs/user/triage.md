@@ -19,4 +19,4 @@ braincode triage --agent antigravity
 
 If the `braincode` command isn't set up yet, open an [issue](https://github.com/erennays/braincode/issues/new/choose) by hand instead.
 
-Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; T3's managed ACP runtime does not include the standalone terminal CLI).
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; BrainCode's managed ACP runtime does not include the standalone terminal CLI).

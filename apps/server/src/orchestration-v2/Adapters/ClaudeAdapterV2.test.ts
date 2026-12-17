@@ -770,7 +770,7 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
   });
 });
 
-describe("ClaudeAdapterV2 T3 tool instructions", () => {
+describe("ClaudeAdapterV2 BrainCode tool instructions", () => {
   const NOT_INSTALLED_BROWSER_RULE =
     "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
   const options = (input: {
@@ -808,7 +808,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     );
   });
 
-  it("leaves the device and browser blocks out without that access or without T3 tools", () => {
+  it("leaves the device and browser blocks out without that access or without BrainCode tools", () => {
     const withoutAccess = append({ mcp: true, deviceToolsAvailable: false });
     assert.notInclude(withoutAccess, "## BrainCode devices");
     assert.notInclude(withoutAccess, "## BrainCode browser");

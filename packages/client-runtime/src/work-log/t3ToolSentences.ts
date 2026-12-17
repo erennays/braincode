@@ -604,29 +604,29 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Creating T3 threads",
-            completed: "Created T3 threads",
-            failed: "Failed to create T3 threads",
-            declined: "Declined to create T3 threads",
-            stopped: "Stopped creating T3 threads",
-            other: "Creating T3 threads",
+            inProgress: "Creating BrainCode threads",
+            completed: "Created BrainCode threads",
+            failed: "Failed to create BrainCode threads",
+            declined: "Declined to create BrainCode threads",
+            stopped: "Stopped creating BrainCode threads",
+            other: "Creating BrainCode threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na BrainCode thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a T3 thread",
-            completed: "Started a T3 thread",
-            failed: "Failed to start a T3 thread",
-            declined: "Declined to start a T3 thread",
-            stopped: "Stopped starting a T3 thread",
-            other: "Starting a T3 thread",
+            inProgress: "Starting a BrainCode thread",
+            completed: "Started a BrainCode thread",
+            failed: "Failed to start a BrainCode thread",
+            declined: "Declined to start a BrainCode thread",
+            stopped: "Stopped starting a BrainCode thread",
+            other: "Starting a BrainCode thread",
           },
         )}`,
     },
@@ -638,63 +638,63 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Listing T3 threads",
-            completed: "Listed T3 threads",
-            failed: "Failed to list T3 threads",
-            declined: "Declined to list T3 threads",
-            stopped: "Stopped listing T3 threads",
-            other: "Listing T3 threads",
+            inProgress: "Listing BrainCode threads",
+            completed: "Listed BrainCode threads",
+            failed: "Failed to list BrainCode threads",
+            declined: "Declined to list BrainCode threads",
+            stopped: "Stopped listing BrainCode threads",
+            other: "Listing BrainCode threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na BrainCode thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a T3 thread",
-            completed: "Read a T3 thread",
-            failed: "Failed to read a T3 thread",
-            declined: "Declined to read a T3 thread",
-            stopped: "Stopped reading a T3 thread",
-            other: "Reading a T3 thread",
+            inProgress: "Reading a BrainCode thread",
+            completed: "Read a BrainCode thread",
+            failed: "Failed to read a BrainCode thread",
+            declined: "Declined to read a BrainCode thread",
+            stopped: "Stopped reading a BrainCode thread",
+            other: "Reading a BrainCode thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a BrainCode thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a T3 thread",
-            completed: "Sent to a T3 thread",
-            failed: "Failed to send to a T3 thread",
-            declined: "Declined to send to a T3 thread",
-            stopped: "Stopped sending to a T3 thread",
-            other: "Sending to a T3 thread",
+            inProgress: "Sending to a BrainCode thread",
+            completed: "Sent to a BrainCode thread",
+            failed: "Failed to send to a BrainCode thread",
+            declined: "Declined to send to a BrainCode thread",
+            stopped: "Stopped sending to a BrainCode thread",
+            other: "Sending to a BrainCode thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a BrainCode thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a T3 thread",
-            completed: "Waited for a T3 thread",
-            failed: "Failed to wait for a T3 thread",
-            declined: "Declined to wait for a T3 thread",
-            stopped: "Stopped waiting for a T3 thread",
-            other: "Waiting for a T3 thread",
+            inProgress: "Waiting for a BrainCode thread",
+            completed: "Waited for a BrainCode thread",
+            failed: "Failed to wait for a BrainCode thread",
+            declined: "Declined to wait for a BrainCode thread",
+            stopped: "Stopped waiting for a BrainCode thread",
+            other: "Waiting for a BrainCode thread",
           },
         )}`,
     },
@@ -734,18 +734,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na BrainCode thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a T3 thread",
-            completed: "Requested an interrupt of a T3 thread",
-            failed: "Failed to interrupt a T3 thread",
-            declined: "Declined to interrupt a T3 thread",
-            stopped: "Stopped interrupting a T3 thread",
-            other: "Interrupting a T3 thread",
+            inProgress: "Interrupting a BrainCode thread",
+            completed: "Requested an interrupt of a BrainCode thread",
+            failed: "Failed to interrupt a BrainCode thread",
+            declined: "Declined to interrupt a BrainCode thread",
+            stopped: "Stopped interrupting a BrainCode thread",
+            other: "Interrupting a BrainCode thread",
           },
         )}`,
     },
@@ -1539,12 +1539,12 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Updating T3 thread metadata",
-            completed: "Updated T3 thread metadata",
-            failed: "Failed to update T3 thread metadata",
-            declined: "Declined to update T3 thread metadata",
-            stopped: "Stopped updating T3 thread metadata",
-            other: "Updating T3 thread metadata",
+            inProgress: "Updating BrainCode thread metadata",
+            completed: "Updated BrainCode thread metadata",
+            failed: "Failed to update BrainCode thread metadata",
+            declined: "Declined to update BrainCode thread metadata",
+            stopped: "Stopped updating BrainCode thread metadata",
+            other: "Updating BrainCode thread metadata",
           },
         )}`,
     },

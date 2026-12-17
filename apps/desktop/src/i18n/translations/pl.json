@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "Nie udało się uruchomić BrainCode",
-  "eb7a98801da6a8d7": "Ten katalog domowy T3 jest niedostępny",
+  "e810958676eaac61": "Ten katalog domowy BrainCode jest niedostępny",
   "e18e9fd9b352ae8e": "Podaj główny adres URL działającego serwera deweloperskiego BrainCode na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
@@ -43,25 +43,25 @@
   "39fd065cbbd764b5": "Przy tym uruchomieniu BrainCode użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "ebe99a1f560c10d5": "Przechodzimy na backend Windows, aby BrainCode mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
-  "999cad24c0555d55": "Inny serwer BrainCode, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `braincode update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `braincode service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `braincode service install` z aktualnego interfejsu CLI. Użyj skryptu instalacyjnego, jeśli polecenie `braincode` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem domowym T3 usługi. Następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
-  "83241be8f30b01b5": [
-    "Usługa w tle BrainCode korzysta z tego katalogu domowego T3 (PID ",
+  "fddb6842ce60b30e": "Inny serwer BrainCode, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `braincode update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `braincode service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `braincode service install` z aktualnego interfejsu CLI. Użyj skryptu instalacyjnego, jeśli polecenie `braincode` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem domowym BrainCode usługi. Następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
+  "d46a72fd07454145": [
+    "Usługa w tle BrainCode korzysta z tego katalogu domowego BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", wersja ",
     ["version"],
-    "). Zatrzymaj ją poleceniem `braincode service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). Zatrzymaj ją poleceniem `braincode service uninstall`, przekazując `--base-dir` z tym katalogiem domowym BrainCode, a następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
-  "0f554d6e02206b12": [
-    "Usługa w tle BrainCode korzysta z tego katalogu domowego T3 (PID ",
+  "299ad3fc9ec3f1b2": [
+    "Usługa w tle BrainCode korzysta z tego katalogu domowego BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Zatrzymaj ją poleceniem `braincode service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). Zatrzymaj ją poleceniem `braincode service uninstall`, przekazując `--base-dir` z tym katalogiem domowym BrainCode, a następnie otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
-  "778f6bc0c3f0ba9d": [
-    "Inny serwer BrainCode (na przykład `braincode serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
+  "4811625f4208b6d2": [
+    "Inny serwer BrainCode (na przykład `braincode serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -69,8 +69,8 @@
     ["version"],
     "). Jeśli aplikacja BrainCode na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz BrainCode ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
   ],
-  "44a93e8f6a90cda3": [
-    "Inny serwer BrainCode (na przykład `braincode serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
+  "b5cacc75a56761db": [
+    "Inny serwer BrainCode (na przykład `braincode serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],

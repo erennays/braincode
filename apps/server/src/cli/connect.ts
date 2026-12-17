@@ -381,7 +381,7 @@ export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(
   yield* Console.error(
     formatAlertBox(
       last === null
-        ? "✕ Could not check T3 Connect\n  The T3 server on this machine did not answer.\n  Fix: run `braincode service status`, then `braincode connect status`."
+        ? "✕ Could not check T3 Connect\n  The BrainCode server on this machine did not answer.\n  Fix: run `braincode service status`, then `braincode connect status`."
         : formatReachabilityFailure(last),
     ),
   );

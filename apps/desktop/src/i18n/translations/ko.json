@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "BrainCode를 시작하지 못했습니다",
-  "eb7a98801da6a8d7": "이 T3 홈을 사용할 수 없습니다",
+  "e810958676eaac61": "이 BrainCode 홈을 사용할 수 없습니다",
   "e18e9fd9b352ae8e": "이 기기, LAN 또는 테일넷에서 실행 중인 BrainCode 개발 서버의 루트 URL을 입력하세요.",
   "be9c862bf6362cf6": "index.html이 있는 빌드 폴더의 전체 경로를 입력하세요.",
   "2fcf62b16083c240": "프런트엔드 설정을 저장하지 못했습니다",
@@ -45,25 +45,25 @@
   "39fd065cbbd764b5": "이번 실행에서는 BrainCode가 Windows 백엔드를 사용하고, 다음에 앱을 시작할 때 WSL을 다시 시도합니다.",
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "ebe99a1f560c10d5": "BrainCode를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
-  "999cad24c0555d55": "백그라운드 서비스 같은 다른 BrainCode 서버가 이 데이터 디렉터리를 사용 중이거나, 이 디렉터리에 이전 백그라운드 서비스가 설정되어 있습니다. 해당 서버를 중지하거나 `braincode update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없으면 `braincode service uninstall`을 실행하고, 필요하면 최신 CLI에서 `braincode service install`로 다시 설치하세요. `braincode`이 없거나 오래되었으면 설치 스크립트를 사용하고, 각 명령에 서비스의 T3 홈과 함께 `--base-dir`을 전달하세요. 그런 다음 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
-  "83241be8f30b01b5": [
-    "BrainCode 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
+  "fddb6842ce60b30e": "백그라운드 서비스 같은 다른 BrainCode 서버가 이 데이터 디렉터리를 사용 중이거나, 이 디렉터리에 이전 백그라운드 서비스가 설정되어 있습니다. 해당 서버를 중지하거나 `braincode update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없으면 `braincode service uninstall`을 실행하고, 필요하면 최신 CLI에서 `braincode service install`로 다시 설치하세요. `braincode`이 없거나 오래되었으면 설치 스크립트를 사용하고, 각 명령에 서비스의 BrainCode 홈과 함께 `--base-dir`을 전달하세요. 그런 다음 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
+  "d46a72fd07454145": [
+    "BrainCode 백그라운드 서비스가 이 BrainCode 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
     ", 버전 ",
     ["version"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `braincode service uninstall`로 중지한 후 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    "). 이 BrainCode 홈과 함께 `--base-dir`을 전달해 `braincode service uninstall`로 중지한 후 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "0f554d6e02206b12": [
-    "BrainCode 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
+  "299ad3fc9ec3f1b2": [
+    "BrainCode 백그라운드 서비스가 이 BrainCode 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `braincode service uninstall`로 중지한 후 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    "). 이 BrainCode 홈과 함께 `--base-dir`을 전달해 `braincode service uninstall`로 중지한 후 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "778f6bc0c3f0ba9d": [
-    "다른 BrainCode 서버(예: `braincode serve` 또는 SSH로 시작한 서버)가 이 T3 홈을 사용 중입니다(PID ",
+  "4811625f4208b6d2": [
+    "다른 BrainCode 서버(예: `braincode serve` 또는 SSH로 시작한 서버)가 이 BrainCode 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
@@ -71,8 +71,8 @@
     ["version"],
     "). 다른 머신의 BrainCode 앱이 SSH로 시작했다면 그 앱이 서버를 다시 시작합니다. 그 앱에서 해당 SSH 환경을 제거하거나 연결을 끊거나, 앱을 종료하세요. 그런 다음 서버를 중지하고 BrainCode를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],
-  "44a93e8f6a90cda3": [
-    "다른 BrainCode 서버(예: `braincode serve` 또는 SSH로 시작한 서버)가 이 T3 홈을 사용 중입니다(PID ",
+  "b5cacc75a56761db": [
+    "다른 BrainCode 서버(예: `braincode serve` 또는 SSH로 시작한 서버)가 이 BrainCode 홈을 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],

@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "BrainCode başlatılamadı",
-  "eb7a98801da6a8d7": "Bu çalışma dizini kullanılamıyor",
+  "e810958676eaac61": "Bu çalışma dizini kullanılamıyor",
   "e18e9fd9b352ae8e": "Bu cihazda, yerel ağında veya tailnet'inde çalışan bir BrainCode geliştirme sunucusunun kök URL'sini gir.",
   "be9c862bf6362cf6": "index.html içeren bir derleme klasörünün tam yolunu gir.",
   "2fcf62b16083c240": "Arayüz tercihi kaydedilemedi",
@@ -38,8 +38,8 @@
   "39fd065cbbd764b5": "BrainCode bu açılışta Windows arka ucunu kullanacak ve uygulama bir sonraki açılışta WSL'i yeniden deneyecek.",
   "1d2cdba7f33a334f": "WSL arka ucu başlatılamadı",
   "ebe99a1f560c10d5": "BrainCode'un açılabilmesi için Windows arka ucuna geçiliyor. WSL dağıtımı düzeltildiğinde Ayarlar > Paylaşım ve erişim bölümünden WSL arka ucunu yeniden etkinleştirin.",
-  "999cad24c0555d55": "Başka bir BrainCode sunucusu (örneğin arka plan hizmeti) bu veri dizinini kullanıyor veya daha eski bir arka plan hizmeti buna ayarlı. O sunucuyu durdurun ya da `braincode update` deneyin. Eski başlatıcı güncelleyemezse `braincode service uninstall` çalıştırın ve isterseniz güncel CLI'dan `braincode service install` ile yeniden kurun. Ardından BrainCode'u yeniden açın.",
-  "83241be8f30b01b5": [
+  "fddb6842ce60b30e": "Başka bir BrainCode sunucusu (örneğin arka plan hizmeti) bu veri dizinini kullanıyor veya daha eski bir arka plan hizmeti buna ayarlı. O sunucuyu durdurun ya da `braincode update` deneyin. Eski başlatıcı güncelleyemezse `braincode service uninstall` çalıştırın ve isterseniz güncel CLI'dan `braincode service install` ile yeniden kurun. Ardından BrainCode'u yeniden açın.",
+  "d46a72fd07454145": [
     "BrainCode arka plan hizmeti bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
@@ -48,14 +48,14 @@
     ["version"],
     "). `braincode service uninstall` ile durdurup BrainCode'u yeniden açın."
   ],
-  "0f554d6e02206b12": [
+  "299ad3fc9ec3f1b2": [
     "BrainCode arka plan hizmeti bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). `braincode service uninstall` ile durdurup BrainCode'u yeniden açın."
   ],
-  "778f6bc0c3f0ba9d": [
+  "4811625f4208b6d2": [
     "Başka bir BrainCode sunucusu (ör. `braincode serve` veya SSH) bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",
@@ -64,7 +64,7 @@
     ["version"],
     "). Sunucuyu durdurup BrainCode'u yeniden açın."
   ],
-  "44a93e8f6a90cda3": [
+  "b5cacc75a56761db": [
     "Başka bir BrainCode sunucusu (ör. `braincode serve` veya SSH) bu dizini kullanıyor (PID ",
     ["pid"],
     ", port ",

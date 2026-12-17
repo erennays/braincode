@@ -1,6 +1,6 @@
 {
   "969addadd699d579": "Échec du démarrage de BrainCode",
-  "eb7a98801da6a8d7": "Ce home T3 n’est pas disponible",
+  "e810958676eaac61": "Ce home BrainCode n’est pas disponible",
   "e18e9fd9b352ae8e": "Saisissez l’URL racine d’un serveur de développement BrainCode actif sur cet appareil, votre réseau local ou votre tailnet.",
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
@@ -47,25 +47,25 @@
   "39fd065cbbd764b5": "BrainCode utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "ebe99a1f560c10d5": "Retour au backend Windows pour que BrainCode puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "999cad24c0555d55": "Un autre serveur BrainCode, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `braincode update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `braincode service uninstall` puis, si besoin, réinstallez avec `braincode service install` depuis une CLI à jour. Utilisez le script d'installation si `braincode` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "83241be8f30b01b5": [
-    "Le service en arrière-plan de BrainCode utilise ce home T3 (PID ",
+  "fddb6842ce60b30e": "Un autre serveur BrainCode, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `braincode update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `braincode service uninstall` puis, si besoin, réinstallez avec `braincode service install` depuis une CLI à jour. Utilisez le script d'installation si `braincode` est absent ou obsolète, et passez `--base-dir` avec le home BrainCode du service à chaque commande. Rouvrez ensuite BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "d46a72fd07454145": [
+    "Le service en arrière-plan de BrainCode utilise ce home BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Arrêtez-le avec `braincode service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `braincode service uninstall` en passant `--base-dir` avec ce home BrainCode, puis rouvrez BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "0f554d6e02206b12": [
-    "Le service en arrière-plan de BrainCode utilise ce home T3 (PID ",
+  "299ad3fc9ec3f1b2": [
+    "Le service en arrière-plan de BrainCode utilise ce home BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Arrêtez-le avec `braincode service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `braincode service uninstall` en passant `--base-dir` avec ce home BrainCode, puis rouvrez BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "778f6bc0c3f0ba9d": [
-    "Un autre serveur BrainCode (par exemple `braincode serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "4811625f4208b6d2": [
+    "Un autre serveur BrainCode (par exemple `braincode serve`, ou un serveur démarré via SSH) utilise ce home BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -73,8 +73,8 @@
     ["version"],
     "). Si une app BrainCode sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez BrainCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "44a93e8f6a90cda3": [
-    "Un autre serveur BrainCode (par exemple `braincode serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "b5cacc75a56761db": [
+    "Un autre serveur BrainCode (par exemple `braincode serve`, ou un serveur démarré via SSH) utilise ce home BrainCode (PID ",
     ["pid"],
     ", port ",
     ["port"],
