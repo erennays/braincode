@@ -2,7 +2,7 @@
 
 The `t3` command runs and manages BrainCode servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
 
-See [Install BrainCode](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).
+See [Install BrainCode](./install.md#command-line): the desktop app sets the command up for you.
 
 ## Running and connecting
 
@@ -21,7 +21,7 @@ See [Install BrainCode](./install.md#command-line) for installation (`curl -fsSL
 | Command                       | Description                                                                                                                                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 service`                  | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update [version]`         | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                    |
+| `t3 update [version]`         | Not available yet: BrainCode releases have no separate `t3` download. See [Updating BrainCode](./updating.md).                                      |
 | `t3 install` / `t3 uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.braincode/userdata`).                                                         |
 
 ## Threads, projects, and workflows

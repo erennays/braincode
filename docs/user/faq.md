@@ -10,7 +10,7 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
 - **Remote-first**: Run `t3 up` on any box and drive it from anywhere.
-- **Native mobile app**: Approve steps, review PRs, and steer threads from iOS and Android.
+- **Works on your phone**: Approve steps, review PRs, and steer threads from the browser on iOS and Android.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use BrainCode with my Claude Code subscription?
@@ -35,7 +35,7 @@ Your agents run wherever the BrainCode server runs (desktop, server, or VPS). Ru
 
 ## How do I use BrainCode on my phone?
 
-Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with T3 Connect or a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+Open BrainCode in your phone's browser with a pairing link from your computer. There is no app in the stores yet. The phone is a remote control—your host computer runs the agents and must stay on. See [Phones and tablets](./install.md#mobile-app) and [Remote access](./remote-access.md).
 
 ## Why does a machine keep disconnecting?
 
@@ -61,7 +61,7 @@ No. BrainCode focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
 
-BrainCode sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
+BrainCode sends no product usage events by default. You can send them to your own service by setting it up yourself. See [Product usage data](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 

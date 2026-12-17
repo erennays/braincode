@@ -9,7 +9,7 @@ body:
     attributes:
       value: |
         Use this form for broken behavior, regressions, crashes, or reliability problems.
-        Feature requests belong in [Discussions](https://github.com/erennays/braincode/discussions/categories/ideas).
+        For an idea, open a [blank issue](https://github.com/erennays/braincode/issues/new) instead.
         Search existing issues first and keep the report focused on one problem.
 
   - type: checkboxes

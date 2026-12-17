@@ -2,6 +2,8 @@
 
 Thanks for wanting to help with BrainCode. Bug reports, fixes, translations, and ideas are all welcome.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Report a bug
 
 Open an [issue](https://github.com/erennays/braincode/issues/new/choose) with:

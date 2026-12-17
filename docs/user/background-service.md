@@ -2,9 +2,11 @@
 
 Run BrainCode as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
+> **Not available in BrainCode yet.** The service installs its own copy of the `t3` command from BrainCode's releases, and those don't include one yet, so `t3 service install` stops with an error. Until then, leave the desktop app open, or run `t3 serve` in a terminal. If T3 Code is also installed, `t3` may start T3 Code instead. In that case, or on a machine without the desktop app, [build from source](./install.md#build-from-source) and run `node apps/server/dist/bin.mjs serve` from the `braincode` folder. Add `--lan` only if other devices need to connect.
+
 ## Manage the service
 
-Install the `t3` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
+Set up the `t3` command first ([Command line](./install.md#command-line)), then run these commands on the host machine:
 
 | Task                                    | Command                                                          |
 | --------------------------------------- | ---------------------------------------------------------------- |
@@ -12,13 +14,11 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 | Check how other devices reach it        | `t3 status`                                                      |
 | Install and start (or repair)           | `t3 service install`                                             |
 | Check status and log path               | `t3 service status`                                              |
-| Update to a newer release               | `t3 update`                                                      |
 | Restart                                 | `t3 service restart`                                             |
 | Stop and remove from startup            | `t3 service uninstall`                                           |
 | Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.braincode/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
-- `t3 update` asks before restarting (pass `--yes` in scripts). Pin a version with `t3 update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
 
 ## Local network access
 
