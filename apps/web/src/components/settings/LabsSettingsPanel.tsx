@@ -233,7 +233,8 @@ function GuestLinksRowWithSignIn() {
 /** Without T3 Connect guests cannot arrive, so the row stays only to turn an old switch off. */
 function GuestLinksRowWithoutConnect() {
   const settings = useScopedSettings();
-  return settings.guestSharingEnabled ? <GuestLinksRow /> : null;
+  const mixed = useScopedSettingsMixed(["guestSharingEnabled"]);
+  return settings.guestSharingEnabled || mixed ? <GuestLinksRow /> : null;
 }
 
 function GuestLinksRow() {
