@@ -6764,10 +6764,10 @@
   "99764ff16fb386f2": ["此设备没有访问 ", ["host"], " 的权限"],
   "052c17a825110a93": [["host"], " 上的 BrainCode 未接受此设备"],
   "08aaae3114890b45": [["host"], " 上的 BrainCode 没有响应"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     "请在 ",
     ["host"],
-    " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
+    " 上查看“设置 > 共享与访问”，或运行 `braincode connect status`。"
   ],
   "96ef0655889e6e1e": "请将此设备连接到互联网。BrainCode 会自动重新连接。",
   "7e0d05573b3ff4cf": "请稍等。BrainCode 会自动重试。",
@@ -6780,10 +6780,10 @@
     " 的设备。"
   ],
   "da67210520c11ad7": ["在已连接到 ", ["host"], " 的设备上，打开“设置 > 共享与访问”，批准此设备。"],
-  "f3e316ff9ac84c8f": [
+  "a2f07fe14b5f50df": [
     "或在 ",
     ["host"],
-    " 上运行 `t3 auth connect-device approve ",
+    " 上运行 `braincode auth connect-device approve ",
     ["code"],
     "`。"
   ],
@@ -7397,16 +7397,16 @@
   "bc5b3e98befaf0e5": ["环境 ", ["environmentId"], " 已离线。"],
   "a73d2c3ed489108b": ["环境 ", ["environmentId"], " 已被阻止。"],
   "c1600e511e771dce": ["环境 ", ["environmentId"], " 未连接。"],
-  "90164b8a5bf68c9f": [
-    "无法确认服务器已在 t3@",
+  "355cc2b9ed4dad53": [
+    "无法确认服务器已在 braincode@",
     ["version"],
     " 上恢复。请重新连接以查看更新结果。"
   ],
-  "0c081aa150cccda2": ["t3@", ["version"], " 更新在服务器接受重启前结束。"],
+  "042a901063d15d34": ["braincode@", ["version"], " 更新在服务器接受重启前结束。"],
   "a21dc78925a16ea3": "桌面应用已恢复，但未安装准备好的更新。",
-  "a39fc2719a7760d6": ["t3@", ["version"], " 更新已提交。"],
-  "94a4108f41bb9fa7": ["t3@", ["version"], " 更新已回滚。"],
-  "b0e78051d0f50f7d": ["t3@", ["version"], " 更新失败。"],
+  "27fdccb63309fd66": ["braincode@", ["version"], " 更新已提交。"],
+  "6ea2f573846b4fef": ["braincode@", ["version"], " 更新已回滚。"],
+  "d28bbb2001f7882a": ["braincode@", ["version"], " 更新失败。"],
   "271334d88b8554f9": "服务器更新失败。",
   "65a0c52354e19a48": [
     "此 ",
@@ -10444,10 +10444,10 @@
   "ce40c21be0818962": "复制追踪 ID",
   "c084c4ddc415080e": ["复制追踪 ID ", ["traceId"]],
   "5cfe84c84ebab779": ["连接到 ", ["environment"]],
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     "在 ",
     ["environment"],
-    " 的设置 → 共享与访问中或使用 `t3 auth pairing create` 创建配对码，然后在此输入。"
+    " 的设置 → 共享与访问中或使用 `braincode auth pairing create` 创建配对码，然后在此输入。"
   ],
   "7faad0b047fe4aa9": "扫描二维码",
   "b39cfcc77695cca9": "或手动输入",

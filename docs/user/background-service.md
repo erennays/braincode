@@ -2,27 +2,25 @@
 
 Run BrainCode as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
-> **Not available in BrainCode yet.** The service installs its own copy of the `t3` command from BrainCode's releases, and those don't include one yet, so `t3 service install` stops with an error. Until then, leave the desktop app open, or run `t3 serve` in a terminal. If T3 Code is also installed, `t3` may start T3 Code instead. In that case, or on a machine without the desktop app, [build from source](./install.md#build-from-source) and run `node apps/server/dist/bin.mjs serve` from the `braincode` folder. Add `--lan` only if other devices need to connect.
-
 ## Manage the service
 
-Set up the `t3` command first ([Command line](./install.md#command-line)), then run these commands on the host machine:
+Set up the `braincode` command first ([Command line](./install.md#command-line)), then run these commands on the host machine:
 
-| Task                                    | Command                                                          |
-| --------------------------------------- | ---------------------------------------------------------------- |
-| Set up access from other devices        | `t3 up`                                                          |
-| Check how other devices reach it        | `t3 status`                                                      |
-| Install and start (or repair)           | `t3 service install`                                             |
-| Check status and log path               | `t3 service status`                                              |
-| Restart                                 | `t3 service restart`                                             |
-| Stop and remove from startup            | `t3 service uninstall`                                           |
-| Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.braincode/userdata` and `service.env`) |
+| Task                                    | Command                                                                 |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| Set up access from other devices        | `braincode up`                                                          |
+| Check how other devices reach it        | `braincode status`                                                      |
+| Install and start (or repair)           | `braincode service install`                                             |
+| Check status and log path               | `braincode service status`                                              |
+| Restart                                 | `braincode service restart`                                             |
+| Stop and remove from startup            | `braincode service uninstall`                                           |
+| Remove service, launcher, and downloads | `braincode uninstall` (keeps `~/.braincode/userdata` and `service.env`) |
 
-- Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
+- Pairing codes are never written to logs; run `braincode pair` or `braincode up` on the host to connect a device.
 
 ## Local network access
 
-New services bind to localhost only. Run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `t3 up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
+New services bind to localhost only. Run `braincode up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `braincode up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
 
 ## Configure the service environment
 
@@ -34,12 +32,12 @@ T3CODE_HOST=127.0.0.1
 ```
 
 - `PATH`, `T3CODE_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
-- Run `t3 service restart` after editing (and `chmod 600 ~/.braincode/service.env` if it holds secrets).
+- Run `braincode service restart` after editing (and `chmod 600 ~/.braincode/service.env` if it holds secrets).
 
 ## Platform support
 
 - **Linux**: Requires systemd user services with lingering enabled so BrainCode starts at boot and survives logout.
-- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `t3` path in `~/Library/LaunchAgents/dev.erennays.braincode.service.plist`.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `braincode` path in `~/Library/LaunchAgents/dev.erennays.braincode.service.plist`.
 - **Windows**: Runs windowless via Task Scheduler (`braincode-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
 
 > Note: Signing out of T3 Connect does not stop or uninstall the background service.
@@ -49,10 +47,10 @@ T3CODE_HOST=127.0.0.1
 On Linux, agents run at lower priority than the server, but heavy memory use can still trigger the OOM killer. Run as your normal user:
 
 ```sh
-t3 service protect
+braincode service protect
 ```
 
-It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `t3 service restart` for OOM-killer protection to take effect, or `t3 service protect --undo` to remove it.
+It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `braincode service restart` for OOM-killer protection to take effect, or `braincode service protect --undo` to remove it.
 
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
 list on mobile) says so: **Low on memory** (this can happen before
@@ -74,15 +72,15 @@ offered and a swipe hides the pill for an hour.
 
 ## Troubleshooting
 
-Run `t3 service status` on the host to see the log path and health checks:
+Run `braincode service status` on the host to see the log path and health checks:
 
 | Status                                 | Fix                                                                                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run BrainCode as root. |
 | `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                             |
 | `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                                  |
-| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status braincode.service`, then run `t3 service install`.                                                     |
-| `restart-pending`                      | Run `t3 service restart` to switch to the newly installed version.                                                                                |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status braincode.service`, then run `braincode service install`.                                              |
+| `restart-pending`                      | Run `braincode service restart` to switch to the newly installed version.                                                                         |
 
 For connection issues, see [Remote access](./remote-access.md).
 
@@ -93,10 +91,10 @@ BrainCode automatically prunes old internal history while keeping conversations.
 For manually started servers (or CLI use), stop any hand-started server or desktop app and run:
 
 ```sh
-t3 doctor          # Interactive repair (auto-stops/restarts a background service)
-t3 doctor --dry-run
-t3 doctor --fix    # Non-interactive recommended repairs
+braincode doctor          # Interactive repair (auto-stops/restarts a background service)
+braincode doctor --dry-run
+braincode doctor --fix    # Non-interactive recommended repairs
 ```
 
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
-- `t3 doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
+- `braincode doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).

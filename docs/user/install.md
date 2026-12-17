@@ -18,16 +18,28 @@ Download BrainCode from [Releases](https://github.com/erennays/braincode/release
 
 ### Command line
 
-The command is called `t3`, as in T3 Code, which BrainCode is built on. The desktop app bundles it and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+The command is called `braincode`. The desktop app bundles it and sets it up on first launch (manage anytime under **Settings → About → braincode command**). Use **Add to PATH** if needed, then open a new terminal.
 
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
-- **Start a server without the desktop window**: Run `t3 serve`, or `t3` to open the web app too. Run `t3 --help` for all commands, or see the [CLI reference](./cli.md).
+- **Open a folder in the running desktop app**: Run `braincode app` (or `braincode app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Start a server without the desktop window**: Run `braincode serve`, or `braincode` to open the web app too. Run `braincode --help` for all commands, or see the [CLI reference](./cli.md).
 
-> Don't install the command with `npx t3`, `npm install -g t3` or the installer at t3.codes. Those install T3 Code, not BrainCode. If T3 Code is already on this computer, `t3` may still start T3 Code: BrainCode leaves an existing command alone. BrainCode has no separate download of the command yet, so on a machine without the desktop app, [build from source](#build-from-source).
+On a machine without the desktop app, install the command by itself (Linux and Windows, x64):
+
+```bash
+# Linux
+curl -fsSL https://raw.githubusercontent.com/erennays/braincode/main/scripts/install.sh | sh
+```
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/erennays/braincode/main/scripts/install.ps1 | iex
+```
+
+> Don't use `npx braincode` or `npm install -g braincode`: the npm package with that name is not ours. On a Mac or an ARM machine, [build from source](#build-from-source). If you still have a `t3` command from T3 Code, it keeps starting T3 Code.
 
 ### Build from source
 
-This starts a server you use in the browser. It also covers Intel Macs and machines without a screen. Install [Vite+](https://viteplus.dev/guide/) first, then:
+This starts a server you use in the browser. It also covers Macs and ARM machines. Install [Vite+](https://viteplus.dev/guide/) first, then:
 
 ```bash
 # On Windows, add: -c core.longpaths=true
@@ -38,7 +50,7 @@ node apps/server/dist/bin.mjs
 
 To use it from other devices, start it with `node apps/server/dist/bin.mjs serve --lan`, then run `node apps/server/dist/bin.mjs pair` in a second terminal, also from the `braincode` folder, for a pairing link. Only do this on a network you trust: the connection is plain HTTP, so others on the network could read the traffic. For an encrypted connection, see [remote access](./remote-access.md).
 
-Wherever these docs say `t3`, use `node apps/server/dist/bin.mjs`. Outside the `braincode` folder, write the full path to `bin.mjs`.
+Wherever these docs say `braincode`, use `node apps/server/dist/bin.mjs`. Outside the `braincode` folder, write the full path to `bin.mjs`.
 
 ### Windows Subsystem for Linux
 
@@ -74,7 +86,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 If a working CLI times out during BrainCode's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 braincode serve
 ```
 
 | Provider     | Environment variable                   |

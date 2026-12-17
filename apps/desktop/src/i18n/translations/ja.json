@@ -45,25 +45,25 @@
   "39fd065cbbd764b5": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "ebe99a1f560c10d5": "BrainCode を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "11e0c88e4cc9db73": "バックグラウンドサービスなどの別の BrainCode サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドにサービスの T3 ホームを指定した `--base-dir` を渡してください。その後、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "b622e9dc2c037aee": [
+  "999cad24c0555d55": "バックグラウンドサービスなどの別の BrainCode サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`braincode update` を試してください。古いランチャーが更新できない場合は、`braincode service uninstall` を実行し、必要に応じて最新の CLI から `braincode service install` で再インストールしてください。`braincode` がない、または古い場合は インストールスクリプト を使い、各コマンドにサービスの T3 ホームを指定した `--base-dir` を渡してください。その後、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
+  "83241be8f30b01b5": [
     "BrainCode のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
     ["pid"],
     "、ポート ",
     ["port"],
     "、バージョン ",
     ["version"],
-    ")。この T3 ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    ")。この T3 ホームを指定した `--base-dir` を付けて `braincode service uninstall` で停止し、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
-  "72e3a80b71b0dba0": [
+  "0f554d6e02206b12": [
     "BrainCode のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
     ["pid"],
     "、ポート ",
     ["port"],
-    ")。この T3 ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    ")。この T3 ホームを指定した `--base-dir` を付けて `braincode service uninstall` で停止し、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
-  "e7640df54a2c2916": [
-    "別の BrainCode サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
+  "778f6bc0c3f0ba9d": [
+    "別の BrainCode サーバー (`braincode serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
     ["pid"],
     "、ポート ",
     ["port"],
@@ -71,8 +71,8 @@
     ["version"],
     ")。別のマシンの BrainCode アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、BrainCode を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
-  "5f626c3db833d75e": [
-    "別の BrainCode サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
+  "44a93e8f6a90cda3": [
+    "別の BrainCode サーバー (`braincode serve` や SSH 経由で起動したものなど) がこの T3 ホームを使用しています (PID ",
     ["pid"],
     "、ポート ",
     ["port"],

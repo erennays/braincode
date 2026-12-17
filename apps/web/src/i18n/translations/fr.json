@@ -2755,10 +2755,10 @@
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
   "052c17a825110a93": ["BrainCode sur ", ["host"], " n’a pas accepté cet appareil"],
   "08aaae3114890b45": ["BrainCode sur ", ["host"], " n’a pas répondu"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     "Sur ",
     ["host"],
-    ", vérifiez Paramètres > Partage et accès ou exécutez `t3 connect status`."
+    ", vérifiez Paramètres > Partage et accès ou exécutez `braincode connect status`."
   ],
   "96ef0655889e6e1e": "Connectez cet appareil à Internet. BrainCode se reconnecte tout seul.",
   "7e0d05573b3ff4cf": "Patientez un instant. BrainCode réessaie tout seul.",
@@ -2775,8 +2775,8 @@
     ["host"],
     ", ouvrez Paramètres > Partage et accès et approuvez cet appareil."
   ],
-  "f3e316ff9ac84c8f": [
-    "Ou exécutez `t3 auth connect-device approve ",
+  "a2f07fe14b5f50df": [
+    "Ou exécutez `braincode auth connect-device approve ",
     ["code"],
     "` sur ",
     ["host"],
@@ -3536,20 +3536,20 @@
   "bc5b3e98befaf0e5": ["L’environnement ", ["environmentId"], " est hors ligne."],
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
-  "90164b8a5bf68c9f": [
-    "Impossible de confirmer que le serveur a redémarré sur t3@",
+  "355cc2b9ed4dad53": [
+    "Impossible de confirmer que le serveur a redémarré sur braincode@",
     ["version"],
     ". Reconnectez-vous pour vérifier le résultat de la mise à jour."
   ],
-  "0c081aa150cccda2": [
-    "La mise à jour t3@",
+  "042a901063d15d34": [
+    "La mise à jour braincode@",
     ["version"],
     " s’est arrêtée avant que le serveur n’accepte le redémarrage."
   ],
   "a21dc78925a16ea3": "L’app de bureau a repris sans installer la mise à jour préparée.",
-  "a39fc2719a7760d6": ["La mise à jour t3@", ["version"], " a été validée."],
-  "94a4108f41bb9fa7": ["La mise à jour t3@", ["version"], " a été annulée."],
-  "b0e78051d0f50f7d": ["La mise à jour t3@", ["version"], " a échoué."],
+  "27fdccb63309fd66": ["La mise à jour braincode@", ["version"], " a été validée."],
+  "6ea2f573846b4fef": ["La mise à jour braincode@", ["version"], " a été annulée."],
+  "d28bbb2001f7882a": ["La mise à jour braincode@", ["version"], " a échoué."],
   "271334d88b8554f9": "Échec de la mise à jour du serveur.",
   "65a0c52354e19a48": [
     "Cette version ",
@@ -7531,19 +7531,19 @@
   "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
   "0ba14e4e920cfa00": "Ou téléchargez l’app desktop",
   "0e79b7a6508a6286": "Puis",
-  "363b9991fa23d36b": [
+  "d20fb7f14a2c6ceb": [
     "Ignorez l’installation si vous avez déjà ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "braincode"
     },
     ". Si",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "braincode"
     },
     " est introuvable après l’installation, ajoutez à votre PATH le dossier indiqué par l’installateur."
   ],
@@ -7986,7 +7986,7 @@
   "ec8df24926ead85a": ["Échec de la mise à jour de ", ["serverLabel"]],
   "29a18fcd5f9d57b0": [["serverLabel"], " mis à jour"],
   "4b827101f8a6eebf": ["App desktop relancée en version ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Reconnecté sur t3@", ["version"], "."],
+  "7876a60c631d807e": ["Reconnecté sur braincode@", ["version"], "."],
   "90d7f42565532a9d": "L’API Presse-papiers n’est pas disponible pour copier la commande de mise à jour.",
   "a44c52a5872e5f6a": "Impossible de copier la commande de mise à jour dans le presse-papiers.",
   "d301890d58e8e79d": "L’API Presse-papiers n’est pas disponible pour copier la commande de relance.",
@@ -7999,19 +7999,19 @@
   "4b615738deb70c94": "Tout mettre à jour",
   "fcd997c4fbc229c5": "Commande de mise à jour copiée",
   "8b21f11b7c0996f8": "Commande de relance copiée",
-  "9aebed060b7e8b35": [
+  "6d8910a45dd9f2d2": [
     "Exécutez `",
     ["command"],
     "` sur ",
     ["serverLabel"],
-    ", puis redémarrez t3 avec vos options habituelles."
+    ", puis redémarrez braincode avec vos options habituelles."
   ],
-  "966bdcf0e0beaf09": [
-    "Arrêtez t3 sur ",
+  "f31934d77cb8590f": [
+    "Arrêtez braincode sur ",
     ["serverLabel"],
     ", puis relancez-le avec `",
     ["command"],
-    "` en utilisant la même sous-commande et les mêmes options. Cela ne met pas à jour une commande t3 installée."
+    "` en utilisant la même sous-commande et les mêmes options. Cela ne met pas à jour une commande braincode installée."
   ],
   "bb3c0629dd10fa7b": "Impossible de copier la commande de mise à jour",
   "9bfe6ec8acae1f52": [
@@ -9390,8 +9390,8 @@
   "1b97c33e42a717f1": "L’environnement du brouillon n’est pas disponible pour nettoyer la transcription.",
   "1db011556ef33d67": "La transcription d’origine a été ajoutée.",
   "6efe47ed9a984825": "Échec du nettoyage de la transcription",
-  "148bdf408bc16284": "La commande t3 n’est pas disponible.",
-  "1fd1fd941607f813": "Échec du chargement de l’état de la commande t3.",
+  "0b4dfa5eef9522c4": "La commande braincode n’est pas disponible.",
+  "5f88e716b863e87a": "Échec du chargement de l’état de la commande t3.",
   "9b0bc9933df21dd0": "L’accès réseau de l’app desktop n’est pas disponible.",
   "cd762e21e23327b2": "Échec du chargement de l’état d’exposition du serveur desktop.",
   "fdc822182cb2f080": "Échec du chargement des points de terminaison desktop annoncés.",
@@ -9535,13 +9535,13 @@
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
   "e9f4b93c4ec30453": "Code de connexion",
-  "5152b21eb0f7d0cb": [
+  "219e66494a5dfd04": [
     "Obtenez-en un via Utiliser BrainCode dans une autre app (MCP), Paramètres → Partage et accès, ou",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "braincode auth pairing create"
     },
     " sur cette machine."
   ],
@@ -12259,7 +12259,7 @@
   "c246e33dafd359cc": "Ajouter",
   "6e9c8c936d00accd": "Demande d’autorisation",
   "574d77de110f6229": "Ce lien de connexion est incomplet",
-  "44a4ac4b96c80f53": "Il manque la demande d’autorisation dans le lien. Relancez `t3 connect` dans votre terminal et ouvrez l’URL qui vient d’être affichée.",
+  "e4b7e5e1abc5b735": "Il manque la demande d’autorisation dans le lien. Relancez `braincode connect` dans votre terminal et ouvrez l’URL qui vient d’être affichée.",
   "07f8d431b51259fc": "Autorisation dans le navigateur",
   "4875506ed308b0d1": "Connexion de votre terminal",
   "1bde34f41322fad2": "Redirection pour autoriser T3 Connect pour votre CLI…",
@@ -13740,7 +13740,7 @@
     "dans ce terminal."
   ],
   "9d9b9624c7bd95df": "Autres dossiers",
-  "cf0f6af764c149e2": [
+  "4e935c7479c8c7b4": [
     "Ajouté à ",
     {
       "i": 1,
@@ -13751,16 +13751,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "braincode"
     },
     "."
   ],
-  "aa11fcec9c893353": [
+  "2ac04bee832689d1": [
     "Utilisez ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "braincode"
     },
     " depuis n’importe quel terminal. Ajoute une ligne à",
     " ",
@@ -16114,10 +16114,10 @@
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
   "92d06a062c5b5236": "Ajouter un environnement",
   "57523972fdd8efe5": "Appairez à nouveau cette machine via une autre adresse, comme son nom Tailscale. Elle rejoint les routes existantes au lieu d’ajouter une deuxième machine.",
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     "Créez un code d’appairage sur ",
     ["environment"],
-    ", dans ses Paramètres → Partage et accès ou avec `t3 auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Partage et accès ou avec `braincode auth pairing create`, puis saisissez-le ici."
   ],
   "b8202934a70c3f04": "Appairez un autre environnement à ce client.",
   "6376c778fad07067": "Saisissez un hôte de backend et un code d’appairage.",
@@ -16643,15 +16643,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "Impossible d’installer t3",
-  "53d25c6a8148e181": "Impossible de supprimer t3",
-  "c5e4d388ae5d901d": "Impossible d’ajouter t3 au PATH",
-  "6a5107ebe426a946": [
-    "Un autre t3 situé à ",
+  "582de89f5cbb0ffd": "Impossible d’installer braincode",
+  "e18c4e48a3a0d6c3": "Impossible de supprimer braincode",
+  "775028ecc98321b3": "Impossible d’ajouter braincode au PATH",
+  "b813829595140103": [
+    "Un autre braincode situé à ",
     ["path"],
     " passe en premier dans un nouveau terminal. Supprimez-le pour utiliser celui de BrainCode."
   ],
-  "472b74b224a379d0": "Exécutez la CLI de BrainCode sous le nom `t3` depuis n’importe quel terminal.",
+  "fde3ead8e5bcb045": "Exécutez la CLI de BrainCode sous le nom `braincode` depuis n’importe quel terminal.",
   "497204e7b2dfae2d": ["Installé dans ", ["path"], ". Ouvrez un nouveau terminal pour l’utiliser."],
   "08a21c563e58a6e1": [
     "Installé dans ",
@@ -16661,13 +16661,13 @@
     ". Ouvrez un nouveau terminal pour l’utiliser."
   ],
   "0f4950bf5da43e32": ["Installé dans ", ["path"], ", qui n’est pas encore dans votre PATH."],
-  "06d1d1d6663b2bf2": [
+  "e5d6a81fd068bed2": [
     "Installé dans ",
     ["path"],
-    ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `t3`."
+    ", qui n’est pas encore dans votre PATH. Ajoutez son dossier à votre PATH pour exécuter `braincode`."
   ],
-  "9fcba6ab75be131d": "Supprimer",
-  "5a7141d30e272792": "Installer",
+  "65840c4a7aa9372c": "Supprimer",
+  "2e3fb55865fa7879": "Installer",
   "73076e4b1abe7154": "Modèle OpenRouter",
   "3dd684fce2f7fd48": "Rechercher des modèles de transcription",
   "d6a83a50104ff552": "Impossible d’enregistrer cette modification. Vérifiez votre connexion et réessayez.",
@@ -18110,7 +18110,7 @@
     ["target"],
     " en accès complet et récupère donc le code d’appairage. Aucun code à coller."
   ],
-  "d7417ba9f3a49bf5": "Depuis Partage et accès sur cette machine, ou t3 pair",
+  "a0a4895daa03d296": "Depuis Partage et accès sur cette machine, ou braincode pair",
   "6cb06b0b48367329": ["Associer aussi ", ["target"], " en retour à ", ["source"]],
   "0af6c0790a164197": [
     "Les agents de ",
@@ -19208,8 +19208,8 @@
   "217b8df0fc8e3f8c": "L’API Presse-papiers n’est pas disponible pour copier l’URL MCP.",
   "1cd9f4b9279781b9": "Impossible de copier l’URL MCP dans le presse-papiers.",
   "874677ba5dd6e121": "URL MCP copiée",
-  "1c2db511899e1153": [
-    "Ajoutez-la à un agent, par ex. claude mcp add --transport http t3 ",
+  "95d68cf763c1aac3": [
+    "Ajoutez-la à un agent, par ex. claude mcp add --transport http braincode ",
     ["url"]
   ],
   "2fb402f2177b704f": "Impossible de copier l’URL MCP",
@@ -19273,8 +19273,8 @@
   "ab9e1df2e5b6ad0b": "T3 Connect est activé, mais les autres appareils ne peuvent pas joindre cet environnement.",
   "62af7bbbac72b205": "T3 Connect est activé. L’accessibilité n’a pas encore été vérifiée.",
   "fecead165d17a845": "T3 Connect est désynchronisé. Cet environnement est associé uniquement pour publier l’activité des agents, les autres appareils ne peuvent donc pas se connecter. Activez T3 Connect pour le réparer.",
-  "96c9afd98d0a44c0": "Cet environnement a été retiré de T3 Connect. Lancez `t3 connect link` sur l’hôte pour l’associer à nouveau.",
-  "2191846d3dcdba6d": "Lancez `t3 connect link` sur l’hôte, puis redémarrez BrainCode sur cette machine.",
+  "04c0385864e6aaf8": "Cet environnement a été retiré de T3 Connect. Lancez `braincode connect link` sur l’hôte pour l’associer à nouveau.",
+  "968325cc5fce6913": "Lancez `braincode connect link` sur l’hôte, puis redémarrez BrainCode sur cette machine.",
   "6e2e0ba1e1976ebf": "Connectez-vous pour envoyer l’activité vers les notifications mobiles et les Live Activities.",
   "ca17332d83eb1bd3": "Envoie l’activité vers les notifications mobiles et les Live Activities sans T3 Connect.",
   "d7034d415686736e": "Publier l’activité des agents sur les clients mobiles",
@@ -21811,7 +21811,7 @@
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
   "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
-  "57e546f4a6e5972e": "Commande t3",
+  "065fd3976f5eee85": "Commande braincode",
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
   "9fd00997254ee3c0": "téléphone tablette iPhone iPad iOS Android App Store Google Play QR",

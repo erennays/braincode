@@ -7420,10 +7420,10 @@
   "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
   "052c17a825110a93": ["BrainCode en ", ["host"], " no aceptó este dispositivo"],
   "08aaae3114890b45": ["BrainCode en ", ["host"], " no respondió"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     "En ",
     ["host"],
-    ", revisa Ajustes > Compartir y acceso o ejecuta `t3 connect status`."
+    ", revisa Ajustes > Compartir y acceso o ejecuta `braincode connect status`."
   ],
   "96ef0655889e6e1e": "Conecta este dispositivo a internet. BrainCode se vuelve a conectar solo.",
   "7e0d05573b3ff4cf": "Espera un momento. BrainCode lo reintenta solo.",
@@ -7440,8 +7440,8 @@
     ["host"],
     ", abre Ajustes > Compartir y acceso y aprueba este dispositivo."
   ],
-  "f3e316ff9ac84c8f": [
-    "O ejecuta `t3 auth connect-device approve ",
+  "a2f07fe14b5f50df": [
+    "O ejecuta `braincode auth connect-device approve ",
     ["code"],
     "` en ",
     ["host"],
@@ -8174,20 +8174,20 @@
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
-  "90164b8a5bf68c9f": [
-    "No se pudo confirmar que el servidor se reanudara en t3@",
+  "355cc2b9ed4dad53": [
+    "No se pudo confirmar que el servidor se reanudara en braincode@",
     ["version"],
     ". Vuelve a conectar para comprobar el resultado de la actualización."
   ],
-  "0c081aa150cccda2": [
-    "La actualización a t3@",
+  "042a901063d15d34": [
+    "La actualización a braincode@",
     ["version"],
     " terminó antes de que el servidor aceptara el reinicio."
   ],
   "a21dc78925a16ea3": "La app de escritorio se reanudó sin instalar la actualización preparada.",
-  "a39fc2719a7760d6": ["La actualización a t3@", ["version"], " se aplicó."],
-  "94a4108f41bb9fa7": ["La actualización a t3@", ["version"], " se revirtió."],
-  "b0e78051d0f50f7d": ["La actualización a t3@", ["version"], " falló."],
+  "27fdccb63309fd66": ["La actualización a braincode@", ["version"], " se aplicó."],
+  "6ea2f573846b4fef": ["La actualización a braincode@", ["version"], " se revirtió."],
+  "d28bbb2001f7882a": ["La actualización a braincode@", ["version"], " falló."],
   "271334d88b8554f9": "Falló la actualización del servidor.",
   "65a0c52354e19a48": [
     "Esta compilación ",
@@ -11443,10 +11443,10 @@
   "ce40c21be0818962": "Copia el ID de traza",
   "c084c4ddc415080e": ["Copiar ID de traza ", ["traceId"]],
   "5cfe84c84ebab779": ["Conectar con ", ["environment"]],
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     "Crea un código de emparejamiento en ",
     ["environment"],
-    ", en sus Ajustes → Compartir y acceso o con `t3 auth pairing create`, e introdúcelo aquí."
+    ", en sus Ajustes → Compartir y acceso o con `braincode auth pairing create`, e introdúcelo aquí."
   ],
   "7faad0b047fe4aa9": "Escanear código QR",
   "b39cfcc77695cca9": "O introdúcelo",

@@ -480,7 +480,7 @@ function GateScreen({
             <p className="text-sm text-muted-foreground">{turnOnHere.reason}</p>
           ) : (
             <div className="space-y-2 text-sm">
-              <CommandBlock command="t3 connect link" />
+              <CommandBlock command="braincode connect link" />
               <p>
                 <T>
                   Restart BrainCode on <Var>{name}</Var>.

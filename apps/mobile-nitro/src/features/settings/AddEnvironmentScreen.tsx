@@ -210,7 +210,9 @@ export function AddEnvironmentScreen() {
               )}
             </View>
             <Text fontSize={14} color={overlay} numberOfLines={0}>
-              {m(msg`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`)}
+              {m(
+                msg`Scan the code from ${{ command: "braincode pair" }} or desktop Connections settings`,
+              )}
             </Text>
           </View>
         </Pressable>

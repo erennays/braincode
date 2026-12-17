@@ -7326,9 +7326,9 @@
   "99764ff16fb386f2": ["Bu cihazın ", ["host"], " erişimi için izni yok"],
   "052c17a825110a93": [["host"], " üzerindeki BrainCode bu cihazı kabul etmedi"],
   "08aaae3114890b45": [["host"], " üzerindeki BrainCode yanıt vermedi"],
-  "bb54c41bcdcd711b": [
+  "d7c2ec1c963c6b0b": [
     ["host"],
-    " üzerinde Ayarlar > Paylaşım ve erişim'i kontrol et ya da `t3 connect status` komutunu çalıştır."
+    " üzerinde Ayarlar > Paylaşım ve erişim'i kontrol et ya da `braincode connect status` komutunu çalıştır."
   ],
   "96ef0655889e6e1e": "Bu cihazı internete bağla. BrainCode kendiliğinden yeniden bağlanır.",
   "7e0d05573b3ff4cf": "Bir dakika bekle. BrainCode kendiliğinden yeniden dener.",
@@ -7343,10 +7343,10 @@
     ["host"],
     " makinesine zaten bağlı bir cihazda Ayarlar > Paylaşım ve erişim'i aç ve bu cihazı onayla."
   ],
-  "f3e316ff9ac84c8f": [
+  "a2f07fe14b5f50df": [
     "Ya da ",
     ["host"],
-    " üzerinde `t3 auth connect-device approve ",
+    " üzerinde `braincode auth connect-device approve ",
     ["code"],
     "` komutunu çalıştır."
   ],
@@ -8048,20 +8048,20 @@
   "bc5b3e98befaf0e5": [["environmentId"], " ortamı çevrimdışı."],
   "a73d2c3ed489108b": [["environmentId"], " ortamı engellendi."],
   "c1600e511e771dce": [["environmentId"], " ortamı bağlı değil."],
-  "90164b8a5bf68c9f": [
-    "Sunucunun t3@",
+  "355cc2b9ed4dad53": [
+    "Sunucunun braincode@",
     ["version"],
     " sürümünde devam ettiği doğrulanamadı. Güncelleme sonucunu kontrol etmek için yeniden bağlan."
   ],
-  "0c081aa150cccda2": [
-    "t3@",
+  "042a901063d15d34": [
+    "braincode@",
     ["version"],
     " güncellemesi, sunucu yeniden başlatmayı kabul etmeden bitti."
   ],
   "a21dc78925a16ea3": "Masaüstü uygulaması, hazırlanan güncellemeyi kurmadan devam etti.",
-  "a39fc2719a7760d6": ["t3@", ["version"], " güncellemesi tamamlandı."],
-  "94a4108f41bb9fa7": ["t3@", ["version"], " güncellemesi geri alındı."],
-  "b0e78051d0f50f7d": ["t3@", ["version"], " güncellemesi başarısız oldu."],
+  "27fdccb63309fd66": ["braincode@", ["version"], " güncellemesi tamamlandı."],
+  "6ea2f573846b4fef": ["braincode@", ["version"], " güncellemesi geri alındı."],
+  "d28bbb2001f7882a": ["braincode@", ["version"], " güncellemesi başarısız oldu."],
   "271334d88b8554f9": "Sunucu güncellemesi başarısız oldu.",
   "65a0c52354e19a48": [
     "Bu ",
@@ -11299,9 +11299,9 @@
   "ce40c21be0818962": "İz kimliğini kopyalar",
   "c084c4ddc415080e": ["İz kimliğini kopyala: ", ["traceId"]],
   "5cfe84c84ebab779": ["Bağlan: ", ["environment"]],
-  "063bcb497a48e505": [
+  "004a3baca84f68e0": [
     ["environment"],
-    " üzerinde Ayarlar → Paylaşım ve erişim bölümünden ya da `t3 auth pairing create` ile bir eşleştirme kodu oluştur ve buraya gir."
+    " üzerinde Ayarlar → Paylaşım ve erişim bölümünden ya da `braincode auth pairing create` ile bir eşleştirme kodu oluştur ve buraya gir."
   ],
   "7faad0b047fe4aa9": "QR kodu tara",
   "b39cfcc77695cca9": "Ya da elle gir",
