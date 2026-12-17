@@ -209,6 +209,8 @@ import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as BrainGuardNotices from "../../brain/BrainGuardNotices.ts";
+import { makeClaudeBrainGuardHook } from "../../brain/claudeBrainGuardHook.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -2732,6 +2734,8 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  /** The Brain guard, when the thread works in the user's Brain vault. */
+  readonly onPreToolUse?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2900,7 +2904,10 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || browserInstructions || input.onStop !== undefined
+    ...(deviceInstructions ||
+    browserInstructions ||
+    input.onStop !== undefined ||
+    input.onPreToolUse !== undefined
       ? {
           hooks: {
             ...(deviceInstructions || browserInstructions
@@ -2922,6 +2929,16 @@ export function makeClaudeQueryOptions(input: {
                 }
               : {}),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onPreToolUse === undefined
+              ? {}
+              : {
+                  PreToolUse: [
+                    {
+                      matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash",
+                      hooks: [input.onPreToolUse],
+                    },
+                  ],
+                }),
           },
         }
       : {}),
@@ -4385,9 +4402,12 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
+  // The Brain guard hook is installed at query start, so a query without it must not carry on.
+  brainGuardVault?: string,
 ): string {
   return JSON.stringify({
     workspace,
+    brainGuardVault,
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -6055,6 +6075,8 @@ interface ClaudeLiveQueryContext {
   readonly query: ClaudeAgentSdkQuerySession;
   readonly queryPolicyKey: string;
   readonly queryPolicyKeyWithoutWorkspace: string;
+  /** The vault the query's Brain guard hook covers, when it has one. */
+  readonly brainGuardVault: string | undefined;
   selection: CompiledClaudeModelSelection;
   // A model change made during a turn; applied when the turn settles, before a wake can start.
   pendingSelection: CompiledClaudeModelSelection | undefined;
@@ -6557,6 +6579,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   adapterOptions: ClaudeAdapterV2Options,
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+  const brainGuardNotices = yield* Effect.serviceOption(BrainGuardNotices.BrainGuardNotices);
   const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
     mcpSessions
       .read(threadId)
@@ -14900,6 +14923,19 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 return pendingWake !== undefined && (yield* pendingWake) ? { continue: false } : {};
               }),
             );
+          const brainGuard = turnInput.runtimePolicy.brainGuard;
+          const onPreToolUse =
+            brainGuard === undefined
+              ? undefined
+              : makeClaudeBrainGuardHook(brainGuard, (reason) =>
+                  Option.match(brainGuardNotices, {
+                    onNone: () => Promise.resolve(),
+                    onSome: (notices) =>
+                      runPromise(
+                        notices.announce(turnInput.threadId, { ...brainGuard, reason, moved: [] }),
+                      ),
+                  }),
+                );
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
             readOnlySandbox:
@@ -14912,10 +14948,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            brainGuard?.vaultRoot,
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
+            undefined,
+            brainGuard?.vaultRoot,
           );
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
@@ -14925,7 +14964,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
-            isClaudeProviderContinuationTurn(turnInput)
+            isClaudeProviderContinuationTurn(turnInput) &&
+            (brainGuard === undefined || existing.brainGuardVault === brainGuard.vaultRoot)
           ) {
             const continuationSelection = compileClaudeModelSelection(
               turnInput.modelSelection,
@@ -15184,6 +15224,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            ...(onPreToolUse === undefined ? {} : { onPreToolUse }),
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
@@ -15256,6 +15297,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             query: querySession,
             queryPolicyKey: openedQueryPolicyKey,
             queryPolicyKeyWithoutWorkspace,
+            brainGuardVault: brainGuard?.vaultRoot,
             selection: compiledSelection,
             pendingSelection: undefined,
             program,

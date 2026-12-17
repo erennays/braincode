@@ -48,6 +48,7 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import { BrainGuardNotices } from "@t3tools/provider-core/server/BrainGuardNotices";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { makeAcpAdapterV2 } from "@t3tools/provider-acp/server/adapter";
@@ -2022,6 +2023,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
     readonly skipInitialReply?: boolean;
     readonly skipInitialUsage?: boolean;
     readonly runtimeMode?: "full-access" | "approval-required";
+    readonly brainGuard?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["brainGuard"];
     readonly hasPendingReply?: () => Effect.Effect<boolean>;
     readonly onSteerPrompt?: (input: {
       readonly attempt: number;
@@ -2260,6 +2262,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
     runtimeMode: options?.runtimeMode ?? "full-access",
     interactionMode: "default",
     cwd: process.cwd(),
+    ...(options?.brainGuard === undefined ? {} : { brainGuard: options.brainGuard }),
   });
   const modelSelection = { instanceId, model: "gemini-test-low" } as const;
   const session = yield* adapter.openSession({
@@ -2367,6 +2370,51 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
         ) ?? Effect.die("the adapter must watch its runtime"),
     ),
   };
+});
+
+describe("AntigravityAdapterV2 Brain guard", () => {
+  it.effect("declines code written into the vault even in full access, and says so", () => {
+    const announced: Array<string> = [];
+    return Effect.gen(function* () {
+      const vaultRoot = process.cwd();
+      const { startTurn, requestPermission } = yield* openSessionWithRunningCommand(
+        { WaitMsBeforeAsync: 500 },
+        undefined,
+        undefined,
+        { brainGuard: { vaultRoot, codeFolder: null } },
+      );
+      yield* startTurn(1, false);
+      const ask = (toolCallId: string, path: string) =>
+        requestPermission(
+          {
+            sessionId: "mock-session-1",
+            toolCall: { toolCallId, kind: "edit", status: "pending", locations: [{ path }] },
+            options: [
+              { optionId: "allow", name: "Allow", kind: "allow_once" },
+              { optionId: "deny", name: "Deny", kind: "reject_once" },
+            ],
+          },
+          { requestId: `permission-${toolCallId}`, method: "session/request_permission" },
+        );
+      assert.deepEqual(yield* ask("call_code", `${vaultRoot}/app.ts`), {
+        outcome: { outcome: "selected", optionId: "deny" },
+      });
+      assert.lengthOf(announced, 1);
+      assert.include(announced[0], "app.ts");
+      assert.deepEqual(yield* ask("call_note", `${vaultRoot}/note.md`), {
+        outcome: { outcome: "selected", optionId: "allow" },
+      });
+      assert.lengthOf(announced, 1);
+    }).pipe(
+      Effect.provide(layerSession),
+      Effect.provideService(
+        BrainGuardNotices,
+        BrainGuardNotices.of({
+          announce: (_threadId, notice) => Effect.sync(() => announced.push(notice.reason)),
+        }),
+      ),
+    );
+  });
 });
 
 describe("AntigravityAdapterV2 work after the prompt ends", () => {

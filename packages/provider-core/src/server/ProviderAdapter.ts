@@ -74,6 +74,10 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  /** Set when the thread works in the user's Brain vault: code and files go to `codeFolder`. */
+  brainGuard: Schema.optional(
+    Schema.Struct({ vaultRoot: Schema.String, codeFolder: Schema.NullOr(Schema.String) }),
+  ),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 

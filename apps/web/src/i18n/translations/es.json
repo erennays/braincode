@@ -9631,6 +9631,44 @@
   "2188eee8f81b0f51": "Abrir subagente",
   "b90e87f4b7125237": "Detalles",
   "16dc67f5429d8bae": "Trabajo en segundo plano",
+  "912409ed464d2426": ["BrainCode mantuvo esto fuera de tu Brain: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode movió ", ["count"], " archivo fuera de tu Brain"],
+        "other": ["BrainCode movió ", ["count"], " archivos fuera de tu Brain"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain es para notas. Elige una carpeta de proyecto para el código de este chat.",
+  "57627d2f76c28066": [
+    "El código de este chat va a ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Devolver",
+  "8c1a5b75cb382160": "Elegir carpeta de proyecto",
+  "87c04383a00a9f93": "Leer la guía de Brain",
+  "d0fd24d0e53103fa": "Proyectos",
+  "6181ecad30184e23": "Este chat se ejecuta en tu Brain",
+  "efd799a077da98dc": "Brain es para notas. El código y los archivos van en una carpeta de proyecto aparte, y tu chat se queda en Brain.",
+  "3af2ade82accd529": "Ubicación",
+  "eae58180a746ce5a": "Elegir…",
+  "36b5b57c2ddb3857": "Nombre de la carpeta",
+  "d9a936c31223fc86": "Subcarpeta",
+  "121d6f66be7f850d": [
+    "El código irá a ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Ahora no",
+  "d9bf21557789a4f2": "Usar esta carpeta",
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
   "3a630343c380cc91": "La salida de la terminal no se puede añadir a la respuesta de una pregunta.",
   "f18898795b277134": "Responde o descarta primero la pregunta y luego añádelo al chat.",
@@ -10095,7 +10133,6 @@
   "f857fb59247dda45": "¿Mover este hilo a otra máquina?",
   "1ad453f8658db1fe": "Se mueve con su conversación y su código, incluidos los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "6b2743e5e1d65c18": "Solo quien pueda ejecutar agentes en esta máquina puede moverlo o rechazarlo.",
-  "21d0ab2cb7685f9c": "Ahora no",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular y mover",
   "7a8be2a02eeeb420": ["Vista previa ampliada de ", ["title"]],

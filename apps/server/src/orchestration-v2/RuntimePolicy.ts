@@ -8,6 +8,7 @@ import {
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import { brainGuardFor } from "@t3tools/shared/brainGuard";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -109,6 +110,47 @@ const refuseAboveCeiling = (
     : Effect.void;
 };
 
+// A settings read can fail on an unreadable stored secret; the guard keeps the last vault it saw.
+let lastVaultSetting = "";
+
+const readVaultSetting = (settings: ServerSettings.ServerSettingsService["Service"]) =>
+  settings.getSettings.pipe(
+    Effect.map((value) => {
+      lastVaultSetting = value.brainVaultPath;
+      return lastVaultSetting;
+    }),
+    Effect.catch((cause) =>
+      Effect.logWarning("Brain guard could not read settings; using the last vault folder.", {
+        cause: cause._tag,
+      }).pipe(Effect.as(lastVaultSetting)),
+    ),
+  );
+
+/** The Brain guard over a thread's folders, as its turns get it, with the folder it runs in. */
+export const resolveThreadBrainGuard = Effect.fn("RuntimePolicyV2.resolveThreadBrainGuard")(
+  function* (thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath">) {
+    const vaultSetting = yield* readVaultSetting(yield* ServerSettings.ServerSettingsService);
+    if (vaultSetting.trim() === "") return undefined;
+    const cwd =
+      thread.worktreePath ??
+      Option.getOrUndefined(
+        yield* (yield* ProjectStore.ProjectStoreV2)
+          .get(thread.projectId)
+          .pipe(Effect.orElseSucceed(() => Option.none())),
+      )?.workspaceRoot;
+    if (cwd === undefined) return undefined;
+    const workspace = yield* (yield* WorkspaceFolders.WorkspaceFolders)
+      .forThread({ projectId: thread.projectId, worktreePath: thread.worktreePath })
+      .pipe(Effect.orElseSucceed(() => undefined));
+    const scope = brainGuardFor({
+      cwd,
+      vaultSetting,
+      folderPaths: workspace?.folders.map((folder) => folder.path) ?? [],
+    });
+    return scope === undefined ? undefined : { scope, cwd };
+  },
+);
+
 /** Lays the policy's ceiling over another runtime policy, as `layerFromProjectStore` does. */
 export const layerEnforcingCeiling: Layer.Layer<
   RuntimePolicyV2,
@@ -141,8 +183,9 @@ export const layerFromProjectStore: Layer.Layer<
     const projects = yield* ProjectStore.ProjectStoreV2;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
-    const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
+    const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
@@ -190,12 +233,19 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
+        const vaultSetting = yield* readVaultSetting(serverSettings);
+        const brainGuard = brainGuardFor({
+          cwd,
+          vaultSetting,
+          folderPaths: workspace?.folders.map((folder) => folder.path) ?? [],
+        });
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(brainGuard === undefined ? {} : { brainGuard }),
         });
       }),
     });

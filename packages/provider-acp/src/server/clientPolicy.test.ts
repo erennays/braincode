@@ -8,6 +8,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodePath from "node:path";
 
 import {
+  acpBrainGuardReason,
   acpClientExecuteDisposition,
   acpMcpToolApprovalElicitationDisposition,
   acpPermissionDisposition,
@@ -29,6 +30,78 @@ function permissionRequest(
     },
   };
 }
+
+describe("ACP Brain guard", () => {
+  const vault = NodePath.resolve(process.cwd(), "acp-brain-vault");
+  const policy: AcpRuntimePolicy = {
+    runtimeMode: "full-access",
+    cwd: vault,
+    brainGuard: { vaultRoot: vault, codeFolder: null },
+  };
+  const commandRequest = (command: string): EffectAcpSchema.RequestPermissionRequest => ({
+    options: [],
+    sessionId: "permission-session",
+    toolCall: { kind: "execute", rawInput: { command }, toolCallId: "permission-tool-call" },
+  });
+
+  it("denies writing code into the vault even in full access", () => {
+    const request = permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]);
+    assert.equal(acpPermissionDisposition(policy, request), "deny");
+    assert.include(acpBrainGuardReason(policy, request) ?? "", "a.ts");
+    assert.equal(acpPermissionDisposition(policy, commandRequest("npm install left-pad")), "deny");
+    assert.equal(
+      acpClientExecuteDisposition(policy, { command: "npm", args: ["init", "-y"] }),
+      "deny",
+    );
+  });
+
+  it("checks a terminal's arguments one by one, in the folder it runs in", () => {
+    const shell = { command: "sh", args: ["-c", "touch a.ts"] };
+    assert.equal(acpClientExecuteDisposition(policy, shell), "deny");
+    const elsewhere = NodePath.resolve(process.cwd(), "acp-brain-code");
+    const install = { command: "npm", args: ["install"], cwd: elsewhere };
+    assert.equal(acpClientExecuteDisposition(policy, install), "allow");
+  });
+
+  it("checks known locations even when the raw input names no path", () => {
+    const request: EffectAcpSchema.RequestPermissionRequest = {
+      ...permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]),
+    };
+    const withEmptyRaw = { ...request, toolCall: { ...request.toolCall, rawInput: { path: "" } } };
+    assert.equal(acpPermissionDisposition(policy, withEmptyRaw), "deny");
+    const diffOnly = {
+      ...request,
+      toolCall: {
+        kind: "edit" as const,
+        toolCallId: "permission-tool-call",
+        content: [{ type: "diff" as const, path: NodePath.join(vault, "a.ts"), newText: "x" }],
+        rawInput: { path: "" },
+      },
+    };
+    assert.equal(acpPermissionDisposition(policy, diffOnly), "deny");
+  });
+
+  it("reads a terminal's command as shell source when the client runs it that way", () => {
+    const source = { command: "printf x > a.ts", shellCommands: true };
+    assert.equal(acpClientExecuteDisposition(policy, source), "deny");
+    const program = { command: "printf", args: ["x > a.ts"], shellCommands: true };
+    assert.equal(acpClientExecuteDisposition(policy, program), "allow");
+  });
+
+  it("leaves notes, reads and threads outside the vault alone", () => {
+    const note = permissionRequest("edit", [{ path: NodePath.join(vault, "n.md") }]);
+    assert.equal(acpPermissionDisposition(policy, note), "allow");
+    assert.equal(acpPermissionDisposition(policy, commandRequest("ls -la")), "allow");
+    assert.equal(
+      acpClientExecuteDisposition(policy, { command: "git", args: ["status"] }),
+      "allow",
+    );
+    const { brainGuard: _brainGuard, ...unguarded } = policy;
+    const code = permissionRequest("edit", [{ path: NodePath.join(vault, "a.ts") }]);
+    assert.equal(acpPermissionDisposition(unguarded, code), "allow");
+    assert.isUndefined(acpBrainGuardReason(unguarded, code));
+  });
+});
 
 describe("acpPermissionDisposition", () => {
   const cwd = NodePath.resolve(process.cwd(), "acp-permission-workspace");

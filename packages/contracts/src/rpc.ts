@@ -117,6 +117,10 @@ import {
 } from "./filesystem.ts";
 import {
   BrainInitVaultInput,
+  BrainGuardChooseFolderInput,
+  BrainGuardChooseFolderResult,
+  BrainGuardRestoreInput,
+  BrainGuardRestoreResult,
   BrainListNotesInput,
   BrainListNotesResult,
   BrainReadNoteInput,
@@ -552,6 +556,8 @@ export const WS_METHODS = {
   brainReadNote: "brain.readNote",
   brainWriteNote: "brain.writeNote",
   brainRevertNote: "brain.revertNote",
+  brainGuardChooseFolder: "brain.guardChooseFolder",
+  brainGuardRestore: "brain.guardRestore",
   workspaceListFolders: "workspace.listFolders",
   workspaceScanFolders: "workspace.scanFolders",
   workspaceTaskFolder: "workspace.taskFolder",
@@ -1925,6 +1931,18 @@ const WsBrainRevertNoteRpc = Rpc.make(WS_METHODS.brainRevertNote, {
   error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
 });
 
+const WsBrainGuardChooseFolderRpc = Rpc.make(WS_METHODS.brainGuardChooseFolder, {
+  payload: BrainGuardChooseFolderInput,
+  success: BrainGuardChooseFolderResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
+const WsBrainGuardRestoreRpc = Rpc.make(WS_METHODS.brainGuardRestore, {
+  payload: BrainGuardRestoreInput,
+  success: BrainGuardRestoreResult,
+  error: Schema.Union([BrainVaultError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkspaceListFoldersRpc = Rpc.make(WS_METHODS.workspaceListFolders, {
   payload: WorkspaceListFoldersInput,
   success: WorkspaceListFoldersResult,
@@ -2942,6 +2960,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBrainReadNoteRpc,
   WsBrainWriteNoteRpc,
   WsBrainRevertNoteRpc,
+  WsBrainGuardChooseFolderRpc,
+  WsBrainGuardRestoreRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,
   WsWorkspaceTaskFolderRpc,

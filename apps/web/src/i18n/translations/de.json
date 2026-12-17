@@ -9721,6 +9721,44 @@
   "2188eee8f81b0f51": "Subagent öffnen",
   "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Hintergrundarbeit",
+  "912409ed464d2426": ["BrainCode hat das aus deinem Brain herausgehalten: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode hat ", ["count"], " Datei aus deinem Brain verschoben"],
+        "other": ["BrainCode hat ", ["count"], " Dateien aus deinem Brain verschoben"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain ist für Notizen. Wähle einen Projektordner für den Code dieses Chats.",
+  "57627d2f76c28066": [
+    "Code dieses Chats kommt nach ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Zurücklegen",
+  "8c1a5b75cb382160": "Projektordner wählen",
+  "87c04383a00a9f93": "Brain-Anleitung lesen",
+  "d0fd24d0e53103fa": "Projekte",
+  "6181ecad30184e23": "Dieser Chat läuft in deinem Brain",
+  "efd799a077da98dc": "Brain ist für Notizen. Code und Dateien kommen in einen eigenen Projektordner, dein Chat bleibt in Brain.",
+  "3af2ade82accd529": "Ort",
+  "eae58180a746ce5a": "Auswählen…",
+  "36b5b57c2ddb3857": "Ordnername",
+  "d9a936c31223fc86": "Unterordner",
+  "121d6f66be7f850d": [
+    "Code kommt nach ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Nicht jetzt",
+  "d9bf21557789a4f2": "Diesen Ordner verwenden",
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",
   "f18898795b277134": "Beantworte oder verwirf zuerst die Frage und füge sie dann zum Chat hinzu.",
@@ -10190,7 +10228,6 @@
   "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
   "1ad453f8658db1fe": "Er zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
-  "21d0ab2cb7685f9c": "Nicht jetzt",
   "599ad83173ef7607": "Verschieben",
   "8d565e4ae2a09706": "Verknüpfen und verschieben",
   "7a8be2a02eeeb420": ["Vergrößerte Vorschau von ", ["title"]],

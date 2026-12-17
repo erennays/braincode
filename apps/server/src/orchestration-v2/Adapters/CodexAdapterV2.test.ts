@@ -71,6 +71,7 @@ import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { resolveProviderCompatibility } from "../../provider/providerCompatibility.ts";
 import * as CodexAdapterV2 from "./CodexAdapterV2.ts";
@@ -1070,6 +1071,185 @@ describe("CodexAdapterV2 process exit", () => {
           isProviderAdapterEventStreamError(Cause.squash(readerExit.cause)),
         "the session manager must receive process death so it can retire the shared process",
       );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+});
+
+describe("CodexAdapterV2 Brain guard", () => {
+  const openWithPolicy = (
+    scenario: string,
+    runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
+  ) =>
+    Effect.gen(function* () {
+      const driver = yield* CodexReplay.makeReplayDriver(
+        makeCodexReplayTranscript({ scenario, entries: [] }),
+      );
+      const extraArgs: Array<ReadonlyArray<string> | undefined> = [];
+      const requests: Array<{ readonly method: string; readonly params: unknown }> = [];
+      const serverConfig = yield* ProviderReplayHarness.makeReplayServerConfig(scenario).pipe(
+        Effect.orDie,
+      );
+      const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
+        instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+        settings: DEFAULT_CODEX_SETTINGS,
+        environment: {},
+        clientFactory: {
+          open: (openInput) =>
+            Layer.build(CodexReplay.layerReplayWithDriver(driver)).pipe(
+              Effect.flatMap((context) =>
+                Effect.service(CodexClient.CodexAppServerClient).pipe(Effect.provide(context)),
+              ),
+              Effect.map((client) => {
+                extraArgs.push(openInput.extraArgs);
+                return {
+                  ...client,
+                  request: (method, params) => {
+                    requests.push({ method, params });
+                    if (method === "initialize") {
+                      return Effect.succeed({ userAgent: "codex/0.200.0" } as never);
+                    }
+                    if (method === "hooks/list") {
+                      const command = openInput.extraArgs?.at(-1) ?? "";
+                      return Effect.succeed({
+                        data: [
+                          {
+                            cwd: "/vault",
+                            warnings: [],
+                            errors: [],
+                            hooks: [
+                              {
+                                key: "/s/config.toml:pre_tool_use:0:0",
+                                // The launch arg is TOML whose strings BrainCode writes as JSON strings.
+                                command: JSON.parse(
+                                  /command=("(?:[^"\\]|\\.)*")/.exec(command)?.[1] ?? '""',
+                                ) as string,
+                                currentHash: "sha256:abc",
+                                trustStatus: "untrusted",
+                              },
+                            ],
+                          },
+                        ],
+                      } as never);
+                    }
+                    if (method === "config/batchWrite") return Effect.succeed({} as never);
+                    return client.request(method, params);
+                  },
+                } satisfies CodexClient.CodexAppServerClient["Service"];
+              }),
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterOpenSessionError({
+                    driver: CodexAdapterV2.CODEX_DRIVER_KIND,
+                    providerSessionId: openInput.providerSessionId,
+                    cause,
+                  }),
+              ),
+            ),
+        },
+        digest: yield* Digest.Digest,
+        fileSystem: yield* FileSystem.FileSystem,
+        idAllocator: yield* IdAllocator.IdAllocatorV2,
+        serverConfig,
+      });
+      yield* adapter.openSession({
+        threadId: ThreadId.make(`thread-${scenario}`),
+        providerSessionId: ProviderSessionId.make(`provider-session-${scenario}`),
+        modelSelection: CODEX_TEST_MODEL_SELECTION,
+        runtimePolicy,
+      });
+      const scopesFile = `${serverConfig.stateDir}/brain-guard/codex-scopes.json`;
+      const fs = yield* FileSystem.FileSystem;
+      const scopes = (yield* fs.exists(scopesFile))
+        ? (JSON.parse(yield* fs.readFileString(scopesFile)) as unknown)
+        : undefined;
+      return { extraArgs, requests, scopes };
+    });
+
+  it.effect("launches a vault session with the trusted Brain guard hook and its scope", () =>
+    Effect.gen(function* () {
+      const brainGuard = { vaultRoot: "/vault", codeFolder: "/projects/app" };
+      const { extraArgs, requests, scopes } = yield* openWithPolicy(
+        "brain-guard-vault",
+        ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          ...CODEX_TEST_RUNTIME_POLICY,
+          cwd: "/vault",
+          brainGuard,
+        }),
+      );
+      assert.include(extraArgs[0]?.join(" ") ?? "", "hooks.PreToolUse");
+      assert.include(extraArgs[0]?.join(" ") ?? "", "__brain-guard");
+      assert.deepStrictEqual(
+        requests.find((request) => request.method === "config/batchWrite")?.params,
+        {
+          reloadUserConfig: true,
+          edits: [
+            {
+              keyPath: "hooks.state",
+              mergeStrategy: "upsert",
+              value: { "/s/config.toml:pre_tool_use:0:0": { trusted_hash: "sha256:abc" } },
+            },
+          ],
+        },
+      );
+      assert.deepStrictEqual(scopes, { "/vault": brainGuard });
+      const order = requests.map((request) => request.method);
+      assert.isBelow(order.indexOf("initialize"), order.indexOf("hooks/list"));
+      assert.notEqual(order.indexOf("initialize"), -1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  it.effect("launches the hook outside the vault too once a Brain vault is set", () =>
+    Effect.gen(function* () {
+      // One Codex app-server serves every thread; a later Brain thread reuses it.
+      const { extraArgs, scopes } = yield* openWithPolicy(
+        "brain-guard-shared",
+        CODEX_TEST_RUNTIME_POLICY,
+      );
+      assert.include(extraArgs[0]?.join(" ") ?? "", "__brain-guard");
+      assert.isUndefined(scopes);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+          ServerSettings.layerTest({ brainVaultPath: "/vault" }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("launches a session outside the vault without the hook", () =>
+    Effect.gen(function* () {
+      const { extraArgs, requests, scopes } = yield* openWithPolicy(
+        "brain-guard-outside",
+        CODEX_TEST_RUNTIME_POLICY,
+      );
+      assert.deepStrictEqual(extraArgs, [undefined]);
+      assert.isFalse(requests.some((request) => request.method === "hooks/list"));
+      assert.isUndefined(scopes);
     }).pipe(
       Effect.scoped,
       Effect.provide(

@@ -9579,6 +9579,44 @@
   "2188eee8f81b0f51": "Öppna subagent",
   "b90e87f4b7125237": "Detaljer",
   "16dc67f5429d8bae": "Bakgrundsarbete",
+  "912409ed464d2426": ["BrainCode höll detta utanför din Brain: ", ["reason"]],
+  "ca67b4c3173a7d57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["BrainCode flyttade ", ["count"], " fil ut ur din Brain"],
+        "other": ["BrainCode flyttade ", ["count"], " filer ut ur din Brain"]
+      }
+    ]
+  ],
+  "ef02125ea1504c23": "Brain är för anteckningar. Välj en projektmapp för den här chattens kod.",
+  "57627d2f76c28066": [
+    "Koden för den här chatten hamnar i ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "79f08d3f9d9f5985": "Lägg tillbaka",
+  "8c1a5b75cb382160": "Välj projektmapp",
+  "87c04383a00a9f93": "Läs Brain-guiden",
+  "d0fd24d0e53103fa": "Projekt",
+  "6181ecad30184e23": "Den här chatten körs i din Brain",
+  "efd799a077da98dc": "Brain är för anteckningar. Kod och filer hamnar i en separat projektmapp, och chatten stannar i Brain.",
+  "3af2ade82accd529": "Plats",
+  "eae58180a746ce5a": "Välj…",
+  "36b5b57c2ddb3857": "Mappnamn",
+  "d9a936c31223fc86": "Undermapp",
+  "121d6f66be7f850d": [
+    "Koden hamnar i ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "21d0ab2cb7685f9c": "Inte nu",
+  "d9bf21557789a4f2": "Använd den här mappen",
   "cd4d7b3556bc9fdf": "Den inklistrade bilden har inte kopierats klart. Klistra in igen om en stund.",
   "3a630343c380cc91": "Terminalutdata kan inte läggas till i ett svar på en fråga.",
   "f18898795b277134": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
@@ -10043,7 +10081,6 @@
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
   "1ad453f8658db1fe": "Den flyttas med sin konversation och sin kod, även ändringar som inte har committats. Den här kopian blir skrivskyddad.",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
-  "21d0ab2cb7685f9c": "Inte nu",
   "599ad83173ef7607": "Flytta",
   "8d565e4ae2a09706": "Länka och flytta",
   "7a8be2a02eeeb420": ["Expanderad förhandsvisning av ", ["title"]],

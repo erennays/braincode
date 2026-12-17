@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import type { RuntimeMode } from "@t3tools/contracts";
+import { checkCommand, checkToolCall, type BrainGuardScope } from "@t3tools/shared/brainGuard";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -10,6 +11,7 @@ export interface AcpRuntimePolicy {
   readonly approvalPolicy?: unknown;
   readonly sandboxPolicy?: unknown;
   readonly workspace?: { readonly extraRoots: ReadonlyArray<string> } | undefined;
+  readonly brainGuard?: BrainGuardScope | undefined;
 }
 
 export type AcpPermissionDisposition = "allow" | "ask" | "deny";
@@ -119,6 +121,16 @@ export function acpChangedPathsOfToolCall(toolCall: {
   readonly content?: unknown;
   readonly rawInput?: unknown;
 }): AcpChangedPaths {
+  const { paths, complete } = readToolCallPaths(toolCall);
+  return complete && paths.size <= MAX_ACP_CHANGED_PATHS ? [...paths] : "unknown";
+}
+
+/** Every path the call names, and whether those are all the files it changes. */
+function readToolCallPaths(toolCall: {
+  readonly locations?: unknown;
+  readonly content?: unknown;
+  readonly rawInput?: unknown;
+}): { readonly paths: ReadonlySet<string>; readonly complete: boolean } {
   const paths = new Set<string>();
   let complete = true;
   const requirePath = (value: unknown) => {
@@ -179,7 +191,7 @@ export function acpChangedPathsOfToolCall(toolCall: {
       if (value !== undefined && value !== null) requirePath(value);
     }
   }
-  return complete && paths.size <= MAX_ACP_CHANGED_PATHS ? [...paths] : "unknown";
+  return { paths, complete };
 }
 
 interface AcpPolicyOperation {
@@ -306,10 +318,41 @@ function isAcpMutationKind(toolKind: string): boolean {
   return toolKind === "edit" || toolKind === "delete" || toolKind === "move";
 }
 
+/** Why the Brain guard refuses this request, whatever the runtime mode, or undefined. */
+export function acpBrainGuardReason(
+  runtimePolicy: AcpRuntimePolicy,
+  request: EffectAcpSchema.RequestPermissionRequest,
+): string | undefined {
+  const guard = runtimePolicy.brainGuard;
+  if (guard === undefined) return undefined;
+  const cwd = runtimePolicy.cwd ?? guard.vaultRoot;
+  if (request.subject?.type === "command") {
+    const { command, cwd: commandCwd } = request.subject;
+    if (typeof command !== "string") return undefined;
+    return (
+      checkCommand(guard.vaultRoot, command, typeof commandCwd === "string" ? commandCwd : cwd) ??
+      undefined
+    );
+  }
+  const kind = request.toolCall.kind ?? "other";
+  if (isAcpReadKind(kind)) return undefined;
+  const input = unknownRecord(request.toolCall.rawInput);
+  if (input !== undefined) {
+    const command = checkToolCall(guard.vaultRoot, { name: "shell", input, cwd });
+    if (command !== null) return command;
+  }
+  for (const path of readToolCallPaths(request.toolCall).paths) {
+    const reason = checkToolCall(guard.vaultRoot, { name: "write", input: { path }, cwd });
+    if (reason !== null) return reason;
+  }
+  return undefined;
+}
+
 export function acpPermissionDisposition(
   runtimePolicy: AcpRuntimePolicy,
   request: EffectAcpSchema.RequestPermissionRequest,
 ): AcpPermissionDisposition {
+  if (acpBrainGuardReason(runtimePolicy, request) !== undefined) return "deny";
   return acpOperationDisposition(runtimePolicy, {
     kind: request.subject?.type === "command" ? "execute" : request.toolCall.kind,
     changedPaths: acpChangedPathsOfToolCall(request.toolCall),
@@ -334,7 +377,9 @@ export function acpMcpToolApprovalElicitationDisposition(
 
 export function acpClientExecuteDisposition(
   runtimePolicy: AcpRuntimePolicy,
+  terminal?: AcpClientTerminal,
 ): AcpPermissionDisposition {
+  if (acpClientExecuteBrainGuardReason(runtimePolicy, terminal) !== undefined) return "deny";
   return acpOperationDisposition(runtimePolicy, { kind: "execute", changedPaths: [] });
 }
 
@@ -366,4 +411,31 @@ export function makeAcpClientPolicyGrants(): AcpClientPolicyGrants {
     },
     allowsExecute: (turnKey) => sessionExecute || (turnKey !== null && turnExecute === turnKey),
   };
+}
+
+export interface AcpClientTerminal {
+  readonly command: string;
+  readonly args?: ReadonlyArray<string> | null | undefined;
+  readonly cwd?: string | null | undefined;
+  /** The client runs a command without arguments as shell source. */
+  readonly shellCommands?: boolean | undefined;
+}
+
+const shellWord = (word: string) =>
+  /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+
+/** Why the Brain guard refuses this terminal, checked in the folder it will run in, or undefined. */
+export function acpClientExecuteBrainGuardReason(
+  runtimePolicy: AcpRuntimePolicy,
+  terminal: AcpClientTerminal | undefined,
+): string | undefined {
+  const guard = runtimePolicy.brainGuard;
+  if (guard === undefined || terminal === undefined) return undefined;
+  const args = terminal.args ?? [];
+  const command =
+    terminal.shellCommands === true && args.length === 0
+      ? terminal.command
+      : [terminal.command, ...args].map(shellWord).join(" ");
+  const cwd = terminal.cwd ?? runtimePolicy.cwd ?? guard.vaultRoot;
+  return checkCommand(guard.vaultRoot, command, cwd) ?? undefined;
 }

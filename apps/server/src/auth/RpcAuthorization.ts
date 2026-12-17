@@ -208,6 +208,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.brainInitVault]: AuthFilesystemWriteScope,
   [WS_METHODS.brainWriteNote]: AuthFilesystemWriteScope,
   [WS_METHODS.brainRevertNote]: AuthFilesystemWriteScope,
+  [WS_METHODS.brainGuardChooseFolder]: AuthFilesystemWriteScope,
+  [WS_METHODS.brainGuardRestore]: AuthFilesystemWriteScope,
   [WS_METHODS.workspaceListFolders]: AuthFilesystemReadScope,
   // The command text comes out of a file in the project folder.
   [WS_METHODS.workspaceLayoutCommands]: AuthFilesystemReadScope,

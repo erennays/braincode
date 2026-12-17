@@ -28,6 +28,9 @@ export async function runCliCommand() {
       // Exit 2 identifies document rejections; OS and process failures remain retryable.
       process.exitCode = 2;
     }
+  } else if (command === "__brain-guard") {
+    const { runBrainGuardCliProcess } = await import("./brain/brainGuardCliProcess.ts");
+    await runBrainGuardCliProcess(process.argv.slice(3));
   } else if (command === "__managed-chatgpt-token") {
     const { runManagedChatGptTokenCli } = await import("./cli/managedChatGptToken.ts");
     await runManagedChatGptTokenCli(process.argv.slice(3));
