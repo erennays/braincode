@@ -128,7 +128,7 @@ export const layer = Layer.effect(
                 Ref.set(
                   preflightErrorRef,
                   Option.some(
-                    "Another BrainCode server is using this distro's T3 home, or an older background service is set up for it. Stop that server or pair with it, or try `braincode update` in the distro. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI in the distro. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command.",
+                    "Another BrainCode server is using this distro's BrainCode data folder, or an older background service is set up for it. Stop that server or pair with it, or try `braincode update` in the distro. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI in the distro. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's BrainCode data folder to each command.",
                   ),
                 ),
               ),

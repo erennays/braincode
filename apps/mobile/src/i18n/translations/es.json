@@ -2603,7 +2603,7 @@
   "27c4ea0622dd8d08": "Aún no hay entornos conectados.",
   "20fb17df3ae85930": "Toca + para añadir una.",
   "30744965b7824336": "Desactivado",
-  "a0027242afc82925": "Los agentes no envían comentarios al equipo de T3.",
+  "f32b1b3c4799b250": "Los agentes no envían comentarios al equipo de BrainCode.",
   "67b629d0f2dcabdb": "Cuando lo pida",
   "0c642bfe7530bfda": "Cuando lo pides, ves un breve informe y lo envías si lo apruebas.",
   "7649181bd2173f19": "Automático",
@@ -2617,8 +2617,8 @@
   "1c1929d5704758d3": "Entornos vinculados",
   "c7bf5f50c9f01bd4": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Actívalo en cada máquina. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
-  "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
-  "6bcab932555ed08c": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
+  "7e237ec14d330328": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de BrainCode en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
+  "7b5d0d63464a2dfb": "Reports go to the BrainCode team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
   "115808deb6cce3ae": "Beta: Comentarios de agentes",
   "0679c5c182b11ff5": ["Beta: Comentarios de agentes · ", ["label"]],
@@ -3682,8 +3682,8 @@
   "334d39ccc4da3883": "Introducir valores de forma segura",
   "60bdf5a1798475b3": "Introducir de forma segura",
   "11635de46626cc0f": "Rechazar",
-  "40a7e6fe2f6fce24": "Comentarios para el equipo de T3",
-  "04c01f2b2fd9f85e": "¿Enviar este informe al equipo de T3?",
+  "e9d6024f81ceb3d3": "Comentarios para el equipo de BrainCode",
+  "436bcee56a6da9f3": "¿Enviar este informe al equipo de BrainCode?",
   "b8cf226928423636": "Esto es todo lo que sale de tu máquina. No se envía nada hasta que toques Enviar.",
   "840a2c62208b6191": "Incluir la conversación",
   "3edaf4f782a485b3": "Solo quien pueda ejecutar agentes en esta máquina puede enviarlo o rechazarlo.",
@@ -7906,7 +7906,7 @@
   "805d4132c9755233": "No se han comprobado las versiones. Vuelve a conectar el host y comprueba las versiones.",
   "ee8f10f9673d9aa2": "Actualización pendiente. Las herramientas requeridas se instalarán automáticamente la próxima vez que se usen. El host necesita acceso a la red; no se usa una instalación anterior como alternativa.",
   "97ecf466ac79272d": "Las herramientas requeridas se instalan automáticamente cuando hacen falta. Comprobar las versiones no instala ni inicia nada.",
-  "6f99299bcc321604": "El servidor T3 de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
+  "ccc078821c037e3b": "El servidor BrainCode de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
   "eb6ece736b73c30b": "No hay ningún firmante DPoP disponible para autorizar la solicitud al entorno.",
   "1cc3606699b32265": "No se pudo crear la prueba de autorización de la solicitud al entorno.",
   "b99d23b1147d1483": "No hay ningún servicio de autorización del relay disponible para la solicitud al entorno.",
@@ -9180,87 +9180,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "6d1f7310ddada133": [
     [
       "status",
       "select",
       {
-        "completed": "Creó hilos de T3",
-        "declined": "Se rechazó crear hilos de T3",
-        "failed": "No se pudo crear hilos de T3",
-        "inProgress": "Creando hilos de T3",
-        "other": "Creando hilos de T3",
-        "stopped": "Se dejó de crear hilos de T3"
+        "completed": "Creó hilos de BrainCode",
+        "declined": "Se rechazó crear hilos de BrainCode",
+        "failed": "No se pudo crear hilos de BrainCode",
+        "inProgress": "Creando hilos de BrainCode",
+        "other": "Creando hilos de BrainCode",
+        "stopped": "Se dejó de crear hilos de BrainCode"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "8e64593b0b2893dc": [
     [
       "status",
       "select",
       {
-        "completed": "Inició un hilo de T3",
-        "declined": "Se rechazó iniciar un hilo de T3",
-        "failed": "No se pudo iniciar un hilo de T3",
-        "inProgress": "Iniciando un hilo de T3",
-        "other": "Iniciando un hilo de T3",
-        "stopped": "Se dejó de iniciar un hilo de T3"
+        "completed": "Inició un hilo de BrainCode",
+        "declined": "Se rechazó iniciar un hilo de BrainCode",
+        "failed": "No se pudo iniciar un hilo de BrainCode",
+        "inProgress": "Iniciando un hilo de BrainCode",
+        "other": "Iniciando un hilo de BrainCode",
+        "stopped": "Se dejó de iniciar un hilo de BrainCode"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "b4c6cb711fa3275b": [
     [
       "status",
       "select",
       {
-        "completed": "Listó hilos de T3",
-        "declined": "Se rechazó listar hilos de T3",
-        "failed": "No se pudo listar hilos de T3",
-        "inProgress": "Listando hilos de T3",
-        "other": "Listando hilos de T3",
-        "stopped": "Se dejó de listar hilos de T3"
+        "completed": "Listó hilos de BrainCode",
+        "declined": "Se rechazó listar hilos de BrainCode",
+        "failed": "No se pudo listar hilos de BrainCode",
+        "inProgress": "Listando hilos de BrainCode",
+        "other": "Listando hilos de BrainCode",
+        "stopped": "Se dejó de listar hilos de BrainCode"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "28586ed8a28d4775": [
     [
       "status",
       "select",
       {
-        "completed": "Leyó un hilo de T3",
-        "declined": "Se rechazó leer un hilo de T3",
-        "failed": "No se pudo leer un hilo de T3",
-        "inProgress": "Leyendo un hilo de T3",
-        "other": "Leyendo un hilo de T3",
-        "stopped": "Se dejó de leer un hilo de T3"
+        "completed": "Leyó un hilo de BrainCode",
+        "declined": "Se rechazó leer un hilo de BrainCode",
+        "failed": "No se pudo leer un hilo de BrainCode",
+        "inProgress": "Leyendo un hilo de BrainCode",
+        "other": "Leyendo un hilo de BrainCode",
+        "stopped": "Se dejó de leer un hilo de BrainCode"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d0ab78fa6a596550": [
     [
       "status",
       "select",
       {
-        "completed": "Envió a un hilo de T3",
-        "declined": "Se rechazó enviar a un hilo de T3",
-        "failed": "No se pudo enviar a un hilo de T3",
-        "inProgress": "Enviando a un hilo de T3",
-        "other": "Enviando a un hilo de T3",
-        "stopped": "Se dejó de enviar a un hilo de T3"
+        "completed": "Envió a un hilo de BrainCode",
+        "declined": "Se rechazó enviar a un hilo de BrainCode",
+        "failed": "No se pudo enviar a un hilo de BrainCode",
+        "inProgress": "Enviando a un hilo de BrainCode",
+        "other": "Enviando a un hilo de BrainCode",
+        "stopped": "Se dejó de enviar a un hilo de BrainCode"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "ed0ff672689dfc64": [
     [
       "status",
       "select",
       {
-        "completed": "Esperó a un hilo de T3",
-        "declined": "Se rechazó esperar a un hilo de T3",
-        "failed": "No se pudo esperar a un hilo de T3",
-        "inProgress": "Esperando a un hilo de T3",
-        "other": "Esperando a un hilo de T3",
-        "stopped": "Se dejó de esperar a un hilo de T3"
+        "completed": "Esperó a un hilo de BrainCode",
+        "declined": "Se rechazó esperar a un hilo de BrainCode",
+        "failed": "No se pudo esperar a un hilo de BrainCode",
+        "inProgress": "Esperando a un hilo de BrainCode",
+        "other": "Esperando a un hilo de BrainCode",
+        "stopped": "Se dejó de esperar a un hilo de BrainCode"
       }
     ]
   ],
@@ -9292,17 +9292,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "7f7e7c85ed289eac": [
     [
       "status",
       "select",
       {
-        "completed": "Solicitó interrumpir un hilo de T3",
-        "declined": "Se rechazó interrumpir un hilo de T3",
-        "failed": "No se pudo interrumpir un hilo de T3",
-        "inProgress": "Interrumpiendo un hilo de T3",
-        "other": "Interrumpiendo un hilo de T3",
-        "stopped": "Se dejó de interrumpir un hilo de T3"
+        "completed": "Solicitó interrumpir un hilo de BrainCode",
+        "declined": "Se rechazó interrumpir un hilo de BrainCode",
+        "failed": "No se pudo interrumpir un hilo de BrainCode",
+        "inProgress": "Interrumpiendo un hilo de BrainCode",
+        "other": "Interrumpiendo un hilo de BrainCode",
+        "stopped": "Se dejó de interrumpir un hilo de BrainCode"
       }
     ]
   ],
@@ -9950,17 +9950,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "55815e7133aacab1": [
     [
       "status",
       "select",
       {
-        "completed": "Actualizó los metadatos del hilo de T3",
-        "declined": "Se rechazó actualizar los metadatos del hilo de T3",
-        "failed": "No se pudo actualizar los metadatos del hilo de T3",
-        "inProgress": "Actualizando los metadatos del hilo de T3",
-        "other": "Actualizando los metadatos del hilo de T3",
-        "stopped": "Se dejó de actualizar los metadatos del hilo de T3"
+        "completed": "Actualizó los metadatos del hilo de BrainCode",
+        "declined": "Se rechazó actualizar los metadatos del hilo de BrainCode",
+        "failed": "No se pudo actualizar los metadatos del hilo de BrainCode",
+        "inProgress": "Actualizando los metadatos del hilo de BrainCode",
+        "other": "Actualizando los metadatos del hilo de BrainCode",
+        "stopped": "Se dejó de actualizar los metadatos del hilo de BrainCode"
       }
     ]
   ],
@@ -10442,10 +10442,10 @@
   "c5c1adaefe61ac3b": "Este enlace apunta a una pull request que BrainCode no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "3cef42813793eb19": "Este enlace apunta a un repositorio que BrainCode no puede leer.",
-  "f6dd82054d2c8b75": [
+  "ef3090331796b9d9": [
     "Cuando te detengas, ",
     ["environment"],
-    " envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. T3 solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad."
+    " envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. BrainCode solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad."
   ],
   "3dddfb8a85fbfab9": [
     "Cuando te detengas, ",
@@ -10490,15 +10490,15 @@
   "40c8e225eed10ca7": "Actualizar una tarea programada",
   "0e50139ae52e8574": "Eliminar una tarea programada",
   "426e688beafeafb5": "Pedir un secreto",
-  "65c6ae1b8c479bd9": "Crear hilos de T3",
-  "0bf893cf81f4d690": "Iniciar un hilo de T3",
-  "991645bf3b64de7e": "Listar hilos de T3",
-  "fd3ad10da61be23e": "Leer un hilo de T3",
-  "a4ec28193a956093": "Enviar a un hilo de T3",
-  "aff5dac41c1f2c66": "Esperar a un hilo de T3",
+  "090f9f74a9143e06": "Crear hilos de BrainCode",
+  "cd07610840a46016": "Iniciar un hilo de BrainCode",
+  "cf812ede490fcc60": "Listar hilos de BrainCode",
+  "1a89c3ea97bbbe66": "Leer un hilo de BrainCode",
+  "e7aa3eccd68a8bd2": "Enviar a un hilo de BrainCode",
+  "03d9c28cd60493a2": "Esperar a un hilo de BrainCode",
   "6c0f36e93d8e8707": "Detener un flujo de trabajo",
   "ad9eee7524568002": "Actualizar esperas en segundo plano",
-  "19b48fcc52328f1a": "Interrumpir un hilo de T3",
+  "275af95ffde10b85": "Interrumpir un hilo de BrainCode",
   "c2df5bdda884d8bc": "Traspasar el hilo a un worktree de git",
   "d27ed5407327d529": "Obtener el estado del worktree del hilo",
   "fc504215ae399b8d": "Obtener el estado del navegador de vista previa",
@@ -10545,7 +10545,7 @@
   "b8f026420851a65e": "Buscar en el contenido de los hilos",
   "5f92fd5ae0997594": "Leer las transferencias de hilos",
   "51dba0dc3fafe4af": "Organizar un hilo",
-  "aabc7679b1936396": "Actualizar los metadatos del hilo de T3",
+  "2c8434f4bae1698e": "Actualizar los metadatos del hilo de BrainCode",
   "bfe15d7f26aa7012": "Listar ramas del espacio de trabajo",
   "509b376752a0aaac": "Listar pestañas de vista previa",
   "289a225a6b746ff3": "Cerrar una pestaña de vista previa",
@@ -12614,7 +12614,7 @@
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
-  "3a260203f2c67208": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
+  "c4188089e16aedc0": "Los informes se envían al equipo de BrainCode. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "dd96626316161779": ["¿Descargar ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12784,7 +12784,7 @@
   ],
   "cd33167e7c49cac0": "Esta acción necesita un hilo guardado.",
   "bd011a70a5d3a000": "No se pudo hacer pull",
-  "4e0710d19dfc2e7e": "¿Enviar este informe al equipo de T3?",
+  "7a6caea4a0f6afaa": "Send this report to the BrainCode team?",
   "bddfc683c21e1362": "Esto es todo lo que sale de tu máquina. No se envía nada hasta que toques Enviar.",
   "bf19826f81484328": "Incluir la conversación",
   "ddb7e6f8ce99e657": "Solo quien pueda ejecutar agentes en esta máquina puede enviarlo o rechazarlo.",

@@ -182,7 +182,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
       return false;
     }
 
-    yield* Effect.logInfo("stopping a server launched over SSH to use this T3 home", owner.value);
+    yield* Effect.logInfo(
+      "stopping a server launched over SSH to use this BrainCode data folder",
+      owner.value,
+    );
     yield* Effect.try({
       try: () => process.kill(owner.value.pid, "SIGTERM"),
       catch: () => undefined,
@@ -224,7 +227,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
     onNone: () =>
       m(
         msg(
-          "Another BrainCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `braincode update`. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another BrainCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `braincode update`. If the older launcher cannot update, run `braincode service uninstall` and optionally reinstall with `braincode service install` from a current CLI. Use the install script if `braincode` is missing or outdated, and pass `--base-dir` with the service's BrainCode data folder to each command. Then reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.",
         ),
       ),
     onSome: (owner) => {
@@ -236,18 +239,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The BrainCode background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`braincode service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The BrainCode background service is using this BrainCode data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`braincode service uninstall\`, passing \`--base-dir\` with this BrainCode data folder, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
             )
           : m(
-              msg`The BrainCode background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`braincode service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The BrainCode background service is using this BrainCode data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`braincode service uninstall\`, passing \`--base-dir\` with this BrainCode data folder, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another BrainCode server (for example \`braincode serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a BrainCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another BrainCode server (for example \`braincode serve\`, or one started over SSH) is using this BrainCode data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a BrainCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another BrainCode server (for example \`braincode serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a BrainCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another BrainCode server (for example \`braincode serve\`, or one started over SSH) is using this BrainCode data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a BrainCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen BrainCode. You can also set a separate T3CODE_HOME and pair with the running server.`,
           );
     },
   });

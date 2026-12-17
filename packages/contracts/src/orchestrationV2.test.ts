@@ -615,7 +615,7 @@ describe("withMessageSenderNote", () => {
     [
       thread,
       "Hi",
-      '[BrainCode: the agent in T3 thread "t" sent this message, not the user.]\n\nHi',
+      '[BrainCode: the agent in BrainCode thread "t" sent this message, not the user.]\n\nHi',
     ],
     [thread, " /git/review staged", " /git/review staged"],
     [thread, "$deploy ship it", "$deploy ship it"],
@@ -630,7 +630,7 @@ describe("withMessageSenderNote", () => {
         },
       },
       "Hi",
-      '[BrainCode: the agent in T3 thread "r" on linked environment "e" sent this message, not the user.]\n\nHi',
+      '[BrainCode: the agent in BrainCode thread "r" on linked environment "e" sent this message, not the user.]\n\nHi',
     ],
     [
       { createdBy: "user", creationSource: "web", scheduledTaskId: ScheduledTaskId.make("s") },
