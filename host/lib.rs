@@ -3,6 +3,7 @@ mod agent;
 mod folders;
 mod local;
 mod search;
+mod terminal;
 mod workspace;
 
 use axum::{
@@ -59,7 +60,7 @@ async fn local_only(port: u16, request: Request, next: Next) -> Result<Response,
         header::HeaderValue::from_static("no-store"),
     );
     headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static(
-        "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
     ));
     Ok(response)
 }
@@ -76,6 +77,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
     let bound = listener.local_addr()?;
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let agents = agent::Pool::new();
+    let terminals = terminal::Pool::default();
     let app = Router::new()
         .route("/", get(async || Html(include_str!("../dist/index.html"))))
         .route(
@@ -96,11 +98,24 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
                 )
             }),
         )
+        .route(
+            "/TerminalPanel.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../dist/TerminalPanel.js"),
+                )
+            }),
+        )
         .route("/api/host", get(info))
         .route("/api/agent", post(agent::handle).with_state(agents.clone()))
         .route(
             "/api/workspace",
-            post(workspace::workspace).with_state(agents),
+            post(workspace::workspace).with_state((agents, terminals.clone())),
+        )
+        .route(
+            "/api/terminal",
+            post(terminal::handle).with_state(terminals),
         )
         .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))

@@ -24,6 +24,7 @@ test("the built host serves the UI and rejects unknown hosts and paths", { timeo
     assert.ok(html.includes(asset));
     assert.equal((await fetch(url + asset)).status, 200);
   }
+  assert.equal((await fetch(url + "/TerminalPanel.js")).status, 200);
   assert.equal((await fetch(url + "/Cargo.toml")).status, 404);
   const [blocked] = await once(get(url, { headers: { Host: "external.invalid" } }), "response");
   blocked.resume();
@@ -183,4 +184,62 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   assert.equal((await settle()).error, "disconnected");
   assert.equal((await work()).at(-1).status, "disconnected");
   await agent("disconnect");
+});
+
+test("a terminal keeps project-scoped output across viewer changes", { timeout: 25000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const data = await mkdtemp(resolve("target/terminal-test-"));
+  const windows = process.platform === "win32";
+  const host = spawn("./target/debug/" + (windows ? "braincode.exe" : "braincode"), {
+    env: { ...process.env, HOME: data, BRAINCODE_DATA_DIR: data, BRAINCODE_PORT: "0" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => host.kill());
+  const [line] = await once(createInterface({ input: host.stdout }), "line");
+  const origin = line.split(" ").at(-1);
+  let revision;
+  async function call(path, project, action, status = 200) {
+    const response = await fetch(origin + "/api/" + path, {
+      method: "POST", headers: { origin, "content-type": "application/json", "x-braincode-client": "web" },
+      body: JSON.stringify({ project, revision, action }),
+    });
+    const value = await response.json();
+    assert.equal(response.status, status, JSON.stringify(value).slice(0, 250));
+    if (value?.revision !== undefined) revision = value.revision;
+    return value;
+  }
+  await call("workspace", null, { type: "load" });
+  const add = name => call("workspace", null, { type: "add", name, folder: null, shared: false });
+  const { project, projects } = await add("TerminalFixture");
+  const other = await add("Other");
+  const terminal = (action, status) => call("terminal", project, action, status);
+  const { shells } = await terminal({ type: "list" });
+  const shell = windows ? "cmd" : "sh";
+  assert.ok(shells.includes(shell));
+  const open = { type: "open", shell, folder: projects[0].folder };
+  await terminal({ ...open, shell: "unlisted" }, 400);
+  await terminal({ ...open, folder: data }, 400);
+  const { id } = await terminal(open);
+  assert.equal((await terminal({ type: "list" })).tabs[0].id, id);
+  const read = { type: "read", id, cursor: 0 };
+  await call("terminal", other.project, read, 409);
+  await call("workspace", project, { type: "archiveProject", value: true }, 409);
+  await terminal({ type: "resize", id, rows: 0, cols: 98 }, 400);
+  await terminal({ type: "resize", id, rows: 26, cols: 98 });
+  await terminal({ type: "write", id, data: windows ? "echo %CD%\r" : "pwd\r" });
+  let page;
+  for (let n = 0; n < 100; n++) {
+    page = await terminal(read);
+    if (Buffer.from(page.bytes).toString().includes("TerminalFixture")) break;
+    await delay(60);
+  }
+  assert.match(Buffer.from(page.bytes).toString(), /TerminalFixture/);
+  assert.ok((await terminal(read)).cursor >= page.cursor);
+  await terminal({ type: "clear", id });
+  assert.equal((await terminal({ ...read, cursor: page.cursor })).reset, true);
+  await terminal({ type: "close", id });
+  await terminal(read, 409);
+  assert.deepEqual((await terminal({ type: "list" })).tabs, []);
 });

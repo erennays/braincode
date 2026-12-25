@@ -184,3 +184,10 @@ mark { color: var(--ink); background: #654821; border-radius: 2px; }
   .composer-controls { gap: 3px; }
   .model { max-width: 36%; min-height: 44px; }
 }
+
+.terminal-toggle[aria-expanded=true] { background: var(--selected); color: var(--accent); }
+.tools button.compact-refresh { display: none; }
+@media (max-width: 410px) {
+  .workspace-refresh { display: none; }
+  .tools button.compact-refresh { display: flex; }
+}

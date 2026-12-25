@@ -26,7 +26,7 @@ export type Action =
   | { type: "newChat" | "rename"; title: string }
   | { type: "message"; body: string };
 
-async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal): Promise<T> {
+export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },

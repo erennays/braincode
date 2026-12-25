@@ -46,6 +46,12 @@ Open a conversation and select **Connect agent**, review the project folder and 
 
 Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
 
+## Project terminals
+
+Open a project and choose **Terminal** in the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.
+
+Switch tabs or hide the panel to keep a session running. Reopen the panel on the same running host to reconnect. The host retains up to 5,000 lines or 8 MiB of output per terminal in memory. Select output in a conversation to add it to the draft. Clearing history discards the retained output. Closing a terminal stops its shell. Close project terminals before editing, archiving or removing the project. The desktop and standalone hosts have separate live terminal sessions.
+
 ## Run the desktop app
 
 Install the [desktop build prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On Ubuntu, the build needs `libwebkit2gtk-4.1-dev`. After installing the npm dependencies, run `npm run desktop` to build the interface and open the native window.

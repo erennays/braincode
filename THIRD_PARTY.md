@@ -18,6 +18,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | base64 | 0.23.1 | MIT OR Apache-2.0 |
 | Cargo | bit-set | 0.11.1 | Apache-2.0 OR MIT |
 | Cargo | bit-vec | 0.10.2 | Apache-2.0 OR MIT |
+| Cargo | bitflags | 1.3.2 | MIT/Apache-2.0 |
 | Cargo | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | Cargo | block-buffer | 0.12.3 | MIT OR Apache-2.0 |
 | Cargo | block2 | 0.6.2 | MIT |
@@ -35,6 +36,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | cfb | 0.14.0 | MIT |
 | Cargo | cfg-expr | 0.20.11 | MIT OR Apache-2.0 |
 | Cargo | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| Cargo | cfg_aliases | 0.1.1 | MIT |
 | Cargo | combine | 4.6.10 | MIT |
 | Cargo | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | Cargo | const-oid | 0.10.3 | Apache-2.0 OR MIT |
@@ -65,6 +67,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | dlopen2 | 0.8.2 | MIT |
 | Cargo | dlopen2_derive | 0.4.3 | MIT |
 | Cargo | dom_query | 0.30.1 | MIT |
+| Cargo | downcast-rs | 1.2.1 | MIT/Apache-2.0 |
 | Cargo | dpi | 0.1.2 | Apache-2.0 AND MIT |
 | Cargo | dtoa | 1.0.11 | MIT OR Apache-2.0 |
 | Cargo | dtoa-short | 0.3.5 | MPL-2.0 |
@@ -81,6 +84,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | Cargo | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | Cargo | field-offset | 0.3.7 | MIT OR Apache-2.0 |
+| Cargo | filedescriptor | 0.8.3 | MIT |
 | Cargo | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 |
 | Cargo | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | Cargo | fnv | 1.0.7 | Apache-2.0 / MIT |
@@ -151,6 +155,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | json-patch | 5.0.0 | MIT/Apache-2.0 |
 | Cargo | jsonptr | 0.8.2 | MIT OR Apache-2.0 |
 | Cargo | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
+| Cargo | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
 | Cargo | libc | 0.2.192 | MIT OR Apache-2.0 |
 | Cargo | libredox | 0.1.25 | MIT |
 | Cargo | libsqlite3-sys | 0.41.0 | MIT |
@@ -171,6 +176,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | ndk-context | 0.1.1 | MIT OR Apache-2.0 |
 | Cargo | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
 | Cargo | new_debug_unreachable | 1.0.6 | MIT |
+| Cargo | nix | 0.28.0 | MIT |
 | Cargo | num-conv | 0.2.2 | MIT OR Apache-2.0 |
 | Cargo | num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | Cargo | num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 |
@@ -208,6 +214,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | Cargo | plist | 1.11.0 | MIT |
 | Cargo | png | 0.18.1 | MIT OR Apache-2.0 |
+| Cargo | portable-pty | 0.9.0 | MIT |
 | Cargo | potential_utf | 0.1.6 | Unicode-3.0 |
 | Cargo | powerfmt | 0.2.1 | MIT OR Apache-2.0 |
 | Cargo | precomputed-hash | 0.1.1 | MIT |
@@ -246,10 +253,13 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | serde_spanned | 1.1.3 | MIT OR Apache-2.0 |
 | Cargo | serde_with | 3.25.0 | MIT OR Apache-2.0 |
 | Cargo | serde_with_macros | 3.25.0 | MIT OR Apache-2.0 |
+| Cargo | serial2 | 0.2.41 | BSD-2-Clause OR Apache-2.0 |
 | Cargo | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 |
 | Cargo | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 |
 | Cargo | servo_arc | 0.5.0 | MIT OR Apache-2.0 |
 | Cargo | sha2 | 0.11.3 | MIT OR Apache-2.0 |
+| Cargo | shared_library | 0.1.9 | Apache-2.0/MIT |
+| Cargo | shell-words | 1.1.1 | MIT/Apache-2.0 |
 | Cargo | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | Cargo | simd-adler32 | 0.3.10 | MIT |
 | Cargo | siphasher | 1.0.6 | MIT OR Apache-2.0 |
@@ -367,6 +377,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | windows_x86_64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
 | Cargo | windows_x86_64_msvc | 0.42.2 | MIT OR Apache-2.0 |
 | Cargo | winnow | 1.0.5 | MIT |
+| Cargo | winreg | 0.10.1 | MIT |
 | Cargo | winreg | 0.56.0 | MIT |
 | Cargo | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | Cargo | writeable | 0.6.4 | Unicode-3.0 |
@@ -441,6 +452,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | @typescript/typescript-win32-x64 | 7.1.2 | Apache-2.0 |
 | npm | @vitest/mocker | 5.1.2 | MIT |
 | npm | @vitest/spy | 5.1.2 | MIT |
+| npm | @xterm/addon-fit | 0.11.0 | MIT |
+| npm | @xterm/xterm | 6.0.0 | MIT |
 | npm | assertion-error | 2.0.1 | MIT |
 | npm | chai | 6.3.0 | MIT |
 | npm | csstype | 3.2.4 | MIT |

@@ -18,6 +18,8 @@ pub enum Error {
     Duplicate,
     Running,
     Agent,
+    Terminal,
+    TerminalOpen,
     Invalid,
     Stale,
     Storage,
@@ -36,8 +38,10 @@ impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let status = match self {
             Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
-            Self::Duplicate | Self::Running | Self::Agent | Self::Stale => StatusCode::CONFLICT,
-            Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::TerminalOpen | Self::Duplicate | Self::Running | Self::Agent | Self::Stale => {
+                StatusCode::CONFLICT
+            }
+            Self::Terminal | Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, Json(self)).into_response()
     }
@@ -397,12 +401,16 @@ fn migrate(db: &mut Connection) -> Result<()> {
 }
 
 pub async fn workspace(
-    State(pool): State<Pool>,
+    State((pool, terminals)): State<(Pool, crate::terminal::Pool)>,
     Json(request): Json<Request>,
 ) -> Result<Json<Snapshot>> {
     tokio::task::spawn_blocking(move || {
         let dir = folders::data_dir()?;
         let mut db = connection(&dir)?;
+        let changes_project = matches!(
+            request.action,
+            Action::ArchiveProject { value: true } | Action::RemoveProject | Action::Edit { .. }
+        );
         let invalidate = matches!(
             request.action,
             Action::ArchiveProject { .. }
@@ -411,7 +419,13 @@ pub async fn workspace(
                 | Action::RemoveChat
                 | Action::ArchiveChat { .. }
         );
-        let snapshot = run(&mut db, &dir, request)?;
+        let snapshot = if changes_project {
+            terminals.while_closed(request.project.unwrap_or_default(), || {
+                run(&mut db, &dir, request)
+            })?
+        } else {
+            run(&mut db, &dir, request)?
+        };
         if invalidate {
             pool.prune(&db);
         }

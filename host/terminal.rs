@@ -1,0 +1,330 @@
+use crate::{
+    folders,
+    workspace::{self, Error, Result},
+};
+use axum::{Json, extract::State};
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    io::{Read, Write},
+    path::PathBuf,
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+const MAX_LINES: usize = 5000;
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+const PAGE: usize = 32 * 1024;
+
+#[derive(Default)]
+struct History {
+    bytes: VecDeque<u8>,
+    lines: usize,
+    start: u64,
+    eof: bool,
+}
+
+impl History {
+    fn append(&mut self, chunk: &[u8]) {
+        self.lines += chunk.iter().filter(|&&c| c == b'\n').count();
+        self.bytes.extend(chunk);
+        while self.bytes.len() > MAX_BYTES || self.lines > MAX_LINES {
+            if self.bytes.pop_front() == Some(b'\n') {
+                self.lines -= 1;
+            }
+            self.start += 1;
+        }
+    }
+
+    fn page(&self, from: u64) -> Value {
+        let offset = from.saturating_sub(self.start).min(self.bytes.len() as u64) as usize;
+        let bytes: Vec<u8> = self.bytes.range(offset..).take(PAGE).copied().collect();
+        let next = offset + bytes.len();
+        json!({"bytes":bytes,"cursor":self.start+next as u64,"reset":from<self.start,
+            "more":next<self.bytes.len(),"eof":self.eof && next==self.bytes.len()})
+    }
+
+    fn clear(&mut self) {
+        self.start += self.bytes.len() as u64 + 1;
+        self.bytes.clear();
+        self.lines = 0;
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+enum Action {
+    List,
+    Open { shell: String, folder: String },
+    Read { id: i64, cursor: u64 },
+    Write { id: i64, data: String },
+    Resize { id: i64, cols: u16, rows: u16 },
+    Clear { id: i64 },
+    Close { id: i64 },
+}
+
+#[derive(Deserialize)]
+pub struct Request {
+    project: i64,
+    action: Action,
+}
+
+struct Session {
+    number: u64,
+    project: i64,
+    folder: String,
+    shell: String,
+    child: Box<dyn Child + Send + Sync>,
+    master: Box<dyn MasterPty + Send>,
+    input: mpsc::SyncSender<String>,
+    history: Arc<Mutex<History>>,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if let Ok(None) = self.child.try_wait() {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
+#[derive(Default)]
+struct Registry {
+    next: u64,
+    sessions: BTreeMap<i64, Session>,
+}
+
+#[derive(Default, Clone)]
+pub struct Pool(Arc<Mutex<Registry>>);
+
+#[cfg(windows)]
+fn shells() -> Vec<(&'static str, PathBuf)> {
+    let base = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default()).join("System32");
+    vec![
+        (
+            "PowerShell",
+            base.join("WindowsPowerShell/v1.0/powershell.exe"),
+        ),
+        ("cmd", base.join("cmd.exe")),
+    ]
+}
+
+#[cfg(not(windows))]
+fn shells() -> Vec<(&'static str, PathBuf)> {
+    vec![
+        ("bash", "/bin/bash".into()),
+        ("zsh", "/bin/zsh".into()),
+        ("sh", "/bin/sh".into()),
+    ]
+}
+
+fn open(
+    number: u64,
+    project: i64,
+    folder: String,
+    shell: String,
+    path: PathBuf,
+) -> Result<Session> {
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: 24,
+            cols: 80,
+            ..Default::default()
+        })
+        .map_err(|_| Error::Terminal)?;
+    let mut command = CommandBuilder::new(path);
+    command.cwd(&folder);
+    command.env("TERM", "xterm-256color");
+    command.env_remove("BRAINCODE_ACP");
+    command.env_remove("BRAINCODE_DATA_DIR");
+    let mut reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|_| Error::Terminal)?;
+    let mut writer = pair.master.take_writer().map_err(|_| Error::Terminal)?;
+    let child = pair
+        .slave
+        .spawn_command(command)
+        .map_err(|_| Error::Terminal)?;
+    let history = Arc::new(Mutex::new(History::default()));
+    let output = history.clone();
+    thread::spawn(move || {
+        let mut chunk = [0; 8192];
+        while let Ok(n) = reader.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            let Ok(mut history) = output.lock() else {
+                return;
+            };
+            history.append(&chunk[..n]);
+        }
+        if let Ok(mut history) = output.lock() {
+            history.eof = true;
+        }
+    });
+    let (input, rx) = mpsc::sync_channel::<String>(32);
+    thread::spawn(move || {
+        for text in rx {
+            if writer
+                .write_all(text.as_bytes())
+                .and_then(|_| writer.flush())
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    Ok(Session {
+        number,
+        project,
+        folder,
+        shell,
+        child,
+        master: pair.master,
+        input,
+        history,
+    })
+}
+
+fn run(pool: Pool, req: Request) -> Result<Value> {
+    let db = workspace::connection(&folders::data_dir()?)?;
+    let mut registry = pool.0.lock().map_err(|_| Error::Terminal)?;
+    let folder = workspace::current_folder(&db, req.project)?;
+    let id = match &req.action {
+        Action::List => {
+            let available: Vec<_> = shells()
+                .into_iter()
+                .filter(|(_, p)| p.is_absolute() && p.is_file())
+                .map(|(name, _)| name)
+                .collect();
+            let mut sessions: Vec<_> = registry
+                .sessions
+                .iter()
+                .filter(|(_, s)| s.project == req.project && s.folder == folder)
+                .collect();
+            sessions.sort_by_key(|(_, s)| s.number);
+            let tabs: Vec<_> = sessions
+                .into_iter()
+                .map(|(id, s)| json!({"id":id,"shell":s.shell, "number":s.number}))
+                .collect();
+            return Ok(json!({"shells":available,"tabs":tabs}));
+        }
+        Action::Open {
+            shell,
+            folder: expected,
+        } => {
+            if expected != &folder || folders::printable(&folders::resolve(&folder)?)? != folder {
+                return Err(Error::Folder);
+            }
+            if registry.sessions.len() >= 16 {
+                return Err(Error::Terminal);
+            }
+            let (_, path) = shells()
+                .into_iter()
+                .find(|(name, p)| name == shell && p.is_absolute() && p.is_file())
+                .ok_or(Error::Invalid)?;
+            registry.next += 1;
+            let session = open(registry.next, req.project, folder, shell.clone(), path)?;
+            // A stale viewer must not type into a replacement shell after a host restart.
+            let id: i64 =
+                db.query_row("SELECT (random() & 4503599627370495) + 1", [], |r| r.get(0))?;
+            if registry.sessions.contains_key(&id) {
+                return Err(Error::Terminal);
+            }
+            registry.sessions.insert(id, session);
+            return Ok(json!({"id":id,"shell":shell,"number":registry.next}));
+        }
+        Action::Read { id, .. }
+        | Action::Resize { id, .. }
+        | Action::Write { id, .. }
+        | Action::Clear { id }
+        | Action::Close { id } => *id,
+    };
+    let session = registry
+        .sessions
+        .get_mut(&id)
+        .filter(|s| s.project == req.project && s.folder == folder)
+        .ok_or(Error::Stale)?;
+    match req.action {
+        Action::Read { cursor, .. } => {
+            let exited = session
+                .child
+                .try_wait()
+                .map_err(|_| Error::Terminal)?
+                .is_some();
+            let history = session.history.clone();
+            drop(registry);
+            let mut history = history.lock().map_err(|_| Error::Terminal)?;
+            if exited {
+                history.eof = true;
+            }
+            return Ok(history.page(cursor));
+        }
+        Action::Write { data, .. } => {
+            if data.len() > 65536 {
+                return Err(Error::Invalid);
+            }
+            session.input.try_send(data).map_err(|_| Error::Terminal)?;
+        }
+        Action::Resize { cols, rows, .. } => {
+            if !(2..=512).contains(&cols) || !(1..=256).contains(&rows) {
+                return Err(Error::Invalid);
+            }
+            session
+                .master
+                .resize(PtySize {
+                    cols,
+                    rows,
+                    ..Default::default()
+                })
+                .map_err(|_| Error::Terminal)?;
+        }
+        Action::Clear { .. } => session.history.lock().map_err(|_| Error::Terminal)?.clear(),
+        Action::Close { .. } => {
+            let session = registry.sessions.remove(&id);
+            drop(registry);
+            drop(session);
+        }
+        _ => unreachable!(),
+    }
+    Ok(Value::Null)
+}
+
+impl Pool {
+    pub fn while_closed<T>(&self, project: i64, change: impl FnOnce() -> Result<T>) -> Result<T> {
+        let registry = self.0.lock().map_err(|_| Error::Terminal)?;
+        if registry.sessions.values().any(|s| s.project == project) {
+            return Err(Error::TerminalOpen);
+        }
+        change()
+    }
+}
+
+pub async fn handle(State(pool): State<Pool>, Json(request): Json<Request>) -> Result<Json<Value>> {
+    tokio::task::spawn_blocking(move || run(pool, request).map(Json))
+        .await
+        .map_err(|_| Error::Terminal)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn scrollback_discards_old_lines_and_resets_stale_cursors() {
+        let mut log = History::default();
+        log.append(b"old\n");
+        log.append(&vec![b'\n'; MAX_LINES]);
+        assert_eq!(log.start, 4);
+        assert_eq!(log.page(0)["reset"], true);
+        assert_eq!(log.bytes.len(), MAX_LINES);
+        let cursor = log.page(4)["cursor"].as_u64().unwrap();
+        log.clear();
+        log.append("ışık".as_bytes());
+        assert_eq!(log.page(cursor)["reset"], true);
+        assert_eq!(log.page(cursor)["bytes"], json!("ışık".as_bytes()));
+    }
+}

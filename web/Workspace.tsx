@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -6,6 +6,8 @@ import { Composer } from "./Composer";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { Icon } from "./Icon";
 import "./workspace.css";
+
+const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
 type Dialog = "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
@@ -114,6 +116,7 @@ function Modal({ title, children, close, text }: {
 
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
+  if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
   if (key === "folder") return t.folderError;
   if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale") return t[key];
@@ -130,6 +133,7 @@ export function Workspace({ language, host, languageControl }: {
   const [modal, setModal] = useState<Dialog>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
+  const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState<MessageHit>();
@@ -182,7 +186,7 @@ export function Workspace({ language, host, languageControl }: {
     return () => window.removeEventListener("focus", refresh);
   }, []);
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!state || firstRun || modal || document.querySelector("dialog[open]")) return;
+    if (event.defaultPrevented || !state || firstRun || modal || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") {
       if (menu.current?.open) {
         hideMenu();
@@ -313,7 +317,11 @@ export function Workspace({ language, host, languageControl }: {
         <div className="bar-tools">
           {host}
           {project && <>
-            <button className="square" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={() => run({ type: "load" })}>
+            <button className="square terminal-toggle" title="Terminal" aria-label="Terminal"
+              aria-expanded={terminal === project.id} onClick={() => setTerminal(terminal === project.id ? undefined : project.id)}>
+              <Icon name="terminal" />
+            </button>
+            <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={() => run({ type: "load" })}>
               <Icon name="refresh" />
             </button>
             <details ref={menu} className="tools">
@@ -325,6 +333,9 @@ export function Workspace({ language, host, languageControl }: {
                 </button>}
                 <button onClick={() => run({ type: chat ? "archiveChat" : "archiveProject", value: true })}>
                   <Icon name="archive" />{t.archive}
+                </button>
+                <button className="compact-refresh" disabled={busy} onClick={() => run({ type: "load" })}>
+                  <Icon name="refresh" />{t.refresh}
                 </button>
                 <button className="destructive" onClick={() => setModal(chat ? "delete" : "remove")}>
                   <Icon name="trash" />{chat ? t.delete : t.remove}
@@ -412,6 +423,14 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
+      {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
+        <TerminalPanel key={project.id} project={project} language={language} hide={() => setTerminal(undefined)}
+          attach={chat ? value => {
+            const next = draft ? draft + "\n" + value : value;
+            if (next.length <= 120000) setDrafts({ ...drafts, [chat.id]: next });
+            else setError(new Error("invalid"));
+          } : undefined} />
+      </Suspense>}
       {firstRun && <footer className="setup-footer">{preferences}</footer>}
     </div>
     {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
