@@ -1,0 +1,15 @@
+[package]
+name = "braincode"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "braincode"
+path = "host/main.rs"
+
+[dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+tokio = { version = "=1.55.0", features = ["macros", "net", "rt-multi-thread"] }

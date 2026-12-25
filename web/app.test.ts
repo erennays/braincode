@@ -1,0 +1,29 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { getHost } from "./host";
+import { parsePreference, resolveLanguage } from "./language";
+
+afterEach(() => vi.unstubAllGlobals());
+
+test("automatic language uses the first supported locale", () => {
+  expect(resolveLanguage("auto", ["de-DE", "tr-TR", "en-US"])).toBe("tr");
+  expect(resolveLanguage("auto", ["en-GB", "tr"])).toBe("en");
+  expect(resolveLanguage(parsePreference("unknown"), [])).toBe("en");
+});
+
+test("an explicit language takes priority over system preferences", () => {
+  expect(resolveLanguage("tr", ["en"])).toBe("tr");
+});
+
+test("a failed host request can be retried", async () => {
+  const host = { platform: "linux", architecture: "x86_64", version: "0.1.0" };
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(host)));
+  await expect(getHost()).rejects.toThrow("Host unavailable");
+  await expect(getHost()).resolves.toEqual(host);
+});
+
+test("an incomplete response cannot report a healthy connection", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ version: "0.1.0" }));
+  await expect(getHost()).rejects.toThrow("Invalid host response");
+});

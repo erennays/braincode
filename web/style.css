@@ -1,0 +1,78 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  background: #101113;
+  color: #f8f6f3;
+  --line: #323337;
+  --muted: #acadb5;
+  --accent: #ffa676;
+}
+* { box-sizing: border-box; }
+body, h1, h2, dd, dl, p { margin: 0; }
+button, select, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+button, select, a { cursor: pointer; }
+a, button, label, h2, .actions small, [role=status] {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.icon {
+  width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; flex-shrink: 0;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+header { border-bottom: 1px solid #27282b; }
+header .row { max-width: 1232px; margin: auto; padding: 18px 5%; }
+strong { font-size: 21px; letter-spacing: -1px; }
+label { font-size: 14px; color: #d8d8df; }
+select { padding: 5px 0; }
+option { background: #212226; }
+main { width: min(90%, 880px); margin: clamp(44px, 11vh, 150px) auto 40px; }
+.hero {
+  position: relative; isolation: isolate; overflow: hidden; padding: 42px 0 54px;
+}
+.landscape { position: absolute; z-index: -1; width: 58%; height: 88%; inset: 2% -4% 0 auto; mask-image: linear-gradient(90deg, transparent, black 27%, black 80%, transparent 97%); }
+h1 { font-size: clamp(36px, 5vw, 54px); line-height: 1.06; letter-spacing: -.055em; max-width: 9em; text-wrap: balance; }
+p { font-size: 16px; color: var(--muted); margin-top: 20px; max-width: min(23em, 51%); }
+.panel, dialog { background: #191a1e; border: 1px solid var(--line); border-radius: 18px; }
+.panel { padding: 28px 32px 22px; }
+h2 { font-size: 20px; font-weight: 580; letter-spacing: -.03em; gap: 12px; }
+h2 .icon { width: 24px; height: 24px; color: var(--accent); }
+[role=status] { font-size: 13px; border-radius: 20px; padding: 5px 11px; }
+[role=status]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.online { color: #83dfb9; background: #1b302a; }
+.offline { color: #ffae9a; background: #3b2825; }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 32px 0; }
+dl div + div { border-left: 1px solid var(--line); padding-left: 32px; }
+dt, small { font-size: 14px; color: var(--muted); }
+dd { margin-top: 6px; font: 18px/1.5 ui-monospace, monospace; }
+.actions { border-top: 1px solid var(--line); padding-top: 19px; margin-top: 26px; }
+.refresh { font-weight: 550; font-size: 14px; padding: 9px 15px; background: #2b2c31; border: 1px solid #414247; border-radius: 9px; }
+.refresh:hover { background: #37383d; }
+footer { display: flex; flex-wrap: wrap; gap: 12px 26px; margin-top: 24px; }
+a, footer button { color: var(--muted); text-decoration: none; font-size: 14px; min-height: 36px; gap: 4px; }
+a:hover, footer button:hover { color: var(--accent); }
+footer > button { margin-left: auto; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+dialog { width: min(92%, 600px); padding: 24px; color: inherit; }
+dialog::backdrop { background: #000a; }
+input { border: 1px solid #56565c; padding: 10px; background: #101113; border-radius: 8px; width: 100%; margin: 18px 0; }
+.results { overflow: auto; height: 45vh; font-size: 14px; margin-bottom: 8px; }
+.results div { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.results small { display: block; font-size: 13px; }
+code { color: var(--accent); }
+@media (max-width: 740px) {
+  main { margin-top: 26px; }
+  .hero { padding: 20px 0 30px; }
+  .landscape { opacity: .85; width: 42%; height: 50%; inset: 12px -4% auto auto; }
+  .hero h1 { max-width: 66%; font-size: clamp(29px, 8.9vw, 42px); }
+  .hero p { max-width: 94%; font-size: 15px; }
+  .panel { padding: 20px; }
+  dl { display: flex; flex-direction: column; gap: 16px; margin: 24px 0; }
+  dl div { display: flex; align-items: center; justify-content: space-between; }
+  dl div + div { padding: 0; border: 0; }
+  dd { font-size: 16px; margin: 0; }
+  h2 { font-size: 17px; gap: 8px; }
+  [role=status] { padding: 4px 8px; font-size: 12px; }
+  .row { flex-wrap: wrap; gap: 10px; }
+  .actions small { font-size: 13px; flex: 1 1 135px; }
+  footer { gap: 6px 18px; justify-content: center; }
+  footer > button { margin-left: 0; }
+}

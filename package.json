@@ -1,0 +1,23 @@
+{
+  "name": "braincode",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build:web": "tsc --noEmit && vite build",
+    "build": "npm run build:web && cargo build --locked",
+    "test": "vitest run && cargo test --locked && node --test scripts/smoke.mjs",
+    "start": "cargo run --locked"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
