@@ -4,7 +4,7 @@ An independent desktop and web workspace for coding agents.
 
 ## Try the local host
 
-The desktop app and the standalone host share a local workspace. The host listens on IPv4 loopback only. Messages stay on this computer. This version does not run agents or transmit diagnostics.
+The desktop app and the standalone host share a local workspace. The host listens on IPv4 loopback only. Saved messages stay on this computer. Connecting a trusted agent is optional. The host does not send diagnostic reports.
 
 Use Node.js 26 with npm and a current stable Rust toolchain. In a fresh checkout run the following commands.
 
@@ -31,6 +31,21 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Remote pairing and access controls are planned for a later milestone.
 
+## Connect a local ACP agent
+
+Set `BRAINCODE_ACP` before launching the host or desktop app. Use a JSON array containing an absolute executable path followed by individual arguments. Windows requires an executable ending in `.exe`. Do not put credentials in the array. Configure authentication using the agent’s own tools.
+
+The following example runs the included test peer offline from the repository root. Use a test project. The peer returns numbered responses, supports two model choices and waits for cancellation when sent `wait`.
+
+```sh
+export BRAINCODE_ACP="$(node -p 'JSON.stringify([process.execPath, require("node:path").resolve("scripts/fixture-agent.mjs")])')"
+npm start
+```
+
+Open a conversation and select **Connect agent**, review the project folder and choose **Start session**. **Send** passes the new prompt to the agent. **Save** and Ctrl+Enter keep it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn or open **ACP** to disconnect. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
+
+Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
+
 ## Run the desktop app
 
 Install the [desktop build prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On Ubuntu, the build needs `libwebkit2gtk-4.1-dev`. After installing the npm dependencies, run `npm run desktop` to build the interface and open the native window.
@@ -54,7 +69,7 @@ These decisions describe the intended product. They do not imply that a feature 
 - Keep projects, conversations and task state on the host. Keep appearance and other device preferences local.
 - Keep usage analytics off. Plan local diagnostics and a separate technical error reporter with first-run disclosure, an off switch and a payload preview. Exclude user text, code, paths, credentials, raw logs and identifiers. Review privacy requirements before enabling automatic error transmission in a public release.
 
-The architecture pairs a Rust host with a shared TypeScript and React interface. Both clients use the same host implementation. The first agent integration is proposed separately.
+The architecture pairs a Rust host with a shared TypeScript and React interface. Both clients use the same host implementation.
 
 ## License
 

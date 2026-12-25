@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Reac
 import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
+import { Composer } from "./Composer";
+import { agentCopy, agentNotice } from "./agentCopy";
 import { Icon } from "./Icon";
 import "./workspace.css";
 
@@ -112,6 +114,7 @@ function Modal({ title, children, close, text }: {
 
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
+  if (key === "running") return t.running;
   if (key === "folder") return t.folderError;
   if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale") return t[key];
   return t.offline;
@@ -373,7 +376,8 @@ export function Workspace({ language, host, languageControl }: {
                 <h1>{chat.title}</h1>
               </div>}
               {state.messages.map(m => <article key={m.id}>
-                <div className="author">{t.you}
+                <div className="author">{m.status ? agentCopy[language].agent : t.you}
+                  {m.model && <small className="truncate">{m.model}</small>}
                   <time dateTime={new Date(m.created * 1000).toISOString()}>
                     {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
                   </time>
@@ -383,31 +387,15 @@ export function Workspace({ language, host, languageControl }: {
                   <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
                   {m.body.slice(highlight.start + highlight.matched.length)}
                 </> : m.body}</div>
+                {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
               </article>)}
               <div ref={end} />
             </div>
-            <form className="composer" onSubmit={async e => {
-              e.preventDefault();
-              if (!draft.trim() || !state.available) return;
-              if (await run({ type: "message", body: draft })) {
-                setDrafts(values => ({ ...values, [chat.id]: "" }));
-              }
-            }}>
-              <textarea key={chat.id} value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
-                readOnly={busy} onChange={e => setDrafts({ ...drafts, [chat.id]: e.target.value })}
-                onKeyDown={e => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
-                  }
-                }} />
-              <div className="row">
-                <small title={t.local}><Icon name="lock" />{t.localOnly}</small>
-                <button className="primary" title={modifier + " + Enter"} disabled={busy || !state.available || !draft.trim()}>
-                  {t.save}<kbd aria-hidden="true">{modifier}<Icon name="enter" /></kbd>
-                </button>
-              </div>
-            </form>
+            <Composer key={chat.id} state={state} folder={project.folder} language={language}
+              draft={draft} modifier={modifier} busy={busy}
+              edit={value => setDrafts(values => ({ ...values, [chat.id]: value }))}
+              save={() => run({ type: "message", body: draft })}
+              refresh={data => update(previous => previous?.chat === chat.id && previous.revision <= data.revision ? data : previous)} />
           </> : <section className="conversation-list">
             <div className="project-lead">
               <div><h1>{project.name}</h1><small>{project.folder}</small></div>

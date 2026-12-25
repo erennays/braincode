@@ -116,3 +116,71 @@ test("workspace separates shared folders, detects stale writes and survives a re
   assert.equal(current.chats.length, 0);
   await apply({ ...add, folder: resolve(data, "missing") }, {}, 400);
 });
+
+test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const data = await mkdtemp(resolve("target/agent-test-"));
+  const executable = process.platform === "win32" ? "braincode.exe" : "braincode";
+  const host = spawn("./target/debug/" + executable, {
+    env: { ...process.env, BRAINCODE_PORT: "0", BRAINCODE_DATA_DIR: data,
+      BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => host.kill());
+  const [line] = await once(createInterface({ input: host.stdout }), "line");
+  const origin = line.split(" ").at(-1);
+  let selection = {};
+  async function call(endpoint, input, status = 200) {
+    const res = await fetch(origin + "/api/" + endpoint, {
+      method: "POST", headers: { origin, "content-type": "application/json", "x-braincode-client": "web" },
+      body: JSON.stringify({ ...selection, ...input }),
+    });
+    const value = await res.json();
+    assert.equal(res.status, status, JSON.stringify(value));
+    return value;
+  }
+  async function work(action = { type: "load" }) {
+    const { project, chat, revision, messages } = await call("workspace", { action });
+    selection = { project, chat, revision };
+    return messages;
+  }
+  const agent = (type, args, status) => call("agent", { type, ...args }, status);
+  async function settle() {
+    for (;;) {
+      const state = await agent("status");
+      if (!["running", "connecting"].includes(state.phase)) return state;
+      await delay(25);
+    }
+  }
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Agent" });
+  assert.equal((await agent("status")).phase, "offline");
+  await agent("connect");
+  assert.equal((await settle()).models.current, "small");
+  await agent("prompt", { model: "bogus", body: "No" }, 400);
+  const first = { body: "Hello", model: "large" };
+  await agent("prompt", first);
+  assert.equal((await settle()).models.current, "large");
+  await agent("prompt", first, 409);
+  const history = await work();
+  assert.deepEqual(history.map(m => m.body), ["Hello", "Turn 1 (large) ✓"]);
+  assert.equal(history[1].status, "complete");
+  assert.equal(history[1].model, "large");
+  await agent("prompt", { body: "wait" });
+  while (!(await work()).at(-1).body) await delay(25);
+  await call("workspace", { action: { type: "archiveProject", value: true } }, 409);
+  await agent("cancel");
+  assert.equal((await settle()).phase, "offline");
+  const partial = (await work()).at(-1);
+  assert.equal(partial.status, "cancelled");
+  assert.equal(partial.body, "Turn 2 (large) ");
+  await agent("connect");
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { body: "exit" });
+  assert.equal((await settle()).error, "disconnected");
+  assert.equal((await work()).at(-1).status, "disconnected");
+  await agent("disconnect");
+});

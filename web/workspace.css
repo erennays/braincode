@@ -169,3 +169,18 @@ textarea:focus-visible { outline: none; }
 .matches .message-hit { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
 .matches .message-hit small { margin: 0; max-width: 100%; }
 mark { color: var(--ink); background: #654821; border-radius: 2px; }
+.composer-controls, .submit-actions { display: flex; align-items: center; gap: 6px; }
+.composer-controls { flex-wrap: wrap; }
+.submit-actions { margin-left: auto; }
+.agent-link, .model, .local-save, .agent-notice { color: var(--quiet); font-size: 13px; }
+.composer .agent-link { padding-inline: 5px; gap: 7px; }
+.model { min-height: 32px; max-width: min(42%, 230px); text-overflow: ellipsis; }
+.model option { background: var(--panel); }
+.agent-notice { padding: 8px 3px; color: var(--error); }
+.agent-panel p { line-height: 1.6; }
+.author time { flex: none; }
+@media (max-width: 510px) {
+  .composer .agent-link, .composer .local-save { font-size: 12px; padding-inline: 3px; }
+  .composer-controls { gap: 3px; }
+  .model { max-width: 36%; min-height: 44px; }
+}

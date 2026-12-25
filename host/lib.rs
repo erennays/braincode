@@ -1,3 +1,5 @@
+mod acp;
+mod agent;
 mod folders;
 mod local;
 mod search;
@@ -73,6 +75,7 @@ pub fn bind(port: Option<&str>) -> io::Result<TcpListener> {
 pub async fn serve(listener: TcpListener) -> io::Result<()> {
     let bound = listener.local_addr()?;
     let listener = tokio::net::TcpListener::from_std(listener)?;
+    let agents = agent::Pool::new();
     let app = Router::new()
         .route("/", get(async || Html(include_str!("../dist/index.html"))))
         .route(
@@ -94,7 +97,11 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             }),
         )
         .route("/api/host", get(info))
-        .route("/api/workspace", post(workspace::workspace))
+        .route("/api/agent", post(agent::handle).with_state(agents.clone()))
+        .route(
+            "/api/workspace",
+            post(workspace::workspace).with_state(agents),
+        )
         .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))

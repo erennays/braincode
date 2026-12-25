@@ -15,7 +15,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
-  messages: { id: number; body: string; created: number }[];
+  messages: { id: number; body: string; created: number; status: string | null; model: string | null }[];
 };
 export type Action =
   | { type: "load" | "removeChat" | "removeProject" }
@@ -65,3 +65,15 @@ export type MessageHit = {
 };
 export const searchMessages = (query: string, language: string, signal: AbortSignal) =>
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
+
+export type AgentStatus = {
+  phase: "offline" | "connecting" | "ready" | "running";
+  error: string | null;
+  models: { current: string | null; choices: { id: string; name: string }[] };
+};
+export type AgentAction =
+  | { type: "status" | "connect" | "disconnect" | "cancel" }
+  | { type: "prompt"; body: string; model: string | null };
+
+export const agentRequest = (state: Snapshot, action: AgentAction) =>
+  post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });

@@ -1,4 +1,5 @@
-use crate::folders;
+use crate::{agent::Pool, folders};
+use axum::extract::State;
 use axum::{
     Json,
     http::StatusCode,
@@ -6,10 +7,7 @@ use axum::{
 };
 use rusqlite::{Connection, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -18,6 +16,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     Folder,
     Duplicate,
+    Running,
+    Agent,
     Invalid,
     Stale,
     Storage,
@@ -36,7 +36,7 @@ impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let status = match self {
             Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
-            Self::Duplicate | Self::Stale => StatusCode::CONFLICT,
+            Self::Duplicate | Self::Running | Self::Agent | Self::Stale => StatusCode::CONFLICT,
             Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, Json(self)).into_response()
@@ -111,6 +111,8 @@ struct Message {
     id: i64,
     body: String,
     created: i64,
+    status: Option<String>,
+    model: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Snapshot {
@@ -147,7 +149,7 @@ fn check_folder(db: &Connection, path: &str, shared: bool, except: Option<i64>) 
     Ok(folder)
 }
 
-fn current_folder(db: &Connection, id: i64) -> Result<String> {
+pub(crate) fn current_folder(db: &Connection, id: i64) -> Result<String> {
     Ok(db.query_row(
         "SELECT folder FROM projects WHERE id=? AND archived=0",
         [id],
@@ -155,9 +157,29 @@ fn current_folder(db: &Connection, id: i64) -> Result<String> {
     )?)
 }
 
+pub(crate) fn ensure_idle(db: &Connection, project: i64, chat: Option<i64>) -> Result<()> {
+    let running: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM agent_replies a JOIN messages m ON m.id=a.message
+         JOIN chats c ON c.id=m.chat WHERE c.project=? AND (? IS NULL OR c.id=?)
+         AND a.status='running' AND a.updated >= unixepoch()-30)",
+        params![project, chat, chat],
+        |r| r.get(0),
+    )?;
+    if running { Err(Error::Running) } else { Ok(()) }
+}
+
 fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
     let project = request.project.unwrap_or_default();
     let chat = request.chat.unwrap_or_default();
+    match request.action {
+        Action::RemoveProject | Action::ArchiveProject { .. } | Action::Edit { .. } => {
+            ensure_idle(db, project, None)?;
+        }
+        Action::RemoveChat | Action::ArchiveChat { .. } | Action::Message { .. } => {
+            ensure_idle(db, project, Some(chat))?;
+        }
+        _ => {}
+    }
     let changed = match &request.action {
         Action::Load => return Ok(()),
         Action::Root { folder } => {
@@ -292,12 +314,19 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .map(|c| c.id);
     let folder = selected.and_then(|p| folders::resolve(&p.folder).ok());
     let messages = db
-        .prepare("SELECT id,body,created FROM messages WHERE chat=? ORDER BY id")?
+        .prepare(
+            "SELECT m.id,m.body,m.created,
+            CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
+            ELSE a.status END,a.model FROM messages m LEFT JOIN agent_replies a ON a.message=m.id
+            WHERE m.chat=? ORDER BY m.id",
+        )?
         .query_map([chat], |r| {
             Ok(Message {
                 id: r.get(0)?,
                 body: r.get(1)?,
                 created: r.get(2)?,
+                status: r.get(3)?,
+                model: r.get(4)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -337,7 +366,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-fn open(dir: PathBuf, request: Request) -> Result<Snapshot> {
+pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut options = fs::DirBuilder::new();
     options.recursive(true);
     #[cfg(unix)]
@@ -345,30 +374,94 @@ fn open(dir: PathBuf, request: Request) -> Result<Snapshot> {
         use std::os::unix::fs::DirBuilderExt;
         options.mode(0o700);
     }
-    options.create(&dir).map_err(|_| Error::Storage)?;
+    options.create(dir).map_err(|_| Error::Storage)?;
     let mut db = Connection::open(dir.join("workspace.sqlite3"))?;
-    db.execute_batch("PRAGMA foreign_keys=ON;")?;
-    match db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
-        0 => {
-            let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            setup.execute_batch(include_str!("schema.sql"))?;
-            setup.pragma_update(None, "user_version", 1)?;
-            setup.commit()?;
-        }
-        1 => {}
-        _ => return Err(Error::Storage),
-    }
-    run(&mut db, &dir, request)
+    migrate(&mut db)?;
+    Ok(db)
 }
 
-pub async fn workspace(Json(request): Json<Request>) -> Result<Json<Snapshot>> {
-    tokio::task::spawn_blocking(move || open(folders::data_dir()?, request).map(Json))
-        .await
-        .map_err(|_| Error::Storage)?
+fn migrate(db: &mut Connection) -> Result<()> {
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    match db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
+        0 | 1 => {
+            let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            setup.execute_batch(include_str!("schema.sql"))?;
+            setup.execute_batch(include_str!("agent.sql"))?;
+            setup.pragma_update(None, "user_version", 2)?;
+            setup.commit()?;
+        }
+        2 => {}
+        _ => return Err(Error::Storage),
+    }
+    Ok(())
+}
+
+pub async fn workspace(
+    State(pool): State<Pool>,
+    Json(request): Json<Request>,
+) -> Result<Json<Snapshot>> {
+    tokio::task::spawn_blocking(move || {
+        let dir = folders::data_dir()?;
+        let mut db = connection(&dir)?;
+        let invalidate = matches!(
+            request.action,
+            Action::ArchiveProject { .. }
+                | Action::RemoveProject
+                | Action::Edit { .. }
+                | Action::RemoveChat
+                | Action::ArchiveChat { .. }
+        );
+        let snapshot = run(&mut db, &dir, request)?;
+        if invalidate {
+            pool.prune(&db);
+        }
+        Ok(Json(snapshot))
+    })
+    .await
+    .map_err(|_| Error::Storage)?
 }
 
 pub async fn browse(Json(path): Json<String>) -> Result<Json<folders::Listing>> {
     tokio::task::spawn_blocking(move || folders::browse(&path).map(Json))
         .await
         .map_err(|_| Error::Storage)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migration_retains_local_history_and_recovers_an_abandoned_run() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=1;
+            INSERT INTO projects(name,folder,shared) VALUES('A','.',0);
+            INSERT INTO chats(project,title) VALUES(1,'Chat');
+            INSERT INTO messages(chat,body) VALUES(1,'Existing');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "INSERT INTO messages(chat,body) VALUES(1,'Unfinished');
+            INSERT INTO agent_replies(message,status,updated) VALUES(2,'running',unixepoch()-60);",
+        )
+        .unwrap();
+        let data = snapshot(
+            &db,
+            &Request {
+                revision: None,
+                chat: Some(1),
+                project: Some(1),
+                action: Action::Load,
+            },
+        )
+        .unwrap();
+        assert_eq!(data.messages[0].body, "Existing");
+        assert_eq!(data.messages[0].status, None);
+        assert_eq!(data.messages[1].status.as_deref(), Some("interrupted"));
+        ensure_idle(&db, 1, Some(1)).unwrap();
+    }
 }
