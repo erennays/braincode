@@ -31,3 +31,6 @@
   .source-lines button { min-height: 32px; }
   .source-lines code { line-height: 32px; }
 }
+[data-wrap] .source-lines { min-width: 0; }
+[data-wrap] .source-lines button { flex: none; align-items: start; }
+[data-wrap] .source-lines code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }

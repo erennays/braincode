@@ -1,3 +1,4 @@
+import { parseAppearance } from "./Appearance";
 import { afterEach, expect, test, vi } from "vitest";
 import { getHost } from "./host";
 import { parsePreference, resolveLanguage } from "./language";
@@ -26,4 +27,11 @@ test("a failed host request can be retried", async () => {
 test("an incomplete response cannot report a healthy connection", async () => {
   vi.stubGlobal("fetch", async () => Response.json({ version: "0.1.0" }));
   await expect(getHost()).rejects.toThrow("Invalid host response");
+});
+
+test("device settings reject unknown values without losing valid choices", () => {
+  const defaults = parseAppearance(null);
+  expect(parseAppearance("{")).toEqual(defaults);
+  expect(parseAppearance(JSON.stringify({ mode: "system", light: "linen", dark: "unknown", clock: 12, wrap: "false", compact: true })))
+    .toEqual({ ...defaults, mode: "system", light: "linen", compact: true });
 });

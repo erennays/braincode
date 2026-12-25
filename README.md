@@ -31,6 +31,10 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Remote pairing and access controls are planned for a later milestone.
 
+## Appearance
+
+Open **Appearance** from the sidebar or the welcome screen. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
+
 ## Connect a local ACP agent
 
 Set `BRAINCODE_ACP` before launching the host or desktop app. Use a JSON array containing an absolute executable path followed by individual arguments. Windows requires an executable ending in `.exe`. Do not put credentials in the array. Configure authentication using the agent’s own tools.

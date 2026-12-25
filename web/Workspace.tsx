@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
+import { AppearanceForm, useAppearance } from "./Appearance";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -11,7 +12,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -128,6 +129,8 @@ export function Workspace({ language, host, languageControl }: {
   language: Language; host: ReactNode; languageControl: ReactNode;
 }) {
   const t = workspaceCopy[language];
+  const appearance = useAppearance();
+  const clock = appearance.settings.clock;
   const [state, update] = useState<Snapshot>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
@@ -262,6 +265,9 @@ export function Workspace({ language, host, languageControl }: {
   } : undefined;
   const preferences = <>
     <button disabled={!state} onClick={() => setModal("root")}><Icon name="sliders" />{t.root}</button>
+    <button className="appearance" disabled={!state} aria-label={t.appearance} title={t.appearance} onClick={() => setModal("appearance")}>
+      <Icon name="contrast" /><span>{t.appearance}</span>
+    </button>
     {languageControl}
   </>;
 
@@ -402,7 +408,7 @@ export function Workspace({ language, host, languageControl }: {
                 <div className="author">{m.status ? agentCopy[language].agent : t.you}
                   {m.model && <small className="truncate">{m.model}</small>}
                   <time dateTime={new Date(m.created * 1000).toISOString()}>
-                    {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
+                    {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
                   </time>
                 </div>
                 <div className="message-body">{highlight?.id === m.id ? <>
@@ -448,6 +454,7 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "appearance" && <AppearanceForm language={language} {...appearance} />}
         {modal === "search" && <>
           <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
           <div className="matches">

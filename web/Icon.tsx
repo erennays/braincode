@@ -1,4 +1,5 @@
 const icons = {
+  contrast: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18m3-16v14m3-12v10",
   file: "M5 3h9l5 5v13H5zM14 3v6h5",
   files: "M8 3h9l4 4v11H8zM3 7v14h13",
   terminal: "M3 5h18v14H3zM6 9l3 3-3 3m6 0h5",

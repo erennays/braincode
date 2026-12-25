@@ -40,7 +40,7 @@ button:hover:enabled, summary:hover, a:hover, .language:hover { background: var(
 button:active:enabled { background: var(--edge); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::selection { background: #50463a; color: white; }
-::placeholder { color: #929193; }
+::placeholder { color: var(--muted); }
 h1, h2, h3, b { font-weight: 600; }
 h1 { font-size: 26px; line-height: 1.24; letter-spacing: -.035em; text-wrap: balance; }
 h2 { font-size: 17px; letter-spacing: -.02em; }
@@ -56,12 +56,12 @@ code { font-size: 13px; color: var(--accent); }
   justify-content: center; font-weight: 500; padding: 6px 12px;
   border: 1px solid transparent; font-size: 13px;
 }
-.primary { color: var(--button-text); background: #e7e4df; }
-.primary:hover:enabled { background: #fff; color: var(--button-text); }
-.secondary, .refresh { background: #252526; border-color: var(--edge); }
-.secondary:hover:enabled, .refresh:hover:enabled { border-color: #616163; background: #313132; }
-.danger { color: #260905; background: var(--error); }
-.danger:hover:enabled { background: #ffc4bf; color: #260905; }
+.primary { color: var(--button-text); background: var(--primary, #e7e4df); }
+.primary:hover:enabled { background: var(--primary-hover, #fff); color: var(--button-text); }
+.secondary, .refresh { background: var(--secondary, #252526); border-color: var(--edge); }
+.secondary:hover:enabled, .refresh:hover:enabled { border-color: #616163; background: var(--secondary-hover, #313132); }
+.danger { color: var(--danger-ink, #260905); background: var(--error); }
+.danger:hover:enabled { background: var(--danger-hover, #ffc4bf); color: var(--danger-ink, #260905); }
 dialog {
   color: var(--ink); background: var(--panel); width: min(94vw, 490px); max-height: 90dvh;
   padding: 16px 20px 20px; border: 1px solid var(--edge); border-radius: 10px;
@@ -103,7 +103,7 @@ label.sharing { color: var(--quiet); font-weight: 400; cursor: pointer; min-heig
 .matches small { margin-left: auto; max-width: 45%; }
 .archived { padding: 6px 0; border-top: 1px solid var(--line); }
 .archived button { flex: none; }
-.problem { background: #392121; border: 1px solid #654040; padding: 10px 15px; border-radius: 9px; color: #ffd2cf; }
+.problem { background: var(--problem, #392121); border: 1px solid var(--problem-edge, #654040); padding: 10px 15px; border-radius: 9px; color: var(--problem-ink, #ffd2cf); }
 .problem button { padding-inline: 8px; }
 dialog .problem { margin-bottom: 12px; }
 .panel .status { color: var(--quiet); font-size: 13px; }
@@ -128,3 +128,23 @@ dialog .problem { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+:root[data-theme=slate] {
+  --canvas: #191f28; --rail: #131921; --panel: #212935; --field: #171d25;
+  --hover: #2c3542; --line: #313c49; --edge: #465465; --accent: #9fc6e3; --selected: #2b3848;
+}
+:root:is([data-theme=paper], [data-theme=linen]) {
+  color-scheme: light;
+  --canvas: #fdfdfc; --rail: #f4f4f3; --panel: #fff; --field: #fafafa;
+  --hover: #e9e9e7; --line: #dededb; --edge: #c6c6c2; --ink: #202021;
+  --quiet: #404043; --muted: #626267; --accent: #834919; --button-text: #fff;
+  --selected: #eae5de; --error: #aa2924;
+  --primary: #292929; --primary-hover: #101010; --secondary: var(--panel); --secondary-hover: var(--hover);
+  --danger-ink: white; --danger-hover: #90221e; --problem: #ffefed; --problem-edge: #e8c9c5; --problem-ink: #832521;
+  --highlight: #ffe2a2; --message: var(--ink); --disabled: var(--hover); --disabled-ink: var(--muted);
+}
+:root[data-theme=linen] {
+  --canvas: #fbf7ef; --rail: #f2ede3; --panel: #fffdf8; --field: #fbf8f2;
+  --hover: #ece6db; --line: #e3dccf; --edge: #c8c1b4; --selected: #e8ddca; --accent: #77471b;
+}
+[data-reduce] *, [data-reduce] *::before, [data-reduce] *::after { transition: none !important; }

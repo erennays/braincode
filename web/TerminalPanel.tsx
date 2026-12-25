@@ -77,13 +77,20 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
     let writes = Promise.resolve();
     setExited(false);
     setSelection("");
+    const palette = () => {
+      const style = getComputedStyle(element);
+      const color = (name: string) => style.getPropertyValue(name).trim();
+      return { background: color("--rail"), foreground: color("--ink"), cursor: color("--accent") };
+    };
     const term = new Terminal({
       scrollback: 5000, fontSize: 13, fontFamily: "ui-monospace, monospace", disableStdin: true,
-      theme: { background: "#131314", foreground: "#e4e3e1", cursor: "#d9b485" },
+      theme: palette(), minimumContrastRatio: 4.5,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(element);
+    const colors = new MutationObserver(() => { term.options.theme = palette(); });
+    colors.observe(document.documentElement, { attributeFilter: ["data-theme"] });
     const fail = () => { if (active) setFailed(true); };
     const resize = () => {
       if (!active || !element.clientWidth || !element.clientHeight) return;
@@ -124,6 +131,7 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
       active = false;
       clearTimeout(timer);
       observer.disconnect();
+      colors.disconnect();
       term.dispose();
     };
   }, [id, project.id, retry]);
