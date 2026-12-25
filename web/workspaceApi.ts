@@ -26,12 +26,12 @@ export type Action =
   | { type: "newChat" | "rename"; title: string }
   | { type: "message"; body: string };
 
-async function post<T>(endpoint: string, data: unknown): Promise<T> {
+async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },
     body: JSON.stringify(data),
-    signal: AbortSignal.timeout(12000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error(await response.json().catch(() => "invalid"));
   return response.json();
@@ -53,3 +53,15 @@ export function lastSelection(): Selection {
   } catch { /* Device preferences are optional. */ }
   return { project: null, chat: null };
 }
+
+export type MessageHit = {
+  id: number;
+  chat: number;
+  project: number;
+  before: string;
+  matched: string;
+  after: string;
+  start: number;
+};
+export const searchMessages = (query: string, language: string, signal: AbortSignal) =>
+  post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);

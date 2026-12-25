@@ -25,7 +25,7 @@ Choose **Open folder** to register an existing folder or **New project** to crea
 
 Select a project, choose **New conversation**, and save a message. Saving records the message locally without sending it to a provider. Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
-Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names and conversation titles, Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
+Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
 
 Open the **More actions** menu in a project or conversation to rename or archive it. **Archived** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
 

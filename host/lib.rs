@@ -1,5 +1,6 @@
 mod folders;
 mod local;
+mod search;
 mod workspace;
 
 use axum::{
@@ -94,6 +95,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         )
         .route("/api/host", get(info))
         .route("/api/workspace", post(workspace::workspace))
+        .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))
         .layer(middleware::from_fn(move |request, next| {

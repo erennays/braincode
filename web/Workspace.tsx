@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
+import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { Icon } from "./Icon";
 import "./workspace.css";
@@ -45,7 +45,7 @@ function FolderField({ text, value, set, required, id = "folder" }: {
   </>;
 }
 
-type Run = (action: Action, selection?: Selection) => Promise<boolean>;
+type Run = (action: Action, selection?: Selection, target?: MessageHit) => Promise<boolean>;
 
 function ProjectForm({ kind, state, project, text, run, inline = false, busy = false }: {
   kind: "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
@@ -129,6 +129,7 @@ export function Workspace({ language, host, languageControl }: {
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
+  const [highlight, setHighlight] = useState<MessageHit>();
   const [showAll, setShowAll] = useState(false);
   const drawer = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -150,13 +151,14 @@ export function Workspace({ language, host, languageControl }: {
   const draft = chat ? drafts[chat.id] ?? "" : "";
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
 
-  const run: Run = async (action, selection = current) => {
+  const run: Run = async (action, selection = current, target) => {
     if (busy) return false;
     setBusy(true);
     setError(undefined);
     try {
       const data = await workspace(action, selection, state?.revision);
       update(data);
+      setHighlight(target);
       setOpen(false);
       setModal(undefined);
       try { localStorage.setItem("braincode.selection", JSON.stringify({ project: data.project, chat: data.chat })); }
@@ -214,7 +216,15 @@ export function Workspace({ language, host, languageControl }: {
     const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".brand-row .square") : toggle.current;
     control?.focus();
   }, [visible]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [chat?.id, state?.messages.length]);
+  useEffect(() => {
+    const match = document.getElementById("message-match");
+    if (match) {
+      match.focus({ preventScroll: true });
+      match.scrollIntoView({ block: "center" });
+    } else {
+      end.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [chat?.id, state?.messages.length, highlight]);
   const select = (project: number | null, chat: number | null = null) => run({ type: "load" }, { project, chat });
   const active = state?.projects.filter(p => !p.archived) ?? [];
   const archived = state?.projects.filter(p => p.archived) ?? [];
@@ -368,7 +378,11 @@ export function Workspace({ language, host, languageControl }: {
                     {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
                   </time>
                 </div>
-                <div className="message-body">{m.body}</div>
+                <div className="message-body">{highlight?.id === m.id ? <>
+                  {m.body.slice(0, highlight.start)}
+                  <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
+                  {m.body.slice(highlight.start + highlight.matched.length)}
+                </> : m.body}</div>
               </article>)}
               <div ref={end} />
             </div>
@@ -417,9 +431,9 @@ export function Workspace({ language, host, languageControl }: {
       {alert}
       <fieldset disabled={busy}>
         {modal === "search" && <>
-          <input type="search" aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
+          <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
           <div className="matches">
-            {matches.length === 0 && <p>{t.noResults}</p>}
+            {!query.trim() && matches.length === 0 && <p>{t.noResults}</p>}
             {matches.map(result => <button key={result.key} onClick={() => select(result.project, result.chat)}>
               <Icon name={result.chat ? "chat" : "folder"} />
               <span className="truncate">{result.name}</span>
@@ -427,6 +441,10 @@ export function Workspace({ language, host, languageControl }: {
                 <bdi dir="ltr">{result.detail}</bdi>
               </small>
             </button>)}
+            {query.trim() && <MessageMatches key={language + query} query={query.trim()} language={language}
+              chats={activeChats} empty={!matches.length} onSelect={hit =>
+                run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit)
+              } />}
           </div>
         </>}
         {(modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
@@ -462,4 +480,32 @@ export function Workspace({ language, host, languageControl }: {
       </fieldset>
     </Modal>}
   </div>;
+}
+
+
+function MessageMatches({ query, language, chats, empty, onSelect }: {
+  query: string; language: Language; chats: Chat[]; empty: boolean; onSelect: (hit: MessageHit) => void;
+}) {
+  const t = workspaceCopy[language];
+  const [page, setPage] = useState<Awaited<ReturnType<typeof searchMessages>> | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      searchMessages(query, language, controller.signal).then(setPage).catch(() => {
+        if (!controller.signal.aborted) setPage(null);
+      });
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, language]);
+  if (page === undefined) return <p role="status">{t.loading}</p>;
+  if (!page) return <p role="alert">{t.offline}</p>;
+  if (!page.hits.length) return empty ? <p role="status">{t.noResults}</p> : null;
+  return <>
+    <h3>{t.messageResults}</h3>
+    {page.hits.map(hit => <button key={hit.id} className="message-hit" onClick={() => onSelect(hit)}>
+      <small className="truncate">{chats.find(c => c.id === hit.chat)?.title}</small>
+      <span>{hit.before}<mark>{hit.matched}</mark>{hit.after}</span>
+    </button>)}
+    {page.more && <p>{t.limited}</p>}
+  </>;
 }

@@ -70,6 +70,12 @@ test("workspace separates shared folders, detects stale writes and survives a re
   await apply({ type: "newChat", title: "First" });
   const original = { chat: current.chat, project: current.project };
   await apply({ type: "message", body: "Merhaba!" });
+  const search = async query => (await post({ query, language: "tr" }, url, "/api/search")).json();
+  const found = await search("HABA");
+  assert.deepEqual(found.hits[0], {
+    ...original, id: current.messages[0].id, before: "Mer", matched: "haba", after: "!", start: 3,
+  });
+  assert.equal((await post({ query: "a", language: "en" }, "https://unrelated.invalid", "/api/search")).status, 403);
   assert.equal(await apply({ ...add, folder }, {}, 409), "duplicate");
   assert.equal(await apply({ type: "removeProject" }, { revision: 0 }, 409), "stale");
   await apply({ ...add, folder, shared: true });
@@ -87,12 +93,15 @@ test("workspace separates shared folders, detects stale writes and survives a re
   assert.deepEqual(current.messages.map(m => m.body), ["Merhaba!"]);
   await apply({ type: "rename", title: "Saved" });
   await apply({ type: "archiveChat", value: true });
+  assert.deepEqual((await search("haba")).hits, []);
   await apply({ type: "message", body: "Blocked" }, original, 409);
   await apply({ type: "archiveChat", value: false }, original);
   assert.equal(current.chats[0].title, "Saved");
   await apply({ type: "archiveProject", value: true });
   assert.equal(current.project, null);
+  assert.deepEqual((await search("haba")).hits, []);
   await apply({ type: "archiveProject", value: false }, original);
+  assert.equal((await search("haba")).hits.length, 1);
   const moved = resolve(data, "relocated");
   await rename(folder, moved);
   await apply({ type: "load" });

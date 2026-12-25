@@ -1,7 +1,8 @@
 export const workspaceCopy = {
   en: {
     open: "Open folder", createProject: "New project",
-    search: "Search", find: "Search projects and conversations", noResults: "No matches found.",
+    search: "Search", find: "Search projects, conversations and messages", noResults: "No matches found.",
+    messageResults: "Messages", limited: "Showing the latest 40 matches. Narrow your search for more.",
     sidebar: "Toggle sidebar", more: "More actions", jump: "Skip to workspace",
     blank: "No conversations yet", localOnly: "Local only · No agent connected", you: "You",
     showAll: "Show all", showLess: "Show less",
@@ -27,7 +28,8 @@ export const workspaceCopy = {
   },
   tr: {
     open: "Klasör aç", createProject: "Yeni proje",
-    search: "Ara", find: "Proje ve sohbetlerde ara", noResults: "Sonuç bulunamadı.",
+    search: "Ara", find: "Proje, sohbet ve mesajlarda ara", noResults: "Sonuç bulunamadı.",
+    messageResults: "Mesajlar", limited: "Son 40 eşleşme gösteriliyor. Diğer sonuçlar için aramanı daralt.",
     sidebar: "Kenar çubuğunu aç veya kapat", more: "Diğer işlemler", jump: "Çalışma alanına geç",
     blank: "Henüz sohbet yok", localOnly: "Yerel kayıt · Ajan bağlı değil", you: "Sen",
     showAll: "Tümünü göster", showLess: "Daha az göster",
