@@ -1,3 +1,4 @@
+import { projectColors } from "./projectColors";
 import { parseAppearance } from "./Appearance";
 import { afterEach, expect, test, vi } from "vitest";
 import { getHost } from "./host";
@@ -34,4 +35,9 @@ test("device settings reject unknown values without losing valid choices", () =>
   expect(parseAppearance("{")).toEqual(defaults);
   expect(parseAppearance(JSON.stringify({ mode: "system", light: "linen", dark: "unknown", clock: 12, wrap: "false", compact: true })))
     .toEqual({ ...defaults, mode: "system", light: "linen", compact: true });
+});
+
+test("project markers only restore palette colors for individual project IDs", () => {
+  vi.stubGlobal("localStorage", { getItem: () => '{"1":"pink","2":"unknown","name":"blue","3":"red"}' });
+  expect(projectColors()).toEqual({ 1: "pink", 3: "red" });
 });

@@ -212,3 +212,19 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
   .setup-footer .language > svg:first-child { display: none; }
   .setup-footer button, .setup-footer .language { padding-inline: 4px; }
 }
+
+.tools > div { max-height: calc(100dvh - 64px); overflow-y: auto; }
+[data-accent=red] { --folder: light-dark(#b53731, #f08d83); }
+[data-accent=orange] { --folder: light-dark(#ae511b, #efaa6c); }
+[data-accent=yellow] { --folder: light-dark(#886800, #e3c568); }
+[data-accent=green] { --folder: light-dark(#27754b, #81c89c); }
+[data-accent=blue] { --folder: light-dark(#2560ad, #81b4ed); }
+[data-accent=purple] { --folder: light-dark(#7552ad, #b89ce6); }
+[data-accent=pink] { --folder: light-dark(#aa3d71, #e393c2); }
+.color-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 6px; }
+.color-choices button { min-height: 44px; padding: 6px 12px; font-size: 13px; }
+.color-choices [aria-pressed=true] { background: var(--selected); }
+.color-choices .icon:last-child:not(:first-child) { margin-left: auto; }
+aside nav button[data-accent] .icon:first-child, .color-choices [data-accent] .icon:first-child {
+  color: var(--folder); fill: color-mix(in srgb, currentColor 16%, transparent);
+}

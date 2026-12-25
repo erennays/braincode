@@ -56,6 +56,8 @@ Choose **Files** in the project header to browse the active folder. Search match
 
 Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
 
+Choose **More actions → Project color** to mark a project folder in the sidebar. Choose **Use default** to clear the color. Projects sharing a folder keep independent colors on this device.
+
 ## Inspect Git changes
 
 Open a trusted repository root and choose **Git changes** in the toolbar or the narrow-screen **More actions** menu. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.

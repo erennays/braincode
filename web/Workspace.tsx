@@ -7,13 +7,14 @@ import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { agentCopy, agentNotice } from "./agentCopy";
+import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
 import "./workspace.css";
 
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -131,6 +132,15 @@ export function Workspace({ language, host, languageControl }: {
 }) {
   const t = workspaceCopy[language];
   const appearance = useAppearance();
+  const [accents, setAccents] = useState(projectColors);
+  function markProject(id: number, color?: Color) {
+    const next = { ...accents };
+    if (color) next[id] = color;
+    else delete next[id];
+    setAccents(next);
+    try { localStorage.setItem(colorKey, JSON.stringify(next)); }
+    catch { /* Keep the selection in memory if storage is unavailable. */ }
+  }
   const clock = appearance.settings.clock;
   const [state, update] = useState<Snapshot>();
   const [busy, setBusy] = useState(false);
@@ -175,6 +185,7 @@ export function Workspace({ language, host, languageControl }: {
     try {
       const data = await workspace(action, selection, state?.revision);
       update(data);
+      if (action.type === "removeProject" && project && accents[project.id]) markProject(project.id);
       setHighlight(target);
       setOpen(false);
       setModal(undefined);
@@ -305,7 +316,7 @@ export function Workspace({ language, host, languageControl }: {
       </div>
       <nav aria-label={t.projects}>
         {active.map(p => <div key={p.id}>
-          <button className={p.id === project?.id ? "current-project" : undefined} title={p.folder} aria-current={p.id === project?.id && !chat} onClick={() => select(p.id)}>
+          <button data-accent={accents[p.id]} className={p.id === project?.id ? "current-project" : undefined} title={p.folder} aria-current={p.id === project?.id && !chat} onClick={() => select(p.id)}>
             <Icon name={p.id === project?.id ? "open" : "folder"} />
             <span className="truncate">{p.name}</span>
             {p.pinned && <Icon name="pin" />}
@@ -354,6 +365,7 @@ export function Workspace({ language, host, languageControl }: {
                 {state?.repository && <button className="compact-git" aria-expanded={panelKind === "git"}
                   onClick={() => togglePanel("git")}><Icon name="branch" />{t.git}</button>}
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
+                <button className="project-color" onClick={() => setModal("projectColor")}><Icon name="contrast" />{t.projectColor}</button>
                 {!chat && <button onClick={() => run({ type: "pin", value: !project.pinned })}>
                   <Icon name="pin" />{project.pinned ? t.unpin : t.pin}
                 </button>}
@@ -465,6 +477,15 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "projectColor" && project && <div className="color-choices">
+          {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
+            onClick={() => markProject(project.id, color)}>
+            <Icon name="folder" />{colors[color][language]}{accents[project.id] === color && <Icon name="check" />}
+          </button>)}
+          <button aria-pressed={!accents[project.id]} onClick={() => markProject(project.id)}>
+            <Icon name="folder" />{t.reset}{!accents[project.id] && <Icon name="check" />}
+          </button>
+        </div>}
         {modal === "appearance" && <AppearanceForm language={language} {...appearance} />}
         {modal === "search" && <>
           <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
