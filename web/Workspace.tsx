@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
+import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { Icon } from "./Icon";
@@ -133,6 +134,7 @@ export function Workspace({ language, host, languageControl }: {
   const [modal, setModal] = useState<Dialog>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
+  const [files, setFiles] = useState<number>();
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
@@ -253,6 +255,11 @@ export function Workspace({ language, host, languageControl }: {
     <Icon name="add" />{t.newChat}
   </button>;
 
+  const attach = chat ? (value:string) => {
+    const next = draft ? draft + "\n" + value : value;
+    if (next.length <= 120000) setDrafts({ ...drafts, [chat.id]: next });
+    else setError(new Error("invalid"));
+  } : undefined;
   const preferences = <>
     <button disabled={!state} onClick={() => setModal("root")}><Icon name="sliders" />{t.root}</button>
     {languageControl}
@@ -317,6 +324,10 @@ export function Workspace({ language, host, languageControl }: {
         <div className="bar-tools">
           {host}
           {project && <>
+            <button className="square file-toggle" title={t.files} aria-label={t.files}
+              aria-expanded={files === project.id} onClick={() => setFiles(files === project.id ? undefined : project.id)}>
+              <Icon name="files" />
+            </button>
             <button className="square terminal-toggle" title="Terminal" aria-label="Terminal"
               aria-expanded={terminal === project.id} onClick={() => setTerminal(terminal === project.id ? undefined : project.id)}>
               <Icon name="terminal" />
@@ -345,6 +356,7 @@ export function Workspace({ language, host, languageControl }: {
           </>}
         </div>
       </header>
+      <div className="workspace-content">
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
         {!state && !error && <div className="loading">{t.loading}</div>}
@@ -423,13 +435,12 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
+      {project && files === project.id && <Files key={project.id + project.folder} project={project} language={language}
+        close={() => setFiles(undefined)} attach={attach} />}
+      </div>
       {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
         <TerminalPanel key={project.id} project={project} language={language} hide={() => setTerminal(undefined)}
-          attach={chat ? value => {
-            const next = draft ? draft + "\n" + value : value;
-            if (next.length <= 120000) setDrafts({ ...drafts, [chat.id]: next });
-            else setError(new Error("invalid"));
-          } : undefined} />
+          attach={attach} />
       </Suspense>}
       {firstRun && <footer className="setup-footer">{preferences}</footer>}
     </div>

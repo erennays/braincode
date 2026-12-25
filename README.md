@@ -46,6 +46,12 @@ Open a conversation and select **Connect agent**, review the project folder and 
 
 Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
 
+## Project files
+
+Choose **Files** in the project header to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
+
+Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
+
 ## Project terminals
 
 Open a project and choose **Terminal** in the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.

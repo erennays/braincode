@@ -1,4 +1,6 @@
 const icons = {
+  file: "M5 3h9l5 5v13H5zM14 3v6h5",
+  files: "M8 3h9l4 4v11H8zM3 7v14h13",
   terminal: "M3 5h18v14H3zM6 9l3 3-3 3m6 0h5",
   clear: "m4 14 10-10 6 6-10 10H8zm4-4 6 6m-4 4h11",
   add: "M12 5v14M5 12h14",

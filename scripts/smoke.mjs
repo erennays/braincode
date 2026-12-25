@@ -66,6 +66,28 @@ test("workspace separates shared folders, detects stale writes and survives a re
   const add = { type: "add", name: "Workspace", folder: null, shared: false };
   await apply(add);
   const folder = current.projects[0].folder;
+  const { writeFile, mkdir, symlink } = await import("node:fs/promises");
+  const files = (path, options = {}) => post({ project: current.project, folder, path, hidden: false, ...options }, url, "/api/files");
+  await mkdir(resolve(folder, "src"));
+  await writeFile(resolve(folder, "src/demo.ts"), "export const x = 1;\n// Example text");
+  await writeFile(resolve(folder, ".hidden"), "Hidden");
+  await writeFile(resolve(folder, "binary.bin"), Buffer.from([0, 1, 2]));
+  await writeFile(resolve(folder, "large.txt"), Buffer.alloc(256 * 1024 + 1, "a"));
+  const root = await (await files("")).json();
+  assert.equal(root.entries[0].path, "src");
+  assert.equal(root.entries.some(entry => entry.path === ".hidden"), false);
+  assert.ok((await (await files("", { hidden: true })).json()).entries.some(entry => entry.path === ".hidden"));
+  assert.equal((await files("../workspace.sqlite3")).status, 400);
+  assert.equal((await files("src/demo.ts", { folder: data })).status, 409);
+  assert.equal((await (await files("src/demo.ts")).json()).kind, "text");
+  assert.equal((await (await files("binary.bin")).json()).kind, "binary");
+  assert.equal((await (await files("large.txt")).json()).kind, "large");
+  const matches = await (await files("", { query: "EXAMPLE" })).json();
+  assert.deepEqual(matches.entries, [{ path: "src/demo.ts", directory: false, line: 2 }]);
+  if (process.platform !== "win32") {
+    await symlink(data, resolve(folder, "outside"));
+    assert.equal((await files("outside/workspace.sqlite3")).status, 400);
+  }
   const listing = await (await post(data, url, "/api/folders")).json();
   assert.ok(listing.children.includes("Workspace"));
   await apply({ type: "newChat", title: "First" });
