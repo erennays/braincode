@@ -121,6 +121,23 @@ fn shells() -> Vec<(&'static str, PathBuf)> {
     ]
 }
 
+// ConPTY requests the inherited cursor before it starts the shell. Handle this
+// once on the host so replaying history never writes a reply to the shell.
+fn initial_cursor(reader: &mut impl Read, history: &mut History) -> bool {
+    let mut prefix = [0; 4];
+    for n in 0..prefix.len() {
+        if reader.read_exact(&mut prefix[n..=n]).is_err() {
+            history.append(&prefix[..n]);
+            return false;
+        }
+        if !b"\x1b[6n".starts_with(&prefix[..=n]) {
+            history.append(&prefix[..=n]);
+            return false;
+        }
+    }
+    true
+}
+
 fn open(
     number: u64,
     project: i64,
@@ -151,7 +168,16 @@ fn open(
         .map_err(|_| Error::Terminal)?;
     let history = Arc::new(Mutex::new(History::default()));
     let output = history.clone();
+    let (ready, startup) = mpsc::sync_channel(1);
     thread::spawn(move || {
+        if cfg!(windows) {
+            let mut first = History::default();
+            let inherited = initial_cursor(&mut reader, &mut first);
+            if let Ok(mut log) = output.lock() {
+                log.append(first.bytes.make_contiguous());
+            }
+            let _ = ready.send(inherited);
+        }
         let mut chunk = [0; 8192];
         while let Ok(n) = reader.read(&mut chunk) {
             if n == 0 {
@@ -168,6 +194,15 @@ fn open(
     });
     let (input, rx) = mpsc::sync_channel::<String>(32);
     thread::spawn(move || {
+        if cfg!(windows)
+            && startup.recv_timeout(std::time::Duration::from_secs(3)) == Ok(true)
+            && writer
+                .write_all(b"\x1b[1;1R")
+                .and_then(|_| writer.flush())
+                .is_err()
+        {
+            return;
+        }
         for text in rx {
             if writer
                 .write_all(text.as_bytes())
@@ -313,6 +348,18 @@ pub async fn handle(State(pool): State<Pool>, Json(request): Json<Request>) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn consumes_only_the_initial_cursor_query() {
+        let mut history = History::default();
+        let mut input = &b"\x1b[6nprompt"[..];
+        assert!(initial_cursor(&mut input, &mut history));
+        assert_eq!(input, b"prompt");
+        assert!(history.bytes.is_empty());
+        let mut other = &b"\x1b[0m"[..];
+        assert!(!initial_cursor(&mut other, &mut history));
+        history.append(other);
+        assert_eq!(history.bytes.make_contiguous(), b"\x1b[0m");
+    }
     #[test]
     fn scrollback_discards_old_lines_and_resets_stale_cursors() {
         let mut log = History::default();
