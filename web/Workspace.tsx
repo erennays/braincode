@@ -3,6 +3,7 @@ import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { AppearanceForm, useAppearance } from "./Appearance";
+import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -137,7 +138,7 @@ export function Workspace({ language, host, languageControl }: {
   const [modal, setModal] = useState<Dialog>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
-  const [files, setFiles] = useState<number>();
+  const [panel, setPanel] = useState<{ project: number; kind: "git" | "files" }>();
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
@@ -159,6 +160,10 @@ export function Workspace({ language, host, languageControl }: {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const end = useRef<HTMLDivElement>(null);
   const project = state?.projects.find(p => p.id === state.project);
+  const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
+  function togglePanel(kind: "git" | "files") {
+    setPanel(project && panelKind !== kind ? { project: project.id, kind } : undefined);
+  }
   const chat = state?.chats.find(c => c.id === state.chat);
   const draft = chat ? drafts[chat.id] ?? "" : "";
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
@@ -330,8 +335,10 @@ export function Workspace({ language, host, languageControl }: {
         <div className="bar-tools">
           {host}
           {project && <>
+            {state?.repository && <button className="square git-toggle" title={t.git} aria-label={t.git}
+              aria-expanded={panelKind === "git"} onClick={() => togglePanel("git")}><Icon name="branch" /></button>}
             <button className="square file-toggle" title={t.files} aria-label={t.files}
-              aria-expanded={files === project.id} onClick={() => setFiles(files === project.id ? undefined : project.id)}>
+              aria-expanded={panelKind === "files"} onClick={() => togglePanel("files")}>
               <Icon name="files" />
             </button>
             <button className="square terminal-toggle" title="Terminal" aria-label="Terminal"
@@ -344,6 +351,8 @@ export function Workspace({ language, host, languageControl }: {
             <details ref={menu} className="tools">
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div onClick={hideMenu}>
+                {state?.repository && <button className="compact-git" aria-expanded={panelKind === "git"}
+                  onClick={() => togglePanel("git")}><Icon name="branch" />{t.git}</button>}
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
                 {!chat && <button onClick={() => run({ type: "pin", value: !project.pinned })}>
                   <Icon name="pin" />{project.pinned ? t.unpin : t.pin}
@@ -428,7 +437,7 @@ export function Workspace({ language, host, languageControl }: {
           </> : <section className="conversation-list">
             <div className="project-lead">
               <div><h1>{project.name}</h1><small>{project.folder}</small></div>
-              {state.repository && <span className="git"><Icon name="branch" />Git</span>}
+              {state.repository && <button className="git" title={t.git} onClick={() => togglePanel("git")}><Icon name="branch" />Git</button>}
             </div>
             <div className="row list-heading">
               <h2>{t.chats} <span>{chats.length}</span></h2>
@@ -441,8 +450,10 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {project && files === project.id && <Files key={project.id + project.folder} project={project} language={language}
-        close={() => setFiles(undefined)} attach={attach} />}
+      {project && state?.repository && panelKind === "git" && <GitPanel key={project.id + project.folder}
+        project={project} language={language} close={() => setPanel(undefined)} />}
+      {project && panelKind === "files" && <Files key={project.id + project.folder} project={project} language={language}
+        close={() => setPanel(undefined)} attach={attach} />}
       </div>
       {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
         <TerminalPanel key={project.id} project={project} language={language} hide={() => setTerminal(undefined)}

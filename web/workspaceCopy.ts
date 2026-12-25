@@ -1,6 +1,6 @@
 export const workspaceCopy = {
   en: {
-    appearance: "Appearance",
+    git: "Git changes", appearance: "Appearance",
     open: "Open folder", createProject: "New project",
     search: "Search", find: "Search projects, conversations and messages", noResults: "No matches found.",
     messageResults: "Messages", limited: "Showing the latest 40 matches. Narrow your search for more.",
@@ -29,7 +29,7 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
-    appearance: "Görünüm",
+    git: "Git değişiklikleri", appearance: "Görünüm",
     open: "Klasör aç", createProject: "Yeni proje",
     search: "Ara", find: "Proje, sohbet ve mesajlarda ara", noResults: "Sonuç bulunamadı.",
     messageResults: "Mesajlar", limited: "Son 40 eşleşme gösteriliyor. Diğer sonuçlar için aramanı daralt.",

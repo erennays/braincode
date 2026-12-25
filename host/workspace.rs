@@ -19,6 +19,8 @@ pub enum Error {
     Running,
     Agent,
     Terminal,
+    Git,
+    GitLimit,
     TerminalOpen,
     Invalid,
     Stale,
@@ -41,6 +43,8 @@ impl IntoResponse for Error {
             Self::TerminalOpen | Self::Duplicate | Self::Running | Self::Agent | Self::Stale => {
                 StatusCode::CONFLICT
             }
+            Self::Git => StatusCode::SERVICE_UNAVAILABLE,
+            Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Terminal | Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, Json(self)).into_response()

@@ -2,6 +2,7 @@ mod acp;
 mod agent;
 mod files;
 mod folders;
+mod git;
 mod local;
 mod search;
 mod terminal;
@@ -119,6 +120,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             post(terminal::handle).with_state(terminals),
         )
         .route("/api/files", post(files::handle))
+        .route("/api/git", post(git::handle))
         .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))

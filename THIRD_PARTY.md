@@ -496,6 +496,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | vitest | 5.1.2 | MIT |
 | npm | why-is-node-running | 3.2.1 | MIT |
 | Cargo | SQLite (bundled) | 3.55.0 | Public domain (https://sqlite.org/copyright.html) |
+| System | Git (optional, not bundled) | Host installation | GPL-2.0-only (https://git-scm.com/about) |
 | System | libwebkit2gtk-4.1-dev | 4.1 API | LGPL and BSD (https://webkit.org/licensing-webkit/) |
 | CI | actions/checkout | 7.0.1 | MIT |
 | CI | actions/setup-node | 7.2.0 | MIT |

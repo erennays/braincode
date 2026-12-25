@@ -1,0 +1,18 @@
+.git-panel { min-width: 0; }
+.git-panel .modes { padding-inline: 14px; margin-bottom: 2px; font-size: 13px; }
+.git-panel .file-scroll > div > small { display: block; padding: 7px 10px; }
+.git-panel .file-entry { font-family: var(--mono); }
+.git-panel .git-commit span { font-family: system-ui, sans-serif; }
+.git-panel .git-change code { width: 16px; flex: none; }
+.git-patch { min-width: max-content; font: 13px/1.65 var(--mono); white-space: pre; tab-size: 4; }
+.git-patch > div { padding: 0 8px; }
+.git-patch [data-kind="+"] { background: color-mix(in srgb, #16a34a 17%, transparent); }
+.git-patch [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
+.git-patch [data-kind="@"] { background: var(--hover); color: var(--accent); }
+[data-wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
+.git-toggle[aria-expanded=true] { background: var(--selected); color: var(--accent); }
+.tools button.compact-git { display: none; }
+@media (max-width: 510px) {
+  .git-toggle { display: none; }
+  .tools button.compact-git { display: flex; }
+}

@@ -56,6 +56,14 @@ Choose **Files** in the project header to browse the active folder. Search match
 
 Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
 
+## Inspect Git changes
+
+Open a trusted repository root and choose **Git changes** in the toolbar or the narrow-screen **More actions** menu. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
+
+Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
+
+This view does not stage, commit, fetch or push. It omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
+
 ## Project terminals
 
 Open a project and choose **Terminal** in the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.

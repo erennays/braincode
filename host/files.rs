@@ -51,7 +51,7 @@ pub fn project_root(project: i64, expected: &str) -> Result<PathBuf> {
     Ok(root)
 }
 
-fn valid(name: &str) -> bool {
+pub(crate) fn valid(name: &str) -> bool {
     !name.is_empty()
         && !matches!(name, "." | "..")
         && !name.eq_ignore_ascii_case(".git")

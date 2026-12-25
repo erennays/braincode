@@ -68,6 +68,9 @@ test("workspace separates shared folders, detects stale writes and survives a re
   const folder = current.projects[0].folder;
   const { writeFile, mkdir, symlink } = await import("node:fs/promises");
   const files = (path, options = {}) => post({ project: current.project, folder, path, hidden: false, ...options }, url, "/api/files");
+  const inspect = payload => post({ project: current.project, folder, ...payload }, url, "/api/git");
+  assert.equal((await inspect({})).status, 400);
+  assert.equal((await inspect({ folder: process.cwd() })).status, 409);
   await mkdir(resolve(folder, "src"));
   await writeFile(resolve(folder, "src/demo.ts"), "export const x = 1;\n// Example text");
   await writeFile(resolve(folder, ".hidden"), "Hidden");
@@ -138,6 +141,26 @@ test("workspace separates shared folders, detects stale writes and survives a re
   await apply({ type: "removeChat" });
   assert.equal(current.chats.length, 0);
   await apply({ ...add, folder: resolve(data, "missing") }, {}, 400);
+  const { existsSync } = await import("node:fs");
+  const { spawnSync } = await import("node:child_process");
+  if (!existsSync(".git") || spawnSync("git", ["--version"]).status !== 0) return;
+  await apply({ ...add, name: "Source", folder: process.cwd() });
+  const source = current.projects.find(p => p.id === current.project).folder;
+  const read = payload => inspect({ folder: source, ...payload });
+  const summary = await (await read({})).json();
+  assert.ok(summary.branch && summary.history.length <= 100);
+  assert.equal((await read({ revision: "--help" })).status, 400);
+  assert.equal((await read({ path: "../outside" })).status, 400);
+  assert.equal((await read({ path: ".git/config" })).status, 400);
+  if (!summary.history.length) return;
+  const revision = summary.history[0].id;
+  const changes = await (await read({ revision })).json();
+  if (changes.changes.length) {
+    const path = changes.changes[0].path;
+    const response = await read({ revision, path });
+    if (response.status === 413) assert.equal(await response.json(), "gitLimit");
+    else assert.match((await response.json()).patch, /^diff --git /);
+  }
 });
 
 test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {

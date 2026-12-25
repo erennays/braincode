@@ -40,6 +40,7 @@ for (const [path, pkg] of Object.entries(npm.packages)) {
   add("npm", path.split("node_modules/").at(-1), pkg.version, pkg.license, pkg.dev ? null : path);
 }
 add("Cargo", "SQLite (bundled)", "3.55.0", "Public domain (https://sqlite.org/copyright.html)");
+add("System", "Git (optional, not bundled)", "Host installation", "GPL-2.0-only (https://git-scm.com/about)");
 add("System", "libwebkit2gtk-4.1-dev", "4.1 API", "LGPL and BSD (https://webkit.org/licensing-webkit/)");
 add("CI", "actions/checkout", "7.0.1", "MIT");
 add("CI", "actions/setup-node", "7.2.0", "MIT");
