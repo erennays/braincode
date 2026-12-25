@@ -24,7 +24,7 @@ strong { font-size: 21px; letter-spacing: -1px; }
 label { font-size: 14px; color: #d8d8df; }
 select { padding: 5px 0; }
 option { background: #212226; }
-main { width: min(90%, 880px); margin: clamp(44px, 11vh, 150px) auto 40px; }
+main { width: min(90%, 880px); margin: clamp(32px, 9vh, 130px) auto 28px; }
 .hero {
   position: relative; isolation: isolate; overflow: hidden; padding: 42px 0 54px;
 }

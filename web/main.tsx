@@ -8,7 +8,7 @@ import "./style.css";
 
 const repository = "https://github.com/erennays/braincode";
 const languageKey = "braincode.language";
-const components = inventory.split("\n").filter(line => /^\| (CI|npm|Cargo) /.test(line))
+const components = inventory.split("\n").filter(line => /^\| (CI|npm|Cargo|System) /.test(line))
   .map(line => line.split(" | ").slice(1).map(value => value.replace(/ \|$/, "")));
 
 const paths = {

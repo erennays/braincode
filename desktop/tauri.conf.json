@@ -1,0 +1,10 @@
+{
+  "productName": "BrainCode",
+  "version": "0.1.0",
+  "identifier": "com.erennays.braincode",
+  "app": {
+    "windows": [],
+    "security": { "capabilities": [] }
+  },
+  "bundle": { "active": false }
+}

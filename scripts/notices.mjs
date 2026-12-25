@@ -2,13 +2,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const cargo = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--format-version=1"]));
+const cargo = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--format-version=1"], { maxBuffer: 32 * 1024 * 1024 }));
 const npm = JSON.parse(readFileSync("package-lock.json", "utf8"));
 const notices = new Map();
 const lines = [
   "# Third-party software",
   "",
-  "Locked dependencies include build tools and optional platform packages. See [license texts](NOTICES.txt) for the Rust and web runtime notices.",
+  "Locked dependencies include build tools and optional platform packages. See [notices](NOTICES.txt) for bundled license files and source references where a crate omits a standalone license file.",
   "",
   "| Source | Component | Version | License |",
   "| --- | --- | --- | --- |",
@@ -18,10 +18,15 @@ function add(source, name, version, license, directory) {
   if (!license) throw Error("Missing license for " + name);
   lines.push(`| ${source} | ${name} | ${version} | ${license} |`);
   if (!directory) return;
-  const files = readdirSync(directory).filter(file => /^(license|notice|copying|unlicense)/i.test(file));
-  if (!files.length) throw Error("Missing notice for " + name);
+  const files = readdirSync(directory).filter(file => /^(licen[cs]e|notice|copying|unlicense)/i.test(file));
+  if (!files.length) {
+    if (source !== "Cargo") throw Error("Missing notice for " + name);
+    const details = `Declared license: ${license}\nPackage: https://crates.io/crates/${name}/${version}`;
+    notices.set(details, [name + " " + version]);
+    return;
+  }
   for (const file of files.sort()) {
-    const text = readFileSync(join(directory, file), "utf8").replaceAll("\r\n", "\n").trim();
+    const text = readFileSync(join(directory, file), "utf8").replaceAll("\r\n", "\n").replace(/[ \t]+$/gm, "").trim();
     if (!notices.has(text)) notices.set(text, []);
     notices.get(text).push(name + " " + version + " / " + file);
   }
@@ -34,6 +39,7 @@ for (const [path, pkg] of Object.entries(npm.packages)) {
   if (!path) continue;
   add("npm", path.split("node_modules/").at(-1), pkg.version, pkg.license, pkg.dev ? null : path);
 }
+add("System", "libwebkit2gtk-4.1-dev", "4.1 API", "LGPL and BSD (https://webkit.org/licensing-webkit/)");
 add("CI", "actions/checkout", "7.0.1", "MIT");
 add("CI", "actions/setup-node", "7.2.0", "MIT");
 writeFileSync("THIRD_PARTY.md", lines.join("\n") + "\n");

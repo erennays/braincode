@@ -1,0 +1,89 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::process::Command;
+use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
+
+fn permitted_link(url: &Url, origin: &Url) -> bool {
+    matches!(
+        url.as_str(),
+        "https://github.com/erennays/braincode"
+            | "https://github.com/erennays/braincode/issues/new"
+    ) || (url.origin() == origin.origin()
+        && url.path() == "/notices.txt"
+        && url.query().is_none()
+        && url.fragment().is_none())
+}
+
+fn open_link(url: &Url) {
+    #[cfg(target_os = "linux")]
+    let mut command = Command::new("xdg-open");
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = Command::new("rundll32.exe");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    };
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        if !command
+            .arg(url)
+            .status()
+            .is_ok_and(|status| status.success())
+        {
+            eprintln!("Could not open the link in the default browser.");
+        }
+    });
+}
+
+fn main() -> tauri::Result<()> {
+    tauri::Builder::default()
+        .setup(|app| {
+            // A stable origin preserves device preferences. Never attach to an unknown listener.
+            let listener = match braincode::bind(Some("4318")) {
+                Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                    braincode::bind(Some("0"))?
+                }
+                result => result?,
+            };
+            let url = Url::parse(&format!("http://{}/", listener.local_addr()?))?;
+            println!("BrainCode desktop is listening at {url}");
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = braincode::serve(listener).await {
+                    eprintln!("The local host stopped: {error}");
+                }
+            });
+            let home = url.clone();
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+                .title("BrainCode")
+                .inner_size(1120.0, 800.0)
+                .min_inner_size(360.0, 480.0)
+                .on_navigation(move |target| target == &home)
+                .on_new_window(move |target, _| {
+                    if permitted_link(&target, &url) {
+                        open_link(&target);
+                    }
+                    NewWindowResponse::Deny
+                })
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn external_navigation_is_limited_to_project_links_and_local_notices() {
+        let origin = Url::parse("http://127.0.0.1:5090/").unwrap();
+        let allowed = |value| permitted_link(&origin.join(value).unwrap(), &origin);
+        assert!(allowed("/notices.txt"));
+        assert!(allowed("https://github.com/erennays/braincode/issues/new"));
+        assert!(!allowed("http://127.0.0.1:5010/notices.txt"));
+        assert!(!allowed("https://example.org/notices.txt"));
+        assert!(!allowed("https://github.com/erennays/braincode/other"));
+    }
+}
