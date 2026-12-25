@@ -4,7 +4,7 @@ An independent desktop and web workspace for coding agents.
 
 ## Try the local host
 
-The desktop app and the standalone host share a local status page. Check the operating system, architecture and host version, switch between English and Turkish, or search dependency notices. The host listens on IPv4 loopback only. It does not run agents, access project files or transmit diagnostics.
+The desktop app and the standalone host share a local workspace. The host listens on IPv4 loopback only. Messages stay on this computer. This version does not run agents or transmit diagnostics.
 
 Use Node.js 26 with npm and a current stable Rust toolchain. In a fresh checkout run the following commands.
 
@@ -18,6 +18,18 @@ npm start
 Open http://127.0.0.1:4317 in your browser. Set `BRAINCODE_PORT` to another port if needed. Use `0` to request a free port and open the address printed at startup. Stop the host with Ctrl+C.
 
 The build compiles the web assets first and embeds them into the Rust executable. Run `npm run build` after editing the web client. Run `node scripts/notices.mjs` after dependency changes and review [third-party licenses](THIRD_PARTY.md) before building.
+
+## Projects and conversations
+
+Choose **Open folder** to register an existing folder or **New project** to create one. When you choose an existing folder, you can edit the suggested project name. **Default folder** changes where new projects are created. You can enter an absolute path or a home-relative path such as `~/Projects`. Reusing a folder requires an explicit sharing choice. Each project keeps its own conversations.
+
+Select a project, choose **New conversation**, and save a message. Saving records the message locally without sending it to a provider. Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
+
+Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names and conversation titles, Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
+
+Open the **More actions** menu in a project or conversation to rename or archive it. **Archived** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
+
+The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Remote pairing and access controls are planned for a later milestone.
 
 ## Run the desktop app
 

@@ -76,6 +76,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | erased-serde | 0.4.12 | MIT OR Apache-2.0 |
 | Cargo | event-listener | 5.4.2 | Apache-2.0 OR MIT |
 | Cargo | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
+| Cargo | fallible-iterator | 0.3.0 | MIT/Apache-2.0 |
+| Cargo | fallible-streaming-iterator | 0.1.9 | MIT/Apache-2.0 |
 | Cargo | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | Cargo | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | Cargo | field-offset | 0.3.7 | MIT OR Apache-2.0 |
@@ -113,6 +115,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | gtk-sys | 0.19.0 | MIT |
 | Cargo | gtk3-macros | 0.19.0 | MIT |
 | Cargo | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
+| Cargo | hashlink | 0.12.3 | MIT OR Apache-2.0 |
 | Cargo | heck | 0.5.0 | MIT OR Apache-2.0 |
 | Cargo | html5ever | 0.40.1 | MIT OR Apache-2.0 |
 | Cargo | http | 1.6.0 | MIT OR Apache-2.0 |
@@ -150,6 +153,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
 | Cargo | libc | 0.2.192 | MIT OR Apache-2.0 |
 | Cargo | libredox | 0.1.25 | MIT |
+| Cargo | libsqlite3-sys | 0.41.0 | MIT |
 | Cargo | link-section | 0.19.5 | Apache-2.0 OR MIT |
 | Cargo | litemap | 0.8.3 | Unicode-3.0 |
 | Cargo | lock_api | 0.4.14 | MIT OR Apache-2.0 |
@@ -220,6 +224,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | Cargo | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | Cargo | reqwest | 0.13.5 | MIT OR Apache-2.0 |
+| Cargo | rsqlite-vfs | 0.2.0 | MIT |
+| Cargo | rusqlite | 0.44.0 | MIT |
 | Cargo | rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | Cargo | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | Cargo | rustversion | 1.0.23 | MIT OR Apache-2.0 |
@@ -252,6 +258,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | socket2 | 0.6.7 | MIT OR Apache-2.0 |
 | Cargo | soup3 | 0.9.0 | MIT |
 | Cargo | soup3-sys | 0.9.0 | MIT |
+| Cargo | sqlite-wasm-rs | 0.7.1 | MIT |
 | Cargo | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | Cargo | static_vcruntime | 3.0.0 | MIT OR Apache-2.0 OR Zlib |
 | Cargo | string_cache | 0.11.0 | MIT OR Apache-2.0 |
@@ -308,6 +315,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
 | Cargo | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | Cargo | uuid | 1.30.0 | Apache-2.0 OR MIT |
+| Cargo | vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | Cargo | version-compare | 0.2.2 | MIT |
 | Cargo | version_check | 0.9.5 | MIT/Apache-2.0 |
 | Cargo | vswhom | 0.1.0 | MIT |
@@ -474,6 +482,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | vite | 8.4.6 | MIT |
 | npm | vitest | 5.1.2 | MIT |
 | npm | why-is-node-running | 3.2.1 | MIT |
+| Cargo | SQLite (bundled) | 3.55.0 | Public domain (https://sqlite.org/copyright.html) |
 | System | libwebkit2gtk-4.1-dev | 4.1 API | LGPL and BSD (https://webkit.org/licensing-webkit/) |
 | CI | actions/checkout | 7.0.1 | MIT |
 | CI | actions/setup-node | 7.2.0 | MIT |

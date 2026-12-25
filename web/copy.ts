@@ -2,8 +2,6 @@ export const copy = {
   en: {
     language: "Language",
     automatic: "System",
-    welcome: "Welcome to BrainCode",
-    subtitle: "Check the connection to the computer that runs your workspace.",
     host: "Local host",
     online: "Connected",
     offline: "Disconnected",
@@ -25,8 +23,6 @@ export const copy = {
   tr: {
     language: "Dil",
     automatic: "Sistem",
-    welcome: "BrainCode’a hoş geldin",
-    subtitle: "Çalışma alanını yöneten bilgisayarla bağlantını kontrol et.",
     host: "Yerel sunucu",
     online: "Bağlı",
     offline: "Bağlantı kesildi",

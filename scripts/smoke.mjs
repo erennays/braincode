@@ -29,3 +29,81 @@ test("the built host serves the UI and rejects unknown hosts and paths", { timeo
   blocked.resume();
   assert.equal(blocked.statusCode, 403);
 });
+
+test("workspace separates shared folders, detects stale writes and survives a restart", { timeout: 20000 }, async t => {
+  const { mkdtemp, rename, stat } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const data = await mkdtemp(resolve("target/workspace-test-"));
+  const executable = process.platform === "win32" ? "braincode.exe" : "braincode";
+  async function start() {
+    const host = spawn("./target/debug/" + executable, {
+      env: { ...process.env, BRAINCODE_PORT: "0", BRAINCODE_DATA_DIR: data },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    t.after(() => { if (host.exitCode === null && !host.killed) host.kill(); });
+    const [line] = await once(createInterface({ input: host.stdout }), "line");
+    return { host, url: line.split(" ").at(-1) };
+  }
+  let { host, url } = await start();
+  const post = (payload, origin = url, route = "/api/workspace") => fetch(url + route, {
+    method: "POST", body: JSON.stringify(payload),
+    headers: { origin, "content-type": "application/json", "x-braincode-client": "web" },
+  });
+  let current = {};
+  async function apply(action, overrides = {}, expected = 200) {
+    const { project, chat, revision } = current;
+    const response = await post({ project, chat, revision, action, ...overrides });
+    const next = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(next));
+    if (expected === 200) current = next;
+    return next;
+  }
+  assert.equal((await post({}, "https://unrelated.invalid")).status, 403);
+  await apply({ type: "load" });
+  assert.equal(current.projects.length, 0);
+  await apply({ type: "root", folder: data });
+  const add = { type: "add", name: "Workspace", folder: null, shared: false };
+  await apply(add);
+  const folder = current.projects[0].folder;
+  const listing = await (await post(data, url, "/api/folders")).json();
+  assert.ok(listing.children.includes("Workspace"));
+  await apply({ type: "newChat", title: "First" });
+  const original = { chat: current.chat, project: current.project };
+  await apply({ type: "message", body: "Merhaba!" });
+  assert.equal(await apply({ ...add, folder }, {}, 409), "duplicate");
+  assert.equal(await apply({ type: "removeProject" }, { revision: 0 }, 409), "stale");
+  await apply({ ...add, folder, shared: true });
+  assert.notEqual(current.project, original.project);
+  await apply({ type: "newChat", title: "Second" });
+  assert.deepEqual(current.messages, []);
+  await apply({ type: "message", body: "Wrong project" }, { chat: original.chat }, 409);
+  await apply({ type: "removeProject" });
+  assert.ok((await stat(folder)).isDirectory());
+  const exited = once(host, "exit");
+  host.kill();
+  await exited;
+  ({ host, url } = await start());
+  await apply({ type: "load" }, original);
+  assert.deepEqual(current.messages.map(m => m.body), ["Merhaba!"]);
+  await apply({ type: "rename", title: "Saved" });
+  await apply({ type: "archiveChat", value: true });
+  await apply({ type: "message", body: "Blocked" }, original, 409);
+  await apply({ type: "archiveChat", value: false }, original);
+  assert.equal(current.chats[0].title, "Saved");
+  await apply({ type: "archiveProject", value: true });
+  assert.equal(current.project, null);
+  await apply({ type: "archiveProject", value: false }, original);
+  const moved = resolve(data, "relocated");
+  await rename(folder, moved);
+  await apply({ type: "load" });
+  assert.equal(current.available, false);
+  assert.equal(await apply({ type: "message", body: "Blocked" }, {}, 400), "folder");
+  await apply({ type: "edit", name: "Relocated", folder: moved, shared: false });
+  assert.equal(current.available, true);
+  assert.deepEqual(current.messages.map(m => m.body), ["Merhaba!"]);
+  await apply({ type: "pin", value: true });
+  assert.equal(current.projects[0].pinned, true);
+  await apply({ type: "removeChat" });
+  assert.equal(current.chats.length, 0);
+  await apply({ ...add, folder: resolve(data, "missing") }, {}, 400);
+});

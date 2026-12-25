@@ -1,0 +1,55 @@
+export type Project = {
+  id: number;
+  name: string;
+  folder: string;
+  pinned: boolean;
+  shared: boolean;
+  archived: boolean;
+};
+export type Chat = { id: number; title: string; project: number; archived: boolean };
+export type Selection = { project: number | null; chat: number | null };
+export type Snapshot = Selection & {
+  revision: number;
+  root: string | null;
+  projects: Project[];
+  chats: Chat[];
+  available: boolean;
+  repository: boolean;
+  messages: { id: number; body: string; created: number }[];
+};
+export type Action =
+  | { type: "load" | "removeChat" | "removeProject" }
+  | { type: "add"; name: string; folder: string | null; shared: boolean }
+  | { type: "edit"; name: string; folder: string; shared: boolean }
+  | { type: "root"; folder: string | null }
+  | { type: "archiveChat" | "archiveProject" | "pin"; value: boolean }
+  | { type: "newChat" | "rename"; title: string }
+  | { type: "message"; body: string };
+
+async function post<T>(endpoint: string, data: unknown): Promise<T> {
+  const response = await fetch("/api/" + endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(await response.json().catch(() => "invalid"));
+  return response.json();
+}
+
+export const browse = (path: string) =>
+  post<{ path: string; parent: string | null; children: string[] }>("folders", path);
+
+export function workspace(action: Action, selection: Selection, revision?: number) {
+  return post<Snapshot>("workspace", { ...selection, action, revision });
+}
+
+export function lastSelection(): Selection {
+  try {
+    const data = JSON.parse(localStorage.getItem("braincode.selection") ?? "null");
+    if (Number.isSafeInteger(data?.project)) {
+      return { project: data.project, chat: Number.isSafeInteger(data.chat) ? data.chat : null };
+    }
+  } catch { /* Device preferences are optional. */ }
+  return { project: null, chat: null };
+}

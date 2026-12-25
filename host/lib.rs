@@ -1,4 +1,6 @@
+mod folders;
 mod local;
+mod workspace;
 
 use axum::{
     Json, Router,
@@ -6,7 +8,7 @@ use axum::{
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{Html, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde::Serialize;
 use std::env;
@@ -35,6 +37,17 @@ async fn local_only(port: u16, request: Request, next: Next) -> Result<Response,
         .and_then(|v| v.to_str().ok());
     if !host.is_some_and(|host| local::accepts_host(host, port)) {
         return Err(StatusCode::FORBIDDEN);
+    }
+    if request.method() == axum::http::Method::POST {
+        let origin = request
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok());
+        if origin != Some(format!("http://{}", host.unwrap_or_default()).as_str())
+            || !request.headers().contains_key("x-braincode-client")
+        {
+            return Err(StatusCode::FORBIDDEN);
+        }
     }
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
@@ -80,6 +93,8 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             }),
         )
         .route("/api/host", get(info))
+        .route("/api/workspace", post(workspace::workspace))
+        .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))
         .layer(middleware::from_fn(move |request, next| {
             local_only(bound.port(), request, next)

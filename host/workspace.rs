@@ -1,0 +1,374 @@
+use crate::folders;
+use axum::{
+    Json,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use rusqlite::{Connection, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Error {
+    Folder,
+    Duplicate,
+    Invalid,
+    Stale,
+    Storage,
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        match error {
+            rusqlite::Error::QueryReturnedNoRows => Error::Stale,
+            _ => Error::Storage,
+        }
+    }
+}
+
+impl IntoResponse for Error {
+    fn into_response(self) -> Response {
+        let status = match self {
+            Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
+            Self::Duplicate | Self::Stale => StatusCode::CONFLICT,
+            Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        (status, Json(self)).into_response()
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Request {
+    revision: Option<i64>,
+    project: Option<i64>,
+    chat: Option<i64>,
+    action: Action,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Action {
+    Load,
+    Root {
+        folder: Option<String>,
+    },
+    Add {
+        name: String,
+        folder: Option<String>,
+        shared: bool,
+    },
+    Edit {
+        name: String,
+        folder: String,
+        shared: bool,
+    },
+    Pin {
+        value: bool,
+    },
+    ArchiveProject {
+        value: bool,
+    },
+    RemoveProject,
+    NewChat {
+        title: String,
+    },
+    Rename {
+        title: String,
+    },
+    ArchiveChat {
+        value: bool,
+    },
+    RemoveChat,
+    Message {
+        body: String,
+    },
+}
+
+#[derive(Serialize)]
+struct Project {
+    id: i64,
+    name: String,
+    folder: String,
+    shared: bool,
+    pinned: bool,
+    archived: bool,
+}
+#[derive(Serialize)]
+struct Chat {
+    id: i64,
+    project: i64,
+    title: String,
+    archived: bool,
+}
+#[derive(Serialize)]
+struct Message {
+    id: i64,
+    body: String,
+    created: i64,
+}
+#[derive(Serialize)]
+pub struct Snapshot {
+    revision: i64,
+    root: Option<String>,
+    projects: Vec<Project>,
+    chats: Vec<Chat>,
+    project: Option<i64>,
+    chat: Option<i64>,
+    available: bool,
+    repository: bool,
+    messages: Vec<Message>,
+}
+
+fn title(input: &str) -> Result<&str> {
+    let value = input.trim();
+    if value.is_empty() || value.chars().count() > 100 || value.chars().any(char::is_control) {
+        return Err(Error::Invalid);
+    }
+    Ok(value)
+}
+
+fn check_folder(db: &Connection, path: &str, shared: bool, except: Option<i64>) -> Result<String> {
+    let folder = folders::printable(&folders::resolve(path)?)?;
+    if !shared
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM projects WHERE folder=? AND id IS NOT ?)",
+            params![folder, except],
+            |row| row.get::<_, bool>(0),
+        )?
+    {
+        return Err(Error::Duplicate);
+    }
+    Ok(folder)
+}
+
+fn current_folder(db: &Connection, id: i64) -> Result<String> {
+    Ok(db.query_row(
+        "SELECT folder FROM projects WHERE id=? AND archived=0",
+        [id],
+        |r| r.get(0),
+    )?)
+}
+
+fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
+    let project = request.project.unwrap_or_default();
+    let chat = request.chat.unwrap_or_default();
+    let changed = match &request.action {
+        Action::Load => return Ok(()),
+        Action::Root { folder } => {
+            let path = folder.as_deref().map(folders::resolve).transpose()?;
+            let path = path.as_deref().map(folders::printable).transpose()?;
+            db.execute("UPDATE settings SET project_root=?", [path])?
+        }
+        Action::Add {
+            name,
+            folder,
+            shared,
+        } => {
+            let name = title(name)?;
+            let path = if let Some(folder) = folder {
+                check_folder(db, folder, *shared, None)?
+            } else {
+                let root: Option<String> =
+                    db.query_row("SELECT project_root FROM settings", [], |r| r.get(0))?;
+                let base = match root {
+                    Some(path) => folders::resolve(&path)?,
+                    None => data.join("projects"),
+                };
+                folders::create(&base, name)?
+            };
+            db.execute(
+                "INSERT INTO projects(name,folder,shared) VALUES(?,?,?)",
+                params![name, path, shared],
+            )?;
+            request.project = Some(db.last_insert_rowid());
+            request.chat = None;
+            1
+        }
+        Action::Edit {
+            name,
+            folder,
+            shared,
+        } => {
+            let path = check_folder(db, folder, *shared, Some(project))?;
+            db.execute(
+                "UPDATE projects SET name=?,folder=?,shared=? WHERE id=? AND archived=0",
+                params![title(name)?, path, shared, project],
+            )?
+        }
+        Action::Pin { value } => db.execute(
+            "UPDATE projects SET pinned=? WHERE id=? AND archived=0",
+            params![value, project],
+        )?,
+        Action::ArchiveProject { value } => db.execute(
+            "UPDATE projects SET archived=? WHERE id=?",
+            params![value, project],
+        )?,
+        Action::RemoveProject => db.execute("DELETE FROM projects WHERE id=?", [project])?,
+        Action::NewChat { title: name } => {
+            folders::resolve(&current_folder(db, project)?)?;
+            db.execute(
+                "INSERT INTO chats(project,title) VALUES(?,?)",
+                params![project, title(name)?],
+            )?;
+            request.chat = Some(db.last_insert_rowid());
+            1
+        }
+        Action::Rename { title: name } => db.execute(
+            "UPDATE chats SET title=? WHERE id=? AND project=? AND archived=0
+             AND project IN (SELECT id FROM projects WHERE archived=0)",
+            params![title(name)?, chat, project],
+        )?,
+        Action::ArchiveChat { value } => db.execute(
+            "UPDATE chats SET archived=? WHERE id=? AND project=?
+             AND project IN (SELECT id FROM projects WHERE archived=0)",
+            params![value, chat, project],
+        )?,
+        Action::RemoveChat => db.execute(
+            "DELETE FROM chats WHERE id=? AND project=?",
+            params![chat, project],
+        )?,
+        Action::Message { body } => {
+            if body.trim().is_empty() || body.chars().count() > 120_000 {
+                return Err(Error::Invalid);
+            }
+            folders::resolve(&current_folder(db, project)?)?;
+            db.execute(
+                "INSERT INTO messages(chat,body)
+                SELECT id,? FROM chats WHERE id=? AND project=? AND archived=0",
+                params![body, chat, project],
+            )?
+        }
+    };
+    if changed != 1 {
+        return Err(Error::Stale);
+    }
+    Ok(())
+}
+
+fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
+    let (revision, root) = db.query_row("SELECT revision,project_root FROM settings", [], |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })?;
+    let projects = db
+        .prepare(
+            "SELECT id,name,folder,shared,pinned,archived
+             FROM projects ORDER BY pinned DESC,id DESC",
+        )?
+        .query_map([], |r| {
+            Ok(Project {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                folder: r.get(2)?,
+                shared: r.get(3)?,
+                pinned: r.get(4)?,
+                archived: r.get(5)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let chats = db
+        .prepare("SELECT id,project,title,archived FROM chats ORDER BY id DESC")?
+        .query_map([], |r| {
+            Ok(Chat {
+                id: r.get(0)?,
+                project: r.get(1)?,
+                title: r.get(2)?,
+                archived: r.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let selected = projects
+        .iter()
+        .find(|p| Some(p.id) == request.project && !p.archived);
+    let project = selected.map(|p| p.id);
+    let chat = chats
+        .iter()
+        .find(|c| Some(c.project) == project && Some(c.id) == request.chat && !c.archived)
+        .map(|c| c.id);
+    let folder = selected.and_then(|p| folders::resolve(&p.folder).ok());
+    let messages = db
+        .prepare("SELECT id,body,created FROM messages WHERE chat=? ORDER BY id")?
+        .query_map([chat], |r| {
+            Ok(Message {
+                id: r.get(0)?,
+                body: r.get(1)?,
+                created: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(Snapshot {
+        revision,
+        root,
+        projects,
+        chats,
+        project,
+        chat,
+        available: folder.is_some(),
+        repository: folder.is_some_and(|p| p.join(".git").exists()),
+        messages,
+    })
+}
+
+fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapshot> {
+    let writing = !matches!(request.action, Action::Load);
+    let tx = db.transaction_with_behavior(if writing {
+        TransactionBehavior::Immediate
+    } else {
+        TransactionBehavior::Deferred
+    })?;
+    if writing {
+        // A second client may have changed the conversations covered by a removal confirmation.
+        if tx.execute(
+            "UPDATE settings SET revision=revision+1 WHERE revision=?",
+            [request.revision],
+        )? != 1
+        {
+            return Err(Error::Stale);
+        }
+        apply(&tx, data, &mut request)?;
+    }
+    let result = snapshot(&tx, &request)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn open(dir: PathBuf, request: Request) -> Result<Snapshot> {
+    let mut options = fs::DirBuilder::new();
+    options.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        options.mode(0o700);
+    }
+    options.create(&dir).map_err(|_| Error::Storage)?;
+    let mut db = Connection::open(dir.join("workspace.sqlite3"))?;
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    match db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
+        0 => {
+            let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            setup.execute_batch(include_str!("schema.sql"))?;
+            setup.pragma_update(None, "user_version", 1)?;
+            setup.commit()?;
+        }
+        1 => {}
+        _ => return Err(Error::Storage),
+    }
+    run(&mut db, &dir, request)
+}
+
+pub async fn workspace(Json(request): Json<Request>) -> Result<Json<Snapshot>> {
+    tokio::task::spawn_blocking(move || open(folders::data_dir()?, request).map(Json))
+        .await
+        .map_err(|_| Error::Storage)?
+}
+
+pub async fn browse(Json(path): Json<String>) -> Result<Json<folders::Listing>> {
+    tokio::task::spawn_blocking(move || folders::browse(&path).map(Json))
+        .await
+        .map_err(|_| Error::Storage)?
+}
