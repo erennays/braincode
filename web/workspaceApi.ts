@@ -6,7 +6,7 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { id: number; title: string; project: number; archived: boolean };
+export type Chat = { id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
 export type Snapshot = Selection & {
   revision: number;

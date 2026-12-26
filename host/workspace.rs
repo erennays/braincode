@@ -117,6 +117,8 @@ struct Chat {
     project: i64,
     title: String,
     archived: bool,
+    activity: i64,
+    latest: i64,
 }
 #[derive(Serialize)]
 struct Message {
@@ -306,13 +308,22 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let chats = db
-        .prepare("SELECT id,project,title,archived FROM chats ORDER BY id DESC")?
+        .prepare(
+            "SELECT c.id,c.project,c.title,c.archived,
+             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0)
+             FROM chats c LEFT JOIN messages m ON m.id=(
+               SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
+             ) LEFT JOIN agent_replies a ON a.message=m.id
+             ORDER BY c.id DESC",
+        )?
         .query_map([], |r| {
             Ok(Chat {
                 id: r.get(0)?,
                 project: r.get(1)?,
                 title: r.get(2)?,
                 archived: r.get(3)?,
+                activity: r.get(4)?,
+                latest: r.get(5)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -459,6 +470,31 @@ pub async fn browse(Json(path): Json<String>) -> Result<Json<folders::Listing>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn activity_tracks_the_latest_message_and_agent_updates() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "INSERT INTO projects(name,folder,shared) VALUES('Project','.',0);
+             INSERT INTO chats(project,title) VALUES(1,'Active'),(1,'Empty');
+             INSERT INTO messages(chat,body,created) VALUES(1,'First',11),(1,'Reply',12);
+             INSERT INTO agent_replies(message,status,updated) VALUES(2,'complete',17);",
+        )
+        .unwrap();
+        let data = snapshot(
+            &db,
+            &Request {
+                revision: None,
+                project: None,
+                chat: None,
+                action: Action::Load,
+            },
+        )
+        .unwrap();
+        assert_eq!((data.chats[0].activity, data.chats[0].latest), (0, 0));
+        assert_eq!((data.chats[1].activity, data.chats[1].latest), (17, 2));
+    }
 
     #[test]
     fn migration_does_not_upgrade_existing_invitations_or_sessions() {

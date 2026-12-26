@@ -27,6 +27,8 @@ Select a project, choose **New conversation**, and save a message. Saving record
 
 Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
 
+Use **Sidebar settings** beside **Projects** to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
+
 Open **Labels** on the project page to select one or more conversations. You can also open **More actions → Labels** from a conversation to preselect it. New labels are lowercase, use hyphens between words and are limited to 24 characters. Use the plus or remove button on an existing label to change it for the selected conversations. The label filter narrows the project list and its sidebar conversations. Choose **All labels** to clear it. Labels stay in local browser or desktop storage.
 
 Use the pin icon beside a message to save its position on this device. The pinned message list above the conversation jumps to the original text. Its arrows cycle through pins in conversation order. Unpin the last message to hide the list.

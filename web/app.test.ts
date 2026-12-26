@@ -1,3 +1,4 @@
+import { byActivity, visibleProject } from "./SidebarSettings";
 import { changeLabels, normalizeLabel } from "./Labels";
 import { loadPins } from "./History";
 import { projectColors } from "./projectColors";
@@ -63,4 +64,22 @@ test("bulk label changes keep each conversation independent", () => {
   expect(next).toEqual({ 1: ["review"], 2: ["work", "review"] });
   expect(changeLabels(next, [1], "review", false)).toEqual({ 2: ["work", "review"] });
   expect(labels).toEqual({ 1: ["review"], 2: ["work"] });
+});
+
+test("recent activity sorts on run updates and breaks same-second ties by message ID", () => {
+  const chat = { title: "Example", project: 1, archived: false };
+  const chats = [
+    { ...chat, id: 3, activity: 20, latest: 5 },
+    { ...chat, id: 2, activity: 20, latest: 7 },
+    { ...chat, id: 1, activity: 21, latest: 3 },
+  ];
+  expect(chats.sort(byActivity).map(c => c.id)).toEqual([1, 2, 3]);
+});
+
+test("active work overrides empty-project visibility and exceptions take priority over defaults", () => {
+  const prefs = { recent: false, hideEmpty: true, exceptions: { 1: "show", 2: "hide" } } as const;
+  expect(visibleProject(1, new Set(), prefs)).toBe(true);
+  expect(visibleProject(2, new Set([2]), prefs)).toBe(true);
+  expect(visibleProject(2, new Set(), { ...prefs, hideEmpty: false })).toBe(false);
+  expect(visibleProject(3, new Set(), prefs)).toBe(false);
 });

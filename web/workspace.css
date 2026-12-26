@@ -246,3 +246,10 @@ aside nav button[data-accent] .icon:first-child, .color-choices [data-accent] .i
 @media (hover: hover) and (pointer: fine) {
   .history article:not(:hover, :focus-within) .message-pin[aria-pressed=false] { opacity: 0; }
 }
+
+.side-heading .sidebar-options { margin-left: auto; }
+aside nav .empty-project > button:not(.current-project), aside nav button.hidden-projects { color: var(--muted); }
+aside nav button.hidden-projects { margin-block: 8px; font-size: 12px; }
+.sidebar-settings section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sidebar-settings h3 { margin-bottom: 8px; font-size: 13px; color: var(--quiet); }
+.sidebar-settings select { flex: none; }

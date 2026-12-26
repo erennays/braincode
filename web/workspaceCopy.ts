@@ -1,5 +1,6 @@
 export const workspaceCopy = {
   en: {
+    sidebarSettings: "Sidebar settings", hiddenProjects: "Hidden projects",
     labels: "Labels", selectedChats: "Selected", selectAll: "Select all", clearSelection: "Clear selection",
     newLabel: "New label", addLabel: "Add", removeLabel: "Remove label", allLabels: "All labels",
     labelHint: "Use up to 24 characters. Spaces become hyphens.", clearFilter: "Clear label filter",
@@ -35,6 +36,7 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    sidebarSettings: "Kenar çubuğu ayarları", hiddenProjects: "Gizlenen projeler",
     labels: "Etiketler", selectedChats: "Seçilen", selectAll: "Tümünü seç", clearSelection: "Seçimi kaldır",
     newLabel: "Yeni etiket", addLabel: "Ekle", removeLabel: "Etiketi kaldır", allLabels: "Tüm etiketler",
     labelHint: "En fazla 24 karakter. Boşluklar tireye dönüşür.", clearFilter: "Etiket filtresini kaldır",

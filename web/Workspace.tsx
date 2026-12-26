@@ -7,6 +7,7 @@ import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
+import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
@@ -15,7 +16,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "sidebarSettings" | "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -134,6 +135,7 @@ export function Workspace({ language, host, languageControl }: {
   const t = workspaceCopy[language];
   const appearance = useAppearance();
   const tags = useLabels();
+  const sidebar = useSidebarSettings();
   const [labelFilter, filterBy] = useState<{ project: number; value: string }>();
   const [accents, setAccents] = useState(projectColors);
   function markProject(id: number, color?: Color) {
@@ -260,6 +262,9 @@ export function Workspace({ language, host, languageControl }: {
   const activeNames = new Map(active.map(p => [p.id, p.name]));
   const archivedChats = state?.chats.filter(c => c.archived && activeNames.has(c.project)) ?? [];
   const activeChats = state?.chats.filter(c => !c.archived && activeNames.has(c.project)) ?? [];
+  if (sidebar.settings.recent) activeChats.sort(byActivity);
+  const populated = new Set(activeChats.map(c => c.project));
+  const sidebarProjects = active.filter(p => visibleProject(p.id, populated, sidebar.settings));
   const projectChats = activeChats.filter(c => c.project === project?.id);
   const availableLabels = labelChoices(projectChats, tags.labels);
   const filter = labelFilter && labelFilter.project === project?.id && availableLabels.includes(labelFilter.value)
@@ -316,11 +321,13 @@ export function Workspace({ language, host, languageControl }: {
       </div>
       <div className="side-heading">
         <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
+        <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
+          onClick={() => setModal("sidebarSettings")}><Icon name="sliders" /></button>
         <button className="square add-project" title={t.add} aria-label={t.add} disabled={!state || busy}
           onClick={() => setModal("add")}><Icon name="add" /></button>
       </div>
       <nav aria-label={t.projects}>
-        {active.map(p => <div key={p.id}>
+        {sidebarProjects.map(p => <div key={p.id} className={populated.has(p.id) ? undefined : "empty-project"}>
           <button data-accent={accents[p.id]} className={p.id === project?.id ? "current-project" : undefined} title={p.folder} aria-current={p.id === project?.id && !chat} onClick={() => select(p.id)}>
             <Icon name={p.id === project?.id ? "open" : "folder"} />
             <span className="truncate">{p.name}</span>
@@ -336,6 +343,9 @@ export function Workspace({ language, host, languageControl }: {
             </button>)}
           </div>}
         </div>)}
+        {sidebarProjects.length < active.length && <button className="hidden-projects" onClick={() => setModal("sidebarSettings")}>
+          {t.hiddenProjects} · {active.length - sidebarProjects.length}
+        </button>}
       </nav>
       <div className="side-bottom">{preferences}</div>
     </aside>}
@@ -475,6 +485,8 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "sidebarSettings" && <SidebarSettings {...sidebar} language={language}
+          empty={active.filter(p => !populated.has(p.id))} />}
         {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
