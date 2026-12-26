@@ -304,9 +304,12 @@ test("one device can redeem a link, persist a session and lose access on revocat
     return { host, url: line.split(" ").at(-1) };
   }
   let { host, url } = await start();
-  const request = (path, body, cookie = "", origin = url) => fetch(url + "/api/" + path, {
+  let reader = (await fetch(url + "/pair")).url.replace(/\/pair$/, "");
+  assert.match(reader, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.notEqual(reader, url);
+  const request = (path, body, cookie = "", origin, base = path === "devices" ? url : reader) => fetch(base + "/api/" + path, {
     method: "POST", body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web", origin, cookie },
+    headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web", origin: origin ?? base, cookie },
   });
   const manage = async body => (await request("devices", body)).json();
   assert.equal((await fetch(url + "/pair")).headers.get("referrer-policy"), "no-referrer");
@@ -332,10 +335,16 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal((await status("braincode_device=" + invitation)).status, 401);
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
+  assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
+  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "search", "folders"]) {
+    assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
+  }
+  assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
   const exited = once(host, "exit");
   host.kill();
   await exited;
   ({ host, url } = await start());
+  reader = (await fetch(url + "/pair")).url.replace(/\/pair$/, "");
   assert.equal(await (await status(session)).json(), "Second");
   const inventory = await manage({ type: "list" });
   assert.equal(inventory.invitation, null);
@@ -343,4 +352,29 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.deepEqual((await manage({ type: "revoke", id: device })).grants, []);
   assert.equal((await status(session)).status, 401);
   assert.equal((await request("pair", { invitation })).status, 401);
+  const grant = await manage({ type: "invite", name: "Reader", readable: true });
+  assert.equal(new URL(reader).port, String(grant.port));
+  const paired = await request("pair", { invitation: grant.invitation });
+  const credential = paired.headers.get("set-cookie").split(";")[0];
+  const endpoint = "device/" + await paired.json();
+  const read = query => request(endpoint, { type: "view", ...query }, credential);
+  const apply = async (state, action) => {
+    const { project, chat, revision } = state;
+    return (await request("workspace", { project, chat, revision, action }, "", url, url)).json();
+  };
+  let state = await apply({}, { type: "load" });
+  state = await apply(state, { type: "add", name: "Project", folder: data, shared: false });
+  state = await apply(state, { type: "newChat", title: "Conversation" });
+  state = await apply(state, { type: "message", body: "Read me" });
+  const { project, chat } = state;
+  assert.deepEqual((await (await read({})).json()).entries, [{ id: project, name: "Project" }]);
+  assert.deepEqual((await (await read({ project })).json()).entries, [{ id: chat, name: "Conversation" }]);
+  assert.equal((await (await read({ project, chat })).json()).messages[0].body, "Read me");
+  assert.equal((await read({ project, chat, action: { type: "removeChat" } })).status, 422);
+  assert.equal((await request(endpoint, { type: "message", body: "Denied" }, credential)).status, 422);
+  assert.equal((await apply(state, { type: "load" })).revision, state.revision);
+  await apply(state, { type: "archiveChat", value: true });
+  assert.equal((await read({ project, chat })).status, 409);
+  await manage({ type: "revoke", id: grant.grants[0].id });
+  assert.equal((await read({})).status, 401);
 });

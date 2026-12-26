@@ -15,3 +15,26 @@
 @media (max-width: 420px) {
   .grant, .device-dialog form .row { flex-wrap: wrap; }
 }
+.device-dialog label.sharing { margin: 4px 0 12px; }
+.reader { height: 100dvh; }
+.reader header { position: sticky; top: 0; background: var(--rail); border-bottom: 1px solid var(--line); }
+.reader header .row { padding: 6px 16px; font-size: 13px; gap: 10px; }
+.reader header strong { font-size: 15px; letter-spacing: -.4px; margin-right: auto; }
+.reader .device-connected { color: var(--accent); gap: 5px; }
+.reader .device-connected .icon { width: 14px; }
+.reader-disconnect, .reader-back { padding: 0 8px; font-size: 13px; color: var(--quiet); }
+.reader section { width: min(100%, 760px); margin: 0 auto; padding: clamp(22px, 5vh, 60px) 20px 40px; overflow-wrap: anywhere; }
+.reader h1 { font-size: 22px; margin-bottom: 25px; }
+.reader h2 { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.reader-back { max-width: 100%; margin: 0 0 8px -8px; }
+.reader-item { width: 100%; min-height: 48px; text-align: left; border-radius: 0; border-top: 1px solid var(--line); }
+.reader-item .icon { color: var(--muted); }
+.reader-item .icon:last-child { margin-left: auto; }
+.reader article { margin-bottom: 28px; }
+.reader-older { margin-bottom: 24px; }
+@media (max-width: 420px) {
+  .reader header .row { padding: 4px 10px; gap: 4px; font-size: 12px; }
+  .reader header strong { font-size: 14px; }
+  .reader-disconnect { padding-inline: 4px; font-size: 12px; }
+  .reader .device-connected .icon { display: none; }
+}

@@ -5,6 +5,7 @@ mod folders;
 mod git;
 mod local;
 mod pairing;
+mod reader;
 mod search;
 mod terminal;
 mod workspace;
@@ -14,7 +15,7 @@ use axum::{
     extract::Request,
     http::{StatusCode, header},
     middleware::{self, Next},
-    response::{Html, Response},
+    response::{Html, Redirect, Response},
     routing::{get, post},
 };
 use serde::Serialize;
@@ -85,8 +86,9 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let agents = agent::Pool::new();
     let terminals = terminal::Pool::default();
-    let app = Router::new()
-        .route("/", get(async || Html(include_str!("../dist/index.html"))))
+    let reader = tokio::net::TcpListener::from_std(bind(Some("0"))?)?;
+    let address = reader.local_addr()?;
+    let assets = Router::new()
         .route(
             "/app.js",
             get(async || {
@@ -104,7 +106,19 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
                     include_str!("../dist/app.css"),
                 )
             }),
+        );
+    let guest = assets
+        .clone()
+        .route(
+            "/pair",
+            get(async || Html(include_str!("../dist/index.html"))),
         )
+        .merge(pairing::client_routes())
+        .layer(middleware::from_fn(move |request, next| {
+            local_only(address.port(), request, next)
+        }));
+    let app = assets
+        .route("/", get(async || Html(include_str!("../dist/index.html"))))
         .route(
             "/TerminalPanel.js",
             get(async || {
@@ -116,10 +130,12 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         )
         .route(
             "/pair",
-            get(async || Html(include_str!("../dist/index.html"))),
+            get(async move || Redirect::temporary(&format!("http://{address}/pair"))),
         )
-        .route("/api/devices", post(pairing::admin))
-        .merge(pairing::client_routes())
+        .route(
+            "/api/devices",
+            post(pairing::admin).with_state(address.port()),
+        )
         .route("/api/host", get(info))
         .route("/api/agent", post(agent::handle).with_state(agents.clone()))
         .route(
@@ -138,5 +154,8 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         .layer(middleware::from_fn(move |request, next| {
             local_only(bound.port(), request, next)
         }));
-    axum::serve(listener, app).await
+    tokio::select! {
+        result = axum::serve(listener, app) => result,
+        result = axum::serve(reader, guest) => result,
+    }
 }

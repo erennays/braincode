@@ -33,14 +33,16 @@ The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a 
 
 ## Test device pairing locally
 
-This step tests the invitation and session lifecycle on one computer. The host still listens on loopback only. The paired view can check its own connection and disconnect. It cannot control a workspace with the pairing credential. The regular local owner interface remains accessible independently of pairing.
+This step tests the invitation and session lifecycle on one computer. The host still listens on loopback only. The reader runs on a separate, automatically assigned loopback port. Only pairing, reading and disconnection are available there. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
 
-1. Select **Local host → Device pairing**. Enter a device name and choose **Create invitation**.
+1. Select **Local host → Device pairing**. Enter a device name. Leave **Read active projects, conversations and their messages** checked for read-only access or clear it for connection status only. Choose **Create invitation**.
 2. Copy the link before refreshing or closing the dialog. It is shown once, works once and expires after ten minutes. Keep it private.
-3. Open it in a second browser profile on the same computer and choose **Pair this browser**. The browser must accept secure cookies on loopback. Refresh the page to check the session.
+3. Open it in a second browser profile on the same computer and choose **Pair this browser**. The browser must accept secure cookies on loopback. Choose a project and a conversation to read saved messages. Use **Older messages** and **Newer messages** to page through long conversations. Refresh to check for updates.
 4. On the host, refresh the device list. Choose **Revoke access** and refresh the paired page to verify that the session no longer works. You can also cancel unused invitations or disconnect from the paired page.
 
-A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
+Read access covers all active projects and conversations, including their full saved message text. That text may contain sensitive information. The reader excludes archived items, folder metadata, files, drafts, terminal access and workspace changes. Previously issued invitations and sessions keep their original status-only access. Create a new invitation to grant read access.
+
+The reader port can change when the host restarts. To reopen a saved session in the paired browser, open the host address followed by `/pair#device=` and the same device ID from the paired page address. The device ID alone does not authorize access. A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
 
 ## Appearance
 

@@ -4,7 +4,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::Path,
+    extract::{Path, State},
     http::{HeaderMap, header},
     response::{IntoResponse, Response},
     routing::post,
@@ -22,8 +22,14 @@ const COOKIE: &str = "braincode_device";
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Action {
     List,
-    Invite { name: String },
-    Revoke { id: String },
+    Invite {
+        name: String,
+        #[serde(default)]
+        readable: bool,
+    },
+    Revoke {
+        id: String,
+    },
 }
 
 #[derive(Serialize)]
@@ -31,6 +37,7 @@ struct Grant {
     id: String,
     name: String,
     pending: bool,
+    readable: bool,
     updated: i64,
     expires: i64,
 }
@@ -47,10 +54,15 @@ struct Exchange {
     invitation: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum DeviceAction {
     Status,
+    View {
+        project: Option<i64>,
+        chat: Option<i64>,
+        before: Option<i64>,
+    },
     Disconnect,
 }
 
@@ -88,19 +100,20 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
     let mut invitation = None;
     match action {
         Action::List => {}
-        Action::Invite { name } => {
+        Action::Invite { name, readable } => {
             let name = name.trim();
             if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
                 return Err(Error::Invalid);
             }
             let secret = random_hex::<32>()?;
             tx.execute(
-                "INSERT INTO device_grants(id,name,verifier,pending,updated,expires)
-                 VALUES(?,?,?,1,unixepoch(),unixepoch()+?)",
+                "INSERT INTO device_grants(id,name,verifier,readable,pending,updated,expires)
+                 VALUES(?,?,?,?,1,unixepoch(),unixepoch()+?)",
                 params![
                     random_hex::<16>()?,
                     name,
                     verifier(&secret)?,
+                    readable,
                     INVITATION_SECONDS
                 ],
             )?;
@@ -115,7 +128,7 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
     }
     let grants = tx
         .prepare(
-            "SELECT id,name,pending,updated,expires FROM device_grants WHERE revoked IS NULL ORDER BY updated DESC,id",
+            "SELECT id,name,pending,updated,expires,readable FROM device_grants WHERE revoked IS NULL ORDER BY updated DESC,id",
         )?
         .query_map([], |row| {
             Ok(Grant {
@@ -124,6 +137,7 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
                 pending: row.get(2)?,
                 updated: row.get(3)?,
                 expires: row.get(4)?,
+                readable: row.get(5)?,
             })
         })?
         .collect::<std::result::Result<_, _>>()?;
@@ -131,8 +145,21 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
     Ok(Inventory { grants, invitation })
 }
 
-pub async fn admin(Json(action): Json<Action>) -> Result<Json<Inventory>> {
-    database(move |db| manage(db, action).map(Json)).await
+#[derive(Serialize)]
+pub struct Panel {
+    port: u16,
+    #[serde(flatten)]
+    inventory: Inventory,
+}
+
+pub async fn admin(State(port): State<u16>, Json(action): Json<Action>) -> Result<Json<Panel>> {
+    database(move |db| {
+        Ok(Json(Panel {
+            port,
+            inventory: manage(db, action)?,
+        }))
+    })
+    .await
 }
 
 fn claim(db: &Connection, invitation: &str, credential: &str) -> Result<String> {
@@ -174,7 +201,7 @@ async fn exchange(Json(request): Json<Exchange>) -> Result<Response> {
 fn check(db: &Connection, id: &str, credential: &str, action: DeviceAction) -> Result<String> {
     let hash = verifier(credential)?;
     let name = match action {
-        DeviceAction::Status => db.query_row(
+        DeviceAction::Status | DeviceAction::View { .. } => db.query_row(
             "UPDATE device_grants SET updated=unixepoch(),expires=unixepoch()+?
              WHERE id=? AND verifier=? AND pending=0 AND expires>unixepoch() RETURNING name",
             params![SESSION_SECONDS, id, hash],
@@ -207,9 +234,27 @@ async fn device(
         .ok_or(Error::Unauthorized)?;
     database(move |db| {
         let disconnect = matches!(action, DeviceAction::Disconnect);
-        let name = check(db, &id, &credential, action)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let name = check(&tx, &id, &credential, action)?;
+        let response = if let DeviceAction::View {
+            project,
+            chat,
+            before,
+        } = action
+        {
+            let readable = tx.query_row(
+                "SELECT readable FROM device_grants WHERE id=?",
+                [&id],
+                |row| row.get(0),
+            )?;
+            let view = crate::reader::view(&tx, name, readable, project, chat, before)?;
+            Json(view).into_response()
+        } else {
+            Json(name).into_response()
+        };
+        tx.commit()?;
         let next = if disconnect { "" } else { &credential };
-        Ok(([(header::SET_COOKIE, cookie(&id, next))], Json(name)).into_response())
+        Ok(([(header::SET_COOKIE, cookie(&id, next))], response).into_response())
     })
     .await
 }
@@ -236,6 +281,7 @@ mod tests {
             db,
             Action::Invite {
                 name: "Browser".into(),
+                readable: false,
             },
         )
         .unwrap()

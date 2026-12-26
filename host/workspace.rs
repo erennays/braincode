@@ -22,6 +22,7 @@ pub enum Error {
     Git,
     GitLimit,
     Unauthorized,
+    Forbidden,
     TerminalOpen,
     Invalid,
     Stale,
@@ -44,6 +45,7 @@ impl IntoResponse for Error {
             Self::TerminalOpen | Self::Duplicate | Self::Running | Self::Agent | Self::Stale => {
                 StatusCode::CONFLICT
             }
+            Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Git => StatusCode::SERVICE_UNAVAILABLE,
             Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
@@ -392,18 +394,24 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
-    match db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
+    let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
+    if version(db)? == 4 {
+        return Ok(());
+    }
+    let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // Another host may finish a migration while this connection waits for the lock.
+    match version(&setup)? {
         0..=2 => {
-            let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
             setup.execute_batch(include_str!("schema.sql"))?;
             setup.execute_batch(include_str!("agent.sql"))?;
             setup.execute_batch(include_str!("pairing.sql"))?;
-            setup.pragma_update(None, "user_version", 3)?;
-            setup.commit()?;
         }
-        3 => {}
+        3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
+        4 => return Ok(()),
         _ => return Err(Error::Storage),
     }
+    setup.pragma_update(None, "user_version", 4)?;
+    setup.commit()?;
     Ok(())
 }
 
@@ -451,6 +459,27 @@ pub async fn browse(Json(path): Json<String>) -> Result<Json<folders::Listing>> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migration_does_not_upgrade_existing_invitations_or_sessions() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=3;
+             CREATE TABLE device_grants (id TEXT PRIMARY KEY, pending INTEGER NOT NULL);
+             INSERT INTO device_grants VALUES('pending',1),('session',0);",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        migrate(&mut db).unwrap();
+        let restricted: i64 = db
+            .query_row(
+                "SELECT count(*) FROM device_grants WHERE readable=0",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(restricted, 2);
+    }
 
     #[test]
     fn migration_retains_local_history_and_recovers_an_abandoned_run() {
