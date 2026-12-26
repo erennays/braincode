@@ -1,0 +1,33 @@
+.label-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.label-actions button, .label-actions select, .select-all {
+  padding-inline: 6px; min-height: 32px; color: var(--quiet); font-size: 13px;
+}
+.label-actions select { border: 1px solid var(--edge); border-radius: 5px; background: var(--panel); max-width: 100%; }
+.label-actions button { margin-left: auto; }
+.label-actions .icon { width: 15px; }
+.label-text { color: var(--accent); max-width: 44%; margin-left: auto; font-weight: 400; }
+.conversation-list > button .label-text + .icon { margin-left: 0; }
+.chat-list .label-text { font-size: 11px; }
+aside nav .chat-list .clear-filter { color: var(--accent); }
+.clear-filter .icon { margin-left: auto; }
+.label-chats, .label-options { max-height: 26dvh; overflow-y: auto; padding: 3px; }
+.label-chats label { min-height: 36px; font-weight: 400; cursor: pointer; }
+.label-chats label:hover { background: var(--hover); }
+.label-editor form { margin: 12px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.label-editor .path-input { margin: 6px 0; }
+.label-editor form small { overflow-wrap: anywhere; }
+.label-options .row { border-top: 1px solid var(--line); padding-block: 3px; gap: 6px; }
+.label-options span { color: var(--accent); font-size: 13px; }
+.label-options small { margin-left: auto; }
+@media (max-width: 800px), (pointer: coarse) {
+  .label-chats label, .select-all, .label-actions button, .label-actions select { min-height: 44px; }
+}
+@media (max-width: 510px) {
+  .conversation-list > button:has(.label-text), .label-chats label:has(.label-text) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px;
+  }
+  .label-chats label:has(.label-text) { grid-template-columns: auto minmax(0, 1fr); padding-block: 5px; }
+  .conversation-list > button:has(.label-text) .icon { grid-row: 1 / 3; grid-column: 2; }
+  .label-chats label:has(.label-text) input { grid-row: 1 / 3; }
+  :is(.label-chats, .conversation-list > button) .label-text { margin: 0; max-width: 100%; }
+}

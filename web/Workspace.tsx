@@ -6,6 +6,7 @@ import { AppearanceForm, useAppearance } from "./Appearance";
 import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
+import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
@@ -14,7 +15,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -132,6 +133,8 @@ export function Workspace({ language, host, languageControl }: {
 }) {
   const t = workspaceCopy[language];
   const appearance = useAppearance();
+  const tags = useLabels();
+  const [labelFilter, filterBy] = useState<{ project: number; value: string }>();
   const [accents, setAccents] = useState(projectColors);
   function markProject(id: number, color?: Color) {
     const next = { ...accents };
@@ -184,6 +187,14 @@ export function Workspace({ language, host, languageControl }: {
     try {
       const data = await workspace(action, selection, state?.revision);
       update(data);
+      if (data.project !== state?.project || action.type === "newChat" ||
+          (data.chat && labelFilter?.value && !tags.labels[data.chat]?.includes(labelFilter.value))) {
+        filterBy(undefined);
+      }
+      if (action.type === "removeChat" || action.type === "removeProject") {
+        const remaining = new Set(data.chats.map(chat => chat.id));
+        tags.save(Object.fromEntries(Object.entries(tags.labels).filter(([id]) => remaining.has(Number(id)))));
+      }
       if (action.type === "removeProject" && project && accents[project.id]) markProject(project.id);
       setHighlight(target);
       setOpen(false);
@@ -249,7 +260,11 @@ export function Workspace({ language, host, languageControl }: {
   const activeNames = new Map(active.map(p => [p.id, p.name]));
   const archivedChats = state?.chats.filter(c => c.archived && activeNames.has(c.project)) ?? [];
   const activeChats = state?.chats.filter(c => !c.archived && activeNames.has(c.project)) ?? [];
-  const chats = activeChats.filter(c => c.project === project?.id);
+  const projectChats = activeChats.filter(c => c.project === project?.id);
+  const availableLabels = labelChoices(projectChats, tags.labels);
+  const filter = labelFilter && labelFilter.project === project?.id && availableLabels.includes(labelFilter.value)
+    ? labelFilter.value : "";
+  const chats = filter ? projectChats.filter(c => tags.labels[c.id]?.includes(filter)) : projectChats;
   const alert = error && <div className="problem" role="alert">
     {failure(error, t)} <button onClick={() => run({ type: "load" })}>{t.refresh}</button>
   </div>;
@@ -313,8 +328,11 @@ export function Workspace({ language, host, languageControl }: {
           </button>
           {p.id === project?.id && !!chats.length && <div className="chat-list">
             {chat && <button disabled={!state?.available} onClick={() => setModal("newChat")}><Icon name="add" />{t.newChat}</button>}
+            {filter && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={() => filterBy(undefined)}>
+              <span className="truncate">#{filter}</span><Icon name="close" />
+            </button>}
             {chats.map(c => <button key={c.id} aria-current={c.id === chat?.id} onClick={() => select(p.id, c.id)}>
-              <span className="truncate">{c.title}</span>
+              <span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} />
             </button>)}
           </div>}
         </div>)}
@@ -362,6 +380,7 @@ export function Workspace({ language, host, languageControl }: {
                 <button onClick={() => run({ type: chat ? "archiveChat" : "archiveProject", value: true })}>
                   <Icon name="archive" />{t.archive}
                 </button>
+                {chat && <button className="edit-labels" onClick={() => setModal("labels")}><Icon name="tag" />{t.labels}</button>}
                 <button className="compact-refresh" disabled={busy} onClick={() => run({ type: "load" })}>
                   <Icon name="refresh" />{t.refresh}
                 </button>
@@ -426,9 +445,17 @@ export function Workspace({ language, host, languageControl }: {
               <h2>{t.chats} <span>{chats.length}</span></h2>
               {addChat}
             </div>
+            {!!projectChats.length && <div className="label-actions">
+              {!!availableLabels.length && <select value={filter} aria-label={t.labels}
+                onChange={e => filterBy({ project: project.id, value: e.target.value })}>
+                <option value="">{t.allLabels}</option>
+                {availableLabels.map(value => <option key={value} value={value}>#{value}</option>)}
+              </select>}
+              <button className="edit-labels" onClick={() => setModal("labels")}><Icon name="tag" />{t.labels}</button>
+            </div>}
             {!chats.length && <p className="no-chats">{t.blank}</p>}
             {chats.map(c => <button key={c.id} onClick={() => select(project.id, c.id)}>
-              <span className="truncate">{c.title}</span><Icon name="right" />
+              <span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} /><Icon name="right" />
             </button>)}
           </section>}
         </div>}
@@ -448,6 +475,7 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
             onClick={() => markProject(project.id, color)}>

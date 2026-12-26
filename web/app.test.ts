@@ -1,3 +1,4 @@
+import { changeLabels, normalizeLabel } from "./Labels";
 import { loadPins } from "./History";
 import { projectColors } from "./projectColors";
 import { parseAppearance } from "./Appearance";
@@ -48,4 +49,18 @@ test("message pins keep only positive IDs from the selected conversation", () =>
     key === "braincode.pins.12" ? '[4,4,2,"3",-1,0,null,1.2]' : "invalid" });
   expect([...loadPins(12)]).toEqual([4, 2]);
   expect(loadPins(13).size).toBe(0);
+});
+
+test("conversation labels normalize whitespace, casing and length in the chosen language", () => {
+  expect(normalizeLabel("  İŞ   --   Akışı  ", "tr")).toBe("iş-akışı");
+  expect(normalizeLabel("  --   ", "en")).toBe("");
+  expect(normalizeLabel("🧭".repeat(28), "en")).toBe("🧭".repeat(24));
+});
+
+test("bulk label changes keep each conversation independent", () => {
+  const labels = { 1: ["review"], 2: ["work"] };
+  const next = changeLabels(labels, [1, 2], "review", true);
+  expect(next).toEqual({ 1: ["review"], 2: ["work", "review"] });
+  expect(changeLabels(next, [1], "review", false)).toEqual({ 2: ["work", "review"] });
+  expect(labels).toEqual({ 1: ["review"], 2: ["work"] });
 });

@@ -1,5 +1,9 @@
 export const workspaceCopy = {
   en: {
+    labels: "Labels", selectedChats: "Selected", selectAll: "Select all", clearSelection: "Clear selection",
+    newLabel: "New label", addLabel: "Add", removeLabel: "Remove label", allLabels: "All labels",
+    labelHint: "Use up to 24 characters. Spaces become hyphens.", clearFilter: "Clear label filter",
+    temporaryLabels: "Storage unavailable. Labels will only last until you reload.",
     pinMessage: "Pin message", unpinMessage: "Unpin message", pins: "Pinned messages",
     previousPin: "Previous pinned message", nextPin: "Next pinned message",
     projectColor: "Project color", git: "Git changes", appearance: "Appearance",
@@ -31,6 +35,10 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    labels: "Etiketler", selectedChats: "Seçilen", selectAll: "Tümünü seç", clearSelection: "Seçimi kaldır",
+    newLabel: "Yeni etiket", addLabel: "Ekle", removeLabel: "Etiketi kaldır", allLabels: "Tüm etiketler",
+    labelHint: "En fazla 24 karakter. Boşluklar tireye dönüşür.", clearFilter: "Etiket filtresini kaldır",
+    temporaryLabels: "Kaydedilemedi. Etiketler yalnızca sayfayı yenileyene kadar kalacak.",
     pinMessage: "Mesajı sabitle", unpinMessage: "Mesaj sabitlemesini kaldır", pins: "Sabitlenen mesajlar",
     previousPin: "Önceki sabit mesaj", nextPin: "Sonraki sabit mesaj",
     projectColor: "Proje rengi", git: "Git değişiklikleri", appearance: "Görünüm",
