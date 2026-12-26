@@ -132,6 +132,18 @@ Choose a staged or working-tree entry for a unified diff. Untracked text files u
 
 This view does not stage, commit, fetch or push. It omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
+### Commit and push
+
+Open **Git** in the side panel. Use **+** and **−** to choose what goes into the next commit, or stage nothing to commit every change. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
+
+### Open in VS Code
+
+If the `code` command is on `PATH`, the workspace details card and the file preview offer **Open in VS Code**. Set `BRAINCODE_EDITOR` to a JSON array with an absolute executable path to use another location.
+
+## Usage
+
+The meter button at the bottom of the sidebar shows the subscription limits reported by Codex and Claude, and the tokens used by replies in BrainCode. Codex reports its limits when it connects. Claude reports them while it answers and may leave out the percentage. ACP agents do not report token use. Records stay in the local database, including after a conversation is deleted.
+
 ## Project terminals
 
 Open a project and open the **Terminal panel** from the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.

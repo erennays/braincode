@@ -583,3 +583,92 @@ test("attachments reach each agent, stay with their message and respect capabili
   await work();
   await work({ type: "removeChat" });
 });
+
+test("usage keeps reported limits and counts each reply once", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const fixture = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
+  const { work, agent, settle, call } = await agentHost(t, { BRAINCODE_CODEX: fixture("codex"), BRAINCODE_CLAUDE: fixture("claude") });
+  await work();
+  await work({ type: "add", name: "Usage", folder: null, shared: false });
+  await work({ type: "newChat", title: "Usage" });
+  for (const provider of ["codex", "claude"]) {
+    await agent("connect", { provider, access: "read" });
+    assert.equal((await settle()).phase, "ready");
+    for (const body of ["One", "Two"]) {
+      await agent("prompt", { body });
+      assert.equal((await settle()).phase, "ready");
+      await work();
+    }
+    await agent("disconnect");
+  }
+  const usage = await call("usage", { days: 7 });
+  assert.deepEqual(usage.limits.map(l => [l.provider, l.minutes, Math.round(l.used)]),
+    [["claude", 300, 83], ["codex", 300, 12], ["codex", 10080, 40]]);
+  assert.deepEqual(usage.models.map(m => [m.provider, m.turns, m.input, m.cached, m.output]),
+    [["codex", 2, 2000, 1200, 100], ["claude", 2, 200, 140, 10]]);
+  assert.deepEqual(usage.chat, { input: 2200, cached: 1340, output: 110 });
+  await call("usage", { days: 0 }, 400);
+  await work({ type: "removeChat" });
+  assert.equal((await call("usage", { days: 7 })).models.length, 2);
+});
+
+test("a project can be committed, pushed and opened in an editor", { timeout: 30000 }, async t => {
+  const { mkdtemp, writeFile, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  if (spawnSync("git", ["--version"]).status !== 0) return t.skip("Git is not installed");
+  const base = await mkdtemp(resolve("target/git-test-"));
+  const folder = resolve(base, "repo");
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: args[0] === "init" ? base : folder, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git("init", "--bare", "remote.git");
+  git("init", "repo");
+  git("config", "user.name", "Test");
+  git("config", "user.email", "test@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  const opened = resolve(base, "opened.json");
+  const { work, call } = await agentHost(t, { BRAINCODE_EDITOR: JSON.stringify([process.execPath, "-e",
+    `require("fs").writeFileSync(${JSON.stringify(opened)}, JSON.stringify(process.argv.slice(1)))`]) });
+  await work();
+  await work({ type: "add", name: "Repo", folder, shared: false });
+  const root = (await call("workspace", { action: { type: "load" } })).projects[0].folder;
+  const act = (action, status) => call("git/write", { folder: root, action }, status);
+  const view = () => call("git", { folder: root, revision: undefined });
+  await writeFile(resolve(folder, "a.txt"), "a\n");
+  await writeFile(resolve(folder, "b [1].txt"), "b\n");
+  await act({ type: "stage", path: "../outside" }, 400);
+  await act({ type: "commit", message: " " }, 400);
+  await act({ type: "push" }, 400);
+  assert.ok((await act({ type: "stage" })).ok);
+  assert.ok((await act({ type: "unstage", path: "a.txt" })).ok);
+  assert.deepEqual((await view()).changes.map(c => [c.path, c.staged]), [["b [1].txt", true], ["a.txt", false]]);
+  assert.ok((await act({ type: "commit", message: "-first\n\nBody" })).ok);
+  assert.equal(git("log", "-1", "--format=%B"), "-first\n\nBody");
+  assert.deepEqual((await view()).changes.map(c => c.path), ["a.txt"]);
+  assert.ok((await act({ type: "commit", message: "second", all: true })).ok);
+  const refused = await act({ type: "commit", message: "nothing", all: true });
+  assert.equal(refused.ok, false);
+  assert.match(refused.output, /nothing to commit/);
+  git("remote", "add", "origin", resolve(base, "remote.git"));
+  assert.equal((await view()).remote, "origin");
+  assert.ok((await act({ type: "push" })).ok);
+  assert.equal((await view()).divergence, "+0 -0");
+  await writeFile(resolve(folder, "a.txt"), "changed\n");
+  await act({ type: "commit", message: "third", all: true });
+  assert.equal((await view()).divergence, "+1 -0");
+  assert.ok((await act({ type: "push" })).ok);
+  assert.equal(git("--git-dir", resolve(base, "remote.git"), "log", "--all", "-1", "--format=%s"), "third");
+
+  await call("editor", { folder: root, path: "../outside" }, 400);
+  assert.equal(await call("editor", { folder: root, path: "a.txt" }), true);
+  let args;
+  for (let n = 0; n < 100 && !args; n++) {
+    await delay(50);
+    args = await readFile(opened, "utf8").then(JSON.parse, () => undefined);
+  }
+  assert.deepEqual(args, [root, resolve(root, "a.txt")]);
+});

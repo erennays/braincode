@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CommitBox, useGitActions } from "./CommitBox";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
@@ -6,7 +7,7 @@ import "./git.css";
 
 type Change = { path: string; status: string; staged: boolean };
 type Commit = { id: string; subject: string };
-type Summary = { branch: string; upstream: string | null; divergence: string | null; changes: Change[]; history: Commit[] };
+type Summary = { branch: string; upstream: string | null; divergence: string | null; remote: string | null; changes: Change[]; history: Commit[] };
 type Result = Summary | { patch: string } | { error: string };
 
 const copy = {
@@ -16,7 +17,7 @@ const copy = {
     filterHistory: "Find a commit", back: "Back", refresh: "Refresh", loading: "Loading…",
     failed: "Could not read this repository. Check that Git is installed and the project is accessible.",
     large: "The Git output exceeds 1 MiB.", unavailable: "No text preview available.", none: "No matches.",
-    noDiff: "No visible differences.", next: "Next", previous: "Previous", search: "Find lines",
+    noDiff: "No visible differences.", next: "Next", previous: "Previous", search: "Find lines", stage: "Stage", unstage: "Unstage", stageAll: "Stage all", unstageAll: "Unstage all",
   },
   tr: {
     changes: "Değişiklikler", history: "Geçmiş", clean: "Bekleyen değişiklik yok.", empty: "Henüz commit yok.",
@@ -24,11 +25,11 @@ const copy = {
     filterHistory: "Commit ara", back: "Geri", refresh: "Yenile", loading: "Yükleniyor…",
     failed: "Depo okunamadı. Git’in kurulu olduğunu ve proje klasörüne erişimi kontrol et.",
     large: "Git çıktısı 1 MiB sınırını aşıyor.", unavailable: "Metin önizlemesi yok.", none: "Eşleşme yok.",
-    noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara",
+    noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara", stage: "Hazırla", unstage: "Hazırlıktan çıkar", stageAll: "Hepsini hazırla", unstageAll: "Hepsini çıkar",
   },
 };
 
-export function GitPanel({ project, language }: { project: Project; language: Language }) {
+export function GitPanel({ project, language, changed }: { project: Project; language: Language; changed: () => void }) {
   const t = copy[language];
   const [history, showHistory] = useState(false);
   const [commit, selectCommit] = useState<Commit>();
@@ -38,6 +39,7 @@ export function GitPanel({ project, language }: { project: Project; language: La
   const [query, search] = useState("");
   const [page, setPage] = useState(0);
   const [retry, refresh] = useState(0);
+  const git = useGitActions(project, language, () => { refresh(n => n + 1); changed(); });
   const log = history && !commit;
   const untracked = file?.status === "?";
   const filter = log ? t.filterHistory : file ? t.search : t.filter;
@@ -104,17 +106,28 @@ export function GitPanel({ project, language }: { project: Project; language: La
       {[true, false].map(staged => {
         const group = changes.slice(start, start + limit).filter(item => item.staged === staged);
         return group.length > 0 && <div key={String(staged)}>
-          <small>{commit ? commit.id.slice(0, 8) : staged ? t.staged : t.working}</small>
-          {group.map(item => <button key={item.path} className="file-entry git-change" title={item.path}
-            onClick={() => navigate(commit, item)}>
-            <code>{item.status}</code><bdi className="truncate" dir="ltr">{item.path}</bdi>
-          </button>)}
+          <small>{commit ? commit.id.slice(0, 8) : staged ? t.staged : t.working}
+            {!commit && <button disabled={git.busy} onClick={() => git.act({ type: staged ? "unstage" : "stage" })}>{staged ? t.unstageAll : t.stageAll}</button>}</small>
+          {group.map(item => <div key={item.path} className="git-row">
+            <button className="file-entry git-change" title={item.path} onClick={() => navigate(commit, item)}>
+              <code>{item.status}</code><bdi className="truncate" dir="ltr">{item.path}</bdi>
+            </button>
+            {!commit && <button className="square" disabled={git.busy} title={staged ? t.unstage : t.stage}
+              aria-label={(staged ? t.unstage : t.stage) + " " + item.path}
+              onClick={() => git.act({ type: staged ? "unstage" : "stage", path: item.path })}><Icon name={staged ? "minus" : "add"} /></button>}
+          </div>)}
         </div>;
       })}
       {lines.length > 0 && <div className="git-patch">
         {lines.slice(start, start + limit).map((line, i) => <div key={i} data-kind={untracked ? "new" : line[0]}>{line || " "}</div>)}
       </div>}
     </div>
+    {!log && !file && !commit && overview && <CommitBox {...git} language={language}
+      staged={new Set(overview.changes.filter(c => c.staged).map(c => c.path)).size}
+      total={new Set(overview.changes.map(c => c.path)).size}
+      conflicts={overview.changes.some(c => c.status === "U")}
+      ahead={Number(overview.divergence?.match(/^\+(\d+)/)?.[1] ?? 0)}
+      publish={!overview.upstream && !!overview.remote && overview.history.length > 0} />}
     {count > limit && <div className="file-bar file-foot">
       <small>{start + 1}–{Math.min(start + limit, count)} / {count}</small>
       <button disabled={!page} onClick={() => setPage(page - 1)}>{t.previous}</button>

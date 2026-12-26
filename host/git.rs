@@ -6,9 +6,9 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::{
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::mpsc,
+    sync::{Arc, Mutex, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -31,6 +31,7 @@ pub struct Overview {
     branch: String,
     upstream: Option<String>,
     divergence: Option<String>,
+    remote: Option<String>,
     changes: Vec<Change>,
     history: Vec<Commit>,
 }
@@ -169,15 +170,32 @@ fn summary(status: &str) -> Result<Overview> {
     Ok(view)
 }
 
-fn inspect(input: Request) -> Result<View> {
-    let root = files::project_root(input.project, &input.folder)?;
-    if !root
-        .join(".git")
+fn status(root: &Path) -> Result<String> {
+    run(
+        root,
+        &[
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--no-renames",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=all",
+        ],
+    )
+}
+
+fn repository(project: i64, folder: &str) -> Result<PathBuf> {
+    let root = files::project_root(project, folder)?;
+    root.join(".git")
         .symlink_metadata()
         .is_ok_and(|m| m.is_dir() || m.is_file())
-    {
-        return Err(Error::Folder);
-    }
+        .then_some(root)
+        .ok_or(Error::Folder)
+}
+
+fn inspect(input: Request) -> Result<View> {
+    let root = repository(input.project, &input.folder)?;
     let revision = match input.revision {
         Some(id) if matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
             Some(format!("{id}^{{commit}}"))
@@ -226,19 +244,9 @@ fn inspect(input: Request) -> Result<View> {
         }
         return Ok(View::Summary(view));
     }
-    let status = run(
-        &root,
-        &[
-            "status",
-            "--porcelain=v2",
-            "--branch",
-            "--no-renames",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=all",
-        ],
-    )?;
+    let status = status(&root)?;
     let mut view = summary(&status)?;
+    view.remote = remote(&root)?;
     if !status
         .split_terminator('\0')
         .any(|entry| entry == "# branch.oid (initial)")
@@ -256,6 +264,173 @@ fn inspect(input: Request) -> Result<View> {
         }
     }
     Ok(View::Summary(view))
+}
+
+/// Prefers `origin`, as a plain clone does.
+fn remote(root: &Path) -> Result<Option<String>> {
+    let names = run(root, &["remote"])?;
+    Ok(names
+        .lines()
+        .find(|name| *name == "origin")
+        .or(names.lines().next())
+        .map(str::to_owned))
+}
+
+#[derive(Deserialize)]
+pub struct Write {
+    project: i64,
+    folder: String,
+    action: Action,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Action {
+    /// Without a path, every change.
+    Stage {
+        path: Option<String>,
+    },
+    Unstage {
+        path: Option<String>,
+    },
+    Commit {
+        message: String,
+        #[serde(default)]
+        all: bool,
+    },
+    Push,
+}
+
+#[derive(Serialize)]
+pub struct Outcome {
+    ok: bool,
+    /// The end of what Git and its hooks printed.
+    output: String,
+}
+
+/// Unlike `run`, this keeps the user's hooks, signing and remotes working.
+fn act(root: &Path, args: &[&str]) -> Result<Outcome> {
+    const KEEP: usize = 8 * 1024;
+    let mut cmd = Command::new("git");
+    cmd.current_dir(root)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .env("GIT_EDITOR", "true")
+        .arg("--no-pager")
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ] {
+        cmd.env_remove(name);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let mut child = cmd.spawn().map_err(|_| Error::Git)?;
+    let text = Arc::new(Mutex::new(Vec::new()));
+    let (sender, finished) = mpsc::channel::<()>();
+    let pipes: [Option<Box<dyn Read + Send>>; 2] = [
+        child.stdout.take().map(|p| Box::new(p) as _),
+        child.stderr.take().map(|p| Box::new(p) as _),
+    ];
+    for mut pipe in pipes.into_iter().flatten() {
+        let (text, sender) = (text.clone(), sender.clone());
+        thread::spawn(move || {
+            let mut chunk = [0; 4096];
+            while let Ok(n @ 1..) = pipe.read(&mut chunk) {
+                let Ok(mut text) = text.lock() else { break };
+                text.extend_from_slice(&chunk[..n]);
+                let extra = text.len().saturating_sub(KEEP);
+                text.drain(..extra);
+            }
+            drop(sender);
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let ok = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(15)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(Error::GitTimeout);
+            }
+        }
+    };
+    // A hook can leave a background process that keeps the pipes open.
+    let _ = finished.recv_timeout(Duration::from_secs(1));
+    let text = text.lock().map_err(|_| Error::Git)?;
+    Ok(Outcome {
+        ok,
+        output: String::from_utf8_lossy(&text).trim().to_owned(),
+    })
+}
+
+fn change(input: Write) -> Result<Outcome> {
+    let root = repository(input.project, &input.folder)?;
+    match &input.action {
+        Action::Stage { path } | Action::Unstage { path } => {
+            let mut args = if matches!(input.action, Action::Stage { .. }) {
+                vec!["add", "--all", "--"]
+            } else {
+                vec!["reset", "--quiet", "--"]
+            };
+            match path {
+                Some(path) if path.is_empty() || !path.split('/').all(files::valid) => {
+                    return Err(Error::Invalid);
+                }
+                Some(path) => args.push(path),
+                None if args[0] == "add" => args.push("."),
+                None => {}
+            }
+            act(&root, &args)
+        }
+        Action::Commit { message, all } => {
+            if message.trim().is_empty() || message.len() > 20_000 || message.contains('\0') {
+                return Err(Error::Invalid);
+            }
+            if *all {
+                // Staging everything would mark unresolved conflicts as resolved.
+                if summary(&status(&root)?)?
+                    .changes
+                    .iter()
+                    .any(|c| c.status == 'U')
+                {
+                    return Err(Error::Invalid);
+                }
+                let staged = act(&root, &["add", "--all", "--", "."])?;
+                if !staged.ok {
+                    return Ok(staged);
+                }
+            }
+            act(&root, &["commit", "-m", message])
+        }
+        Action::Push => {
+            if summary(&status(&root)?)?.upstream.is_some() {
+                return act(&root, &["push"]);
+            }
+            let remote = remote(&root)?.ok_or(Error::Invalid)?;
+            act(&root, &["push", "--set-upstream", &remote, "HEAD"])
+        }
+    }
+}
+
+pub async fn write(Json(input): Json<Write>) -> Result<Json<Outcome>> {
+    tokio::task::spawn_blocking(move || change(input).map(Json))
+        .await
+        .map_err(|_| Error::Storage)?
 }
 
 pub async fn handle(Json(input): Json<Request>) -> Result<Json<View>> {

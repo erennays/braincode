@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "./language";
 import { Icon } from "./Icon";
-import { post, type Project } from "./workspaceApi";
+import { openEditor, post, type Project } from "./workspaceApi";
+import { workspaceCopy } from "./workspaceCopy";
 import "./files.css";
 
 type Entry = { path: string; directory: boolean; line: number | null };
@@ -29,9 +30,9 @@ const copy = {
   },
 };
 
-type Props = { project: Project; language: Language; attach?: (text: string) => void };
+type Props = { project: Project; language: Language; editor: boolean; attach?: (text: string) => void };
 
-export function Files({ project, language, attach }: Props) {
+export function Files({ project, language, editor, attach }: Props) {
   const t = copy[language];
   const [directory, setDirectory] = useState(true);
   const [path, setPath] = useState("");
@@ -80,6 +81,8 @@ export function Files({ project, language, attach }: Props) {
       {path && <button className="square file-up" title={t.back} aria-label={t.back}
         onClick={() => navigate(path.split("/").slice(0, -1).join("/"), true)}><Icon name="left" /></button>}
       <b title={path || project.name} className="truncate folder-path"><bdi dir="ltr">{path || project.name}</bdi></b>
+      {editor && path && !directory && <button className="square" title={workspaceCopy[language].editor} aria-label={workspaceCopy[language].editor}
+        onClick={() => { openEditor(project, path).catch(() => setView(null)); }}><Icon name="code" /></button>}
       <button className="square" title={t.refresh} aria-label={t.refresh}
         onClick={() => { select(undefined); setPage(0); setRetry(retry + 1); }}><Icon name="refresh" /></button>
     </div>

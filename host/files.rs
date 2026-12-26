@@ -58,7 +58,7 @@ pub(crate) fn valid(name: &str) -> bool {
         && !name.contains(['/', '\\', ':', '\0'])
 }
 
-fn resolve(root: &Path, path: &str) -> Result<PathBuf> {
+pub(crate) fn resolve(root: &Path, path: &str) -> Result<PathBuf> {
     let mut file = root.to_owned();
     if !path.is_empty() {
         for name in path.split('/') {

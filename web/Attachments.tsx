@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { agentCopy } from "./agentCopy";
-import type { Held } from "./attachments";
+import type { Held } from "./fileData";
 import type { Language } from "./language";
 import { post, type Attachment, type AttachmentInfo } from "./workspaceApi";
 import "./attachments.css";

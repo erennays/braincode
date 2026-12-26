@@ -1,5 +1,5 @@
 import { foldModels, parseChoice, parseFavorite } from "./agents";
-import { safeName } from "./attachments";
+import { safeName } from "./fileData";
 import { ago } from "./ago";
 import { visit } from "./trail";
 import { reveal, timeline } from "./Steps";

@@ -37,6 +37,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ thread: { id: threadId }, model: "small", modelProvider: "openai",
       sandbox: { type: mode === "unsafe" ? "dangerFullAccess" : params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
       approvalPolicy: params.approvalPolicy });
+  } else if (method === "account/rateLimits/read") {
+    const window = (usedPercent, windowDurationMins) => ({ usedPercent, windowDurationMins, resetsAt: Math.floor(Date.now() / 1000) + 3600 });
+    reply({ rateLimits: { limitId: "codex", primary: window(12, 300), secondary: window(40, 10080) }, rateLimitsByLimitId: null });
   } else if (method === "turn/start") {
     assert.equal(params.threadId, threadId);
     const asks = params.approvalPolicy === "on-request";
@@ -49,6 +52,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ turn: { id: turnId, status: "inProgress" } });
     const stream = { threadId, turnId, itemId: "a" };
     const delta = (delta, extra) => send({ method: "item/agentMessage/delta", params: { ...stream, delta, ...extra } });
+    const total = { inputTokens: 1000 * turn, cachedInputTokens: 600 * turn, outputTokens: 50 * turn };
+    send({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage: { total } } });
     delta("wrong thread", { threadId: "other" });
     delta("wrong turn", { turnId: "other" });
     const prefix = "Turn " + turn + " (" + params.model + "/" + params.effort + ") ";

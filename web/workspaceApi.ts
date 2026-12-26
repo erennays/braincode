@@ -24,6 +24,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
+  editor: boolean;
   messages: { id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
@@ -35,12 +36,12 @@ export type Action =
   | { type: "newChat" | "rename"; title: string }
   | { type: "message"; body: string };
 
-export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal): Promise<T> {
+export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal, limit = 12000): Promise<T> {
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },
     body: JSON.stringify(data),
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit),
   });
   if (!response.ok) throw new Error(await response.json().catch(() => "invalid"));
   return response.json();
@@ -62,6 +63,9 @@ export function lastSelection(): Selection {
   } catch { /* Device preferences are optional. */ }
   return { project: null, chat: null };
 }
+
+export const openEditor = (project: Project, path?: string) =>
+  post<true>("editor", { project: project.id, folder: project.folder, path });
 
 export type MessageHit = {
   id: number;

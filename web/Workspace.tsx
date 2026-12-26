@@ -12,6 +12,7 @@ import { Split } from "./Split";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
+import { Usage } from "./Usage";
 import { InfoCard } from "./InfoCard";
 import { ProjectBadge } from "./Badge";
 import { Sidebar } from "./Sidebar";
@@ -22,7 +23,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "split" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -535,7 +536,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
       </main>
       {infoShown && state && !firstRun && <InfoCard key={project?.id} language={language} host={host} project={project}
-        repository={state.repository} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
+        repository={state.repository} editor={state.editor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
         openGit={() => showPanel("git")} />}
       </div>
       {project && state && panelKind && <div className="side-panel">
@@ -545,8 +546,8 @@ export function Workspace({ language, host, languageControl }: {
           <button className="square" title={t.close} aria-label={t.close} onClick={() => showPanel()}><Icon name="close" /></button>
         </div>
         {panelKind === "git" && state.repository
-          ? <GitPanel key={project.id + project.folder} project={project} language={language} />
-          : <Files key={project.id + project.folder} project={project} language={language} attach={attach} />}
+          ? <GitPanel key={project.id + project.folder} project={project} language={language} changed={() => tick(n => n + 1)} />
+          : <Files key={project.id + project.folder} project={project} language={language} attach={attach} editor={state.editor} />}
       </div>}
       </div>
       {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
@@ -571,6 +572,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "sidebarSettings" && <SidebarSettings {...sidebar} language={language}
           empty={active.filter(p => !populated.has(p.id))} />}
+        {modal === "usage" && <Usage language={language} chat={chat?.id} />}
         {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}

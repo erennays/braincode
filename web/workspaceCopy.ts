@@ -1,6 +1,6 @@
 export const workspaceCopy = {
   en: {
-    settings: "Settings", goBack: "Back", goForward: "Forward", moreChats: "Show # more", projectPicker: "Project",
+    settings: "Settings", usage: "Usage", editor: "Open in VS Code", editorFailed: "VS Code did not open. Try again.", goBack: "Back", goForward: "Forward", moreChats: "Show # more", projectPicker: "Project",
     info: "Workspace details", copyFolder: "Copy folder path", copied: "Copied", changes: "Changes", gitFailed: "Git unavailable",
     terminalPanel: "Terminal panel", sidePanel: "Files and Git panel",
     split: "Open side by side", swapPanes: "Swap panes", closeSplit: "Close second pane",
@@ -41,7 +41,7 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
-    settings: "Ayarlar", goBack: "Geri", goForward: "İleri", moreChats: "# tane daha göster", projectPicker: "Proje",
+    settings: "Ayarlar", usage: "Kullanım", editor: "VS Code’da aç", editorFailed: "VS Code açılmadı. Tekrar dene.", goBack: "Geri", goForward: "İleri", moreChats: "# tane daha göster", projectPicker: "Proje",
     info: "Çalışma bilgileri", copyFolder: "Klasör yolunu kopyala", copied: "Kopyalandı", changes: "Değişiklik", gitFailed: "Git okunamadı",
     terminalPanel: "Terminal paneli", sidePanel: "Dosya ve Git paneli",
     split: "Yan yana aç", swapPanes: "Panellerin yerini değiştir", closeSplit: "İkinci paneli kapat",

@@ -36,7 +36,7 @@ type Props = {
   canGo: { back: boolean; forward: boolean };
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
-  show: (dialog: "search" | "add" | "settings" | "archive" | "sidebarSettings") => void;
+  show: (dialog: "search" | "add" | "settings" | "usage" | "archive" | "sidebarSettings") => void;
   refresh: () => void;
   toggle: () => void;
 };
@@ -120,6 +120,7 @@ export function Sidebar(props: Props) {
     </nav>
     <div className="side-bottom">
       <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => show("settings")}><Icon name="gear" /></button>
+      <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => show("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
     </div>

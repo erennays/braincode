@@ -21,6 +21,8 @@ pub enum Error {
     Terminal,
     Git,
     GitLimit,
+    GitTimeout,
+    Editor,
     Unauthorized,
     Forbidden,
     TerminalOpen,
@@ -47,7 +49,8 @@ impl IntoResponse for Error {
             }
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::Git => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Git | Self::Editor => StatusCode::SERVICE_UNAVAILABLE,
+            Self::GitTimeout => StatusCode::GATEWAY_TIMEOUT,
             Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Terminal | Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
         };
@@ -142,6 +145,8 @@ pub struct Snapshot {
     chat: Option<i64>,
     available: bool,
     repository: bool,
+    /// Whether this computer can open a project in VS Code.
+    editor: bool,
     messages: Vec<Message>,
 }
 
@@ -375,6 +380,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         project,
         chat,
         available: folder.is_some(),
+        editor: crate::editor::available(),
         repository: folder.is_some_and(|p| p.join(".git").exists()),
         messages,
     })
@@ -420,7 +426,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 6 {
+    if version(db)? == 7 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -432,13 +438,14 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4 | 5 => {}
-        6 => return Ok(()),
+        4..=6 => {}
+        7 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     setup.execute_batch(include_str!("steps.sql"))?;
     setup.execute_batch(include_str!("attachments.sql"))?;
-    setup.pragma_update(None, "user_version", 6)?;
+    setup.execute_batch(include_str!("usage.sql"))?;
+    setup.pragma_update(None, "user_version", 7)?;
     setup.commit()?;
     Ok(())
 }

@@ -1,6 +1,7 @@
 use crate::{
     activity::{Access, Approval, Control, Reply, diff, short},
     transport::{self, Model, Models, Result, Transport, Turn},
+    usage::{Report, Tokens},
 };
 use serde_json::{Value, json};
 use std::{
@@ -99,6 +100,9 @@ fn record(reply: &mut Reply, item: &Value, folder: &str) {
 pub struct Client {
     pub io: Transport,
     pub models: Models,
+    pub report: Report,
+    /// Codex reports running totals for the thread.
+    total: Tokens,
     control: Control,
     folder: String,
     next: u64,
@@ -110,6 +114,8 @@ impl Client {
         let mut client = Self {
             io: Transport::launch(folder, &command()?)?,
             models: Models::default(),
+            report: Report::default(),
+            total: Tokens::default(),
             control,
             folder: folder.into(),
             next: 0,
@@ -149,6 +155,7 @@ impl Client {
         {
             client.models.current = Some(model.to_owned());
         }
+        client.read_limits();
         Ok(client)
     }
 
@@ -158,6 +165,20 @@ impl Client {
             Some("chatgpt") => Ok(()),
             None => Err("codexLogin"),
             _ => Err("accountUnsupported"),
+        }
+    }
+
+    /// Limits are extra information, so a failure does not end the session.
+    fn read_limits(&mut self) {
+        let wait = Duration::from_secs(5);
+        let Ok(result) = self.call_within("account/rateLimits/read", Value::Null, wait) else {
+            return;
+        };
+        match result["rateLimitsByLimitId"].as_object() {
+            Some(all) if !all.is_empty() => {
+                all.values().for_each(|limit| self.report.codex(limit));
+            }
+            _ => self.report.codex(&result["rateLimits"]),
         }
     }
 
@@ -294,12 +315,16 @@ impl Client {
     }
 
     fn call(&mut self, method: &str, params: Value) -> Result<Value> {
+        self.call_within(method, params, Duration::from_secs(20))
+    }
+
+    fn call_within(&mut self, method: &str, params: Value, limit: Duration) -> Result<Value> {
         if self.control.cancelled() {
             return Err("cancelled");
         }
         self.send(method, params)?;
         let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(20) {
+        while start.elapsed() < limit {
             if self.control.cancelled() {
                 return Err("cancelled");
             }
@@ -342,6 +367,7 @@ impl Client {
             .filter(|s| !s.is_empty())
             .ok_or("protocol")?;
         self.models.current = Some(model.into());
+        let before = self.total;
         let mut reply = Reply::default();
         let mut edits = HashMap::new();
         let mut item = String::new();
@@ -391,6 +417,9 @@ impl Client {
                 continue;
             }
             let p = &packet["params"];
+            if packet["method"] == "account/rateLimits/updated" {
+                self.report.codex(&p["rateLimits"]);
+            }
             if p["threadId"] != self.thread {
                 continue;
             }
@@ -413,6 +442,21 @@ impl Client {
                     continue;
                 }
                 _ if p["turnId"] != turn => continue,
+                Some("thread/tokenUsage/updated") => {
+                    let count =
+                        |key: &str| p["tokenUsage"]["total"][key].as_u64().unwrap_or_default();
+                    self.total = Tokens {
+                        input: count("inputTokens"),
+                        cached: count("cachedInputTokens"),
+                        output: count("outputTokens"),
+                    };
+                    self.report.tokens = Some(Tokens {
+                        input: self.total.input.saturating_sub(before.input),
+                        cached: self.total.cached.saturating_sub(before.cached),
+                        output: self.total.output.saturating_sub(before.output),
+                    });
+                    continue;
+                }
                 Some("item/started") => {
                     if p["item"]["type"] == "fileChange"
                         && let Some(id) = p["item"]["id"].as_str()

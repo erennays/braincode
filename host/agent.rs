@@ -4,6 +4,7 @@ use crate::{
     attachments::{self, Attachment},
     claude, codex, folders,
     transport::{self, Models, Turn},
+    usage::Report,
     workspace::{self, Error, Result},
 };
 use axum::{Json, extract::State};
@@ -11,6 +12,7 @@ use rusqlite::{Connection, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
+    mem,
     sync::{Arc, Mutex, atomic::Ordering},
     thread,
     time::{Duration, Instant},
@@ -62,6 +64,18 @@ enum Provider {
     Copilot,
 }
 
+impl Provider {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Acp => "acp",
+            Self::Codex => "codex",
+            Self::Claude => "claude",
+            Self::Antigravity => "antigravity",
+            Self::Copilot => "copilot",
+        }
+    }
+}
+
 enum Client {
     Acp(acp::Client),
     Codex(codex::Client),
@@ -80,6 +94,14 @@ impl Client {
         match self {
             Self::Acp(c) => c.images,
             _ => true,
+        }
+    }
+    /// ACP has no stable message for token use.
+    fn report(&mut self) -> Report {
+        match self {
+            Self::Acp(_) => Report::default(),
+            Self::Codex(c) => mem::take(&mut c.report),
+            Self::Claude(c) => mem::take(&mut c.report),
         }
     }
     fn models(&self) -> &Models {
@@ -342,7 +364,7 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                     acp::Client::connect(&folder, control.clone(), &argv?, required)
                         .map(Client::Acp)
                 };
-                let result = match provider {
+                let mut result = match provider {
                     Provider::Acp => acp(acp::command(), None),
                     Provider::Antigravity => acp(acp::antigravity(), Some(("mode", "default"))),
                     Provider::Copilot => acp(acp::copilot(access), Some(("allow_all", "off"))),
@@ -352,6 +374,9 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                         codex::Client::connect(&folder, control.clone(), access).map(Client::Codex)
                     }
                 };
+                if let Ok(client) = &mut result {
+                    let _ = client.report().save(&db, provider.name(), None, None);
+                }
                 finish(&pool, chat, &control, result);
             });
             Ok(status)
@@ -408,6 +433,7 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             let id = start(&mut db, &request, &folder, body, files, model.as_deref())?;
             let control = s.control.clone();
             control.clear();
+            let provider = s.status.provider;
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.phase = "running";
             s.status.access = access;
@@ -434,6 +460,9 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                     last = Instant::now();
                     store(&mut db, id, &saved, "running").is_ok()
                 });
+                let _ = client
+                    .report()
+                    .save(&db, provider.name(), Some(id), model.as_deref());
                 saved.stop();
                 let outcome = match result {
                     Ok(()) if saved.text.is_empty() && saved.steps.is_empty() => "emptyReply",

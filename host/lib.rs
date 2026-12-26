@@ -4,6 +4,7 @@ mod agent;
 mod attachments;
 mod claude;
 mod codex;
+mod editor;
 mod files;
 mod folders;
 mod git;
@@ -13,6 +14,7 @@ mod reader;
 mod search;
 mod terminal;
 mod transport;
+mod usage;
 mod workspace;
 
 use axum::{
@@ -171,6 +173,9 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         )
         .route("/api/files", post(files::handle))
         .route("/api/git", post(git::handle))
+        .route("/api/git/write", post(git::write))
+        .route("/api/editor", post(editor::handle))
+        .route("/api/usage", post(usage::handle))
         .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))

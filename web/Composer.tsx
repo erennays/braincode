@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
 import { HeldFiles } from "./Attachments";
-import { heldFiles, holdFiles, maxFiles, prepare, type Held } from "./attachments";
+import { heldFiles, holdFiles, maxFiles, prepare, type Held } from "./fileData";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { isTrusted, knownModels, loadChoice, permits, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
 import type { Language } from "./language";

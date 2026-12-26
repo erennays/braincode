@@ -61,7 +61,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     else if (message.content[0].text !== "wait") {
       send({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
       send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "✓" } } });
-      send({ type: "result", subtype: "success", result: "✓", is_error: false });
+      send({ type: "rate_limit_event", rate_limit_info: { status: "allowed_warning", rateLimitType: "five_hour",
+        utilization: 0.83, resetsAt: Math.floor(Date.now() / 1000) + 3600 } });
+      send({ type: "result", subtype: "success", result: "✓", is_error: false,
+        usage: { input_tokens: 10, cache_creation_input_tokens: 20, cache_read_input_tokens: 70, output_tokens: 5 } });
     }
   }
 }

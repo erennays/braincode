@@ -1,6 +1,7 @@
 use crate::{
     activity::{Access, Approval, Control, Reply, diff, inside, short},
     transport::{self, Model, Models, Result, Transport, Turn},
+    usage::{Report, Tokens},
 };
 use serde_json::{Value, json};
 use std::{
@@ -82,6 +83,7 @@ fn plain(content: &Value) -> String {
 pub struct Client {
     pub io: Transport,
     pub models: Models,
+    pub report: Report,
     control: Control,
     folder: String,
     next: u64,
@@ -94,6 +96,7 @@ impl Client {
         let mut client = Self {
             io: Transport::launch(folder, &argv)?,
             models: Models::default(),
+            report: Report::default(),
             control,
             folder: folder.into(),
             next: 0,
@@ -348,6 +351,7 @@ impl Client {
                 continue;
             }
             match packet["type"].as_str() {
+                Some("rate_limit_event") => self.report.claude(&packet["rate_limit_info"]),
                 Some("stream_event")
                     if packet["event"]["type"] == "content_block_start"
                         && packet["event"]["content_block"]["type"] == "text" =>
@@ -397,6 +401,17 @@ impl Client {
                     }
                 }
                 Some("result") => {
+                    if packet["usage"].is_object() {
+                        let count = |key: &str| packet["usage"][key].as_u64().unwrap_or_default();
+                        let cached = count("cache_read_input_tokens");
+                        self.report.tokens = Some(Tokens {
+                            input: count("input_tokens")
+                                + count("cache_creation_input_tokens")
+                                + cached,
+                            cached,
+                            output: count("output_tokens"),
+                        });
+                    }
                     let success = packet["subtype"] == "success" && packet["is_error"] != true;
                     // The result repeats only the last text block, so streamed text wins.
                     if success
