@@ -143,3 +143,20 @@ test("only model preferences cross conversation boundaries, including legacy sav
   expect(loadChoice(1)).toEqual(choice);
   expect(loadChoice(2)).toEqual({ ...choice, access: "ask" });
 });
+
+import { handoffText } from "./Handoff";
+
+test("handoffs prioritize the task and recent replies without private notes or tool data", () => {
+  const row = (body: string, status: string | null = null) =>
+    ({ body, status, id: 1, created: 0, model: null, attachments: [{ id: 4, name: "private.txt", mime: "text/plain" }] });
+  const messages = [row("private note"), row("task" + "x".repeat(5000)), row("older", "complete"),
+    ...Array.from({ length: 8 }, () => [row("more"), row("a".repeat(3000), "complete")]).flat(),
+    row("current"), { ...row("latest", "complete"), steps: [{ title: "private tool", kind: "read" as const, status: "done" as const, at: 0 }] },
+    row("retry"), row("private partial", "cancelled"), row("private note")];
+  const text = handoffText(messages);
+  expect(text.length).toBeLessThanOrEqual(12000);
+  expect(text).toMatch(/^Original request\ntask/);
+  expect(text).toContain("latest");
+  expect(text).not.toMatch(/private|older/);
+  expect(handoffText([row("private note")])).toBe("");
+});

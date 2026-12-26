@@ -1,3 +1,4 @@
+import { Handoff, type Transfer } from "./Handoff";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
@@ -26,6 +27,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   const t = workspaceCopy[language];
   const a = agentCopy[language];
   const menu = useRef<HTMLDivElement>(null);
+  const [transfer, setTransfer] = useState<Transfer>();
   const [agent, setAgent] = useState<AgentStatus>();
   const [stored, choose] = useState(() => loadChoice(state.chat!));
   const [pending, setPending] = useState(false);
@@ -48,6 +50,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   const live = agent && agent.phase !== "offline" ? agent : undefined;
   const choice: Choice = stored
     ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
+  const handoff = transfer?.provider === choice.provider ? transfer : undefined;
   const modelsOf = (provider: Provider) =>
     live?.provider === provider && live.phase !== "connecting" ? live.models.choices : knownModels(provider);
   const session = live?.provider === choice.provider && permits(live, choice.access) ? live : undefined;
@@ -69,6 +72,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     try {
       const next = await agentRequest(state, action);
       if (action.type === "prompt" || action.type === "enqueue") {
+        setTransfer(undefined);
         store.edit({ body: "", files: [] });
         setFileError(undefined);
       }
@@ -105,6 +109,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   async function prompt(status: AgentStatus) {
     setQueued(undefined);
     const offered = status.models.choices.find(item => item.id === (choice.model ?? status.models.current));
+    if (status.provider !== choice.provider) return setFailure("stale");
     if (choice.model && !offered) {
       setFailure("modelUnavailable");
       return;
@@ -115,7 +120,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", body: draft, model: choice.model, effort: level,  access: choice.access,
+    await request({ type: "prompt", body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
       files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
   }
 
@@ -145,6 +150,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   }
 
   function pick(next: Choice) {
+    if (next.provider !== choice.provider) setTransfer(undefined);
     choose(next);
     setFailure(undefined);
     saveChoice(state.chat!, next);
@@ -217,13 +223,16 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       void attach(event.dataTransfer.files);
     }}
     onPaste={event => {
-      if (!canAttach || !event.clipboardData.files.length) return;
+      if ((event.target as Element).closest("dialog") || !canAttach || !event.clipboardData.files.length) return;
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
+    {!waiting && !writing && state.messages.some(m => m.status) &&
+      <Handoff key={choice.provider} messages={state.messages} provider={choice.provider} language={language}
+        value={handoff} change={setTransfer} disabled={locked || !!queued} />}
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
     <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
@@ -249,7 +258,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
         void attach(event.target.files ?? []);
         event.target.value = "";
       }} />
-      <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length}
+      <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
         onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
       {waiting && !canQueue && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">

@@ -46,6 +46,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(params.sandboxPolicy.networkAccess, false);
     if (params.sandboxPolicy.type === "readOnly") assert.ok(asks || params.approvalPolicy === "never");
     else assert.deepEqual([asks, params.sandboxPolicy.writableRoots], [true, [process.cwd()]]);
+    if (mode === "handoff") {
+      const text = params.input[0].text;
+      if (turn === 0) assert.ok(text.endsWith("Reviewed decision\n\nCurrent request\nContinue"));
+      else assert.equal(text, "Next");
+    }
     const image = params.input[1];
     if (image) assert.ok(image.type === "image" && /^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j)/.test(image.url));
     const turnId = String(++turn);

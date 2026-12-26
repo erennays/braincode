@@ -288,3 +288,12 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .composer:has(.queue-add) :is(.composer-controls, .submit-actions) { flex-wrap: wrap; }
 .composer { position: relative; }
 .draft-status { position: absolute; right: 10px; top: -22px; color: var(--muted); background: var(--panel); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+
+.handoff { display: flex; flex-wrap: wrap; gap: 6px; }
+.handoff > button { color: var(--quiet); min-height: 26px; padding: 2px 5px; font-size: 12px; }
+.handoff > button:first-child:not(:only-of-type) { color: var(--ink); background: var(--hover); }
+.handoff dialog { width: min(94vw, 640px); }
+.handoff textarea { height: 38dvh; padding: 9px; background: var(--hover); border-radius: 6px; }
+.handoff textarea:focus-visible { outline: 1px solid var(--accent); }
+.handoff footer { margin-top: 14px; gap: 6px; }
+.handoff footer small { margin-right: auto; }

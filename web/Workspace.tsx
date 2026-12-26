@@ -400,7 +400,7 @@ export function Workspace({ language, host, languageControl }: {
         {!primary && !view.available && <div className="problem">{t.missing}</div>}
         <History chat={conversation} messages={view.messages} language={language} clock={clock}
           highlight={primary ? highlight : undefined} />
-        <Composer state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
+        <Composer key={JSON.stringify([id, owner.folder])} state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
       </>,

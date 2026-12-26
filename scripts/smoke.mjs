@@ -755,3 +755,18 @@ test("follow-ups drain in order once and remain paused after cancellation and ho
   assert.deepEqual(final.filter(m => !m.status).map(m => m.body), ["One", "Priority", "Two"]);
   assert.equal(final.at(-2).attachments[0].name, "note.txt");
 });
+
+test("reviewed history goes to the chosen provider once, separately from saved requests", { timeout: 20000 }, async t => {
+  const { work, agent, settle } = await connectLocal(t, "handoff");
+  assert.equal((await settle()).phase, "ready");
+  const handoff = { provider: "codex", text: "Reviewed decision" };
+  for (const bad of [{ ...handoff, provider: "claude" }, { ...handoff, text: "a".repeat(12001) }]) {
+    await agent("prompt", { body: "Continue", handoff: bad }, 400);
+  }
+  await agent("prompt", { body: "Continue", handoff });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work())[0].body, "Continue");
+  await agent("prompt", { body: "Next" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).at(-1).status, "complete");
+});

@@ -37,6 +37,12 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+## Hand off a conversation
+
+In the same conversation, select the next agent and choose **Review handoff** above the message box. Edit the first request and recent exchanges, remove sensitive details and add decisions, checks and remaining work. Choose **Include once**, type the new request and send. Switching agents clears the selection. Nothing is sent by opening the review.
+
+The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, previous attachments, tool records and unfinished replies. Visible messages can still contain sensitive information. The transfer is not stored as another message or applied to queued prompts. A new provider receives no personal notebook or native session state.
+
 ## Drafts and follow-ups
 
 BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its project folder. Clear them before changing the project folder. Deleting a conversation removes both.
