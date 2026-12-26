@@ -1,3 +1,4 @@
+import { QuestionBadge, usePendingQuestions } from "./Questions";
 import { useEffect, useState, type Ref } from "react";
 import { ago } from "./ago";
 import { ProjectBadge } from "./Badge";
@@ -44,6 +45,7 @@ type Props = {
 export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
   const t = workspaceCopy[language];
+  const pending = usePendingQuestions();
   const [folded, setFolded] = useState(storedFolds);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -63,7 +65,7 @@ export function Sidebar(props: Props) {
     const all = chats.filter(chat => chat.project === p.id);
     const matching = filter && p.id === current.project ? all.filter(chat => labels[chat.id]?.includes(filter)) : all;
     const whole = expanded.has(p.id);
-    const visible = matching.filter((chat, i) => whole || i < limit || chat.id === current.chat);
+    const visible = matching.filter((chat, i) => whole || i < limit || chat.id === current.chat || pending.includes(chat.id));
     const open = !folded.has(p.id);
     return <div key={p.id} className="project-group">
       <div className="project-row">
@@ -71,6 +73,7 @@ export function Sidebar(props: Props) {
         <button className="project-name" title={p.folder} aria-current={p.id === current.project && !current.chat} onClick={() => select(p.id)}>
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
+          {all.some(c => pending.includes(c.id)) && <QuestionBadge language={language} />}
           {p.pinned && <Icon name="pin" />}
           {!!all.length && <small>{all.length}</small>}
         </button>
@@ -83,7 +86,7 @@ export function Sidebar(props: Props) {
         </button>}
         {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}>
           <span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
-          {chat.activity > 0 && <small>{ago(chat.activity, now, language)}</small>}
+          {pending.includes(chat.id) ? <QuestionBadge language={language} /> : chat.activity > 0 && <small>{ago(chat.activity, now, language)}</small>}
         </button>)}
         {matching.length > limit && <button className="show-more" aria-expanded={whole} onClick={() => {
           const next = new Set(expanded);

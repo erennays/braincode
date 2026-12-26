@@ -1,3 +1,4 @@
+use crate::questions::{Answer, Form, Submission};
 use crate::transport::{MAX_REPLY, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,6 +43,8 @@ pub struct Approval {
 
 #[derive(Default)]
 struct Desk {
+    forms: Vec<Form>,
+    submissions: Vec<Submission>,
     waiting: Vec<Approval>,
     answers: Vec<(Value, bool)>,
 }
@@ -83,6 +86,43 @@ impl Control {
         true
     }
 
+    pub fn question(&self, token: Value, rows: &Value) -> bool {
+        let Some(form) = Form::parse(token, rows) else {
+            return false;
+        };
+        let mut desk = self.desk();
+        if self.cancelled()
+            || desk.forms.len() >= 8
+            || desk.forms.iter().any(|f| f.token["id"] == form.token["id"])
+        {
+            return false;
+        }
+        desk.forms.push(form);
+        true
+    }
+    pub fn form(&self) -> Option<Form> {
+        self.desk().forms.first().cloned()
+    }
+    pub fn needs_input(&self) -> bool {
+        !self.desk().forms.is_empty()
+    }
+    pub fn submit(&self, id: u64, answers: &[Answer]) -> crate::workspace::Result<()> {
+        use crate::workspace::Error;
+        let mut desk = self.desk();
+        let form = desk
+            .forms
+            .first()
+            .filter(|f| f.id == id && !self.cancelled())
+            .ok_or(Error::Stale)?;
+        let submission = form.submit(answers).ok_or(Error::Invalid)?;
+        desk.forms.remove(0);
+        desk.submissions.push(submission);
+        Ok(())
+    }
+    pub fn submissions(&self) -> Vec<Submission> {
+        std::mem::take(&mut self.desk().submissions)
+    }
+
     pub fn waiting(&self) -> Vec<Approval> {
         self.desk().waiting.clone()
     }
@@ -103,12 +143,17 @@ impl Control {
 
     /// Drops requests the agent no longer waits for.
     pub fn withdraw(&self, matches: impl Fn(&Value) -> bool) {
-        self.desk().waiting.retain(|a| !matches(&a.token));
+        let mut desk = self.desk();
+        desk.forms.retain(|f| !matches(&f.token));
+        desk.submissions.retain(|s| !matches(&s.token));
+        desk.waiting.retain(|a| !matches(&a.token));
     }
 
     /// Turns every open request into a refusal.
     pub fn refuse_all(&self) {
         let mut desk = self.desk();
+        desk.forms.clear();
+        desk.submissions.clear();
         let waiting = std::mem::take(&mut desk.waiting);
         desk.answers
             .extend(waiting.into_iter().map(|a| (a.token, false)));
@@ -116,6 +161,8 @@ impl Control {
 
     pub fn clear(&self) {
         let mut desk = self.desk();
+        desk.forms.clear();
+        desk.submissions.clear();
         desk.waiting.clear();
         desk.answers.clear();
     }

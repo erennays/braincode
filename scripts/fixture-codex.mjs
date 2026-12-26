@@ -62,6 +62,14 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ turn: { id: turnId, status: "inProgress" } });
     const stream = { threadId, turnId, itemId: "a" };
     const delta = (delta, extra) => send({ method: "item/agentMessage/delta", params: { ...stream, delta, ...extra } });
+    if (mode === "questions") {
+      pending = stream;
+      send({ method: "item/tool/requestUserInput", id: "form", params: { ...stream, questions: [
+        { id: "platform", header: "Target", question: "Which platform?", options: [{ label: "Linux", description: "Desktop" }, { label: "Windows" }] },
+        { id: "notes", header: "Scope", question: "What should I check?", options: null },
+      ] } });
+      continue;
+    }
     if (mode === "quota" || mode === "last-turn") {
       send({ method: "account/rateLimits/updated", params: { rateLimits: { limitId: "codex",
         primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 1800 } } } });
@@ -100,6 +108,12 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ method: "item/completed", params: { ...pending, item: { id: "b", type: "agentMessage", text: pending.work.join() } } });
       send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
     }
+  } else if (id === "form") {
+    assert.equal(result.answers.platform.answers.length, 1);
+    assert.equal(result.answers.notes.answers.length, 1);
+    send({ method: "item/completed", params: { ...pending,
+      item: { id: "a", type: "agentMessage", text: "Continuing on " + result.answers.platform.answers[0] + " with " + result.answers.notes.answers[0] } } });
+    send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
   } else if (id === "approval") {
     assert.equal(result.decision, "decline");
     if (pending.text === "wait") continue;

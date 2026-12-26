@@ -12,6 +12,7 @@ mod git;
 mod local;
 mod outbox;
 mod pairing;
+mod questions;
 mod reader;
 mod search;
 mod terminal;
@@ -176,6 +177,10 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             post(pairing::admin).with_state(address.port()),
         )
         .route("/api/host", get(info))
+        .route(
+            "/api/questions",
+            post(agent::pending_questions).with_state(agents.clone()),
+        )
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(
             "/api/agent",

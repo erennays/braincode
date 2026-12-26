@@ -47,6 +47,12 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
 - **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
+## Answer an agent question
+
+A question mark on a conversation or project means an agent needs input. Open the conversation, select an option or write your own response for each question, then choose **Send answers**. Checkboxes allow multiple selections. Entering text replaces the selection for that question. Switching conversations keeps unsent answers in this window until you reload. Stop the turn to cancel a pending request.
+
+BrainCode handles structured Codex input requests and Claude's AskUserQuestion tool in **Ask first** and **Allow edits** sessions. Ordinary chat text stays in the conversation. Answering does not grant command or file permissions. Answers go to the active provider and appear in local activity history, subject to the usual activity size limits. Never enter credentials. Files and secret fields are unsupported here.
+
 ## Plan before implementation
 
 Select **Plan** in the composer to request a read-only proposal. Codex must confirm its sandbox policy and Claude must confirm its restricted permission mode with read and search tools. Copilot must confirm native plan mode and manual permissions before each planning request. Generic ACP and Antigravity cannot confirm the required restrictions here. Use only trusted local executables.

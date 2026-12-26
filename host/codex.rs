@@ -279,6 +279,15 @@ impl Client {
     ) -> Result<()> {
         let p = &packet["params"];
         let item = p["itemId"].as_str().unwrap_or_default();
+        if packet["method"] == "item/tool/requestUserInput"
+            && p["threadId"] == self.thread
+            && p["turnId"] == turn
+            && self
+                .control
+                .question(json!({"id":packet["id"]}), &p["questions"])
+        {
+            return Ok(());
+        }
         let shown = access != Access::Read
             && !self.control.cancelled()
             && p["threadId"] == self.thread
@@ -405,9 +414,14 @@ impl Client {
                     return Err("interrupted");
                 }
                 last = Instant::now();
-                if !self.control.waiting().is_empty() {
+                if self.control.needs_input() || !self.control.waiting().is_empty() {
                     start = last;
                 }
+            }
+            for answer in self.control.submissions() {
+                self.io
+                    .send(json!({"id":answer.token["id"],"result":{"answers":answer.answers}}))?;
+                answer.record(&mut reply);
             }
             for (token, allow) in self.control.answers() {
                 let decision = if allow { "accept" } else { "decline" };

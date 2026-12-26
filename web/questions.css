@@ -1,0 +1,13 @@
+.questions { max-height: 38dvh; overflow: auto; padding: 6px; overflow-wrap: anywhere; }
+.questions strong, .question-badge { color: var(--accent); }
+.question-badge { flex: none; font-weight: 700; padding: 0 5px; border: 1px solid currentColor; border-radius: 50%; }
+.questions fieldset { min-width: 0; border: 0; border-top: 1px solid var(--edge); margin: 12px 0; padding: 6px 0; }
+.questions legend { font-weight: 600; padding: 0 6px 0 0; }
+.questions small { display: block; color: var(--muted); }
+.questions label { display: flex; align-items: baseline; gap: 8px; padding: 7px; cursor: pointer; border-radius: 6px; }
+.questions label:has(:checked), .questions label:hover { background: var(--hover); }
+.questions input { flex: none; width: auto; min-height: 0; accent-color: var(--accent); }
+.questions textarea { margin-top: 6px; border: 1px solid var(--edge); border-radius: 6px; padding: 8px; min-height: 38px; max-height: 110px; }
+.questions textarea:focus { border-color: var(--accent); }
+.questions footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.questions footer button { margin-left: auto; }

@@ -7,7 +7,7 @@ for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--no-
 }
 const flag = name => process.argv[process.argv.indexOf(name) + 1];
 const reads = flag("--permission-mode") === "dontAsk";
-assert.equal(flag("--tools"), reads ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash");
+assert.equal(flag("--tools"), reads ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash,AskUserQuestion");
 if (!reads) assert.deepEqual([flag("--permission-mode"), flag("--permission-prompt-tool")], ["manual", "stdio"]);
 const calls = {
   run: ["Bash", { command: "make test", description: "Runs tests" }],
@@ -27,6 +27,14 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "control_response") {
     const id = answer.request_id;
     const allowed = answer.response.behavior === "allow";
+    if (id === "questions") {
+      assert.ok(allowed);
+      const { answers, questions } = answer.response.updatedInput;
+      assert.equal(questions.length, 1);
+      send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Selected " + answers["Which platforms?"] } } });
+      send({ type: "result", subtype: "success", is_error: false });
+      continue;
+    }
     if (allowed) assert.deepEqual(answer.response.updatedInput, calls[id][1]);
     work.push(allowed ? "accept" : "decline");
     send({ type: "user", parent_tool_use_id: null, message: { content: [{ type: "tool_result", tool_use_id: id,
@@ -52,6 +60,14 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
+    if (message.content[0].text === "Questions" && !reads) {
+      send({ type: "control_request", request_id: "questions", request: {
+        subtype: "can_use_tool", tool_name: "AskUserQuestion", input: { questions: [
+          { question: "Which platforms?", header: "Targets", multiSelect: true, options: [{ label: "Linux" }, { label: "Windows" }] },
+        ] },
+      } });
+      continue;
+    }
     if (message.content[0].text === "Exhausted") {
       send({ type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour",
         resetsAt: Math.floor(Date.now() / 1000) + 3600 } });

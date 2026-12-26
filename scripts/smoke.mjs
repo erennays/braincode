@@ -1047,3 +1047,58 @@ test("Copilot blocks planning before disclosure if mode or permissions are not c
     assert.equal((await work()).at(-1).body, "");
   }
 });
+
+test("questions are scoped, validated and answered once without approving tools", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { call, work, settle, agent } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "questions"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  });
+  async function ask(provider) {
+    await agent("connect", { provider, access: provider === "codex" ? "read" : "ask" });
+    assert.equal((await settle()).phase, "ready");
+    await agent("prompt", { body: "Questions" });
+    let status;
+    do {
+      await delay(25);
+      status = await agent("status");
+      assert.equal(status.phase, "running");
+    } while (!status.question);
+    assert.deepEqual(status.approvals, []);
+    return status.question;
+  }
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Questions" });
+  const { chat } = await call("workspace", { action: { type: "load" } });
+  const { id, questions } = await ask("codex");
+  assert.equal(questions.length, 2);
+  assert.deepEqual(await call("questions", {}), [chat]);
+  const answers = [{ selected: [0], text: "" }, { selected: [], text: "Build" }];
+  await agent("decide", { id, allow: true }, 409);
+  await agent("answer", { id, answers: [] }, 400);
+  for (const selected of [[0, 1], [5], []]) {
+    await agent("answer", { id, answers: [{ selected, text: "" }, answers[1]] }, 400);
+  }
+  await agent("answer", { id: id + 1, answers }, 409);
+  await agent("answer", { id, answers });
+  await agent("answer", { id, answers }, 409);
+  assert.equal((await settle()).phase, "ready");
+  const result = (await work()).at(-1);
+  assert.equal(result.body, "Continuing on Linux with Build");
+  assert.deepEqual(result.steps.map(s => s.detail), ["Linux", "Build"]);
+  assert.deepEqual(await call("questions", {}), []);
+  await agent("disconnect");
+  const form = await ask("claude");
+  assert.ok(form.questions[0].multiple);
+  await agent("answer", { id: form.id, answers: [{ selected: [0, 1], text: "" }] });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).at(-1).body, "Selected Linux, Windows");
+  await agent("disconnect");
+  const cancelled = await ask("codex");
+  await agent("cancel");
+  await settle();
+  await agent("answer", { id: cancelled.id, answers }, 409);
+  assert.deepEqual(await call("questions", {}), []);
+});

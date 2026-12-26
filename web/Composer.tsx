@@ -1,3 +1,4 @@
+import { Questions, clearAnswers } from "./Questions";
 import { Planning } from "./Planning";
 import { QuotaNotice } from "./QuotaNotice";
 import { quota } from "./quota";
@@ -76,6 +77,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     if (action.type !== "status") setPending(true);
     try {
       const next = await agentRequest(state, action);
+      if (action.type === "answer") clearAnswers(action.id);
       if (action.type === "prompt" || action.type === "enqueue") {
         setHeld(false);
         setTransfer(undefined);
@@ -113,7 +115,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     } catch (cause) {
       if (sequence === generation.current) {
         // A decision can arrive after the agent withdrew its request.
-        if (action.type === "decide") return await request({ type: "status" });
+        if (action.type === "decide" || (action.type === "answer" && cause instanceof Error && cause.message === "stale")) return await request({ type: "status" });
         resumeId.current = undefined;
         setQueued(undefined);
         setFailure(cause instanceof Error ? cause.message : "failed");
@@ -250,7 +252,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       void attach(event.dataTransfer.files);
     }}
     onPaste={event => {
-      if ((event.target as Element).closest("dialog") || !canAttach || !event.clipboardData.files.length) return;
+      if ((event.target as Element).closest("dialog, .questions") || !canAttach || !event.clipboardData.files.length) return;
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
@@ -258,6 +260,8 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
       hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
+    {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
+      send={answers => void request({ type: "answer", id: live.question!.id, answers })} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     {!waiting && !writing && state.messages.some(m => m.status) &&
@@ -299,7 +303,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       }} />
       <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
         onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
-      {waiting && !canQueue && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
+      {waiting && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
         <ModelMenu language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}

@@ -60,6 +60,10 @@ enum Action {
         #[serde(default)]
         access: Access,
     },
+    Answer {
+        id: u64,
+        answers: Vec<crate::questions::Answer>,
+    },
     Decide {
         id: u64,
         allow: bool,
@@ -159,6 +163,7 @@ pub struct Status {
     provider: Provider,
     access: Access,
     approvals: Vec<Approval>,
+    question: Option<crate::questions::Form>,
     /// Whether the connected agent accepts images.
     images: bool,
     effort: Option<String>,
@@ -181,6 +186,7 @@ impl Status {
             planning: false,
             access: Access::Read,
             approvals: Vec::new(),
+            question: None,
             images: false,
             effort: None,
             acp: acp::command().err(),
@@ -208,6 +214,7 @@ impl Session {
     fn view(&self) -> Status {
         Status {
             approvals: self.control.waiting(),
+            question: self.control.form(),
             ..self.status.clone()
         }
     }
@@ -439,6 +446,11 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
         Action::Status => Ok(entry
             .map(|s| s.view())
             .unwrap_or_else(|| Status::offline(Provider::Acp, None))),
+        Action::Answer { id, answers } => {
+            let s = entry.ok_or(Error::Stale)?;
+            s.control.submit(*id, answers)?;
+            Ok(s.view())
+        }
         Action::Decide { id, allow } => {
             let s = entry.ok_or(Error::Stale)?;
             if !s.control.decide(*id, *allow) {
@@ -773,4 +785,19 @@ pub async fn handle(
     })
     .await
     .map_err(|_| Error::Agent)?
+}
+
+pub async fn pending_questions(State(pool): State<Pool>) -> Result<Json<Vec<i64>>> {
+    tokio::task::spawn_blocking(move || {
+        let sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+        Ok(Json(
+            sessions
+                .iter()
+                .filter(|(_, s)| s.status.phase == "running" && s.control.needs_input())
+                .map(|(id, _)| *id)
+                .collect(),
+        ))
+    })
+    .await
+    .map_err(|_| Error::Storage)?
 }

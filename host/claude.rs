@@ -35,7 +35,7 @@ fn tools(access: Access) -> &'static [&'static str] {
         Access::Read => &["--tools", "Read,Glob,Grep", "--permission-mode", "dontAsk"],
         _ => &[
             "--tools",
-            "Read,Glob,Grep,Edit,Write,Bash",
+            "Read,Glob,Grep,Edit,Write,Bash,AskUserQuestion",
             "--permission-mode",
             "manual",
             "--permission-prompt-tool",
@@ -320,9 +320,18 @@ impl Client {
                     return Err("interrupted");
                 }
                 last = Instant::now();
-                if !self.control.waiting().is_empty() {
+                if self.control.needs_input() || !self.control.waiting().is_empty() {
                     start = last;
                 }
+            }
+            for answer in self.control.submissions() {
+                let mut input = answer.token["input"].clone();
+                input["answers"] = answer.answers.clone();
+                self.answer(
+                    &answer.token["id"],
+                    json!({"behavior":"allow","updatedInput":input}),
+                )?;
+                answer.record(&mut reply);
             }
             for (token, allow) in self.control.answers() {
                 if allow {
@@ -339,6 +348,17 @@ impl Client {
                 continue;
             };
             if packet["type"] == "control_request" {
+                let request = &packet["request"];
+                if turn.access != Access::Read
+                    && request["subtype"] == "can_use_tool"
+                    && request["tool_name"] == "AskUserQuestion"
+                    && self.control.question(
+                        json!({"id":packet["request_id"],"input":request["input"]}),
+                        &request["input"]["questions"],
+                    )
+                {
+                    continue;
+                }
                 self.review(&packet, turn.access)?;
                 continue;
             }

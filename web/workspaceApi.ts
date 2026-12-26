@@ -85,7 +85,12 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
+export type Answer = { selected: number[]; text: string };
+export type QuestionForm = { id: number; questions: {
+  question: string; multiple: boolean; options: { label: string; description?: string | null }[];
+}[] };
 export type AgentStatus = {
+  question: QuestionForm | null;
   context: { used: number; size: number } | null;
   turns: number;
   planning: boolean;
@@ -106,6 +111,7 @@ export type AgentStatus = {
   models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string }[] };
 };
 export type AgentAction =
+  | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
   | { type: "resume"; id: number }
