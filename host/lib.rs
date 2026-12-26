@@ -109,6 +109,15 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
     let address = reader.local_addr()?;
     let assets = Router::new()
         .route(
+            "/braincode.png",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    &include_bytes!("../desktop/icons/128x128.png")[..],
+                )
+            }),
+        )
+        .route(
             "/app.js",
             get(async || {
                 (

@@ -432,7 +432,7 @@ export function Workspace({ language, host, languageControl }: {
         {state && !firstRun && !visible && <button ref={toggle} className="square mobile-toggle" aria-label={t.sidebar}
           title={t.sidebar} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>}
         <div className="crumbs">
-          {!project ? <span className={!state || firstRun ? "brand" : ""}>{!state || firstRun ? "BrainCode" : t.home}</span> : <>
+          {!project ? <span className={!state || firstRun ? "brand" : ""}>{!state || firstRun ? <><img src="/braincode.png" alt="" />BrainCode</> : t.home}</span> : <>
             <button aria-label={project.name} title={project.folder} onClick={() => select(project.id)}>
               <ProjectBadge id={project.id} name={project.name} color={accents[project.id]} /><span className="truncate">{project.name}</span>
             </button>

@@ -100,7 +100,7 @@ export function Sidebar(props: Props) {
       <button className="square side-toggle" title={t.sidebar} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>
         <Icon name={compact ? "close" : "sidebar"} />
       </button>
-      <button className="brand" title={t.home} onClick={() => select(null)}>BrainCode</button>
+      <button className="brand" aria-label="BrainCode" title={t.home} onClick={() => select(null)}><img src="/braincode.png" alt="" /><span>BrainCode</span></button>
       <button className="square travel" title={t.goBack} aria-label={t.goBack} disabled={busy || !canGo.back} onClick={() => props.travel(-1)}><Icon name="back" /></button>
       <button className="square travel" title={t.goForward} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
     </div>

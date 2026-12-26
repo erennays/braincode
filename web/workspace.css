@@ -6,8 +6,11 @@ aside:not([hidden]) {
   flex: none; background: var(--rail); border-right: 1px solid var(--line); padding: 0 9px;
 }
 .brand-row, .bar { display: flex; align-items: center; gap: 4px; min-height: 46px; }
-.brand { color: var(--ink); font-size: 14px; letter-spacing: -.3px; font-weight: 600; }
+.brand { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-size: 14px; letter-spacing: -.3px; font-weight: 600; }
 .brand-row .brand { margin-right: auto; padding: 0 6px; }
+.brand img { width: 28px; height: 28px; flex: none; }
+.brand-row { container-type: inline-size; }
+@container (max-width: 288px) { .brand-row:has(.window-controls) .brand span { display: none; } }
 .brand:hover:enabled { background: transparent; }
 .travel { width: 26px; }
 .travel .icon { width: 15px; }
