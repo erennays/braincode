@@ -39,6 +39,7 @@ pub struct Model {
 }
 
 pub struct Turn<'a> {
+    pub planning: bool,
     pub body: &'a str,
     pub files: &'a [Attachment],
     pub model: Option<&'a str>,

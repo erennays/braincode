@@ -482,10 +482,13 @@ test("known ACP launchers restrict tools, select effort and refuse relaxed permi
   await agent("disconnect");
   await agent("connect", { provider: "copilot" });
   assert.deepEqual((await settle()).models.choices, []);
-  await agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
+  await agent("prompt", { plan: true, body: "Plan", access: "ask" }, 400);
+  await agent("prompt", { plan: true, body: "Plan", access: "read" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).at(-1).plan, true);
   await agent("prompt", { body: "Hello" });
   assert.equal((await settle()).phase, "ready");
-  assert.equal((await work()).at(-1).body, "Turn 1 (small) ✓");
+  assert.equal((await work()).at(-1).body, "Turn 2 (small) ✓");
 
   const relaxed = await agentHost(t, { BRAINCODE_ANTIGRAVITY: peer("unsafe"), BRAINCODE_COPILOT: peer("unsafe") });
   await relaxed.work();
@@ -1026,4 +1029,21 @@ test("planning enforces read-only access and retains the proposal when branching
   assert.equal(proposal.checkpoint, undefined);
   const branch = await work({ type: "fork", message: proposal.id, title: "Plan review" });
   assert.equal(branch.at(-1).plan, true);
+});
+
+test("Copilot blocks planning before disclosure if mode or permissions are not confirmed", async t => {
+  const { resolve } = await import("node:path");
+  for (const mode of ["ignore-mode", "relax"]) {
+    const { work, agent, settle } = await agentHost(t, {
+      BRAINCODE_COPILOT: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), mode]),
+    });
+    await work();
+    await work({ type: "add", name: "Demo", folder: null, shared: false });
+    await work({ type: "newChat", title: "Policy" });
+    await agent("connect", { provider: "copilot", access: "read" });
+    assert.equal((await settle()).phase, "ready");
+    await agent("prompt", { body: "Plan", plan: true, access: "read" });
+    assert.equal((await settle()).error, "policyMismatch");
+    assert.equal((await work()).at(-1).body, "");
+  }
 });

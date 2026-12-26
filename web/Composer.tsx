@@ -66,7 +66,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       : (model.id === session?.models.current ? session.effort : null) ?? model.defaultEffort
     : undefined;
   const locked = busy || pending || !state.available;
-  const supported = choice.provider === "codex" || choice.provider === "claude";
+  const supported = choice.provider === "codex" || choice.provider === "claude" || choice.provider === "copilot";
   const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
   const canQueue = !agent?.planning && !choice.plan && canSubmit && waiting === "running";

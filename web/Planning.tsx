@@ -8,14 +8,14 @@ export const planningCopy = {
     plan: "Plan", active: "Planning · Read-only", review: "Review plan", close: "Close",
     revise: "Revise", implement: "Prepare implementation · Ask first",
     hint: "Choose a plan to quote in the draft. Review the request before sending.",
-    unsupported: "Plan mode requires a verified read-only connection. Choose Codex or Claude.",
+    unsupported: "Plan mode requires a verified read-only connection. Choose Codex, Claude or Copilot.",
     reviseText: "Revise this plan", implementText: "Implement this plan", long: "The quote would exceed the draft limit.",
   },
   tr: {
     plan: "Plan", active: "Planlama · Salt okunur", review: "Planı incele", close: "Kapat",
     revise: "Revize et", implement: "Uygulamayı hazırla · Önce sor",
     hint: "Taslağa alıntılamak için bir plan seç. Göndermeden önce isteğini incele.",
-    unsupported: "Plan modu doğrulanmış salt okunur bağlantı gerektirir. Codex veya Claude seç.",
+    unsupported: "Plan modu doğrulanmış salt okunur bağlantı gerektirir. Codex, Claude veya Copilot seç.",
     reviseText: "Bu planı revize et", implementText: "Bu planı uygula", long: "Alıntı taslak sınırını aşıyor.",
   },
 };

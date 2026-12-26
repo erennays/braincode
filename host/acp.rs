@@ -18,7 +18,17 @@ pub fn antigravity() -> Result<Vec<String>> {
 
 pub fn copilot(access: Access) -> Result<Vec<String>> {
     let args: &[&str] = match access {
-        Access::Read => &["--acp", "--available-tools", "view", "grep", "glob"],
+        Access::Read => &[
+            "--acp",
+            "--disable-builtin-mcps",
+            "--deny-tool",
+            "write",
+            "shell",
+            "--available-tools",
+            "view",
+            "grep",
+            "glob",
+        ],
         _ => &["--acp"],
     };
     transport::provider_command("copilot", "BRAINCODE_COPILOT", args)
@@ -153,7 +163,16 @@ impl Models {
     }
 }
 
+const PLAN: &str = "https://agentclientprotocol.com/protocol/session-modes#plan";
+const AGENT: &str = "https://agentclientprotocol.com/protocol/session-modes#agent";
+
+fn confirmed_mode(result: &Value, mode: &str) -> bool {
+    select(result, "id", "mode").is_some_and(|o| o["currentValue"] == mode)
+        && select(result, "id", "allow_all").is_some_and(|o| o["currentValue"] == "off")
+}
+
 pub struct Client {
+    planning: bool,
     pub io: Transport,
     next: u64,
     session: String,
@@ -176,6 +195,7 @@ impl Client {
         let io = Transport::launch(folder, argv)?;
         let mut client = Self {
             io,
+            planning: false,
             next: 0,
             session: String::new(),
             models: Models::default(),
@@ -306,6 +326,15 @@ impl Client {
                         self.context =
                             crate::transport::ContextWindow::read(&update["used"], &update["size"]);
                     }
+                    if prompt
+                        && self.planning
+                        && ((update["sessionUpdate"] == "current_mode_update"
+                            && update["currentModeId"] != PLAN)
+                            || (update["sessionUpdate"] == "config_option_update"
+                                && !confirmed_mode(update, PLAN)))
+                    {
+                        return Err("policyMismatch");
+                    }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.models = Models::read(update);
                     }
@@ -431,6 +460,22 @@ impl Client {
         }
         if self.control.cancelled() {
             return Err("cancelled");
+        }
+        // Only the restricted Copilot launcher can receive a planning turn here.
+        if turn.planning || self.planning {
+            if turn.access != Access::Read {
+                return Err("policyMismatch");
+            }
+            let mode = if turn.planning { PLAN } else { AGENT };
+            let result = self.call(
+                "session/set_config_option",
+                json!({"sessionId":self.session,"configId":"mode","value":mode}),
+                &mut progress,
+            )?;
+            if !confirmed_mode(&result, mode) {
+                return Err("policyMismatch");
+            }
+            self.planning = turn.planning;
         }
         let mut content = vec![json!({"type":"text","text":turn.body})];
         content.extend(

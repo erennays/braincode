@@ -49,7 +49,7 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 
 ## Plan before implementation
 
-Select **Plan** in the composer to request a read-only proposal. Codex must confirm its sandbox policy and Claude must confirm its restricted permission mode with read and search tools. Generic ACP, Antigravity and Copilot cannot confirm the required restrictions here. Use only trusted local executables.
+Select **Plan** in the composer to request a read-only proposal. Codex must confirm its sandbox policy and Claude must confirm its restricted permission mode with read and search tools. Copilot must confirm native plan mode and manual permissions before each planning request. Generic ACP and Antigravity cannot confirm the required restrictions here. Use only trusted local executables.
 
 Planning stays enabled in this conversation until you turn it off or prepare implementation. Turning it off leaves permissions at **Read-only**. Follow-ups cannot be queued during a planning turn. Completed proposals carry a number in the history. Open **Review plan** to select one, then choose **Revise** or **Prepare implementation · Ask first**. Both prepend an editable quote to your draft and preserve attachments. Review the draft before sending. A permission change can require a fresh agent session.
 
@@ -141,7 +141,7 @@ Open the model button, select **Claude** and choose **Trust and connect**. Selec
 Both use the ACP adapter described below with a launcher BrainCode already knows. Sign in through the CLI first. The host looks for `agy` or `copilot` on PATH. Override them with `BRAINCODE_ANTIGRAVITY` or `BRAINCODE_COPILOT` in the same launcher format as above. Sending a message uses your account allowance.
 
 - **antigravity** starts `agy acp --sandbox` and requires the default mode, which asks before edits and commands. Rules you already allowed in the CLI still apply, so **Read-only** is not guaranteed here. Models and thinking levels come from the CLI. Levels appear for the current model and refresh after the first message to another model.
-- **copilot** starts `copilot --acp` and requires manual permissions. **Read-only** limits it to the `view`, `grep` and `glob` tools. Its ACP support is in public preview and version 1.0.129 lists no models, so BrainCode shows no selector and the CLI's configured model is used.
+- **copilot** starts `copilot --acp` and requires manual permissions. **Read-only** limits it to the `view`, `grep` and `glob` tools, denies write and shell operations and disables built-in MCP servers. Its ACP support is in public preview and version 1.0.129 lists no models, so BrainCode shows no selector and the CLI's configured model is used.
 
 BrainCode closes the session if the CLI does not confirm the expected permission setting.
 

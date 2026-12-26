@@ -16,8 +16,12 @@ let level = "high";
 let model = "small";
 let pending;
 let count = 0;
+const modePrefix = "https://agentclientprotocol.com/protocol/session-modes#";
+let mode = modePrefix + "agent";
 const config = () => ({
-  configOptions: copilot ? [select("allow_all", "permissions", args.includes("unsafe") ? "on" : "off", ["off", "on"])] : [{
+  configOptions: copilot ? [
+    select("mode", "mode", mode, [modePrefix + "agent", modePrefix + "plan"]),
+    select("allow_all", "permissions", args.includes("unsafe") || (args.includes("relax") && mode.endsWith("#plan")) ? "on" : "off", ["off", "on"])] : [{
     category: "model", type: "select", id: "engine", name: "Model", currentValue: model,
     options: [{ value: "small", name: "Small" }, { value: "large", name: "Large" }],
   }, ...antigravity ? [
@@ -53,7 +57,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
     send({ id, result: { sessionId, ...config() } });
   } else if (method === "session/set_config_option") {
-    if (params.configId === "engine") model = params.value;
+    if (copilot && params.configId === "mode") {
+      if (!args.join(" ").includes("--disable-builtin-mcps --deny-tool write shell --available-tools view grep glob")) process.exit(10);
+      if (!args.includes("ignore-mode")) mode = params.value;
+    } else if (params.configId === "engine") model = params.value;
     else if (antigravity && params.configId === "depth") level = params.value;
     else process.exit(3);
     send({ id, result: config() });
@@ -61,6 +68,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.sessionId !== sessionId) process.exit(4);
     pending = id;
     const text = params.prompt[0].text;
+    if (copilot && mode.endsWith("#plan") !== text.startsWith("Planning only.")) process.exit(11);
     if (text === "exit") process.exit(5);
     send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "usage_update", used: 450, size: 2048 } } });
     send({ method: "session/update", params: { sessionId: "elsewhere", update: { sessionUpdate: "usage_update", used: 2, size: 10 } } });

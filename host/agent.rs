@@ -556,7 +556,10 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             let access = access.unwrap_or(s.status.access);
             if *plan
                 && (access != Access::Read
-                    || !matches!(s.status.provider, Provider::Codex | Provider::Claude))
+                    || !matches!(
+                        s.status.provider,
+                        Provider::Codex | Provider::Claude | Provider::Copilot
+                    ))
             {
                 return Err(Error::Invalid);
             }
@@ -633,6 +636,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 let mut saved = Reply::default();
                 let mut last = Instant::now();
                 let turn = Turn {
+                    planning,
                     body: &body,
                     files: &files,
                     model: model.as_deref(),
