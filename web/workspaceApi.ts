@@ -26,7 +26,7 @@ export type Snapshot = Selection & {
   available: boolean;
   repository: boolean;
   editor: boolean;
-  messages: { checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
+  messages: { plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
   | { type: "load" | "removeChat" | "removeProject" }
@@ -88,6 +88,7 @@ export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
   context: { used: number; size: number } | null;
   turns: number;
+  planning: boolean;
   limits: Limit[];
   queue: { id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
   provider: Provider;
@@ -111,7 +112,7 @@ export type AgentAction =
   | { type: "status" | "fresh" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
-  | { type: "prompt"; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };
+  | { type: "prompt"; plan?: boolean; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });

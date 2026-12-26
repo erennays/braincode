@@ -7,7 +7,7 @@ export const providerNames: Record<Provider, string> = {
 };
 export type Model = AgentStatus["models"]["choices"][number];
 export const accessLevels = ["read", "ask", "edit"] as const;
-export type Choice = { provider: Provider; access: Access; model: string | null; effort?: string };
+export type Choice = { plan?: boolean; provider: Provider; access: Access; model: string | null; effort?: string };
 
 const isProvider = (value: unknown): value is Provider => providers.includes(value as Provider);
 const strings = (value: unknown) =>
@@ -18,7 +18,8 @@ export function parseChoice(value: unknown): Choice | undefined {
   if (!isProvider(data?.provider)) return undefined;
   return {
     provider: data.provider,
-    access: accessLevels.includes(data.access as Access) ? data.access! : "ask",
+    ...(data.plan === true ? { plan: true } : {}),
+    access: data.plan === true ? "read" : accessLevels.includes(data.access as Access) ? data.access! : "ask",
     model: typeof data.model === "string" ? data.model : null,
     effort: typeof data.effort === "string" ? data.effort : undefined,
   };
@@ -33,7 +34,7 @@ export function loadChoice(chat: number): Choice | undefined {
 
 export function saveChoice(chat: number, choice: Choice) {
   writeDevice("agent." + chat, choice);
-  writeDevice("agent", { ...choice, access: "ask" });
+  writeDevice("agent", { ...choice, plan: undefined, access: "ask" });
 }
 
 /** The last list each CLI reported, so models can be chosen before a session starts. */

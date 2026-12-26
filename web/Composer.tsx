@@ -1,3 +1,4 @@
+import { Planning } from "./Planning";
 import { QuotaNotice } from "./QuotaNotice";
 import { quota } from "./quota";
 import { Handoff, type Transfer } from "./Handoff";
@@ -65,9 +66,10 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       : (model.id === session?.models.current ? session.effort : null) ?? model.defaultEffort
     : undefined;
   const locked = busy || pending || !state.available;
-  const canSubmit = !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
+  const supported = choice.provider === "codex" || choice.provider === "claude";
+  const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
-  const canQueue = canSubmit && waiting === "running";
+  const canQueue = !agent?.planning && !choice.plan && canSubmit && waiting === "running";
 
   async function request(action: AgentAction) {
     const sequence = ++generation.current;
@@ -135,7 +137,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
+    await request({ type: "prompt", plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
       files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
   }
 
@@ -165,6 +167,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   }
 
   function pick(next: Choice) {
+    if (choice.plan && next.plan === undefined) next = { ...next, plan: true, access: "read" };
     if (next.provider !== choice.provider) setTransfer(undefined);
     setHeld(false);
     choose(next);
@@ -254,7 +257,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     {agent && !waiting && !writing && <QuotaNotice agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
       hasHistory={state.messages.some(m => m.status)} />}
-    {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked} />}
+    {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     {!waiting && !writing && state.messages.some(m => m.status) &&
@@ -262,6 +265,13 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
         session={live?.provider === choice.provider && ready ? live : undefined}
         fresh={() => void request({ type: "fresh" })}
         value={handoff} change={setTransfer} disabled={locked || !!queued} />}
+    {!waiting && !writing && <Planning language={language} messages={state.messages} draft={draft}
+      active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
+      toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}
+      prepare={(body, revise) => {
+        pick({ ...choice, plan: revise, access: revise ? "read" : "ask" });
+        store.edit({ body });
+      }} />}
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
     <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}

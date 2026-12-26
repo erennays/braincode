@@ -68,6 +68,8 @@ enum Action {
     Disconnect,
     Cancel,
     Prompt {
+        #[serde(default)]
+        plan: bool,
         handoff: Option<Handoff>,
         body: String,
         model: Option<String>,
@@ -153,6 +155,7 @@ impl Client {
 pub struct Status {
     context: Option<transport::ContextWindow>,
     turns: u64,
+    planning: bool,
     provider: Provider,
     access: Access,
     approvals: Vec<Approval>,
@@ -175,6 +178,7 @@ impl Status {
             provider,
             context: None,
             turns: 0,
+            planning: false,
             access: Access::Read,
             approvals: Vec::new(),
             images: false,
@@ -303,7 +307,11 @@ fn start(
         "INSERT INTO agent_replies(message,model,status) VALUES(?,?,'running')",
         params![id, model],
     )?;
-    crate::checkpoint::begin(&tx, request.project, id, folder)?;
+    if matches!(request.action, Action::Prompt { plan: true, .. }) {
+        tx.execute("INSERT INTO proposals(message) VALUES(?)", [id])?;
+    } else {
+        crate::checkpoint::begin(&tx, request.project, id, folder)?;
+    }
     tx.commit()?;
     Ok(id)
 }
@@ -383,6 +391,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
         queued = Some(id);
         batch = Some(next.batch);
         request.action = Action::Prompt {
+            plan: false,
             handoff: None,
             body: next.body,
             files: next.files,
@@ -395,7 +404,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
         Action::Resume { .. } | Action::Advance { .. } => unreachable!(),
         Action::Enqueue { body, files } => {
             let s = entry.ok_or(Error::Agent)?;
-            if s.status.phase != "running" || s.control.cancelled() {
+            if s.status.phase != "running" || s.status.planning || s.control.cancelled() {
                 return Err(Error::Stale);
             }
             if !s.status.images && files.iter().any(Attachment::image) {
@@ -525,6 +534,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             Ok(Status::offline(Provider::Acp, None))
         }
         Action::Prompt {
+            plan,
             handoff,
             body,
             model,
@@ -544,6 +554,12 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 return Err(Error::Invalid);
             }
             let access = access.unwrap_or(s.status.access);
+            if *plan
+                && (access != Access::Read
+                    || !matches!(s.status.provider, Provider::Codex | Provider::Claude))
+            {
+                return Err(Error::Invalid);
+            }
             if !s.permits(access) || (!s.status.images && files.iter().any(Attachment::image)) {
                 return Err(Error::Invalid);
             }
@@ -589,6 +605,8 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.context = None;
             s.status.turns += 1;
+            let planning = *plan;
+            s.status.planning = planning;
             s.status.phase = "running";
             s.status.access = access;
             s.status.effort = effort.clone();
@@ -602,6 +620,13 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 ),
                 None => body,
             };
+            let body = if planning {
+                format!(
+                    "Planning only. Inspect the project without making changes. Propose or revise a plan with steps, risks and verification. Stop for user review before implementation.\n\n{body}"
+                )
+            } else {
+                body
+            };
             let files: Vec<_> = files.iter().filter(|f| f.image()).cloned().collect();
             drop(sessions);
             thread::spawn(move || {
@@ -614,7 +639,8 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                     effort: effort.as_deref(),
                     access,
                 };
-                let before = crate::checkpoint::capture(&db, project, id, &folder);
+                let before =
+                    (!planning).then(|| crate::checkpoint::capture(&db, project, id, &folder));
                 let result = if control.cancelled() {
                     Err("cancelled")
                 } else {
@@ -628,7 +654,9 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                         store(&mut db, id, &saved, "running").is_ok()
                     })
                 };
-                crate::checkpoint::finish(&mut db, project, id, &folder, before);
+                if let Some(before) = before {
+                    crate::checkpoint::finish(&mut db, project, id, &folder, before);
+                }
                 let _ = client
                     .report()
                     .save(&db, provider.name(), Some(id), model.as_deref());
@@ -643,7 +671,8 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 } else {
                     result.map(|_| client)
                 };
-                let advance = result.is_ok() && outcome == "complete" && !control.cancelled();
+                let advance =
+                    !planning && result.is_ok() && outcome == "complete" && !control.cancelled();
                 finish(&pool, chat, &control, result);
                 if advance {
                     // A stopped, failed or restarted session leaves its queue paused.

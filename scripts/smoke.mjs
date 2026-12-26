@@ -217,6 +217,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   await agent("connect");
   assert.equal((await settle()).models.current, "small");
   await agent("prompt", { model: "bogus", body: "No" }, 400);
+  await agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
   const first = { body: "Hello", model: "large" };
   await agent("prompt", first);
   assert.equal((await settle()).models.current, "large");
@@ -449,8 +450,9 @@ test("stream-json controls select and reset effort without leaking child text", 
   const ready = await settle();
   assert.equal(ready.phase, "ready");
   assert.equal(JSON.stringify(ready).includes("private@"), false);
-  await agent("prompt", { model: "large", effort: "high", body: "Hello" });
+  await agent("prompt", { model: "large", effort: "high", body: "Hello", plan: true });
   assert.equal((await settle()).models.current, "large");
+  assert.equal((await work()).at(-1).plan, true);
   assert.equal((await work()).at(-1).body, "large/high\n\n✓");
   await agent("prompt", { model: "default", body: "wait" });
   while (!(await work()).at(-1).body) await delay(25);
@@ -469,6 +471,7 @@ test("known ACP launchers restrict tools, select effort and refuse relaxed permi
   await agent("connect", { provider: "antigravity" });
   const ready = await settle();
   assert.deepEqual(ready.models.choices[0].efforts, ["low", "high"]);
+  await agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
   await agent("prompt", { effort: "max", body: "No" }, 400);
   await agent("prompt", { effort: "low", body: "Hello" });
   assert.equal((await settle()).models.choices[0].defaultEffort, "low");
@@ -479,6 +482,7 @@ test("known ACP launchers restrict tools, select effort and refuse relaxed permi
   await agent("disconnect");
   await agent("connect", { provider: "copilot" });
   assert.deepEqual((await settle()).models.choices, []);
+  await agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
   await agent("prompt", { body: "Hello" });
   assert.equal((await settle()).phase, "ready");
   assert.equal((await work()).at(-1).body, "Turn 1 (small) ✓");
@@ -1005,4 +1009,21 @@ test("context follows the current session and a fresh start preserves local hist
   await agent("prompt", { body: "Three", model: "small" });
   await settle();
   assert.match((await work()).at(-1).body, /^Turn 1 /);
+});
+
+test("planning enforces read-only access and retains the proposal when branching", async t => {
+  const { work, agent, settle } = await connectLocal(t, "planning");
+  await settle();
+  const request = { plan: true, body: "Design a fix", model: "small" };
+  for (const access of ["ask", "edit"]) await agent("prompt", { ...request, access }, 400);
+  assert.deepEqual(await work(), []);
+  assert.equal((await agent("prompt", { ...request, access: "read" })).planning, true);
+  assert.equal((await settle()).phase, "ready");
+  const [prompt, proposal] = await work();
+  assert.equal(prompt.body, request.body);
+  assert.equal(proposal.plan, true);
+  assert.equal(proposal.status, "complete");
+  assert.equal(proposal.checkpoint, undefined);
+  const branch = await work({ type: "fork", message: proposal.id, title: "Plan review" });
+  assert.equal(branch.at(-1).plan, true);
 });

@@ -1,3 +1,4 @@
+import { planningCopy } from "./Planning";
 import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
@@ -100,6 +101,7 @@ export function History({ language, clock, chat, messages, highlight, busy, revi
       </div>}
       {messages.map((m, i) => <article key={m.id} id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
         <div className="author">{m.status ? agentCopy[language].agent : t.you}
+          {m.plan && <small className="plan-tag">{planningCopy[language].plan} #{m.id}</small>}
           {m.model && <small className="truncate">{m.model}</small>}
           <time dateTime={new Date(m.created * 1000).toISOString()}>
             {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}

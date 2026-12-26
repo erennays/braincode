@@ -174,7 +174,7 @@ export function ModelMenu(props: Props) {
       </div>}
       <div className="model-foot">
         <div className="access" role="group" aria-label={a.access}>
-          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked}
+          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || (!!choice.plan && level !== "read")}
             title={a.levelHelp[level]} onClick={() => props.pick({ ...choice, access: level })}>
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>

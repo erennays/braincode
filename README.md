@@ -47,6 +47,12 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
 - **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
+## Plan before implementation
+
+Select **Plan** in the composer to request a read-only proposal. Codex must confirm its sandbox policy and Claude must confirm its restricted permission mode with read and search tools. Generic ACP, Antigravity and Copilot cannot confirm the required restrictions here. Use only trusted local executables.
+
+Planning stays enabled in this conversation until you turn it off or prepare implementation. Turning it off leaves permissions at **Read-only**. Follow-ups cannot be queued during a planning turn. Completed proposals carry a number in the history. Open **Review plan** to select one, then choose **Revise** or **Prepare implementation · Ask first**. Both prepend an editable quote to your draft and preserve attachments. Review the draft before sending. A permission change can require a fresh agent session.
+
 ## Manage agent context
 
 After a reply, the composer shows the request count for the current session. ACP agents can report window usage directly. For Codex, the last model request and the reported context window give an estimate (≈). Missing or inconsistent measurements show as unavailable. Billing totals and subscription limits are separate.

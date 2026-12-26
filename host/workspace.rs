@@ -139,6 +139,8 @@ struct Chat {
 #[derive(Serialize)]
 struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
+    plan: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     checkpoint: Option<String>,
     id: i64,
     body: String,
@@ -274,6 +276,7 @@ fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> R
         last = db.last_insert_rowid();
         for sql in [
             "INSERT INTO agent_replies(message,model,status,updated) SELECT ?,model,CASE WHEN status='running' THEN 'interrupted' ELSE status END,updated FROM agent_replies WHERE message=?",
+            "INSERT INTO proposals(message) SELECT ? FROM proposals WHERE message=?",
             "INSERT INTO agent_steps(message,steps) SELECT ?,steps FROM agent_steps WHERE message=?",
             "INSERT INTO attachments(message,name,mime,data) SELECT ?,name,mime,data FROM attachments WHERE message=? ORDER BY id",
         ] {
@@ -480,7 +483,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
-            ELSE a.status END,a.model,s.steps,k.state FROM messages m
+            ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL FROM messages m
+            LEFT JOIN proposals p ON p.message=m.id
             LEFT JOIN checkpoints k ON k.message=m.id
             LEFT JOIN agent_replies a ON a.message=m.id
             LEFT JOIN agent_steps s ON s.message=m.id
@@ -497,6 +501,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                     .get::<_, Option<String>>(5)?
                     .and_then(|s| serde_json::from_str(&s).ok()),
                 checkpoint: r.get(6)?,
+                plan: r.get::<_, bool>(7)?.then_some(true),
                 attachments: Vec::new(),
             })
         })?
@@ -562,7 +567,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 11 {
+    if version(db)? == 12 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -575,8 +580,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=10 => {}
-        11 => return Ok(()),
+        4..=11 => {}
+        12 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -593,13 +598,18 @@ fn migrate(db: &mut Connection) -> Result<()> {
         )?;
     }
     setup.execute_batch(
-        "CREATE TABLE branches (
+        "CREATE TABLE IF NOT EXISTS branches (
         chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
         parent INTEGER REFERENCES chats(id) ON DELETE SET NULL,
         inherited_through INTEGER NOT NULL
     )",
     )?;
-    setup.pragma_update(None, "user_version", 11)?;
+    setup.execute_batch(
+        "CREATE TABLE proposals (
+        message INTEGER PRIMARY KEY REFERENCES agent_replies(message) ON DELETE CASCADE
+    )",
+    )?;
+    setup.pragma_update(None, "user_version", 12)?;
     setup.commit()?;
     Ok(())
 }

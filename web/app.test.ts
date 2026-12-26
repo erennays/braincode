@@ -187,3 +187,9 @@ test("agent alternatives exclude the current, unavailable and exhausted agents, 
     { provider: "claude", remaining: 18 }, { provider: "antigravity", remaining: null },
   ]);
 });
+
+test("saved planning preferences cannot restore broader access", () => {
+  const choice = parseChoice({ provider: "codex", model: "small", access: "edit", plan: true });
+  expect(choice?.access).toBe("read");
+  expect(choice?.plan).toBe(true);
+});
