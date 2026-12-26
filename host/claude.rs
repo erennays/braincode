@@ -280,9 +280,19 @@ impl Client {
         if self.control.cancelled() {
             return Err("cancelled");
         }
+        let mut content: Vec<_> = turn
+            .files
+            .iter()
+            .map(|f| {
+                json!({"type":"image","source":{"type":"base64","media_type":f.mime,"data":f.data}})
+            })
+            .collect();
+        if !turn.body.is_empty() {
+            content.push(json!({"type":"text","text":turn.body}));
+        }
         self.io.send(
             json!({"type":"user","session_id":"","parent_tool_use_id":null,
-          "message":{"role":"user","content":[{"type":"text","text":turn.body}]}}),
+          "message":{"role":"user","content":content}}),
         )?;
         let mut reply = Reply::default();
         let mut start = Instant::now();

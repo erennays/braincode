@@ -547,3 +547,39 @@ test("supervised sessions wait for each answer and record what happened", { time
   await agent("prompt", { body: "Hello" });
   await settle();
 });
+
+test("attachments reach each agent, stay with their message and respect capabilities", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const peer = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
+  const { work, agent, settle, call } = await agentHost(t, {
+    BRAINCODE_CODEX: peer("codex"), BRAINCODE_CLAUDE: peer("claude"), BRAINCODE_ANTIGRAVITY: peer("agent"), BRAINCODE_COPILOT: peer("agent"),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Files" });
+  // Larger than the default body limit.
+  const image = { name: "shot.png", mime: "image/png", data: "iVBORw0KGgo" + "A".repeat(4 * 1024 * 1024 - 11) };
+  const note = { name: "note.txt", mime: "text/plain", data: "remember" };
+  for (const provider of ["codex", "claude", "antigravity"]) {
+    await agent("connect", { provider });
+    assert.equal((await settle()).images, true);
+    await agent("prompt", { body: "Look", files: [image, note] });
+    assert.equal((await settle()).phase, "ready");
+    const messages = await work();
+    assert.match(messages.at(-1).body, /Look\n\n<attachment name="note.txt">\nremember\n<\/attachment>/);
+    assert.equal(messages.at(-2).body, "Look");
+    assert.deepEqual(messages.at(-2).attachments.map(file => file.name), ["shot.png", "note.txt"]);
+    assert.equal(JSON.stringify(messages).includes(image.data), false);
+    const [stored] = messages.at(-2).attachments;
+    assert.deepEqual(await call("attachment", { id: stored.id }), image);
+    await call("attachment", { id: stored.id, chat: 999 }, 409);
+    await agent("disconnect");
+  }
+  await agent("connect", { provider: "copilot" });
+  assert.equal((await settle()).images, false);
+  await agent("prompt", { body: "Look", files: [image] }, 400);
+  await agent("prompt", { body: "", files: [note] });
+  await settle();
+  await work();
+  await work({ type: "removeChat" });
+});

@@ -6,6 +6,9 @@ export const agentCopy = {
     favorite: "Add to favorites", unfavorite: "Remove from favorites", showMore: "Show more", noModels: "No matching models.",
     noFavorites: "Star a model to keep it here.", trustFolder: "Trust this folder?", trustConnect: "Trust and connect",
     trustSend: "Trust and send", fetchModels: "Connect and list models",
+    attach: "Attach images or text files", removeFile: "Remove file", fileLarge: "This file is too large. Text files can be up to 256 KiB.",
+    fileUnsupported: "Only images and UTF-8 text files can be attached.", fileCount: "Attach up to 8 files per message.",
+    noImages: "This agent does not accept images. Remove them or choose another agent.",
     access: "Permissions", levels: { read: "Read-only", ask: "Ask first", edit: "Allow edits" },
     levelHelp: {
       read: "The agent reads files. It cannot edit or run commands.",
@@ -49,6 +52,9 @@ export const agentCopy = {
     favorite: "Favorilere ekle", unfavorite: "Favorilerden çıkar", showMore: "Daha fazla göster", noModels: "Eşleşen model yok.",
     noFavorites: "Bir modeli yıldızlarsan burada durur.", trustFolder: "Bu klasöre güveniyor musun?", trustConnect: "Güven ve bağlan",
     trustSend: "Güven ve gönder", fetchModels: "Bağlan ve modelleri getir",
+    attach: "Resim veya metin dosyası ekle", removeFile: "Dosyayı kaldır", fileLarge: "Bu dosya çok büyük. Metin dosyaları en fazla 256 KiB olabilir.",
+    fileUnsupported: "Yalnızca resim ve UTF-8 metin dosyası eklenebilir.", fileCount: "Bir mesaja en fazla 8 dosya eklenebilir.",
+    noImages: "Bu ajan resim kabul etmiyor. Resmi kaldır veya başka bir ajan seç.",
     access: "İzinler", levels: { read: "Salt okunur", ask: "Önce sor", edit: "Düzenleme serbest" },
     levelHelp: {
       read: "Ajan dosyaları okur. Değişiklik yapamaz, komut çalıştıramaz.",

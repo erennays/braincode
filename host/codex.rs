@@ -325,7 +325,13 @@ impl Client {
         self.check_account()?;
         let model = options.model.ok_or("modelUnavailable")?;
         let (_, approval, sandbox) = policy(options.access, &self.folder);
-        let mut params = json!({"threadId":self.thread,"input":[{"type":"text","text":options.body}],
+        let mut input = vec![json!({"type":"text","text":options.body})];
+        input.extend(
+            options.files.iter().map(
+                |f| json!({"type":"image","url":format!("data:{};base64,{}", f.mime, f.data)}),
+            ),
+        );
+        let mut params = json!({"threadId":self.thread,"input":input,
             "model":model,"approvalPolicy":approval,"approvalsReviewer":"user","sandboxPolicy":sandbox});
         if let Some(effort) = options.effort {
             params["effort"] = json!(effort);

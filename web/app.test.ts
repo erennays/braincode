@@ -1,4 +1,5 @@
 import { foldModels, parseChoice, parseFavorite } from "./agents";
+import { safeName } from "./attachments";
 import { ago } from "./ago";
 import { visit } from "./trail";
 import { reveal, timeline } from "./Steps";
@@ -124,4 +125,10 @@ test("a reply is split where tools ran and hidden direction marks become visible
   expect(timeline("Önce\n\nSonra", [step(4), step(4)])).toEqual(["Önce", [step(4), step(4)], "Sonra"]);
   expect(timeline("", [step(0)])).toEqual([[step(0)]]);
   expect(reveal("rm \u202etxt")).toBe("rm \\u202etxt");
+});
+
+test("attachment names keep their extension and lose characters the host rejects", () => {
+  expect(safeName('a/b"<c>.txt')).toBe("a_b__c_.txt");
+  expect(safeName("x".repeat(300) + ".png")).toMatch(/^x{196}\.png$/);
+  expect(safeName("  ")).toBe("file");
 });

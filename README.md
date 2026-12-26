@@ -72,6 +72,10 @@ The permission selector in the same menu has three levels:
 
 Entering or leaving **Read-only** starts a new session, except with Codex. Each reply lists the commands, edits and searches the agent reported. Select one to see its output or change. BrainCode does not undo edits, so keep important work in Git.
 
+## Attach images and files
+
+Use the paper clip, paste, or drop files on the message box. A message can carry up to 8 images or UTF-8 text files. Text files can be up to 256 KiB and are sent as part of the message. Images larger than 2000 pixels or 3.5 MiB are scaled down in the app first. Agents that do not report image support accept text files only. Attachments are stored with the message in the local database and removed with the conversation.
+
 ## Connect the local `codex` CLI
 
 Use a trusted CLI installation with an existing browser sign-in. If needed, run `codex login` separately. BrainCode looks for `codex` (Windows: `codex.exe`) on the host's absolute PATH entries. To override discovery, set `BRAINCODE_CODEX` to a JSON array containing the absolute executable and optional launcher arguments, then restart BrainCode. Windows requires an executable ending in `.exe`. BrainCode appends `app-server`. Keep credentials out of the command.

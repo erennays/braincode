@@ -48,7 +48,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const { method, params, id, result, error } = JSON.parse(line);
   if (method === "initialize") {
     if (Object.keys(params.clientCapabilities).length) process.exit(1);
-    send({ id, result: { protocolVersion: 1, agentCapabilities: {} } });
+    send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : {} } });
   } else if (method === "session/new") {
     if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
     send({ id, result: { sessionId, ...config() } });
@@ -64,6 +64,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (text === "exit") process.exit(5);
     chunk("Private test content", "agent_thought_chunk");
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
+    if (params.prompt[1]) chunk(`${params.prompt[1].mimeType} ${text} `);
     chunk(`Turn ${++count} (${antigravity ? model + "/" + level : model}) `);
     if (text === "work") call("run");
     else if (text !== "wait") {

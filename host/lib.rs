@@ -1,6 +1,7 @@
 mod acp;
 mod activity;
 mod agent;
+mod attachments;
 mod claude;
 mod codex;
 mod files;
@@ -16,7 +17,7 @@ mod workspace;
 
 use axum::{
     Json, Router,
-    extract::Request,
+    extract::{DefaultBodyLimit, Request},
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{Html, Redirect, Response},
@@ -153,7 +154,13 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             post(pairing::admin).with_state(address.port()),
         )
         .route("/api/host", get(info))
-        .route("/api/agent", post(agent::handle).with_state(agents.clone()))
+        .route(
+            "/api/agent",
+            post(agent::handle)
+                .with_state(agents.clone())
+                .layer(DefaultBodyLimit::max(attachments::MAX_REQUEST)),
+        )
+        .route("/api/attachment", post(attachments::handle))
         .route(
             "/api/workspace",
             post(workspace::workspace).with_state((agents, terminals.clone())),

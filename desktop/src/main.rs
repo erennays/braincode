@@ -61,6 +61,8 @@ fn main() -> tauri::Result<()> {
                 .min_inner_size(360.0, 480.0)
                 // The page draws the title bar. macOS keeps its native one.
                 .decorations(cfg!(target_os = "macos"))
+                // Dropped files belong to the page, not to the native shell.
+                .disable_drag_drop_handler()
                 .on_navigation(move |target| target == &home)
                 .on_new_window(move |target, _| {
                     if permitted_link(&target, &url) {

@@ -13,6 +13,8 @@ export type Step = {
   kind: Kind; title: string; detail?: string; at: number;
   status: "running" | "done" | "failed" | "declined" | "stopped";
 };
+export type AttachmentInfo = { id: number; name: string; mime: string };
+export type Attachment = { name: string; mime: string; data: string };
 export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null };
 export type Access = "read" | "ask" | "edit";
 export type Snapshot = Selection & {
@@ -22,7 +24,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
-  messages: { id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[] }[];
+  messages: { id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
   | { type: "load" | "removeChat" | "removeProject" }
@@ -78,6 +80,7 @@ export type AgentStatus = {
   provider: Provider;
   access: Access;
   approvals: Approval[];
+  images: boolean;
   acp: string | null;
   codex: string | null;
   claude: string | null;
@@ -92,7 +95,7 @@ export type AgentAction =
   | { type: "status" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
-  | { type: "prompt"; body: string; model: string | null; effort?: string; access: Access };
+  | { type: "prompt"; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });

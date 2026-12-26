@@ -52,7 +52,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
-    const text = model + "/" + effort;
+    const text = model + "/" + effort + (message.content[0].type === "image" ? " image " + message.content[1].text : "");
+    if (message.content[0].type === "image") assert.match(message.content[0].source.media_type, /^image\/(png|jpeg)$/);
     const event = { type: "content_block_delta", delta: { type: "text_delta", text } };
     send({ type: "stream_event", event, parent_tool_use_id: "unrelated" });
     send({ type: "stream_event", event });

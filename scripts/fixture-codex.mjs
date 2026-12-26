@@ -43,7 +43,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(params.sandboxPolicy.networkAccess, false);
     if (params.sandboxPolicy.type === "readOnly") assert.ok(asks || params.approvalPolicy === "never");
     else assert.deepEqual([asks, params.sandboxPolicy.writableRoots], [true, [process.cwd()]]);
-    assert.equal(params.input.length, 1);
+    const image = params.input[1];
+    if (image) assert.ok(image.type === "image" && /^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j)/.test(image.url));
     const turnId = String(++turn);
     reply({ turn: { id: turnId, status: "inProgress" } });
     const stream = { threadId, turnId, itemId: "a" };
@@ -59,7 +60,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...stream, itemId: "run", command: "make test", cwd: process.cwd() } });
       continue;
     }
-    pending = { ...stream, prefix, text: params.input[0].text };
+    pending = { ...stream, prefix: prefix + (image ? "image " + params.input[0].text + " " : ""), text: params.input[0].text };
     send({ id: "approval", method: "item/commandExecution/requestApproval", params: stream });
   } else if (id === "run" || id === "patch") {
     pending.work.push(result.decision);

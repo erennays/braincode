@@ -1,4 +1,4 @@
-use crate::{agent::Pool, folders};
+use crate::{agent::Pool, attachments, folders};
 use axum::extract::State;
 use axum::{
     Json,
@@ -129,6 +129,8 @@ struct Message {
     model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     steps: Option<Box<serde_json::value::RawValue>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<serde_json::Value>,
 }
 #[derive(Serialize)]
 pub struct Snapshot {
@@ -338,7 +340,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .find(|c| Some(c.project) == project && Some(c.id) == request.chat && !c.archived)
         .map(|c| c.id);
     let folder = selected.and_then(|p| folders::resolve(&p.folder).ok());
-    let messages = db
+    let mut messages = db
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
@@ -354,9 +356,17 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 status: r.get(3)?,
                 model: r.get(4)?,
                 steps: r.get::<_, Option<String>>(5)?.and_then(|s| serde_json::from_str(&s).ok()),
+                attachments: Vec::new(),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if let Some(chat) = chat {
+        for (message, file) in attachments::list(db, chat)? {
+            if let Some(message) = messages.iter_mut().find(|m| m.id == message) {
+                message.attachments.push(file);
+            }
+        }
+    }
     Ok(Snapshot {
         revision,
         root,
@@ -410,7 +420,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 5 {
+    if version(db)? == 6 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -422,12 +432,13 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4 => {}
-        5 => return Ok(()),
+        4 | 5 => {}
+        6 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     setup.execute_batch(include_str!("steps.sql"))?;
-    setup.pragma_update(None, "user_version", 5)?;
+    setup.execute_batch(include_str!("attachments.sql"))?;
+    setup.pragma_update(None, "user_version", 6)?;
     setup.commit()?;
     Ok(())
 }

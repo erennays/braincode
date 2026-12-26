@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { SentFile } from "./Attachments";
 import { StepGroup, timeline } from "./Steps";
 import { workspaceCopy } from "./workspaceCopy";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -96,7 +97,8 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
             <Icon name="pin" />
           </button>
         </div>
-        {m.steps && highlight?.id !== m.id ? timeline(m.body, m.steps).map((part, i) => typeof part === "string"
+        {m.attachments && <div className="sent-files">{m.attachments.map(file => <SentFile key={file.id} info={file} chat={chat.id} />)}</div>}
+        {!m.body && m.attachments ? null : m.steps && highlight?.id !== m.id ? timeline(m.body, m.steps).map((part, i) => typeof part === "string"
           ? <div key={i} className="message-body">{part}</div>
           : <StepGroup key={i} steps={part} live={m.status === "running"} language={language} />) : <div className="message-body">{highlight?.id === m.id ? <>
           {m.body.slice(0, highlight.start)}

@@ -161,6 +161,7 @@ pub struct Client {
     control: Control,
     folder: String,
     access: Access,
+    pub images: bool,
 }
 
 impl Client {
@@ -180,6 +181,7 @@ impl Client {
             control,
             folder: folder.into(),
             access: Access::Read,
+            images: false,
         };
         let hello = client.call(
             "initialize",
@@ -192,6 +194,7 @@ impl Client {
         if hello["protocolVersion"] != 1 {
             return Err("incompatible");
         }
+        client.images = hello["agentCapabilities"]["promptCapabilities"]["image"] == true;
         let session = client.call("session/new", json!({"cwd":folder,"mcpServers":[]}), |_| {
             true
         })?;
@@ -422,10 +425,16 @@ impl Client {
         if self.control.cancelled() {
             return Err("cancelled");
         }
+        let mut content = vec![json!({"type":"text","text":turn.body})];
+        content.extend(
+            turn.files
+                .iter()
+                .map(|f| json!({"type":"image","mimeType":f.mime,"data":f.data})),
+        );
         let result = self.call(
             "session/prompt",
             json!({"sessionId":self.session,
-            "prompt":[{"type":"text","text":turn.body}]}),
+            "prompt":content}),
             &mut progress,
         )?;
         match result["stopReason"].as_str() {

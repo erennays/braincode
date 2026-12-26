@@ -1,4 +1,4 @@
-use crate::activity::Access;
+use crate::{activity::Access, attachments::Attachment};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -11,7 +11,8 @@ use std::{
 };
 
 pub type Result<T> = std::result::Result<T, &'static str>;
-const MAX_FRAME: u64 = 2 * 1024 * 1024;
+/// Agents can echo a message with its images.
+const MAX_FRAME: u64 = 32 * 1024 * 1024;
 pub const MAX_REPLY: usize = 1024 * 1024;
 
 #[derive(Clone, Serialize)]
@@ -26,6 +27,7 @@ pub struct Model {
 
 pub struct Turn<'a> {
     pub body: &'a str,
+    pub files: &'a [Attachment],
     pub model: Option<&'a str>,
     pub effort: Option<&'a str>,
     pub access: Access,

@@ -1,6 +1,7 @@
 use crate::{
     acp,
     activity::{Access, Approval, Control, Reply},
+    attachments::{self, Attachment},
     claude, codex, folders,
     transport::{self, Models, Turn},
     workspace::{self, Error, Result},
@@ -45,6 +46,8 @@ enum Action {
         model: Option<String>,
         effort: Option<String>,
         access: Option<Access>,
+        #[serde(default)]
+        files: Vec<Attachment>,
     },
 }
 
@@ -73,6 +76,12 @@ impl Client {
             Self::Claude(c) => c.io.alive(),
         }
     }
+    fn images(&self) -> bool {
+        match self {
+            Self::Acp(c) => c.images,
+            _ => true,
+        }
+    }
     fn models(&self) -> &Models {
         match self {
             Self::Acp(c) => &c.models,
@@ -98,6 +107,8 @@ pub struct Status {
     provider: Provider,
     access: Access,
     approvals: Vec<Approval>,
+    /// Whether the connected agent accepts images.
+    images: bool,
     effort: Option<String>,
     acp: Option<&'static str>,
     codex: Option<&'static str>,
@@ -115,6 +126,7 @@ impl Status {
             provider,
             access: Access::Read,
             approvals: Vec::new(),
+            images: false,
             effort: None,
             acp: acp::command().err(),
             codex: codex::command().err(),
@@ -175,6 +187,7 @@ fn finish(
     match result {
         Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
+            session.status.images = client.images();
             session.status.models = client.models().clone();
             session.client = Some(client);
         }
@@ -188,9 +201,11 @@ fn start(
     request: &Request,
     folder: &str,
     body: &str,
+    files: &[Attachment],
     model: Option<&str>,
 ) -> Result<i64> {
-    if body.trim().is_empty() || body.chars().count() > 120_000 {
+    attachments::check(files)?;
+    if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > 120_000 {
         return Err(Error::Invalid);
     }
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -211,6 +226,7 @@ fn start(
     if inserted != 1 {
         return Err(Error::Stale);
     }
+    attachments::save(&tx, tx.last_insert_rowid(), files)?;
     tx.execute(
         "INSERT INTO messages(chat,body) VALUES(?, '')",
         [request.chat],
@@ -356,13 +372,14 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             model,
             effort,
             access,
+            files,
         } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
                 return Err(Error::Agent);
             }
             let access = access.unwrap_or(s.status.access);
-            if !s.permits(access) {
+            if !s.permits(access) || (!s.status.images && files.iter().any(Attachment::image)) {
                 return Err(Error::Invalid);
             }
             if folders::printable(&folders::resolve(&folder)?)? != folder {
@@ -388,7 +405,7 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             let effort = effort
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
-            let id = start(&mut db, &request, &folder, body, model.as_deref())?;
+            let id = start(&mut db, &request, &folder, body, files, model.as_deref())?;
             let control = s.control.clone();
             control.clear();
             let mut client = s.client.take().ok_or(Error::Agent)?;
@@ -396,13 +413,15 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             s.status.access = access;
             s.status.effort = effort.clone();
             let status = s.status.clone();
-            let body = body.clone();
+            let body = attachments::text(body, files);
+            let files: Vec<_> = files.iter().filter(|f| f.image()).cloned().collect();
             drop(sessions);
             thread::spawn(move || {
                 let mut saved = Reply::default();
                 let mut last = Instant::now();
                 let turn = Turn {
                     body: &body,
+                    files: &files,
                     model: model.as_deref(),
                     effort: effort.as_deref(),
                     access,
