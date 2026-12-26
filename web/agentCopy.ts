@@ -11,7 +11,7 @@ export const agentCopy = {
     noImages: "This agent does not accept images. Remove them or choose another agent.",
     access: "Permissions", levels: { read: "Read-only", ask: "Ask first", edit: "Allow edits" },
     levelHelp: {
-      read: "The agent reads files. It cannot edit or run commands.",
+      read: "BrainCode declines approvals. Read commands may still run under the CLI’s own rules.",
       ask: "Edits and commands wait for your answer. Commands that only read may run without asking.",
       edit: "Edits in this folder happen without asking. Other actions still ask.",
     },
@@ -57,7 +57,7 @@ export const agentCopy = {
     noImages: "Bu ajan resim kabul etmiyor. Resmi kaldır veya başka bir ajan seç.",
     access: "İzinler", levels: { read: "Salt okunur", ask: "Önce sor", edit: "Düzenleme serbest" },
     levelHelp: {
-      read: "Ajan dosyaları okur. Değişiklik yapamaz, komut çalıştıramaz.",
+      read: "BrainCode izin isteklerini reddeder. Aracın kendi kuralları okuma komutlarına izin verebilir.",
       ask: "Değişiklikler ve komutlar senin cevabını bekler. Yalnızca okuyan komutlar sorulmadan çalışabilir.",
       edit: "Bu klasördeki dosyaları sormadan düzenler. Diğer işlemlerde yine sorar.",
     },

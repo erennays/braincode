@@ -297,6 +297,7 @@ enum Action {
         message: String,
         #[serde(default)]
         all: bool,
+        reviewed: Option<Vec<String>>,
     },
     Push,
 }
@@ -397,18 +398,21 @@ fn change(input: Write) -> Result<Outcome> {
             }
             act(&root, &args)
         }
-        Action::Commit { message, all } => {
+        Action::Commit {
+            message,
+            all,
+            reviewed,
+        } => {
             if message.trim().is_empty() || message.len() > 20_000 || message.contains('\0') {
                 return Err(Error::Invalid);
             }
             if *all {
-                // Staging everything would mark unresolved conflicts as resolved.
-                if summary(&status(&root)?)?
-                    .changes
-                    .iter()
-                    .any(|c| c.status == 'U')
+                let paths = reviewed.as_ref().ok_or(Error::Invalid)?;
+                let current = summary(&status(&root)?)?;
+                if current.changes.iter().any(|c| c.status == 'U' || c.staged)
+                    || current.changes.iter().map(|c| &c.path).ne(paths.iter())
                 {
-                    return Err(Error::Invalid);
+                    return Err(Error::Stale);
                 }
                 let staged = act(&root, &["add", "--all", "--", "."])?;
                 if !staged.ok {

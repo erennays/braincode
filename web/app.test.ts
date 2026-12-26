@@ -1,4 +1,4 @@
-import { foldModels, parseChoice, parseFavorite } from "./agents";
+import { loadChoice, saveChoice, foldModels, parseChoice, parseFavorite } from "./agents";
 import { safeName } from "./fileData";
 import { ago } from "./ago";
 import { visit } from "./trail";
@@ -131,4 +131,15 @@ test("attachment names keep their extension and lose characters the host rejects
   expect(safeName('a/b"<c>.txt')).toBe("a_b__c_.txt");
   expect(safeName("x".repeat(300) + ".png")).toMatch(/^x{196}\.png$/);
   expect(safeName("  ")).toBe("file");
+});
+
+test("only model preferences cross conversation boundaries, including legacy saved choices", () => {
+  const data = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value) });
+  const choice = { provider: "codex", access: "edit", model: "model", effort: "low" } as const;
+  data.set("braincode.agent", JSON.stringify(choice));
+  expect(loadChoice(2)?.access).toBe("ask");
+  saveChoice(1, choice);
+  expect(loadChoice(1)).toEqual(choice);
+  expect(loadChoice(2)).toEqual({ ...choice, access: "ask" });
 });

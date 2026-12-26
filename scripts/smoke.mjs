@@ -508,11 +508,14 @@ test("supervised sessions wait for each answer and record what happened", { time
       await delay(25);
     }
   };
+  let previous;
   for (const provider of ["codex", "claude", "antigravity", "copilot"]) {
     await agent("connect", { provider, access: "ask" });
     assert.equal((await settle()).access, "ask");
     await agent("prompt", { body: "work", access: "ask" });
     const run = await approval();
+    if (previous) await agent("decide", { id: previous.id, allow: true }, 409);
+    previous = run;
     assert.deepEqual([run.kind, run.detail.trim()], ["command", "make test"]);
     assert.equal(JSON.stringify(run).includes("token"), false);
     await agent("decide", { id: run.id, allow: true });
@@ -649,8 +652,10 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   assert.ok((await act({ type: "commit", message: "-first\n\nBody" })).ok);
   assert.equal(git("log", "-1", "--format=%B"), "-first\n\nBody");
   assert.deepEqual((await view()).changes.map(c => c.path), ["a.txt"]);
-  assert.ok((await act({ type: "commit", message: "second", all: true })).ok);
-  const refused = await act({ type: "commit", message: "nothing", all: true });
+  await act({ type: "commit", message: "unconfirmed", all: true }, 400);
+  await act({ type: "commit", message: "stale", all: true, reviewed: ["wrong"] }, 409);
+  assert.ok((await act({ type: "commit", message: "second", all: true, reviewed: ["a.txt"] })).ok);
+  const refused = await act({ type: "commit", message: "nothing" });
   assert.equal(refused.ok, false);
   assert.match(refused.output, /nothing to commit/);
   git("remote", "add", "origin", resolve(base, "remote.git"));
@@ -658,7 +663,7 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   assert.ok((await act({ type: "push" })).ok);
   assert.equal((await view()).divergence, "+0 -0");
   await writeFile(resolve(folder, "a.txt"), "changed\n");
-  await act({ type: "commit", message: "third", all: true });
+  await act({ type: "commit", message: "third", all: true, reviewed: ["a.txt"] });
   assert.equal((await view()).divergence, "+1 -0");
   assert.ok((await act({ type: "push" })).ok);
   assert.equal(git("--git-dir", resolve(base, "remote.git"), "log", "--all", "-1", "--format=%s"), "third");

@@ -64,7 +64,7 @@ Open **Settings** from the sidebar or the welcome screen. The dark palette is bl
 
 The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. Choices, favorites and trusted folders stay on this device.
 
-The permission selector in the same menu has three levels:
+Each new conversation starts with **Ask first**. Model preferences carry over, but permission changes only apply to the current conversation. The permission selector has three levels:
 
 - **Read-only**: the agent gets no editing or command tools where the CLI supports that, and BrainCode declines every request.
 - **Ask first** (default): edits and commands wait for your answer. The request shows the full command or change. Requests too large to show in full are declined. Commands that only read may run without asking.
@@ -130,11 +130,11 @@ Open a trusted repository root and choose **Git** in the right panel. The option
 
 Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
 
-This view does not stage, commit, fetch or push. It omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
+The change list omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
 ### Commit and push
 
-Open **Git** in the side panel. Use **+** and **−** to choose what goes into the next commit, or stage nothing to commit every change. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
+Open **Git** in the side panel. Use **+** and **−** to choose what goes into the next commit, or review the full file list and explicitly confirm **Commit everything** when nothing is staged. A changed path list requires a new review. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
 
 ### Open in VS Code
 
@@ -162,7 +162,7 @@ Run `npm run build:desktop` to produce the optimized executable in `target/relea
 
 These decisions describe the intended product. They do not imply that a feature has shipped.
 
-- Use the owner-provided BrainCode logo on the welcome screen when it becomes part of the desktop and web app. Keep the current wordmark until the logo is supplied.
+- Use the owner-provided BrainCode logo for the desktop and web clients.
 - Build the first usable release in small steps. Keep experimental capabilities optional until their acceptance checks pass.
 - Prioritize Windows and Linux, plus responsive web access. macOS is experimental. Reports and pull requests from macOS testers are welcome. Native phone apps are deferred.
 - Run the workspace on the user's computer. Plan private network access with explicit pairing and revocation before adding hosted discovery, guest access or push notifications. Direct access requires a reachable, awake computer.

@@ -42,7 +42,6 @@ pub struct Approval {
 
 #[derive(Default)]
 struct Desk {
-    next: u64,
     waiting: Vec<Approval>,
     answers: Vec<(Value, bool)>,
 }
@@ -72,8 +71,14 @@ impl Control {
         {
             return false;
         }
-        desk.next += 1;
-        approval.id = desk.next;
+        // A delayed answer from a previous session must never match a new request.
+        let Ok(random) = getrandom::u64() else {
+            return false;
+        };
+        approval.id = random & ((1 << 53) - 1);
+        if desk.waiting.iter().any(|a| a.id == approval.id) {
+            return false;
+        }
         desk.waiting.push(approval);
         true
     }

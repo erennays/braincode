@@ -124,7 +124,7 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
     </div>
     {!log && !file && !commit && overview && <CommitBox {...git} language={language}
       staged={new Set(overview.changes.filter(c => c.staged).map(c => c.path)).size}
-      total={new Set(overview.changes.map(c => c.path)).size}
+      paths={[...new Set(overview.changes.map(c => c.path))]}
       conflicts={overview.changes.some(c => c.status === "U")}
       ahead={Number(overview.divergence?.match(/^\+(\d+)/)?.[1] ?? 0)}
       publish={!overview.upstream && !!overview.remote && overview.history.length > 0} />}

@@ -1,21 +1,23 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
 
 export type GitAction =
   | { type: "stage" | "unstage"; path?: string }
-  | { type: "commit"; message: string; all: boolean }
+  | { type: "commit"; message: string; all: boolean; reviewed?: string[] }
   | { type: "push" };
 type Outcome = { ok: boolean; output: string };
 
 const copy = {
   en: {
+    review: "Commit all changes?", cancel: "Cancel", reviewHint: "No files were staged. This includes untracked files and files hidden by the filter.",
     placeholder: "What changed?", commit: "Commit staged", commitAll: "Commit everything", push: "Push", publish: "Publish branch",
     busy: "Working…", committed: "Committed.", pushed: "Pushed.", conflict: "Resolve conflicts and stage those files first.",
     failed: "Git could not finish. Refresh to see the current state.", timeout: "Git did not finish in two minutes. Refresh before trying again.",
   },
   tr: {
+    review: "Tüm değişiklikler commit’lensin mi?", cancel: "Vazgeç", reviewHint: "Dosya seçmedin. Takip edilmeyen dosyalar ve filtreyle gizlenenler de dahil edilecek.",
     placeholder: "Ne değişti?", commit: "Hazırlananları commit’le", commitAll: "Hepsini commit’le", push: "Gönder", publish: "Dalı yayınla",
     busy: "Çalışıyor…", committed: "Commit atıldı.", pushed: "Gönderildi.", conflict: "Önce çakışmaları çöz ve o dosyaları hazırla.",
     failed: "Git işlemi tamamlanamadı. Son durumu görmek için yenile.", timeout: "Git iki dakikada bitmedi. Tekrar denemeden önce yenile.",
@@ -49,18 +51,31 @@ export function useGitActions(project: Project, language: Language, done: () => 
   return { act, busy, note };
 }
 
-export function CommitBox({ language, staged, total, conflicts, ahead, publish, act, busy, note }: ReturnType<typeof useGitActions> & {
-  language: Language; staged: number; total: number; conflicts: boolean; ahead: number; publish: boolean;
+export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note }: ReturnType<typeof useGitActions> & {
+  language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean;
 }) {
   const t = copy[language];
+  const total = paths.length;
+  const review = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState("");
   const ready = total > 0 && !conflicts && !busy && !!message.trim();
-  async function commit() {
-    if (ready && await act({ type: "commit", message: message.trim(), all: !staged })) setMessage("");
+  async function commit(confirmed = false) {
+    if (!ready) return;
+    if (!staged && !confirmed) return review.current?.showModal();
+    review.current?.close();
+    if (await act({ type: "commit", message: message.trim(), all: !staged, reviewed: staged ? undefined : paths })) setMessage("");
   }
   if (!note && !total && !ahead && !publish) return null;
   return <form className="commit-box" onSubmit={event => { event.preventDefault(); void commit(); }}>
     {note && <pre role={note.ok ? "status" : "alert"} data-ok={note.ok}>{note.text}</pre>}
+    <dialog ref={review} aria-label={t.review}>
+      <h2>{t.review}</h2><p>{t.reviewHint}</p>
+      <pre dir="ltr">{paths.map(path => JSON.stringify(path)).join("\n")}</pre>
+      <div className="form-buttons">
+        <button type="button" onClick={() => review.current?.close()}>{t.cancel}</button>
+        <button type="button" className="primary" onClick={() => void commit(true)}>{t.commitAll} · {total}</button>
+      </div>
+    </dialog>
     {conflicts && <small>{t.conflict}</small>}
     {total > 0 && <textarea rows={2} maxLength={5000} value={message} placeholder={t.placeholder} aria-label={t.placeholder}
       onChange={event => setMessage(event.target.value)}

@@ -24,12 +24,16 @@ export function parseChoice(value: unknown): Choice | undefined {
   };
 }
 
-export const loadChoice = (chat: number) =>
-  parseChoice(readDevice("agent." + chat)) ?? parseChoice(readDevice("agent"));
+export function loadChoice(chat: number): Choice | undefined {
+  const saved = parseChoice(readDevice("agent." + chat));
+  if (saved) return saved;
+  const previous = parseChoice(readDevice("agent"));
+  return previous && { ...previous, access: "ask" };
+}
 
 export function saveChoice(chat: number, choice: Choice) {
   writeDevice("agent." + chat, choice);
-  writeDevice("agent", choice);
+  writeDevice("agent", { ...choice, access: "ask" });
 }
 
 /** The last list each CLI reported, so models can be chosen before a session starts. */
