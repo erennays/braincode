@@ -127,6 +127,8 @@ struct Message {
     created: i64,
     status: Option<String>,
     model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    steps: Option<Box<serde_json::value::RawValue>>,
 }
 #[derive(Serialize)]
 pub struct Snapshot {
@@ -340,7 +342,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
-            ELSE a.status END,a.model FROM messages m LEFT JOIN agent_replies a ON a.message=m.id
+            ELSE a.status END,a.model,s.steps FROM messages m LEFT JOIN agent_replies a ON a.message=m.id
+            LEFT JOIN agent_steps s ON s.message=m.id
             WHERE m.chat=? ORDER BY m.id",
         )?
         .query_map([chat], |r| {
@@ -350,6 +353,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 created: r.get(2)?,
                 status: r.get(3)?,
                 model: r.get(4)?,
+                steps: r.get::<_, Option<String>>(5)?.and_then(|s| serde_json::from_str(&s).ok()),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -406,7 +410,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 4 {
+    if version(db)? == 5 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -418,10 +422,12 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4 => return Ok(()),
+        4 => {}
+        5 => return Ok(()),
         _ => return Err(Error::Storage),
     }
-    setup.pragma_update(None, "user_version", 4)?;
+    setup.execute_batch(include_str!("steps.sql"))?;
+    setup.pragma_update(None, "user_version", 5)?;
     setup.commit()?;
     Ok(())
 }

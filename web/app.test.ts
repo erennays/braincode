@@ -1,6 +1,8 @@
 import { foldModels, parseChoice, parseFavorite } from "./agents";
 import { ago } from "./ago";
 import { visit } from "./trail";
+import { reveal, timeline } from "./Steps";
+import type { Step } from "./workspaceApi";
 import { splitPercent } from "./Split";
 import { byActivity, visibleProject } from "./SidebarSettings";
 import { changeLabels, normalizeLabel } from "./Labels";
@@ -94,7 +96,7 @@ test("the split divider stays in bounds and invalid preferences reset to half", 
 
 test("a stored agent choice drops unknown providers and malformed fields", () => {
   expect(parseChoice({ provider: "unknown", model: "a" })).toBeUndefined();
-  expect(parseChoice({ provider: "claude", model: 4, effort: "high" })).toEqual({ provider: "claude", model: null, effort: "high" });
+  expect(parseChoice({ provider: "claude", model: 4, effort: "high" })).toEqual({ provider: "claude", access: "ask", model: null, effort: "high" });
   expect(parseFavorite("copilot/vendor/model")).toEqual({ provider: "copilot", id: "vendor/model" });
 });
 
@@ -115,4 +117,11 @@ test("going back and opening another page replaces the forward history", () => {
 
 test("relative times stay short and clocks that run ahead read as now", () => {
   expect([-50, 59, 60, 7200, 259200, 1814400].map(age => ago(0, age, "tr"))).toEqual(["şimdi", "şimdi", "1 dk", "2 sa", "3 g", "3 hf"]);
+});
+
+test("a reply is split where tools ran and hidden direction marks become visible", () => {
+  const step = (at: number): Step => ({ kind: "command", title: "ls", status: "done", at });
+  expect(timeline("Önce\n\nSonra", [step(4), step(4)])).toEqual(["Önce", [step(4), step(4)], "Sonra"]);
+  expect(timeline("", [step(0)])).toEqual([[step(0)]]);
+  expect(reveal("rm \u202etxt")).toBe("rm \\u202etxt");
 });

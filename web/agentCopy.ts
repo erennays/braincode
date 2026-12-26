@@ -5,11 +5,21 @@ export const agentCopy = {
     choose: "Agent and model", defaultModel: "Default model", findModel: "Find a model…", favorites: "Favorites",
     favorite: "Add to favorites", unfavorite: "Remove from favorites", showMore: "Show more", noModels: "No matching models.",
     noFavorites: "Star a model to keep it here.", trustFolder: "Trust this folder?", trustConnect: "Trust and connect",
-    trustSend: "Trust and send", fetchModels: "Connect and list models", readOnly: "Read-only", askDenied: "Requests declined",
+    trustSend: "Trust and send", fetchModels: "Connect and list models",
+    access: "Permissions", levels: { read: "Read-only", ask: "Ask first", edit: "Allow edits" },
+    levelHelp: {
+      read: "The agent reads files. It cannot edit or run commands.",
+      ask: "Edits and commands wait for your answer. Commands that only read may run without asking.",
+      edit: "Edits in this folder happen without asking. Other actions still ask.",
+    },
+    codexEdit: "Edits in this folder and sandboxed commands run without asking. Leaving the sandbox asks.",
+    approval: "Approval needed", allow: "Allow", refuse: "Decline",
+    asks: { command: "Wants to run a command", edit: "Wants to change files", read: "Wants to read", search: "Wants to search", other: "Wants permission" },
+    steps: { running: "Running", done: "Done", failed: "Failed", declined: "Declined", stopped: "Stopped" }, stepCount: "# actions",
     agent: "Agent", disconnect: "Disconnect", connecting: "Connecting…",
     send: "Send", stop: "Stop", ready: "Connected", running: "Working…",
     provider: "Provider", effort: "Reasoning effort",
-    readerTrust: "The agent can read files here and share context with its provider through your existing CLI sign-in. It cannot edit files.",
+    readerTrust: "The agent can read files here and share context with its provider through your existing CLI sign-in.",
     readerLimits: "Messages use your account allowance.",
     cliRules: "Actions already allowed in the CLI’s own settings run without asking. Sending a message uses your account allowance.",
     providerMissing: "Executable not found. Check PATH or set the launcher variable and restart BrainCode.",
@@ -20,7 +30,7 @@ export const agentCopy = {
     policyMismatch: "The agent did not confirm the expected permission settings. Session closed.",
     local: "Save as a local note",
     trust: "The program runs with your system permissions and may send project data to its provider.",
-    limits: "BrainCode denies permission, file and terminal requests. The program can still act on its own. Configure a read-only sandbox separately.",
+    limits: "This program can act on its own without asking BrainCode. Configure a sandbox separately.",
     privacy: "A new session does not know earlier messages in this conversation.",
     unconfigured: "Set BRAINCODE_ACP to a JSON array with an absolute executable path and any arguments, then restart BrainCode.",
     invalidCommand: "Check BRAINCODE_ACP. Use an absolute path to an executable and separate arguments.",
@@ -38,11 +48,21 @@ export const agentCopy = {
     choose: "Ajan ve model", defaultModel: "Varsayılan model", findModel: "Model ara…", favorites: "Favoriler",
     favorite: "Favorilere ekle", unfavorite: "Favorilerden çıkar", showMore: "Daha fazla göster", noModels: "Eşleşen model yok.",
     noFavorites: "Bir modeli yıldızlarsan burada durur.", trustFolder: "Bu klasöre güveniyor musun?", trustConnect: "Güven ve bağlan",
-    trustSend: "Güven ve gönder", fetchModels: "Bağlan ve modelleri getir", readOnly: "Salt okunur", askDenied: "İstekler reddedilir",
+    trustSend: "Güven ve gönder", fetchModels: "Bağlan ve modelleri getir",
+    access: "İzinler", levels: { read: "Salt okunur", ask: "Önce sor", edit: "Düzenleme serbest" },
+    levelHelp: {
+      read: "Ajan dosyaları okur. Değişiklik yapamaz, komut çalıştıramaz.",
+      ask: "Değişiklikler ve komutlar senin cevabını bekler. Yalnızca okuyan komutlar sorulmadan çalışabilir.",
+      edit: "Bu klasördeki dosyaları sormadan düzenler. Diğer işlemlerde yine sorar.",
+    },
+    codexEdit: "Bu klasörü sormadan düzenler, komutları korumalı alanda çalıştırır. Dışına çıkacaksa sorar.",
+    approval: "Onay gerekiyor", allow: "İzin ver", refuse: "Reddet",
+    asks: { command: "Komut çalıştırmak istiyor", edit: "Dosya değiştirmek istiyor", read: "Okumak istiyor", search: "Aramak istiyor", other: "İzin istiyor" },
+    steps: { running: "Çalışıyor", done: "Bitti", failed: "Başarısız", declined: "Reddedildi", stopped: "Durduruldu" }, stepCount: "# işlem",
     agent: "Ajan", disconnect: "Bağlantıyı kes", connecting: "Bağlanıyor…",
     send: "Gönder", stop: "Durdur", ready: "Bağlı", running: "Çalışıyor…",
     provider: "Sağlayıcı", effort: "Düşünme seviyesi",
-    readerTrust: "Ajan mevcut CLI hesabınla buradaki dosyaları okuyabilir ve bağlamı sağlayıcısıyla paylaşabilir. Dosyaları düzenleyemez.",
+    readerTrust: "Ajan mevcut CLI hesabınla buradaki dosyaları okuyabilir ve bağlamı sağlayıcısıyla paylaşabilir.",
     readerLimits: "Mesajlar hesap kotanı kullanır.",
     cliRules: "CLI ayarlarında önceden izin verdiğin işlemler sorulmadan çalışır. Mesaj göndermek hesap kotanı kullanır.",
     providerMissing: "Program bulunamadı. PATH ayarını kontrol et veya başlatıcı değişkenini tanımlayıp BrainCode’u yeniden başlat.",
@@ -53,7 +73,7 @@ export const agentCopy = {
     policyMismatch: "Ajan beklenen izin ayarlarını doğrulamadı. Oturum kapatıldı.",
     local: "Yerel not olarak kaydet",
     trust: "Program senin sistem yetkilerinle çalışır ve proje verilerini sağlayıcısına gönderebilir.",
-    limits: "BrainCode izin, dosya ve terminal isteklerini reddeder. Program kendi başına işlem yapabilir. Salt okunur çalışma için ayrıca yalıtılmış bir ortam ayarla.",
+    limits: "Bu program BrainCode’a sormadan da işlem yapabilir. Korumalı alanı ayrıca ayarla.",
     privacy: "Yeni oturum bu sohbetteki eski mesajları bilmez.",
     unconfigured: "BRAINCODE_ACP değişkenine programın tam yolunu ve parametrelerini JSON dizisi olarak yazıp BrainCode’u yeniden başlat.",
     invalidCommand: "BRAINCODE_ACP değerini kontrol et. Programın tam yolunu ve parametreleri ayrı ayrı yaz.",
@@ -69,7 +89,7 @@ export const agentCopy = {
   },
 };
 
-export function agentNotice(language: Language, code: string) {
-  const text = agentCopy[language];
-  return Object.hasOwn(text, code) ? text[code as keyof typeof text] : text.failed;
+export function agentNotice(language: Language, key: string) {
+  const text = agentCopy[language][key as keyof typeof agentCopy.en];
+  return typeof text === "string" ? text : agentCopy[language].failed;
 }

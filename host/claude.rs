@@ -1,11 +1,10 @@
-use crate::transport::{self, MAX_REPLY, Model, Models, Result, Transport};
+use crate::{
+    activity::{Access, Approval, Control, Reply, diff, inside, short},
+    transport::{self, Model, Models, Result, Transport, Turn},
+};
 use serde_json::{Value, json};
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc::RecvTimeoutError,
-    },
+    sync::mpsc::RecvTimeoutError,
     time::{Duration, Instant},
 };
 
@@ -25,31 +24,88 @@ pub fn command() -> Result<Vec<String>> {
             "--safe-mode",
             "--restricted",
             "--strict-mcp-config",
-            "--tools",
-            "Read,Glob,Grep",
-            "--permission-mode",
-            "dontAsk",
         ],
     )
+}
+
+/// Restricted mode ignores saved allow rules, so every edit or command reaches `review`.
+fn tools(access: Access) -> &'static [&'static str] {
+    match access {
+        Access::Read => &["--tools", "Read,Glob,Grep", "--permission-mode", "dontAsk"],
+        _ => &[
+            "--tools",
+            "Read,Glob,Grep,Edit,Write,Bash",
+            "--permission-mode",
+            "manual",
+            "--permission-prompt-tool",
+            "stdio",
+        ],
+    }
+}
+
+/// Describes a tool call as its kind, a short title and the content to review.
+fn describe(name: &str, input: &Value, folder: &str) -> (&'static str, String, String) {
+    let text = |key: &str| input[key].as_str().unwrap_or_default();
+    let path = || short(folder, text("file_path")).to_owned();
+    match name {
+        "Bash" => ("command", text("command").into(), String::new()),
+        "Edit" => (
+            "edit",
+            path(),
+            (if input["replace_all"] == true {
+                "replace_all\n"
+            } else {
+                ""
+            })
+            .to_owned()
+                + &diff(text("old_string"), text("new_string")),
+        ),
+        "Write" => ("edit", path(), diff("", text("content"))),
+        "Read" => ("read", path(), String::new()),
+        "Glob" | "Grep" => ("search", text("pattern").into(), String::new()),
+        _ => ("other", name.into(), String::new()),
+    }
+}
+
+fn plain(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|p| p["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
 }
 
 pub struct Client {
     pub io: Transport,
     pub models: Models,
-    cancel: Arc<AtomicBool>,
+    control: Control,
+    folder: String,
     next: u64,
 }
 
 impl Client {
-    pub fn connect(folder: &str, cancel: Arc<AtomicBool>) -> Result<Self> {
+    pub fn connect(folder: &str, control: Control, access: Access) -> Result<Self> {
+        let mut argv = command()?;
+        argv.extend(tools(access).iter().map(|arg| arg.to_string()));
         let mut client = Self {
-            io: Transport::launch(folder, &command()?)?,
+            io: Transport::launch(folder, &argv)?,
             models: Models::default(),
-            cancel,
+            control,
+            folder: folder.into(),
             next: 0,
         };
-        let info = client.control(json!({"subtype":"initialize"}))?;
-        if info["current_permission_mode"] != "dontAsk" {
+        let info = client.request(json!({"subtype":"initialize"}))?;
+        if info["current_permission_mode"]
+            != if access == Access::Read {
+                "dontAsk"
+            } else {
+                "default"
+            }
+        {
             return Err("policyMismatch");
         }
         let account = &info["account"];
@@ -110,16 +166,70 @@ impl Client {
 
     fn receive(&self) -> Result<Option<Value>> {
         match self.io.output.recv_timeout(Duration::from_millis(100)) {
-            Ok(packet) if packet["type"] == "control_request" => {
-                self.io.send(
-                    json!({"type":"control_response","response":{"request_id":packet["request_id"],
-                    "subtype":"error","error":"Request denied"}}),
-                )?;
-                Ok(None)
-            }
             Ok(packet) => Ok(Some(packet)),
             Err(RecvTimeoutError::Timeout) => Ok(None),
             Err(_) => Err("disconnected"),
+        }
+    }
+
+    fn answer(&self, id: &Value, response: Value) -> Result<()> {
+        self.io.send(json!({"type":"control_response","response":{
+            "request_id":id,"subtype":"success","response":response}}))
+    }
+
+    fn deny(&self, id: &Value) -> Result<()> {
+        self.answer(
+            id,
+            json!({"behavior":"deny","message":"The user declined this action."}),
+        )
+    }
+
+    fn review(&self, packet: &Value, access: Access) -> Result<()> {
+        let (id, request) = (&packet["request_id"], &packet["request"]);
+        if request["subtype"] != "can_use_tool" {
+            return self.io.send(
+                json!({"type":"control_response","response":{"request_id":id,
+                    "subtype":"error","error":"Request denied"}}),
+            );
+        }
+        let input = &request["input"];
+        let name = request["tool_name"].as_str().unwrap_or_default();
+        if access == Access::Read
+            || self.control.cancelled()
+            || !matches!(name, "Bash" | "Edit" | "Write" | "Read" | "Glob" | "Grep")
+        {
+            return self.deny(id);
+        }
+        let (kind, title, detail) = describe(name, input, &self.folder);
+        if access == Access::Edit
+            && kind == "edit"
+            && input["file_path"]
+                .as_str()
+                .is_some_and(|path| inside(&self.folder, path))
+        {
+            return self.answer(id, json!({"behavior":"allow","updatedInput":input}));
+        }
+        let (title, detail) = if kind == "command" {
+            (self.folder.clone(), title)
+        } else if detail.is_empty() {
+            // Reads outside the project carry their target in the full path or folder.
+            (title, input.to_string())
+        } else {
+            (title, detail)
+        };
+        let reason = [&input["description"], &request["decision_reason"]];
+        let reason: Vec<_> = reason.into_iter().filter_map(Value::as_str).collect();
+        if self.control.ask(Approval {
+            id: 0,
+            kind,
+            title,
+            detail,
+            reason: (!reason.is_empty()).then(|| reason.join("\n")),
+            token: json!({"id":id,"input":input,"step":request["tool_use_id"]}),
+        }) {
+            Ok(())
+        } else {
+            self.deny(id)
         }
     }
 
@@ -130,20 +240,23 @@ impl Client {
         )
     }
 
-    fn control(&mut self, request: Value) -> Result<Value> {
-        if self.cancel.load(Ordering::Relaxed) {
+    fn request(&mut self, request: Value) -> Result<Value> {
+        if self.control.cancelled() {
             return Err("cancelled");
         }
         self.send(request)?;
         let id = self.next.to_string();
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(20) {
-            if self.cancel.load(Ordering::Relaxed) {
+            if self.control.cancelled() {
                 return Err("cancelled");
             }
             let Some(packet) = self.receive()? else {
                 continue;
             };
+            if packet["type"] == "control_request" {
+                self.review(&packet, Access::Read)?;
+            }
             if packet["type"] == "control_response" && packet["response"]["request_id"] == id {
                 return if packet["response"]["subtype"] == "success" {
                     Ok(packet["response"]["response"].clone())
@@ -155,36 +268,33 @@ impl Client {
         Err("timeout")
     }
 
-    pub fn prompt(
-        &mut self,
-        body: &str,
-        model: Option<&str>,
-        effort: Option<&str>,
-        mut progress: impl FnMut(&str) -> bool,
-    ) -> Result<()> {
-        if model != self.models.current.as_deref() {
-            self.control(json!({"subtype":"set_model","model":model}))?;
-            self.models.current = model.map(str::to_owned);
+    pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
+        if turn.model != self.models.current.as_deref() {
+            self.request(json!({"subtype":"set_model","model":turn.model}))?;
+            self.models.current = turn.model.map(str::to_owned);
         }
         // Flag settings belong to this CLI process, not the user's saved preferences.
-        self.control(json!({"subtype":"apply_flag_settings","settings":{"effortLevel":effort}}))?;
-        if self.cancel.load(Ordering::Relaxed) {
+        self.request(
+            json!({"subtype":"apply_flag_settings","settings":{"effortLevel":turn.effort}}),
+        )?;
+        if self.control.cancelled() {
             return Err("cancelled");
         }
         self.io.send(
             json!({"type":"user","session_id":"","parent_tool_use_id":null,
-          "message":{"role":"user","content":[{"type":"text","text":body}]}}),
+          "message":{"role":"user","content":[{"type":"text","text":turn.body}]}}),
         )?;
-        let mut text = String::new();
-        let start = Instant::now();
+        let mut reply = Reply::default();
+        let mut start = Instant::now();
         let mut last = start;
         let mut cancelling = None;
         loop {
             if start.elapsed() > Duration::from_secs(1800) {
                 return Err("timeout");
             }
-            if self.cancel.load(Ordering::Relaxed) {
+            if self.control.cancelled() {
                 if cancelling.is_none() {
+                    self.control.refuse_all();
                     self.send(json!({"subtype":"interrupt"}))?;
                     cancelling = Some(Instant::now());
                 }
@@ -193,24 +303,46 @@ impl Client {
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&text) {
+                if !progress(&reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
+                if !self.control.waiting().is_empty() {
+                    start = last;
+                }
+            }
+            for (token, allow) in self.control.answers() {
+                if allow {
+                    self.answer(
+                        &token["id"],
+                        json!({"behavior":"allow","updatedInput":token["input"]}),
+                    )?;
+                } else {
+                    reply.end(token["step"].as_str().unwrap_or_default(), "declined");
+                    self.deny(&token["id"])?;
+                }
             }
             let Some(packet) = self.receive()? else {
                 continue;
             };
+            if packet["type"] == "control_request" {
+                self.review(&packet, turn.access)?;
+                continue;
+            }
+            if packet["type"] == "control_cancel_request" {
+                self.control
+                    .withdraw(|token| token["id"] == packet["request_id"]);
+                continue;
+            }
             if !packet["parent_tool_use_id"].is_null() {
                 continue;
             }
             match packet["type"].as_str() {
                 Some("stream_event")
                     if packet["event"]["type"] == "content_block_start"
-                        && packet["event"]["content_block"]["type"] == "text"
-                        && !text.is_empty() =>
+                        && packet["event"]["content_block"]["type"] == "text" =>
                 {
-                    text.push_str("\n\n");
+                    reply.section();
                 }
                 Some("stream_event")
                     if packet["event"]["type"] == "content_block_delta"
@@ -219,24 +351,51 @@ impl Client {
                     let chunk = packet["event"]["delta"]["text"]
                         .as_str()
                         .ok_or("protocol")?;
-                    if text.len() + chunk.len() > MAX_REPLY {
-                        return Err("tooLarge");
+                    reply.append(chunk)?;
+                }
+                Some("assistant") => {
+                    for block in packet["message"]["content"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                    {
+                        if block["type"] == "tool_use"
+                            && let (Some(id), Some(name)) =
+                                (block["id"].as_str(), block["name"].as_str())
+                        {
+                            let (kind, title, detail) =
+                                describe(name, &block["input"], &self.folder);
+                            reply.begin(id, kind, &title, &detail);
+                        }
                     }
-                    text.push_str(chunk);
+                }
+                Some("user") => {
+                    for block in packet["message"]["content"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                    {
+                        if block["type"] == "tool_result"
+                            && let Some(id) = block["tool_use_id"].as_str()
+                        {
+                            let failed = block["is_error"] == true;
+                            if failed || reply.is(id, "command") {
+                                reply.output(id, &plain(&block["content"]));
+                            }
+                            reply.end(id, if failed { "failed" } else { "done" });
+                        }
+                    }
                 }
                 Some("result") => {
                     let success = packet["subtype"] == "success" && packet["is_error"] != true;
                     // The result repeats only the last text block, so streamed text wins.
                     if success
-                        && text.is_empty()
+                        && reply.text.is_empty()
                         && let Some(answer) = packet["result"].as_str().filter(|s| !s.is_empty())
                     {
-                        if answer.len() > MAX_REPLY {
-                            return Err("tooLarge");
-                        }
-                        text = answer.to_owned();
+                        reply.append(answer)?;
                     }
-                    if !progress(&text) {
+                    if !progress(&reply) {
                         return Err("interrupted");
                     }
                     if cancelling.is_some() {

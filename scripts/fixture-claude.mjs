@@ -5,16 +5,43 @@ import { createInterface } from "node:readline";
 for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) {
   assert.ok(process.argv.includes(flag));
 }
-assert.equal(process.argv[process.argv.indexOf("--tools") + 1], "Read,Glob,Grep");
+const flag = name => process.argv[process.argv.indexOf(name) + 1];
+const reads = flag("--permission-mode") === "dontAsk";
+assert.equal(flag("--tools"), reads ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash");
+if (!reads) assert.deepEqual([flag("--permission-mode"), flag("--permission-prompt-tool")], ["manual", "stdio"]);
+const calls = {
+  run: ["Bash", { command: "make test", description: "Runs tests" }],
+  patch: ["Edit", { file_path: process.cwd() + "/a.txt", old_string: "old", new_string: "new" }],
+};
+const work = [];
+function call(id) {
+  const [name, input] = calls[id];
+  send({ type: "assistant", parent_tool_use_id: null, message: { content: [{ type: "tool_use", id, name, input }] } });
+  send({ type: "control_request", request_id: id, request: { subtype: "can_use_tool", tool_name: name, input, tool_use_id: id } });
+}
 const send = packet => console.log(JSON.stringify(packet));
 let model = "default";
 let effort;
 for await (const line of createInterface({ input: process.stdin })) {
-  const { type, request, request_id, message } = JSON.parse(line);
+  const { type, request, request_id, message, response: answer } = JSON.parse(line);
+  if (type === "control_response") {
+    const id = answer.request_id;
+    const allowed = answer.response.behavior === "allow";
+    if (allowed) assert.deepEqual(answer.response.updatedInput, calls[id][1]);
+    work.push(allowed ? "accept" : "decline");
+    send({ type: "user", parent_tool_use_id: null, message: { content: [{ type: "tool_result", tool_use_id: id,
+      is_error: !allowed, content: allowed ? [{ type: "text", text: "2 passed" }] : answer.response.message }] } });
+    if (id === "run") call("patch");
+    else {
+      send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: work.splice(0).join() } } });
+      send({ type: "result", subtype: "success", is_error: false });
+    }
+    continue;
+  }
   if (type === "control_request") {
     let response = {};
     if (request.subtype === "initialize") {
-      response = { current_permission_mode: "dontAsk",
+      response = { current_permission_mode: reads ? "dontAsk" : "default",
         account: { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
         models: [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }] };
     } else if (request.subtype === "set_model") model = request.model;
@@ -29,7 +56,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     const event = { type: "content_block_delta", delta: { type: "text_delta", text } };
     send({ type: "stream_event", event, parent_tool_use_id: "unrelated" });
     send({ type: "stream_event", event });
-    if (message.content[0].text !== "wait") {
+    if (message.content[0].text === "work") call("run");
+    else if (message.content[0].text !== "wait") {
       send({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
       send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "✓" } } });
       send({ type: "result", subtype: "success", result: "✓", is_error: false });

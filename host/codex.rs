@@ -1,11 +1,11 @@
-use crate::transport::{self, MAX_REPLY, Model, Models, Result, Transport};
+use crate::{
+    activity::{Access, Approval, Control, Reply, diff, short},
+    transport::{self, Model, Models, Result, Transport, Turn},
+};
 use serde_json::{Value, json};
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc::RecvTimeoutError,
-    },
+    collections::HashMap,
+    sync::mpsc::RecvTimeoutError,
     time::{Duration, Instant},
 };
 
@@ -13,20 +13,105 @@ pub fn command() -> Result<Vec<String>> {
     transport::provider_command("codex", "BRAINCODE_CODEX", &["app-server"])
 }
 
+/// Read-only sessions cannot ask. The others ask before leaving their sandbox.
+fn policy(access: Access, folder: &str) -> (&'static str, &'static str, Value) {
+    match access {
+        Access::Read => (
+            "read-only",
+            "never",
+            json!({"type":"readOnly","networkAccess":false}),
+        ),
+        Access::Ask => (
+            "read-only",
+            "on-request",
+            json!({"type":"readOnly","networkAccess":false}),
+        ),
+        Access::Edit => (
+            "workspace-write",
+            "on-request",
+            json!({"type":"workspaceWrite","writableRoots":[folder],"networkAccess":false,
+                "excludeTmpdirEnvVar":false,"excludeSlashTmp":false}),
+        ),
+    }
+}
+
+/// Added and deleted files arrive as plain content, updates as a unified diff.
+fn changes(item: &Value, folder: &str) -> (String, String) {
+    let mut names = Vec::new();
+    let mut detail = String::new();
+    for change in item["changes"].as_array().into_iter().flatten() {
+        let name = short(folder, change["path"].as_str().unwrap_or("?"));
+        let text = change["diff"].as_str().unwrap_or_default();
+        names.push(name);
+        detail += name;
+        if let Some(target) = change["kind"]["move_path"].as_str() {
+            detail += " → ";
+            detail += short(folder, target);
+        }
+        detail.push('\n');
+        detail += &match change["kind"]["type"].as_str() {
+            Some("add") => diff("", text),
+            Some("delete") => diff(text, ""),
+            _ => text.to_owned() + "\n",
+        };
+    }
+    (names.join(", "), detail)
+}
+
+fn record(reply: &mut Reply, item: &Value, folder: &str) {
+    let Some(id) = item["id"].as_str() else {
+        return;
+    };
+    match item["type"].as_str() {
+        Some("commandExecution") => {
+            let actions = item["commandActions"].as_array();
+            let every = |kinds: &[&str]| {
+                actions.is_some_and(|a| {
+                    !a.is_empty() && a.iter().all(|x| kinds.iter().any(|k| x["type"] == *k))
+                })
+            };
+            let kind = if every(&["read"]) {
+                "read"
+            } else if every(&["read", "search", "listFiles"]) {
+                "search"
+            } else {
+                "command"
+            };
+            reply.begin(id, kind, item["command"].as_str().unwrap_or_default(), "");
+            if let Some(output) = item["aggregatedOutput"].as_str() {
+                reply.output(id, output);
+            }
+        }
+        Some("fileChange") => {
+            let (title, detail) = changes(item, folder);
+            reply.begin(id, "edit", &title, &detail);
+        }
+        Some("webSearch") => {
+            reply.begin(id, "search", item["query"].as_str().unwrap_or_default(), "")
+        }
+        Some("mcpToolCall") => {
+            reply.begin(id, "other", item["tool"].as_str().unwrap_or_default(), "")
+        }
+        _ => {}
+    }
+}
+
 pub struct Client {
     pub io: Transport,
     pub models: Models,
-    cancel: Arc<AtomicBool>,
+    control: Control,
+    folder: String,
     next: u64,
     thread: String,
 }
 
 impl Client {
-    pub fn connect(folder: &str, cancel: Arc<AtomicBool>) -> Result<Self> {
+    pub fn connect(folder: &str, control: Control, access: Access) -> Result<Self> {
         let mut client = Self {
             io: Transport::launch(folder, &command()?)?,
             models: Models::default(),
-            cancel,
+            control,
+            folder: folder.into(),
             next: 0,
             thread: String::new(),
         };
@@ -37,18 +122,19 @@ impl Client {
         client.io.send(json!({"method":"initialized"}))?;
         client.check_account()?;
         client.list_models()?;
+        let (sandbox, approval, expected) = policy(access, folder);
         let result = client.call(
             "thread/start",
             json!({
-                "cwd":folder,"approvalPolicy":"never","sandbox":"read-only","ephemeral":true,
+                "cwd":folder,"approvalPolicy":approval,"sandbox":sandbox,"ephemeral":true,
                 "modelProvider":"openai"
             }),
         )?;
-        if result["sandbox"]["type"] != "readOnly"
+        if result["sandbox"]["type"] != expected["type"]
             || result["sandbox"]
                 .get("networkAccess")
                 .is_some_and(|v| v != false)
-            || result["approvalPolicy"] != "never"
+            || result["approvalPolicy"] != approval
             || result["modelProvider"] != "openai"
         {
             return Err("policyMismatch");
@@ -147,33 +233,84 @@ impl Client {
             Err(RecvTimeoutError::Timeout) => return Ok(None),
             Err(_) => return Err("disconnected"),
         };
-        if packet.get("id").is_some() && packet.get("method").is_some() {
-            let id = &packet["id"];
-            let reply = match packet["method"].as_str() {
-                Some(
-                    "item/commandExecution/requestApproval" | "item/fileChange/requestApproval",
-                ) => json!({"id":id,"result":{"decision":"decline"}}),
-                _ => json!({"id":id,"error":{"code":-32601,"message":"Method not supported"}}),
-            };
-            self.io.send(reply)?;
-            return Ok(None);
-        }
         Ok(Some(packet))
     }
 
+    fn decline(&self, packet: &Value) -> Result<()> {
+        let id = &packet["id"];
+        self.io.send(match packet["method"].as_str() {
+            Some("item/commandExecution/requestApproval" | "item/fileChange/requestApproval") => {
+                json!({"id":id,"result":{"decision":"decline"}})
+            }
+            _ => json!({"id":id,"error":{"code":-32601,"message":"Method not supported"}}),
+        })
+    }
+
+    /// Shows a request to the user, or declines what this session cannot allow.
+    fn review(
+        &self,
+        packet: &Value,
+        turn: &str,
+        access: Access,
+        edits: &HashMap<String, (String, String)>,
+    ) -> Result<()> {
+        let p = &packet["params"];
+        let item = p["itemId"].as_str().unwrap_or_default();
+        let shown = access != Access::Read
+            && !self.control.cancelled()
+            && p["threadId"] == self.thread
+            && p["turnId"] == turn
+            && match packet["method"].as_str() {
+                Some("item/commandExecution/requestApproval") => {
+                    let host = p["networkApprovalContext"]["host"].as_str();
+                    let command = p["command"].as_str().or(host).unwrap_or_default();
+                    let reason = [host.filter(|h| *h != command), p["reason"].as_str()];
+                    let reason: Vec<_> = reason.into_iter().flatten().collect();
+                    !command.trim().is_empty()
+                        && self.control.ask(Approval {
+                            id: 0,
+                            kind: "command",
+                            title: p["cwd"].as_str().unwrap_or(&self.folder).into(),
+                            detail: command.into(),
+                            reason: (!reason.is_empty()).then(|| reason.join("\n")),
+                            token: json!({"id":packet["id"],"step":item}),
+                        })
+                }
+                Some("item/fileChange/requestApproval") => {
+                    edits.get(item).is_some_and(|(title, detail)| {
+                        self.control.ask(Approval {
+                            id: 0,
+                            kind: "edit",
+                            title: p["grantRoot"].as_str().unwrap_or(title).into(),
+                            detail: detail.clone(),
+                            reason: p["reason"].as_str().map(str::to_owned),
+                            token: json!({"id":packet["id"],"step":item}),
+                        })
+                    })
+                }
+                _ => false,
+            };
+        if shown { Ok(()) } else { self.decline(packet) }
+    }
+
     fn call(&mut self, method: &str, params: Value) -> Result<Value> {
-        if self.cancel.load(Ordering::Relaxed) {
+        if self.control.cancelled() {
             return Err("cancelled");
         }
         self.send(method, params)?;
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(20) {
-            if self.cancel.load(Ordering::Relaxed) {
+            if self.control.cancelled() {
                 return Err("cancelled");
             }
-            if let Some(packet) = self.receive()?
-                && packet["id"] == self.next
-            {
+            let Some(packet) = self.receive()? else {
+                continue;
+            };
+            if packet.get("method").is_some() {
+                if packet.get("id").is_some() {
+                    self.decline(&packet)?;
+                }
+            } else if packet["id"] == self.next {
                 return packet.get("result").cloned().ok_or("protocol");
             }
         }
@@ -182,16 +319,15 @@ impl Client {
 
     pub fn prompt(
         &mut self,
-        body: &str,
-        model: Option<&str>,
-        effort: Option<&str>,
-        mut progress: impl FnMut(&str) -> bool,
+        options: &Turn,
+        mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<()> {
         self.check_account()?;
-        let model = model.ok_or("modelUnavailable")?;
-        let mut params = json!({"threadId":self.thread,"input":[{"type":"text","text":body}],
-            "model":model, "approvalPolicy":"never","sandboxPolicy":{"type":"readOnly","networkAccess":false}});
-        if let Some(effort) = effort {
+        let model = options.model.ok_or("modelUnavailable")?;
+        let (_, approval, sandbox) = policy(options.access, &self.folder);
+        let mut params = json!({"threadId":self.thread,"input":[{"type":"text","text":options.body}],
+            "model":model,"approvalPolicy":approval,"approvalsReviewer":"user","sandboxPolicy":sandbox});
+        if let Some(effort) = options.effort {
             params["effort"] = json!(effort);
         }
         let result = self.call("turn/start", params)?;
@@ -200,18 +336,20 @@ impl Client {
             .filter(|s| !s.is_empty())
             .ok_or("protocol")?;
         self.models.current = Some(model.into());
-        let mut text = String::new();
+        let mut reply = Reply::default();
+        let mut edits = HashMap::new();
         let mut item = String::new();
         let mut offset = 0;
-        let start = Instant::now();
+        let mut start = Instant::now();
         let mut last = start;
         let mut cancelling = None;
         loop {
             if start.elapsed() > Duration::from_secs(1800) {
                 return Err("timeout");
             }
-            if self.cancel.load(Ordering::Relaxed) {
+            if self.control.cancelled() {
                 if cancelling.is_none() {
+                    self.control.refuse_all();
                     self.send(
                         "turn/interrupt",
                         json!({"threadId":self.thread,"turnId":turn}),
@@ -223,21 +361,36 @@ impl Client {
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&text) {
+                if !progress(&reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
+                if !self.control.waiting().is_empty() {
+                    start = last;
+                }
+            }
+            for (token, allow) in self.control.answers() {
+                let decision = if allow { "accept" } else { "decline" };
+                if !allow {
+                    reply.end(token["step"].as_str().unwrap_or_default(), "declined");
+                }
+                self.io
+                    .send(json!({"id":token["id"],"result":{"decision":decision}}))?;
             }
             let Some(packet) = self.receive()? else {
                 continue;
             };
+            if packet.get("id").is_some() && packet.get("method").is_some() {
+                self.review(&packet, turn, options.access, &edits)?;
+                continue;
+            }
             let p = &packet["params"];
             if p["threadId"] != self.thread {
                 continue;
             }
             let (id, chunk, replace) = match packet["method"].as_str() {
                 Some("turn/completed") if p["turn"]["id"] == turn => {
-                    if !progress(&text) {
+                    if !progress(&reply) {
                         return Err("interrupted");
                     }
                     if cancelling.is_some() {
@@ -249,29 +402,59 @@ impl Client {
                         _ => Err("interrupted"),
                     };
                 }
+                Some("serverRequest/resolved") => {
+                    self.control.withdraw(|token| token["id"] == p["requestId"]);
+                    continue;
+                }
                 _ if p["turnId"] != turn => continue,
+                Some("item/started") => {
+                    if p["item"]["type"] == "fileChange"
+                        && let Some(id) = p["item"]["id"].as_str()
+                    {
+                        edits.insert(id.to_owned(), changes(&p["item"], &self.folder));
+                    }
+                    record(&mut reply, &p["item"], &self.folder);
+                    continue;
+                }
+                Some("item/commandExecution/outputDelta") => {
+                    if let (Some(id), Some(delta)) = (p["itemId"].as_str(), p["delta"].as_str()) {
+                        reply.extend(id, delta);
+                    }
+                    continue;
+                }
                 Some("item/agentMessage/delta") => (&p["itemId"], &p["delta"], false),
                 Some("item/completed") if p["item"]["type"] == "agentMessage" => {
                     (&p["item"]["id"], &p["item"]["text"], true)
                 }
+                Some("item/completed") => {
+                    let item = &p["item"];
+                    record(&mut reply, item, &self.folder);
+                    if let Some(id) = item["id"].as_str() {
+                        reply.end(
+                            id,
+                            match item["status"].as_str() {
+                                Some("failed") => "failed",
+                                Some("declined") => "declined",
+                                _ => "done",
+                            },
+                        );
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let id = id.as_str().ok_or("protocol")?;
+            let chunk = chunk.as_str().ok_or("protocol")?;
             if id != item {
-                if !text.is_empty() {
-                    text.push_str("\n\n");
-                }
-                offset = text.len();
+                reply.section();
+                offset = reply.text.len();
                 item = id.to_owned();
             }
             if replace {
-                text.truncate(offset);
+                reply.replace_from(offset, chunk)?;
+            } else {
+                reply.append(chunk)?;
             }
-            let chunk = chunk.as_str().ok_or("protocol")?;
-            if text.len() + chunk.len() > MAX_REPLY {
-                return Err("tooLarge");
-            }
-            text.push_str(chunk);
         }
     }
 }

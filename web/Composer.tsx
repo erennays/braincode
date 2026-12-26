@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
 import { agentCopy, agentNotice } from "./agentCopy";
-import { isTrusted, knownModels, loadChoice, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
+import { isTrusted, knownModels, loadChoice, permits, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
 import type { Language } from "./language";
+import { ApprovalCard } from "./Steps";
 import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provider, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
@@ -36,10 +37,10 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const writing = state.messages.at(-1)?.status === "running";
   const live = agent && agent.phase !== "offline" ? agent : undefined;
   const choice: Choice = stored
-    ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", model: null };
+    ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
   const modelsOf = (provider: Provider) =>
     live?.provider === provider && live.phase !== "connecting" ? live.models.choices : knownModels(provider);
-  const session = live?.provider === choice.provider ? live : undefined;
+  const session = live?.provider === choice.provider && permits(live, choice.access) ? live : undefined;
   const models = modelsOf(choice.provider) ?? [];
   const model = models.find(item => item.id === (choice.model ?? session?.models.current))
     ?? (choice.model ? undefined : models.find(item => item.id === "default"));
@@ -70,6 +71,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       }
     } catch (cause) {
       if (sequence === generation.current) {
+        // A decision can arrive after the agent withdrew its request.
+        if (action.type === "decide") return await request({ type: "status" });
         setQueued(undefined);
         setFailure(cause instanceof Error ? cause.message : "failed");
       }
@@ -87,15 +90,15 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", body: draft, model: choice.model, effort: level });
+    await request({ type: "prompt", body: draft, model: choice.model, effort: level, access: choice.access });
   }
 
   async function connect(provider: Provider, send: boolean) {
     trust(provider, folder);
-    if (choice.provider !== provider) pick({ provider, model: null });
+    if (choice.provider !== provider) pick({ provider, access: choice.access, model: null });
     if (live) await request({ type: "disconnect" });
     setQueued(send ? "connect" : undefined);
-    await request({ type: "connect", provider });
+    await request({ type: "connect", provider, access: choice.access });
   }
 
   function pick(next: Choice) {
@@ -137,6 +140,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const notice = failure ?? agent?.error;
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   return <form className="composer" onSubmit={event => { event.preventDefault(); send(); }}>
+    {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
+      decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
       readOnly={busy || pending || queued === "connect"} onChange={event => edit(event.target.value)}
       onKeyDown={event => {
@@ -152,7 +157,7 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
     <div className="composer-controls">
       <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite}
         onClick={async () => { if (await save()) edit(""); }}><Icon name="note" /></button>
-      {waiting && <small role="status"><span className="dot online" />{a[waiting]}</small>}
+      {waiting && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
         <ModelMenu language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}

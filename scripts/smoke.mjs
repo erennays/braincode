@@ -488,3 +488,62 @@ test("known ACP launchers restrict tools, select effort and refuse relaxed permi
     assert.equal((await relaxed.settle()).error, "policyMismatch");
   }
 });
+
+test("supervised sessions wait for each answer and record what happened", { timeout: 30000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const peer = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
+  const { work, agent, settle } = await agentHost(t, {
+    BRAINCODE_CODEX: peer("codex"), BRAINCODE_CLAUDE: peer("claude"),
+    BRAINCODE_ANTIGRAVITY: peer("agent"), BRAINCODE_COPILOT: peer("agent"),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Supervised" });
+  const approval = async () => {
+    for (;;) {
+      const { approvals, phase } = await agent("status");
+      assert.equal(phase, "running");
+      if (approvals.length) return approvals[0];
+      await delay(25);
+    }
+  };
+  for (const provider of ["codex", "claude", "antigravity", "copilot"]) {
+    await agent("connect", { provider, access: "ask" });
+    assert.equal((await settle()).access, "ask");
+    await agent("prompt", { body: "work", access: "ask" });
+    const run = await approval();
+    assert.deepEqual([run.kind, run.detail.trim()], ["command", "make test"]);
+    assert.equal(JSON.stringify(run).includes("token"), false);
+    await agent("decide", { id: run.id, allow: true });
+    await agent("decide", { id: run.id, allow: false }, 409);
+    const patch = await approval();
+    assert.equal(patch.kind, "edit");
+    assert.match(patch.detail, /-old\n\+new/);
+    await agent("decide", { id: patch.id, allow: false });
+    assert.equal((await settle()).phase, "ready");
+    const reply = (await work()).at(-1);
+    assert.match(reply.body, /accept,decline$/);
+    assert.deepEqual(reply.steps.map(step => [step.kind, step.status]), [["command", "done"], ["edit", "declined"]]);
+    assert.match(reply.steps[0].detail, /2 passed/);
+
+    // Edits inside the project pass on their own. Codex leaves that to its sandbox, so it still asks here.
+    await agent("prompt", { body: "work", access: "edit" });
+    await agent("decide", { id: (await approval()).id, allow: false });
+    if (provider === "codex") await agent("decide", { id: (await approval()).id, allow: true });
+    await settle();
+    assert.match((await work()).at(-1).body, /decline,accept$/);
+
+    await agent("prompt", { body: "work" });
+    await approval();
+    await agent("cancel");
+    assert.deepEqual((await settle()).approvals, []);
+    assert.equal((await work()).at(-1).status, "cancelled");
+    await agent("disconnect");
+  }
+  await agent("connect", { provider: "claude" });
+  await settle();
+  await agent("prompt", { body: "work", access: "edit" }, 400);
+  await agent("prompt", { body: "Hello" });
+  await settle();
+});

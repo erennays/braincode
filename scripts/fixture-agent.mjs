@@ -8,7 +8,7 @@ const args = process.argv.slice(2);
 const antigravity = args.includes("acp");
 const copilot = args.includes("--acp");
 if (antigravity && !args.includes("--sandbox")) process.exit(7);
-if (copilot && args.slice(args.indexOf("--available-tools")).join() !== "--available-tools,view,grep,glob") process.exit(8);
+if (copilot && !args.includes("unsafe") && args.includes("--available-tools") && args.slice(args.indexOf("--available-tools")).join() !== "--available-tools,view,grep,glob") process.exit(8);
 const select = (id, category, currentValue, values) => ({
   id, category, type: "select", name: id, currentValue, options: values.map(value => ({ value, name: value })),
 });
@@ -25,6 +25,21 @@ const config = () => ({
     select("mode", "mode", args.includes("unsafe") ? "auto" : "default", ["default", "auto"]),
   ] : []],
 });
+const calls = {
+  run: { title: "Run tests", kind: "execute", rawInput: { command: "make test" } },
+  patch: { title: "Edit a.txt", kind: "edit", locations: [{ path: process.cwd() + "/a.txt" }],
+    content: [{ type: "diff", path: process.cwd() + "/a.txt", oldText: "old", newText: "new" }] },
+};
+const work = [];
+const update = (toolCallId, sessionUpdate, rest) => send({
+  method: "session/update", params: { sessionId, update: { toolCallId, sessionUpdate, ...rest } },
+});
+function call(id) {
+  update(id, "tool_call", { ...calls[id], status: "pending" });
+  send({ id, method: "session/request_permission", params: { sessionId, toolCall: { toolCallId: id, ...calls[id] }, options: [
+    { optionId: "always", name: "Always", kind: "allow_always" }, { optionId: "yes", name: "Yes", kind: "allow_once" },
+    { optionId: "no", name: "No", kind: "reject_once" }] } });
+}
 const chunk = (text, sessionUpdate = "agent_message_chunk", target = sessionId) => send({
   method: "session/update",
   params: { sessionId: target, update: { sessionUpdate, content: { type: "text", text } } },
@@ -50,11 +65,23 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("Private test content", "agent_thought_chunk");
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
     chunk(`Turn ${++count} (${antigravity ? model + "/" + level : model}) `);
-    if (text !== "wait") {
+    if (text === "work") call("run");
+    else if (text !== "wait") {
       send({ id: "check", method: "session/request_permission", params: {
         sessionId, toolCall: { toolCallId: "op", title: "Operation" },
         options: [{ optionId: "ok", name: "Allow", kind: "allow_once" }],
       } });
+    }
+  } else if (id === "run" || id === "patch") {
+    const allowed = result.outcome.optionId === "yes";
+    if (!allowed && result.outcome.optionId !== "no" && result.outcome.outcome !== "cancelled") process.exit(9);
+    work.push(allowed ? "accept" : "decline");
+    update(id, "tool_call_update", { status: allowed ? "completed" : "failed",
+      ...id === "run" && allowed ? { content: [{ type: "content", content: { type: "text", text: "2 passed" } }] } : {} });
+    if (id === "run") call("patch");
+    else {
+      chunk(work.splice(0).join());
+      send({ id: pending, result: { stopReason: "end_turn" } });
     }
   } else if (id === "check" && result?.outcome?.outcome === "cancelled") {
     send({ id: "unsupported", method: "terminal/create", params: { sessionId, command: "test" } });

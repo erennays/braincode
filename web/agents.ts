@@ -1,12 +1,13 @@
 import { readDevice, writeDevice } from "./device";
-import type { AgentStatus, Provider } from "./workspaceApi";
+import type { Access, AgentStatus, Provider } from "./workspaceApi";
 
 export const providers = ["codex", "claude", "antigravity", "copilot", "acp"] as const;
 export const providerNames: Record<Provider, string> = {
   codex: "Codex", claude: "Claude", antigravity: "Antigravity", copilot: "Copilot", acp: "ACP",
 };
 export type Model = AgentStatus["models"]["choices"][number];
-export type Choice = { provider: Provider; model: string | null; effort?: string };
+export const accessLevels = ["read", "ask", "edit"] as const;
+export type Choice = { provider: Provider; access: Access; model: string | null; effort?: string };
 
 const isProvider = (value: unknown): value is Provider => providers.includes(value as Provider);
 const strings = (value: unknown) =>
@@ -17,6 +18,7 @@ export function parseChoice(value: unknown): Choice | undefined {
   if (!isProvider(data?.provider)) return undefined;
   return {
     provider: data.provider,
+    access: accessLevels.includes(data.access as Access) ? data.access! : "ask",
     model: typeof data.model === "string" ? data.model : null,
     effort: typeof data.effort === "string" ? data.effort : undefined,
   };
@@ -55,6 +57,10 @@ export function parseFavorite(value: string) {
   const split = value.indexOf("/");
   return { provider: value.slice(0, split) as Provider, id: value.slice(split + 1) };
 }
+
+/** Codex sets its sandbox per message. Other agents fix their tools at launch, so leaving or entering read-only restarts them. */
+export const permits = (session: AgentStatus, access: Access) =>
+  session.access === access || session.provider === "codex" || (session.access !== "read" && access !== "read");
 
 /** Keeps the selected model visible while a long list is folded. */
 export function foldModels<T extends { id: string }>(models: T[], selected: string | null, limit = 6) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { StepGroup, timeline } from "./Steps";
 import { workspaceCopy } from "./workspaceCopy";
 import { agentCopy, agentNotice } from "./agentCopy";
 import type { Language } from "./language";
@@ -95,11 +96,13 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
             <Icon name="pin" />
           </button>
         </div>
-        <div className="message-body">{highlight?.id === m.id ? <>
+        {m.steps && highlight?.id !== m.id ? timeline(m.body, m.steps).map((part, i) => typeof part === "string"
+          ? <div key={i} className="message-body">{part}</div>
+          : <StepGroup key={i} steps={part} live={m.status === "running"} language={language} />) : <div className="message-body">{highlight?.id === m.id ? <>
           {m.body.slice(0, highlight.start)}
           <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
           {m.body.slice(highlight.start + highlight.matched.length)}
-        </> : m.body}</div>
+        </> : m.body}</div>}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
       </article>)}
       <div ref={end} />

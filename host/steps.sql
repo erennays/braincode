@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS agent_steps (
+    message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+    steps TEXT NOT NULL
+);

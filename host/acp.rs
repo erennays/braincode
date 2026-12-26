@@ -1,11 +1,10 @@
-use crate::transport::{self, MAX_REPLY, Model, Models, Result, Transport};
+use crate::{
+    activity::{Access, Approval, Control, Reply, diff, inside, short},
+    transport::{self, Model, Models, Result, Transport, Turn},
+};
 use serde_json::{Value, json};
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc::RecvTimeoutError,
-    },
+    sync::mpsc::RecvTimeoutError,
     time::{Duration, Instant},
 };
 
@@ -17,12 +16,70 @@ pub fn antigravity() -> Result<Vec<String>> {
     transport::provider_command("agy", "BRAINCODE_ANTIGRAVITY", &["acp", "--sandbox"])
 }
 
-pub fn copilot() -> Result<Vec<String>> {
-    transport::provider_command(
-        "copilot",
-        "BRAINCODE_COPILOT",
-        &["--acp", "--available-tools", "view", "grep", "glob"],
-    )
+pub fn copilot(access: Access) -> Result<Vec<String>> {
+    let args: &[&str] = match access {
+        Access::Read => &["--acp", "--available-tools", "view", "grep", "glob"],
+        _ => &["--acp"],
+    };
+    transport::provider_command("copilot", "BRAINCODE_COPILOT", args)
+}
+
+/// Reads the reviewable parts of a tool call: every path it names and its content.
+fn details(call: &Value, folder: &str) -> (Vec<String>, String) {
+    let mut paths = Vec::new();
+    let mut detail = String::new();
+    let mut add = |path: &str| {
+        if !paths.iter().any(|p| p == path) {
+            paths.push(path.to_owned());
+        }
+    };
+    for location in call["locations"].as_array().into_iter().flatten() {
+        add(location["path"].as_str().unwrap_or_default());
+    }
+    for item in call["content"].as_array().into_iter().flatten() {
+        if item["type"] == "diff" {
+            let path = item["path"].as_str().unwrap_or_default();
+            add(path);
+            detail += short(folder, path);
+            detail.push('\n');
+            detail += &diff(
+                item["oldText"].as_str().unwrap_or_default(),
+                item["newText"].as_str().unwrap_or_default(),
+            );
+        } else if let Some(text) = item["content"]["text"].as_str() {
+            detail += text;
+            detail.push('\n');
+        }
+    }
+    (paths, detail)
+}
+
+fn kind(call: &Value) -> &'static str {
+    match call["kind"].as_str() {
+        Some("read") => "read",
+        Some("edit" | "delete" | "move") => "edit",
+        Some("search" | "fetch") => "search",
+        Some("execute") => "command",
+        _ => "other",
+    }
+}
+
+fn option(request: &Value, kind: &str) -> Option<String> {
+    request["options"]
+        .as_array()?
+        .iter()
+        .find(|o| o["kind"] == kind)?["optionId"]
+        .as_str()
+        .map(str::to_owned)
+}
+
+fn outcome(id: &Value, option: &Value) -> Value {
+    let outcome = if option.is_string() {
+        json!({"outcome":"selected","optionId":option})
+    } else {
+        json!({"outcome":"cancelled"})
+    };
+    json!({"jsonrpc":"2.0","id":id,"result":{"outcome":outcome}})
 }
 
 fn select<'a>(result: &'a Value, field: &str, name: &str) -> Option<&'a Value> {
@@ -101,14 +158,16 @@ pub struct Client {
     next: u64,
     session: String,
     pub models: Models,
-    pub cancel: Arc<AtomicBool>,
+    control: Control,
+    folder: String,
+    access: Access,
 }
 
 impl Client {
     /// `required` names an option and the value that keeps the agent asking before it acts.
     pub fn connect(
         folder: &str,
-        cancel: Arc<AtomicBool>,
+        control: Control,
         argv: &[String],
         required: Option<(&str, &str)>,
     ) -> Result<Self> {
@@ -118,7 +177,9 @@ impl Client {
             next: 0,
             session: String::new(),
             models: Models::default(),
-            cancel,
+            control,
+            folder: folder.into(),
+            access: Access::Read,
         };
         let hello = client.call(
             "initialize",
@@ -152,37 +213,54 @@ impl Client {
         &mut self,
         method: &str,
         params: Value,
-        mut progress: impl FnMut(&str) -> bool,
+        mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<Value> {
         self.next += 1;
         self.io
             .send(json!({"jsonrpc":"2.0","id":self.next,"method":method,"params":params}))?;
         let prompt = method == "session/prompt";
         let timeout = Duration::from_secs(if prompt { 1800 } else { 30 });
-        let started = Instant::now();
+        let mut started = Instant::now();
         let mut last = Instant::now();
-        let mut text = String::new();
+        let mut reply = Reply::default();
         let mut cancelling = None;
         loop {
             if started.elapsed() > timeout {
                 return Err("timeout");
             }
-            if self.cancel.load(Ordering::Relaxed) {
+            if self.control.cancelled() {
                 if !prompt
                     || cancelling.is_some_and(|t: Instant| t.elapsed() > Duration::from_secs(2))
                 {
                     return Err("cancelled");
                 }
                 if cancelling.is_none() {
+                    self.control.refuse_all();
                     self.io.send(json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":self.session}}))?;
                     cancelling = Some(Instant::now());
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&text) {
+                if !progress(&reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
+                if !self.control.waiting().is_empty() {
+                    started = last;
+                }
+            }
+            for (token, allow) in self.control.answers() {
+                if !allow {
+                    reply.end(token["step"].as_str().unwrap_or_default(), "declined");
+                }
+                let answer = if self.control.cancelled() {
+                    &Value::Null
+                } else if allow {
+                    &token["allow"]
+                } else {
+                    &token["reject"]
+                };
+                self.io.send(outcome(&token["id"], answer))?;
             }
             let packet = match self.io.output.recv_timeout(Duration::from_millis(100)) {
                 Ok(packet) => packet,
@@ -196,12 +274,11 @@ impl Client {
             match packet["method"].as_str() {
                 Some(name) if packet.get("id").is_some() => {
                     let id = &packet["id"];
-                    let reply = if name == "session/request_permission" {
-                        json!({"jsonrpc":"2.0","id":id,"result":{"outcome":{"outcome":"cancelled"}}})
+                    if name == "session/request_permission" {
+                        self.review(id, params, prompt, &mut reply)?;
                     } else {
-                        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not supported"}})
-                    };
-                    self.io.send(reply)?;
+                        self.io.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not supported"}}))?;
+                    }
                 }
                 Some("session/update") if params["sessionId"] == self.session => {
                     let update = &params["update"];
@@ -210,10 +287,15 @@ impl Client {
                         && update["content"]["type"] == "text"
                     {
                         let chunk = update["content"]["text"].as_str().ok_or("protocol")?;
-                        if text.len() + chunk.len() > MAX_REPLY {
-                            return Err("tooLarge");
-                        }
-                        text.push_str(chunk);
+                        reply.append(chunk)?;
+                    }
+                    if prompt
+                        && matches!(
+                            update["sessionUpdate"].as_str(),
+                            Some("tool_call" | "tool_call_update")
+                        )
+                    {
+                        self.record(update, &mut reply);
                     }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.models = Models::read(update);
@@ -221,7 +303,7 @@ impl Client {
                 }
                 Some(_) => {}
                 None if packet["id"] == self.next => {
-                    if !progress(&text) {
+                    if !progress(&reply) {
                         return Err("interrupted");
                     }
                     if cancelling.is_some() {
@@ -237,14 +319,79 @@ impl Client {
         }
     }
 
-    pub fn prompt(
-        &mut self,
-        body: &str,
-        model: Option<&str>,
-        effort: Option<&str>,
-        mut progress: impl FnMut(&str) -> bool,
-    ) -> Result<()> {
-        if let Some(model) = model
+    fn record(&self, call: &Value, reply: &mut Reply) {
+        let Some(id) = call["toolCallId"].as_str() else {
+            return;
+        };
+        let (paths, detail) = details(call, &self.folder);
+        let title = call["title"].as_str();
+        let fallback = paths.first().map(|p| short(&self.folder, p));
+        reply.begin(
+            id,
+            kind(call),
+            title.or(fallback).unwrap_or("Tool"),
+            &detail,
+        );
+        if call["sessionUpdate"] == "tool_call_update" {
+            if let Some(title) = title {
+                reply.rename(id, title);
+            }
+            if !detail.is_empty() {
+                reply.output(id, &detail);
+            }
+        }
+        match call["status"].as_str() {
+            Some("completed") => reply.end(id, "done"),
+            Some("failed") => reply.end(id, "failed"),
+            _ => {}
+        }
+    }
+
+    fn review(&self, id: &Value, params: &Value, prompt: bool, reply: &mut Reply) -> Result<()> {
+        let call = &params["toolCall"];
+        let allow = option(params, "allow_once");
+        if !prompt
+            || self.access == Access::Read
+            || self.control.cancelled()
+            || params["sessionId"] != self.session
+            || allow.is_none()
+        {
+            return self.io.send(outcome(id, &Value::Null));
+        }
+        self.record(call, reply);
+        let (paths, mut detail) = details(call, &self.folder);
+        if self.access == Access::Edit
+            && call["kind"] == "edit"
+            && !paths.is_empty()
+            && paths.iter().all(|path| inside(&self.folder, path))
+        {
+            return self.io.send(outcome(id, &json!(allow)));
+        }
+        let input = &call["rawInput"];
+        if let Some(command) = input["command"].as_str() {
+            detail = format!("{command}\n{detail}");
+        } else if detail.is_empty() && input.is_object() {
+            detail = serde_json::to_string_pretty(input).unwrap_or_default();
+        }
+        let shown = self.control.ask(Approval {
+            id: 0,
+            kind: kind(call),
+            title: call["title"].as_str().unwrap_or_default().into(),
+            detail,
+            reason: (!paths.is_empty()).then(|| paths.join("\n")),
+            token: json!({"id":id,"allow":allow,"reject":option(params, "reject_once"),
+                "step":call["toolCallId"]}),
+        });
+        if shown {
+            Ok(())
+        } else {
+            self.io.send(outcome(id, &Value::Null))
+        }
+    }
+
+    pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
+        self.access = turn.access;
+        if let Some(model) = turn.model
             && self.models.current.as_deref() != Some(model)
         {
             let key = self.models.key.as_ref().ok_or("modelUnavailable")?;
@@ -258,7 +405,7 @@ impl Client {
                 return Err("modelUnavailable");
             }
         }
-        if let Some(effort) = effort
+        if let Some(effort) = turn.effort
             && let Some(key) = self.models.effort_key.clone()
             && !self.models.effort_is(effort)
         {
@@ -272,13 +419,13 @@ impl Client {
                 return Err("protocol");
             }
         }
-        if self.cancel.load(Ordering::Relaxed) {
+        if self.control.cancelled() {
             return Err("cancelled");
         }
         let result = self.call(
             "session/prompt",
             json!({"sessionId":self.session,
-            "prompt":[{"type":"text","text":body}]}),
+            "prompt":[{"type":"text","text":turn.body}]}),
             &mut progress,
         )?;
         match result["stopReason"].as_str() {

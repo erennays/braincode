@@ -64,28 +64,36 @@ Open **Settings** from the sidebar or the welcome screen. The dark palette is bl
 
 The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. Choices, favorites and trusted folders stay on this device.
 
+The permission selector in the same menu has three levels:
+
+- **Read-only**: the agent gets no editing or command tools where the CLI supports that, and BrainCode declines every request.
+- **Ask first** (default): edits and commands wait for your answer. The request shows the full command or change. Requests too large to show in full are declined. Commands that only read may run without asking.
+- **Allow edits**: edits inside the project folder pass, except in `.git` or through links that leave the folder. Other actions still ask. Codex also runs commands inside its own sandbox without asking.
+
+Entering or leaving **Read-only** starts a new session, except with Codex. Each reply lists the commands, edits and searches the agent reported. Select one to see its output or change. BrainCode does not undo edits, so keep important work in Git.
+
 ## Connect the local `codex` CLI
 
 Use a trusted CLI installation with an existing browser sign-in. If needed, run `codex login` separately. BrainCode looks for `codex` (Windows: `codex.exe`) on the host's absolute PATH entries. To override discovery, set `BRAINCODE_CODEX` to a JSON array containing the absolute executable and optional launcher arguments, then restart BrainCode. Windows requires an executable ending in `.exe`. BrainCode appends `app-server`. Keep credentials out of the command.
 
-1. Open a conversation and open the model button and select **Codex**. Check the project folder, then choose **Trust and connect**. The CLI can contact the provider to check the session and list models. This step sends no prompt.
+1. Open a conversation, open the model button and select **Codex**. Check the project folder, then choose **Trust and connect**. The CLI can contact the provider to check the session and list models. This step sends no prompt.
 2. Choose a model and, when available, a reasoning effort. The note icon keeps text local. **Send** uses the connected account and can consume its allowance. Check your plan and balance before sending. This adapter rejects API key sessions.
-3. Choose **Stop** to interrupt a response and end the session. To end an idle session, choose **codex → Disconnect**. A new connection starts a fresh thread without replaying local history.
+3. Choose **Stop** to interrupt a response and end the session. To end an idle session, choose **Disconnect** in the model menu. A new connection starts a fresh thread without replaying local history.
 
-BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app-server/) over standard I/O. It requests a read-only sandbox with command network access disabled and declines approval requests. Read-only commands can still run. The CLI can read files and send context to the provider. Review configured tools and only use trusted projects. Local messages stay in BrainCode after disconnection.
+BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app-server/) over standard I/O. **Read-only** and **Ask first** use its read-only sandbox, **Allow edits** its workspace sandbox. Command network access is off in all of them until you approve a request. Read-only commands can still run. The CLI can read files and send context to the provider. Review configured tools and only use trusted projects. Local messages stay in BrainCode after disconnection.
 
 ## Connect the local `claude` CLI
 
 Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. BrainCode expects a first-party subscription session. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
 
-Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools requested. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
+Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools. **Ask first** and **Allow edits** add the edit, write and Bash tools. Restricted mode ignores allow rules saved in your own CLI settings. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
 
 ## Connect the local `agy` or `copilot` CLI
 
 Both use the ACP adapter described below with a launcher BrainCode already knows. Sign in through the CLI first. The host looks for `agy` or `copilot` on PATH. Override them with `BRAINCODE_ANTIGRAVITY` or `BRAINCODE_COPILOT` in the same launcher format as above. Sending a message uses your account allowance.
 
-- **antigravity** starts `agy acp --sandbox` and requires the default mode, which asks before edits and commands. BrainCode declines those requests. Rules you already allowed in the CLI still apply, so this session is not guaranteed to be read-only. Models and thinking levels come from the CLI. Levels appear for the current model and refresh after the first message to another model.
-- **copilot** starts `copilot --acp` with only the `view`, `grep` and `glob` tools and requires manual permissions. Its ACP support is in public preview and version 1.0.129 lists no models, so BrainCode shows no selector and the CLI's configured model is used.
+- **antigravity** starts `agy acp --sandbox` and requires the default mode, which asks before edits and commands. Rules you already allowed in the CLI still apply, so **Read-only** is not guaranteed here. Models and thinking levels come from the CLI. Levels appear for the current model and refresh after the first message to another model.
+- **copilot** starts `copilot --acp` and requires manual permissions. **Read-only** limits it to the `view`, `grep` and `glob` tools. Its ACP support is in public preview and version 1.0.129 lists no models, so BrainCode shows no selector and the CLI's configured model is used.
 
 BrainCode closes the session if the CLI does not confirm the expected permission setting.
 
@@ -100,9 +108,9 @@ export BRAINCODE_ACP="$(node -p 'JSON.stringify([process.execPath, require("node
 npm start
 ```
 
-Open a conversation and open the model button, select **ACP**, review the project folder and choose **Trust and connect**. **Send** passes the new prompt to the agent. The note icon keeps it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn. Use **Disconnect** in the model menu to end the session. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
+Open a conversation, open the model button, select **ACP**, review the project folder and choose **Trust and connect**. **Send** passes the new prompt to the agent. The note icon keeps it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn. Use **Disconnect** in the model menu to end the session. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
 
-Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
+Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP. It can only answer the permission requests the agent chooses to send. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in and restoring a provider session after a restart are not supported yet.
 
 ## Project files
 

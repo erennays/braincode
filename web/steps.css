@@ -1,0 +1,34 @@
+.steps { margin: 10px 0; font-size: 13px; color: var(--quiet); }
+.steps > summary { color: var(--muted); padding: 0 6px; margin-left: -6px; }
+.steps summary > .icon:first-child, .step > summary > .icon { width: 13px; }
+.steps[open] > summary > .icon:first-child, .step[open] > summary > .icon:last-child { transform: rotate(90deg); }
+.step { min-width: 0; }
+div.step, .step > summary { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 6px; margin-left: -6px; border-radius: 6px; }
+.step .icon { width: 14px; color: var(--muted); }
+.step > summary > .icon:last-child { opacity: .6; }
+.step code { font-size: 12px; color: var(--quiet); }
+.step small { flex: none; }
+.step small:is([data-status=failed], [data-status=declined]) { color: var(--error); }
+.step small[data-status=running] { color: var(--accent); }
+.step-detail {
+  margin: 4px 0 8px; padding: 9px 11px; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--field); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
+}
+.step-detail [data-kind="+"] { background: color-mix(in srgb, #16a34a 17%, transparent); }
+.step-detail [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
+.step-detail [data-kind="@"] { color: var(--accent); }
+.message-body + .steps, .steps + .message-body { margin-top: 10px; }
+.approval { padding: 3px 4px 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.approval b { display: flex; align-items: center; gap: 9px; }
+.approval b .icon { color: var(--accent); }
+.approval-title { display: block; margin-top: 5px; font-family: var(--mono); overflow-wrap: anywhere; max-height: 5lh; overflow: auto; }
+.approval .step-detail { max-height: min(300px, 32dvh); color: var(--ink); }
+.approval p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 5lh; overflow: auto; }
+/* A new request ignores clicks briefly, so a double click cannot answer it. */
+@keyframes arm { 0%, 99% { pointer-events: none; opacity: .5; } }
+.approval .form-buttons { margin-top: 10px; animation: arm .6s; }
+.approval .form-buttons button { min-width: 84px; justify-content: center; }
+.access { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 9px; background: var(--field); }
+.model-foot .access button { margin: 0; min-height: 28px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+.model-foot .access [aria-pressed=true] { background: var(--selected); color: var(--ink); }
+.access .icon { width: 13px; }

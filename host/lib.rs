@@ -1,4 +1,5 @@
 mod acp;
+mod activity;
 mod agent;
 mod claude;
 mod codex;

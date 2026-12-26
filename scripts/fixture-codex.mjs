@@ -31,15 +31,18 @@ for await (const line of createInterface({ input: process.stdin })) {
         supportedReasoningEfforts: (model === "large" ? ["low", "high"] : ["low"]).map(reasoningEffort => ({ reasoningEffort })) },
     ], nextCursor: params.cursor ? null : "second" });
   } else if (method === "thread/start") {
-    assert.equal(params.sandbox, "read-only");
-    assert.equal(params.approvalPolicy, "never");
+    assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
+      .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
     reply({ thread: { id: threadId }, model: "small", modelProvider: "openai",
-      sandbox: { type: mode === "unsafe" ? "workspaceWrite" : "readOnly" }, approvalPolicy: "never" });
+      sandbox: { type: mode === "unsafe" ? "dangerFullAccess" : params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
+      approvalPolicy: params.approvalPolicy });
   } else if (method === "turn/start") {
     assert.equal(params.threadId, threadId);
-    assert.deepEqual(params.sandboxPolicy, { type: "readOnly", networkAccess: false });
-    assert.equal(params.approvalPolicy, "never");
+    const asks = params.approvalPolicy === "on-request";
+    assert.equal(params.sandboxPolicy.networkAccess, false);
+    if (params.sandboxPolicy.type === "readOnly") assert.ok(asks || params.approvalPolicy === "never");
+    else assert.deepEqual([asks, params.sandboxPolicy.writableRoots], [true, [process.cwd()]]);
     assert.equal(params.input.length, 1);
     const turnId = String(++turn);
     reply({ turn: { id: turnId, status: "inProgress" } });
@@ -49,8 +52,29 @@ for await (const line of createInterface({ input: process.stdin })) {
     delta("wrong turn", { turnId: "other" });
     const prefix = "Turn " + turn + " (" + params.model + "/" + params.effort + ") ";
     delta(prefix);
+    if (asks) {
+      pending = { ...stream, prefix, work: [] };
+      const item = { id: "run", type: "commandExecution", command: "make test", commandActions: [{ type: "unknown" }], status: "inProgress" };
+      send({ method: "item/started", params: { ...stream, item } });
+      send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...stream, itemId: "run", command: "make test", cwd: process.cwd() } });
+      continue;
+    }
     pending = { ...stream, prefix, text: params.input[0].text };
     send({ id: "approval", method: "item/commandExecution/requestApproval", params: stream });
+  } else if (id === "run" || id === "patch") {
+    pending.work.push(result.decision);
+    const status = result.decision === "accept" ? "completed" : "declined";
+    const end = item => send({ method: "item/completed", params: { ...pending, item: { ...item, status } } });
+    if (id === "run") {
+      end({ id, type: "commandExecution", command: "make test", commandActions: [], aggregatedOutput: "2 passed", exitCode: 0 });
+      const item = { id: "patch", type: "fileChange", changes: [{ path: process.cwd() + "/a.txt", kind: { type: "update" }, diff: "-old\n+new" }] };
+      send({ method: "item/started", params: { ...pending, item } });
+      send({ id: "patch", method: "item/fileChange/requestApproval", params: { ...pending, itemId: "patch" } });
+    } else {
+      end({ id, type: "fileChange", changes: [] });
+      send({ method: "item/completed", params: { ...pending, item: { id: "b", type: "agentMessage", text: pending.work.join() } } });
+      send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
+    }
   } else if (id === "approval") {
     assert.equal(result.decision, "decline");
     if (pending.text === "wait") continue;

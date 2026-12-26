@@ -1,3 +1,4 @@
+use crate::activity::Access;
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -21,6 +22,13 @@ pub struct Model {
     pub efforts: Vec<String>,
     #[serde(rename = "defaultEffort", skip_serializing_if = "Option::is_none")]
     pub default_effort: Option<String>,
+}
+
+pub struct Turn<'a> {
+    pub body: &'a str,
+    pub model: Option<&'a str>,
+    pub effort: Option<&'a str>,
+    pub access: Access,
 }
 
 #[derive(Default, Clone, Serialize)]

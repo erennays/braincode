@@ -1,6 +1,8 @@
 use crate::{
-    acp, claude, codex, folders,
-    transport::{self, Models},
+    acp,
+    activity::{Access, Approval, Control, Reply},
+    claude, codex, folders,
+    transport::{self, Models, Turn},
     workspace::{self, Error, Result},
 };
 use axum::{Json, extract::State};
@@ -8,10 +10,7 @@ use rusqlite::{Connection, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex, atomic::Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -32,6 +31,12 @@ enum Action {
     Connect {
         #[serde(default)]
         provider: Provider,
+        #[serde(default)]
+        access: Access,
+    },
+    Decide {
+        id: u64,
+        allow: bool,
     },
     Disconnect,
     Cancel,
@@ -39,10 +44,11 @@ enum Action {
         body: String,
         model: Option<String>,
         effort: Option<String>,
+        access: Option<Access>,
     },
 }
 
-#[derive(Default, Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Provider {
     #[default]
@@ -76,15 +82,13 @@ impl Client {
     }
     fn prompt(
         &mut self,
-        body: &str,
-        model: Option<&str>,
-        effort: Option<&str>,
-        progress: impl FnMut(&str) -> bool,
+        turn: &Turn,
+        progress: impl FnMut(&Reply) -> bool,
     ) -> transport::Result<()> {
         match self {
-            Self::Acp(c) => c.prompt(body, model, effort, progress),
-            Self::Codex(c) => c.prompt(body, model, effort, progress),
-            Self::Claude(c) => c.prompt(body, model, effort, progress),
+            Self::Acp(c) => c.prompt(turn, progress),
+            Self::Codex(c) => c.prompt(turn, progress),
+            Self::Claude(c) => c.prompt(turn, progress),
         }
     }
 }
@@ -92,6 +96,8 @@ impl Client {
 #[derive(Clone, Serialize)]
 pub struct Status {
     provider: Provider,
+    access: Access,
+    approvals: Vec<Approval>,
     effort: Option<String>,
     acp: Option<&'static str>,
     codex: Option<&'static str>,
@@ -107,12 +113,14 @@ impl Status {
     fn offline(provider: Provider, error: Option<&'static str>) -> Self {
         Self {
             provider,
+            access: Access::Read,
+            approvals: Vec::new(),
             effort: None,
             acp: acp::command().err(),
             codex: codex::command().err(),
             claude: claude::command().err(),
             antigravity: acp::antigravity().err(),
-            copilot: acp::copilot().err(),
+            copilot: acp::copilot(Access::Read).err(),
             phase: "offline",
             error,
             models: Models::default(),
@@ -122,10 +130,26 @@ impl Status {
 
 struct Session {
     folder: String,
-    cancel: Arc<AtomicBool>,
+    control: Control,
     status: Status,
     client: Option<Client>,
     touched: Instant,
+}
+
+impl Session {
+    fn view(&self) -> Status {
+        Status {
+            approvals: self.control.waiting(),
+            ..self.status.clone()
+        }
+    }
+
+    /// Codex sets its sandbox per turn. The other CLIs fix their tools at launch.
+    fn permits(&self, access: Access) -> bool {
+        access == self.status.access
+            || self.status.provider == Provider::Codex
+            || (access != Access::Read && self.status.access != Access::Read)
+    }
 }
 
 #[derive(Default, Clone)]
@@ -134,7 +158,7 @@ pub struct Pool(Arc<Mutex<HashMap<i64, Session>>>);
 fn finish(
     pool: &Pool,
     chat: i64,
-    owner: &Arc<AtomicBool>,
+    owner: &Control,
     result: std::result::Result<Client, &'static str>,
 ) {
     let Ok(mut sessions) = pool.0.lock() else {
@@ -143,12 +167,13 @@ fn finish(
     let Some(session) = sessions.get_mut(&chat) else {
         return;
     };
-    if !Arc::ptr_eq(owner, &session.cancel) {
+    if !Arc::ptr_eq(&owner.cancel, &session.control.cancel) {
         return;
     }
+    session.control.clear();
     session.touched = Instant::now();
     match result {
-        Ok(client) if !session.cancel.load(Ordering::Relaxed) => {
+        Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
             session.status.models = client.models().clone();
             session.client = Some(client);
@@ -199,7 +224,7 @@ fn start(
     Ok(id)
 }
 
-fn store(db: &mut Connection, id: i64, body: &str, status: &str) -> Result<()> {
+fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if tx.execute(
         "UPDATE agent_replies SET status=?,updated=unixepoch()
@@ -209,7 +234,18 @@ fn store(db: &mut Connection, id: i64, body: &str, status: &str) -> Result<()> {
     {
         return Err(Error::Stale);
     }
-    tx.execute("UPDATE messages SET body=? WHERE id=?", params![body, id])?;
+    tx.execute(
+        "UPDATE messages SET body=? WHERE id=?",
+        params![reply.text, id],
+    )?;
+    if !reply.steps.is_empty() {
+        let steps = serde_json::to_string(&reply.steps).map_err(|_| Error::Storage)?;
+        tx.execute(
+            "INSERT INTO agent_steps(message,steps) VALUES(?,?)
+            ON CONFLICT(message) DO UPDATE SET steps=excluded.steps",
+            params![id, steps],
+        )?;
+    }
     if status != "running" {
         tx.execute("UPDATE settings SET revision=revision+1", [])?;
     }
@@ -230,7 +266,7 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
     let mut entry = sessions.get_mut(&chat);
     if let Some(s) = &mut entry {
         if s.client.as_mut().is_some_and(|client| !client.alive()) || s.folder != folder {
-            s.cancel.store(true, Ordering::Relaxed);
+            s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
             s.status = Status::offline(s.status.provider, Some("disconnected"));
         }
@@ -238,13 +274,20 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
     }
     match &request.action {
         Action::Status => Ok(entry
-            .map(|s| s.status.clone())
+            .map(|s| s.view())
             .unwrap_or_else(|| Status::offline(Provider::Acp, None))),
-        Action::Connect { provider } => {
+        Action::Decide { id, allow } => {
+            let s = entry.ok_or(Error::Stale)?;
+            if !s.control.decide(*id, *allow) {
+                return Err(Error::Stale);
+            }
+            Ok(s.view())
+        }
+        Action::Connect { provider, access } => {
             if let Some(s) = entry
                 && s.status.phase != "offline"
             {
-                return Ok(s.status.clone());
+                return Ok(s.view());
             }
             if sessions.len() >= 16 {
                 sessions.retain(|_, s| s.status.phase != "offline");
@@ -262,15 +305,16 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 return Err(Error::Stale);
             }
             workspace::ensure_idle(&db, request.project, Some(chat))?;
-            let provider = *provider;
+            let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None);
             status.phase = "connecting";
-            let cancel = Arc::new(AtomicBool::new(false));
+            status.access = access;
+            let control = Control::default();
             sessions.insert(
                 chat,
                 Session {
                     folder: folder.clone(),
-                    cancel: cancel.clone(),
+                    control: control.clone(),
                     status: status.clone(),
                     client: None,
                     touched: Instant::now(),
@@ -279,20 +323,20 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             drop(sessions);
             thread::spawn(move || {
                 let acp = |argv: transport::Result<Vec<String>>, required| {
-                    acp::Client::connect(&folder, cancel.clone(), &argv?, required).map(Client::Acp)
+                    acp::Client::connect(&folder, control.clone(), &argv?, required)
+                        .map(Client::Acp)
                 };
                 let result = match provider {
                     Provider::Acp => acp(acp::command(), None),
                     Provider::Antigravity => acp(acp::antigravity(), Some(("mode", "default"))),
-                    Provider::Copilot => acp(acp::copilot(), Some(("allow_all", "off"))),
-                    Provider::Claude => {
-                        claude::Client::connect(&folder, cancel.clone()).map(Client::Claude)
-                    }
+                    Provider::Copilot => acp(acp::copilot(access), Some(("allow_all", "off"))),
+                    Provider::Claude => claude::Client::connect(&folder, control.clone(), access)
+                        .map(Client::Claude),
                     Provider::Codex => {
-                        codex::Client::connect(&folder, cancel.clone()).map(Client::Codex)
+                        codex::Client::connect(&folder, control.clone(), access).map(Client::Codex)
                     }
                 };
-                finish(&pool, chat, &cancel, result);
+                finish(&pool, chat, &control, result);
             });
             Ok(status)
         }
@@ -300,8 +344,9 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             if let Some(s) = entry
                 && matches!(s.status.phase, "running" | "connecting")
             {
-                s.cancel.store(true, Ordering::Relaxed);
-                return Ok(s.status.clone());
+                s.control.cancel.store(true, Ordering::Relaxed);
+                s.control.refuse_all();
+                return Ok(s.view());
             }
             sessions.remove(&chat);
             Ok(Status::offline(Provider::Acp, None))
@@ -310,10 +355,15 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             body,
             model,
             effort,
+            access,
         } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
                 return Err(Error::Agent);
+            }
+            let access = access.unwrap_or(s.status.access);
+            if !s.permits(access) {
+                return Err(Error::Invalid);
             }
             if folders::printable(&folders::resolve(&folder)?)? != folder {
                 return Err(Error::Folder);
@@ -339,36 +389,44 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
             let id = start(&mut db, &request, &folder, body, model.as_deref())?;
-            let cancel = s.cancel.clone();
+            let control = s.control.clone();
+            control.clear();
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.phase = "running";
+            s.status.access = access;
             s.status.effort = effort.clone();
             let status = s.status.clone();
             let body = body.clone();
             drop(sessions);
             thread::spawn(move || {
-                let mut reply = String::new();
+                let mut saved = Reply::default();
                 let mut last = Instant::now();
-                let result = client.prompt(&body, model.as_deref(), effort.as_deref(), |text| {
-                    if reply.len() == text.len() && last.elapsed() < Duration::from_secs(5) {
+                let turn = Turn {
+                    body: &body,
+                    model: model.as_deref(),
+                    effort: effort.as_deref(),
+                    access,
+                };
+                let result = client.prompt(&turn, |reply| {
+                    if saved.version == reply.version && last.elapsed() < Duration::from_secs(5) {
                         return true;
                     }
-                    reply.clear();
-                    reply.push_str(text);
+                    saved.clone_from(reply);
                     last = Instant::now();
-                    store(&mut db, id, text, "running").is_ok()
+                    store(&mut db, id, &saved, "running").is_ok()
                 });
+                saved.stop();
                 let outcome = match result {
-                    Ok(()) if reply.is_empty() => "emptyReply",
+                    Ok(()) if saved.text.is_empty() && saved.steps.is_empty() => "emptyReply",
                     Ok(()) => "complete",
                     Err(e) => e,
                 };
-                let result = if store(&mut db, id, &reply, outcome).is_err() {
+                let result = if store(&mut db, id, &saved, outcome).is_err() {
                     Err("interrupted")
                 } else {
                     result.map(|_| client)
                 };
-                finish(&pool, chat, &cancel, result);
+                finish(&pool, chat, &control, result);
             });
             Ok(status)
         }
@@ -388,7 +446,7 @@ impl Pool {
                     )
                     .unwrap_or(false);
                 if !keep {
-                    s.cancel.store(true, Ordering::Relaxed);
+                    s.control.cancel.store(true, Ordering::Relaxed);
                 }
                 keep
             });

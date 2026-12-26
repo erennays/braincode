@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
-import { favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite, providerNames, providers, type Choice, type Model } from "./agents";
+import { accessLevels, favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite, providerNames, providers, type Choice, type Model } from "./agents";
 import { ProviderBadge } from "./Badge";
 import { writeDevice } from "./device";
 import { Icon } from "./Icon";
@@ -83,7 +83,7 @@ export function ModelMenu(props: Props) {
 
   function pick(row: Row) {
     if (blocked || agent?.[row.provider]) return;
-    props.pick({ provider: row.provider, model: row.id || null });
+    props.pick({ provider: row.provider, access: choice.access, model: row.id || null });
     setTab(row.provider);
   }
 
@@ -156,7 +156,7 @@ export function ModelMenu(props: Props) {
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>
-                <p>{provider === "acp" || provider === "antigravity" ? a.trust : a.readerTrust}</p>
+                <p>{provider === "acp" || provider === "antigravity" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
               </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
                 {ask ? sending ? a.trustSend : a.trustConnect : a.fetchModels}
@@ -173,9 +173,14 @@ export function ModelMenu(props: Props) {
         </button>)}
       </div>}
       <div className="model-foot">
-        <span><Icon name="lock" />{choice.provider === "antigravity" || choice.provider === "acp" ? a.askDenied : a.readOnly}</span>
+        <div className="access" role="group" aria-label={a.access}>
+          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked}
+            title={a.levelHelp[level]} onClick={() => props.pick({ ...choice, access: level })}>
+            {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
+        </div>
         {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{a.disconnect}</button>}
-        <small>{choice.provider === "antigravity" ? a.cliRules : choice.provider === "acp" ? a.limits : a.readerLimits}
+        <small>{choice.provider === "codex" && choice.access === "edit" ? a.codexEdit : a.levelHelp[choice.access]}{" "}
+          {choice.provider === "antigravity" ? a.cliRules : choice.provider === "acp" ? a.limits : a.readerLimits}
           {fresh && " " + a.privacy}</small>
       </div>
     </div>

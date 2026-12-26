@@ -1,0 +1,375 @@
+use crate::transport::{MAX_REPLY, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+const MAX_STEPS: usize = 200;
+const MAX_DETAIL: usize = 8 * 1024;
+const MAX_DETAILS: usize = 128 * 1024;
+const MAX_REVIEW: usize = 128 * 1024;
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    /// No edits and no commands.
+    #[default]
+    Read,
+    /// Every edit and command needs an answer.
+    Ask,
+    /// Edits inside the project folder pass. Everything else needs an answer.
+    Edit,
+}
+
+/// A request that pauses the agent until the user answers.
+#[derive(Clone, Serialize)]
+pub struct Approval {
+    pub id: u64,
+    pub kind: &'static str,
+    pub title: String,
+    pub detail: String,
+    pub reason: Option<String>,
+    /// Private data the adapter needs for its reply.
+    #[serde(skip)]
+    pub token: Value,
+}
+
+#[derive(Default)]
+struct Desk {
+    next: u64,
+    waiting: Vec<Approval>,
+    answers: Vec<(Value, bool)>,
+}
+
+/// Shared by the request handlers and the thread that drives one agent process.
+#[derive(Clone, Default)]
+pub struct Control {
+    pub cancel: Arc<AtomicBool>,
+    desk: Arc<Mutex<Desk>>,
+}
+
+impl Control {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
+    fn desk(&self) -> std::sync::MutexGuard<'_, Desk> {
+        self.desk.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Returns false when the request cannot be shown in full. The caller must decline it.
+    pub fn ask(&self, mut approval: Approval) -> bool {
+        let mut desk = self.desk();
+        if desk.waiting.len() >= 16
+            || approval.title.len() + approval.detail.len() > MAX_REVIEW
+            || approval.title.trim().is_empty() && approval.detail.trim().is_empty()
+        {
+            return false;
+        }
+        desk.next += 1;
+        approval.id = desk.next;
+        desk.waiting.push(approval);
+        true
+    }
+
+    pub fn waiting(&self) -> Vec<Approval> {
+        self.desk().waiting.clone()
+    }
+
+    pub fn decide(&self, id: u64, allow: bool) -> bool {
+        let mut desk = self.desk();
+        let Some(index) = desk.waiting.iter().position(|a| a.id == id) else {
+            return false;
+        };
+        let approval = desk.waiting.remove(index);
+        desk.answers.push((approval.token, allow));
+        true
+    }
+
+    pub fn answers(&self) -> Vec<(Value, bool)> {
+        std::mem::take(&mut self.desk().answers)
+    }
+
+    /// Drops requests the agent no longer waits for.
+    pub fn withdraw(&self, matches: impl Fn(&Value) -> bool) {
+        self.desk().waiting.retain(|a| !matches(&a.token));
+    }
+
+    /// Turns every open request into a refusal.
+    pub fn refuse_all(&self) {
+        let mut desk = self.desk();
+        let waiting = std::mem::take(&mut desk.waiting);
+        desk.answers
+            .extend(waiting.into_iter().map(|a| (a.token, false)));
+    }
+
+    pub fn clear(&self) {
+        let mut desk = self.desk();
+        desk.waiting.clear();
+        desk.answers.clear();
+    }
+}
+
+#[derive(Clone, Serialize)]
+pub struct Step {
+    #[serde(skip)]
+    id: String,
+    kind: &'static str,
+    title: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    detail: String,
+    status: &'static str,
+    /// Position in the reply text, in UTF-16 units.
+    at: usize,
+}
+
+#[derive(Clone, Default)]
+pub struct Reply {
+    pub text: String,
+    pub steps: Vec<Step>,
+    pub version: u64,
+    gap: bool,
+}
+
+pub fn clip(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_owned();
+    }
+    let end = (0..=max).rev().find(|i| text.is_char_boundary(*i)).unwrap();
+    format!("{}\n…", &text[..end])
+}
+
+fn clip_start(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_owned();
+    }
+    let start = (text.len() - max..=text.len())
+        .find(|i| text.is_char_boundary(*i))
+        .unwrap();
+    format!("…\n{}", &text[start..])
+}
+
+impl Reply {
+    /// Starts a new paragraph unless the text is already at one.
+    pub fn section(&mut self) {
+        self.gap = false;
+        if !self.text.is_empty() && !self.text.ends_with("\n\n") {
+            self.text.push_str("\n\n");
+        }
+    }
+
+    pub fn append(&mut self, chunk: &str) -> Result<()> {
+        if self.gap {
+            self.section();
+        }
+        if self.text.len() + chunk.len() > MAX_REPLY {
+            return Err("tooLarge");
+        }
+        self.text.push_str(chunk);
+        self.version += 1;
+        Ok(())
+    }
+
+    pub fn replace_from(&mut self, offset: usize, text: &str) -> Result<()> {
+        self.text.truncate(offset);
+        self.append(text)
+    }
+
+    fn budget(&self) -> usize {
+        let used: usize = self.steps.iter().map(|s| s.detail.len()).sum();
+        MAX_DETAIL.min(MAX_DETAILS.saturating_sub(used))
+    }
+
+    pub fn begin(&mut self, id: &str, kind: &'static str, title: &str, detail: &str) {
+        if self.steps.iter().any(|s| s.id == id) || self.steps.len() >= MAX_STEPS {
+            return;
+        }
+        let detail = clip(detail, self.budget());
+        self.steps.push(Step {
+            id: id.into(),
+            kind,
+            title: clip(title, 500),
+            detail,
+            status: "running",
+            at: self.text.encode_utf16().count(),
+        });
+        self.gap = true;
+        self.version += 1;
+    }
+
+    fn step(&mut self, id: &str) -> Option<&mut Step> {
+        self.version += 1;
+        self.steps.iter_mut().find(|s| s.id == id)
+    }
+
+    /// Replaces the detail. Long output keeps its end, where errors usually are.
+    pub fn output(&mut self, id: &str, detail: &str) {
+        let budget = self.budget();
+        if let Some(step) = self.step(id)
+            && step.status != "declined"
+        {
+            step.detail = clip_start(detail, budget.max(step.detail.len()));
+        }
+    }
+
+    pub fn extend(&mut self, id: &str, chunk: &str) {
+        let budget = self.budget();
+        if let Some(step) = self.step(id) {
+            let limit = budget.max(step.detail.len());
+            step.detail.push_str(chunk);
+            step.detail = clip_start(step.detail.trim_start_matches("…\n"), limit);
+        }
+    }
+
+    pub fn is(&self, id: &str, kind: &str) -> bool {
+        self.steps.iter().any(|s| s.id == id && s.kind == kind)
+    }
+
+    pub fn rename(&mut self, id: &str, title: &str) {
+        if let Some(step) = self.step(id) {
+            step.title = clip(title, 500);
+        }
+    }
+
+    /// A refusal stays visible even when the agent reports it as an error afterwards.
+    pub fn end(&mut self, id: &str, status: &'static str) {
+        if let Some(step) = self.step(id)
+            && step.status != "declined"
+        {
+            step.status = status;
+        }
+    }
+
+    pub fn stop(&mut self) {
+        for step in &mut self.steps {
+            if step.status == "running" {
+                step.status = "stopped";
+            }
+        }
+    }
+}
+
+/// Checks a write target after resolving links. Git metadata never counts as project content.
+pub fn inside(folder: &str, path: &str) -> bool {
+    let Ok(root) = fs::canonicalize(folder) else {
+        return false;
+    };
+    let path = Path::new(path);
+    if path.as_os_str().is_empty() || path.components().any(|c| c == Component::ParentDir) {
+        return false;
+    }
+    let path = root.join(path);
+    let mut existing: PathBuf = path.clone();
+    let mut missing = Vec::new();
+    while fs::symlink_metadata(&existing).is_err() {
+        let Some(name) = existing.file_name().map(|n| n.to_owned()) else {
+            return false;
+        };
+        missing.push(name);
+        if !existing.pop() {
+            return false;
+        }
+    }
+    let Ok(mut target) = fs::canonicalize(&existing) else {
+        return false;
+    };
+    target.extend(missing.iter().rev());
+    target.strip_prefix(&root).is_ok_and(|rest| {
+        rest.components().next().is_some()
+            && !rest
+                .components()
+                .any(|c| c.as_os_str().eq_ignore_ascii_case(".git"))
+    })
+}
+
+/// Shows a path relative to the project when possible.
+pub fn short<'a>(folder: &str, path: &'a str) -> &'a str {
+    path.strip_prefix(folder)
+        .and_then(|rest| rest.strip_prefix(['/', '\\']))
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(path)
+}
+
+pub fn diff(old: &str, new: &str) -> String {
+    let lines = |text: &str, sign: char| {
+        text.lines()
+            .map(|line| format!("{sign}{line}\n"))
+            .collect::<String>()
+    };
+    lines(old, '-') + &lines(new, '+')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn request(detail: &str) -> Approval {
+        Approval {
+            id: 0,
+            kind: "command",
+            title: "Run".into(),
+            detail: detail.into(),
+            reason: None,
+            token: json!({"id": detail}),
+        }
+    }
+
+    #[test]
+    fn an_answer_reaches_only_its_request_and_works_once() {
+        let control = Control::default();
+        assert!(control.ask(request("a")) && control.ask(request("b")));
+        let ids: Vec<_> = control.waiting().iter().map(|a| a.id).collect();
+        assert!(control.decide(ids[1], true));
+        assert!(!control.decide(ids[1], true));
+        assert_eq!(control.answers(), vec![(json!({"id": "b"}), true)]);
+        control.refuse_all();
+        assert_eq!(control.answers(), vec![(json!({"id": "a"}), false)]);
+        assert!(!control.ask(request(&"x".repeat(MAX_REVIEW))));
+    }
+
+    #[test]
+    fn steps_keep_refusals_and_separate_later_text() {
+        let mut reply = Reply::default();
+        reply.append("Çok").unwrap();
+        reply.begin("1", "command", "ls", "");
+        reply.end("1", "declined");
+        reply.end("1", "failed");
+        reply.append("Done").unwrap();
+        assert_eq!(reply.text, "Çok\n\nDone");
+        assert_eq!((reply.steps[0].status, reply.steps[0].at), ("declined", 3));
+        reply.begin("2", "command", "long", "");
+        reply.extend("2", &"é".repeat(MAX_DETAIL));
+        assert!(reply.steps[1].detail.len() <= MAX_DETAIL + 8);
+    }
+
+    #[test]
+    fn automatic_edits_stay_inside_the_project() {
+        let base = std::env::temp_dir().join(format!("braincode-inside-{}", std::process::id()));
+        let root = base.join("project");
+        fs::create_dir_all(root.join(".git")).unwrap();
+        fs::create_dir_all(base.join("project-other")).unwrap();
+        let folder = root.to_str().unwrap();
+        assert!(inside(folder, "src/new.rs"));
+        assert!(inside(folder, root.join("a.txt").to_str().unwrap()));
+        for path in ["", "../a", "src/../../a", ".git/config", "."] {
+            assert!(!inside(folder, path), "{path}");
+        }
+        let other = base.join("project-other/a");
+        assert!(!inside(folder, other.to_str().unwrap()));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(base.join("project-other"), root.join("link")).unwrap();
+            std::os::unix::fs::symlink(base.join("absent"), root.join("dangling")).unwrap();
+            assert!(!inside(folder, "link/a"));
+            assert!(!inside(folder, "dangling"));
+        }
+        fs::remove_dir_all(base).unwrap();
+    }
+}

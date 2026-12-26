@@ -8,6 +8,13 @@ export type Project = {
 };
 export type Chat = { id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
+type Kind = "command" | "edit" | "read" | "search" | "other";
+export type Step = {
+  kind: Kind; title: string; detail?: string; at: number;
+  status: "running" | "done" | "failed" | "declined" | "stopped";
+};
+export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null };
+export type Access = "read" | "ask" | "edit";
 export type Snapshot = Selection & {
   revision: number;
   root: string | null;
@@ -15,7 +22,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
-  messages: { id: number; body: string; created: number; status: string | null; model: string | null }[];
+  messages: { id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[] }[];
 };
 export type Action =
   | { type: "load" | "removeChat" | "removeProject" }
@@ -69,6 +76,8 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
   provider: Provider;
+  access: Access;
+  approvals: Approval[];
   acp: string | null;
   codex: string | null;
   claude: string | null;
@@ -81,8 +90,9 @@ export type AgentStatus = {
 };
 export type AgentAction =
   | { type: "status" | "disconnect" | "cancel" }
-  | { type: "connect"; provider: Provider }
-  | { type: "prompt"; body: string; model: string | null; effort?: string };
+  | { type: "connect"; provider: Provider; access: Access }
+  | { type: "decide"; id: number; allow: boolean }
+  | { type: "prompt"; body: string; model: string | null; effort?: string; access: Access };
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });
