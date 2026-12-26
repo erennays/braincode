@@ -5,7 +5,7 @@ import { workspaceCopy } from "./workspaceCopy";
 import { AppearanceForm, useAppearance } from "./Appearance";
 import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
-import { appendDraft } from "./drafts";
+import { appendDraft, emptyDraft, reloadDraft } from "./drafts";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
@@ -167,6 +167,7 @@ export function Workspace({ language, host, languageControl }: {
   }
   const clock = appearance.settings.clock;
   const [state, update] = useState<Snapshot>();
+  const [recalled, setRecalled] = useState<Record<number, number>>({});
   const [side, setSide] = useState<Snapshot>();
   const [focused, focus] = useState<number>();
   const [wide, setWide] = useState(() => matchMedia("(min-width: 1050px)").matches);
@@ -218,6 +219,11 @@ export function Workspace({ language, host, languageControl }: {
     setError(undefined);
     try {
       const data = await workspace(action, selection, state?.revision);
+      if (action.type === "recall" && data.chat) {
+        const id = data.chat;
+        await reloadDraft(id);
+        setRecalled(previous => ({ ...previous, [id]: data.revision }));
+      }
       update(data);
       if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
         setSide(undefined);
@@ -399,8 +405,15 @@ export function Workspace({ language, host, languageControl }: {
       content: <>
         {!primary && !view.available && <div className="problem">{t.missing}</div>}
         <History chat={conversation} messages={view.messages} language={language} clock={clock}
+          busy={busy} revision={view.revision} act={action => {
+            if (action.type === "recall" && !emptyDraft(id)) {
+              setError(new Error("pendingDrafts"));
+              return;
+            }
+            void run(action, { project: owner.id, chat: id });
+          }}
           highlight={primary ? highlight : undefined} />
-        <Composer key={JSON.stringify([id, owner.folder])} state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
+        <Composer key={JSON.stringify([id, owner.folder, recalled[id]])} state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
       </>,

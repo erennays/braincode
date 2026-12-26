@@ -74,6 +74,15 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Load,
+    Recall {
+        message: i64,
+        rewind: bool,
+        latest: i64,
+    },
+    Fork {
+        message: i64,
+        title: String,
+    },
     Root {
         folder: Option<String>,
     },
@@ -197,6 +206,87 @@ pub(crate) fn ensure_idle(db: &Connection, project: i64, chat: Option<i64>) -> R
     if running { Err(Error::Running) } else { Ok(()) }
 }
 
+fn recall(
+    db: &Connection,
+    project: i64,
+    chat: i64,
+    message: i64,
+    rewind: bool,
+    latest: i64,
+) -> Result<()> {
+    let folder = current_folder(db, project)?;
+    folders::resolve(&folder)?;
+    // Only a prompt followed immediately by an agent reply is a sent request.
+    let body: String = db.query_row(
+        "SELECT m.body FROM messages m JOIN chats c ON m.chat=c.id
+         WHERE c.project=? AND c.id=? AND c.archived=0 AND m.id=?
+         AND (SELECT max(id) FROM messages WHERE chat=c.id)=?
+         AND NOT EXISTS(SELECT 1 FROM agent_replies WHERE message=m.id)
+         AND EXISTS(SELECT 1 FROM agent_replies WHERE message=(
+             SELECT min(id) FROM messages WHERE chat=c.id AND id>m.id))",
+        params![project, chat, message, latest],
+        |r| r.get(0),
+    )?;
+    let files: String = db.query_row(
+        "SELECT json_group_array(json_object('name',name,'mime',mime,'data',data) ORDER BY id)
+         FROM attachments WHERE message=?",
+        [message],
+        |r| r.get(0),
+    )?;
+    if db.execute(
+        "INSERT INTO drafts(chat,folder,version,body,files)
+         SELECT ?1,?2,1,?3,?4 WHERE NOT EXISTS(SELECT 1 FROM followups WHERE chat=?1)
+         ON CONFLICT(chat) DO UPDATE SET version=version+1,body=excluded.body,files=excluded.files
+         WHERE drafts.folder=excluded.folder AND drafts.body='' AND drafts.files='[]'",
+        params![chat, folder, body, files],
+    )? != 1
+    {
+        return Err(Error::PendingDrafts);
+    }
+    if rewind {
+        db.execute(
+            "DELETE FROM messages WHERE chat=? AND id>=?",
+            params![chat, message],
+        )?;
+    }
+    Ok(())
+}
+
+fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> Result<i64> {
+    folders::resolve(&current_folder(db, project)?)?;
+    if db.execute(
+        "INSERT INTO chats(project,title)
+        SELECT project,? FROM chats WHERE project=? AND id=? AND archived=0
+        AND EXISTS(SELECT 1 FROM messages WHERE chat=chats.id AND id=?)",
+        params![name, project, chat, message],
+    )? != 1
+    {
+        return Err(Error::Stale);
+    }
+    let branch = db.last_insert_rowid();
+    let mut history = db.prepare("SELECT id FROM messages WHERE chat=? AND id<=? ORDER BY id")?;
+    let ids = history
+        .query_map(params![chat, message], |r| r.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut last = 0;
+    for id in ids {
+        db.execute("INSERT INTO messages(chat,body,created) SELECT ?,body,created FROM messages WHERE id=?",params![branch,id])?;
+        last = db.last_insert_rowid();
+        for sql in [
+            "INSERT INTO agent_replies(message,model,status,updated) SELECT ?,model,CASE WHEN status='running' THEN 'interrupted' ELSE status END,updated FROM agent_replies WHERE message=?",
+            "INSERT INTO agent_steps(message,steps) SELECT ?,steps FROM agent_steps WHERE message=?",
+            "INSERT INTO attachments(message,name,mime,data) SELECT ?,name,mime,data FROM attachments WHERE message=? ORDER BY id",
+        ] {
+            db.execute(sql, params![last, id])?;
+        }
+    }
+    db.execute(
+        "INSERT INTO branches(chat,parent,inherited_through) VALUES(?,?,?)",
+        params![branch, chat, last],
+    )?;
+    Ok(branch)
+}
+
 fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
     let project = request.project.unwrap_or_default();
     let chat = request.chat.unwrap_or_default();
@@ -204,7 +294,11 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
         Action::RemoveProject | Action::ArchiveProject { .. } | Action::Edit { .. } => {
             ensure_idle(db, project, None)?;
         }
-        Action::RemoveChat | Action::ArchiveChat { .. } | Action::Message { .. } => {
+        Action::Recall { .. }
+        | Action::Fork { .. }
+        | Action::RemoveChat
+        | Action::ArchiveChat { .. }
+        | Action::Message { .. } => {
             ensure_idle(db, project, Some(chat))?;
         }
         _ => {}
@@ -277,6 +371,21 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             params![value, project],
         )?,
         Action::RemoveProject => db.execute("DELETE FROM projects WHERE id=?", [project])?,
+        Action::Recall {
+            message,
+            rewind,
+            latest,
+        } => {
+            recall(db, project, chat, *message, *rewind, *latest)?;
+            1
+        }
+        Action::Fork {
+            message,
+            title: name,
+        } => {
+            request.chat = Some(fork(db, project, chat, *message, title(name)?)?);
+            1
+        }
         Action::NewChat { title: name } => {
             folders::resolve(&current_folder(db, project)?)?;
             db.execute(
@@ -453,34 +562,44 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 10 {
+    if version(db)? == 11 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // Another host may finish a migration while this connection waits for the lock.
-    match version(&setup)? {
+    let previous = version(&setup)?;
+    match previous {
         0..=2 => {
             setup.execute_batch(include_str!("schema.sql"))?;
             setup.execute_batch(include_str!("agent.sql"))?;
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=9 => {}
-        10 => return Ok(()),
+        4..=10 => {}
+        11 => return Ok(()),
         _ => return Err(Error::Storage),
     }
-    setup.execute_batch(include_str!("steps.sql"))?;
-    setup.execute_batch(include_str!("attachments.sql"))?;
-    setup.execute_batch(include_str!("usage.sql"))?;
-    setup.execute_batch(include_str!("outbox.sql"))?;
-    setup.execute_batch(include_str!("checkpoint.sql"))?;
-    setup.execute_batch(
-        "ALTER TABLE agent_usage ADD COLUMN reasoning INTEGER;
+    if previous < 10 {
+        setup.execute_batch(include_str!("steps.sql"))?;
+        setup.execute_batch(include_str!("attachments.sql"))?;
+        setup.execute_batch(include_str!("usage.sql"))?;
+        setup.execute_batch(include_str!("outbox.sql"))?;
+        setup.execute_batch(include_str!("checkpoint.sql"))?;
+        setup.execute_batch(
+            "ALTER TABLE agent_usage ADD COLUMN reasoning INTEGER;
          ALTER TABLE agent_usage ADD COLUMN processed INTEGER;
          ALTER TABLE agent_usage ADD COLUMN partial INTEGER NOT NULL DEFAULT 0;
          ALTER TABLE agent_usage ADD COLUMN cost_usd REAL;",
+        )?;
+    }
+    setup.execute_batch(
+        "CREATE TABLE branches (
+        chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+        parent INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+        inherited_through INTEGER NOT NULL
+    )",
     )?;
-    setup.pragma_update(None, "user_version", 10)?;
+    setup.pragma_update(None, "user_version", 11)?;
     setup.commit()?;
     Ok(())
 }
@@ -504,7 +623,11 @@ pub async fn workspace(
                 | Action::RemoveChat
                 | Action::ArchiveChat { .. }
         );
-        let snapshot = if changes_project {
+        let snapshot = if matches!(request.action, Action::Recall { rewind: true, .. }) {
+            pool.rewind(request.chat.ok_or(Error::Invalid)?, || {
+                run(&mut db, &dir, request)
+            })?
+        } else if changes_project {
             terminals.while_closed(request.project.unwrap_or_default(), || {
                 run(&mut db, &dir, request)
             })?

@@ -942,3 +942,40 @@ test("a provider reporting only processed totals is counted once and marked part
   assert.equal(chat.processed, 750);
   assert.equal(chat.reasoning, null);
 });
+
+test("fork preserves history and rewind replaces only an empty draft after revision checks", async t => {
+  const { work, call, agent, settle } = await connectLocal(t, "session");
+  await settle();
+  const files = [{ name: "example.txt", mime: "text/plain", data: "example" }];
+  await agent("prompt", { body: "First", model: "small", files });
+  await settle();
+  await work();
+  await work({ type: "message", body: "Private note" });
+  const source = await call("workspace", { action: { type: "load" } });
+  const [prompt, reply, note] = source.messages;
+  const folder = source.projects[0].folder;
+  const rewind = { type: "recall", message: prompt.id, latest: note.id, rewind: true };
+  await call("workspace", { action: { ...rewind, latest: reply.id } }, 409);
+  for (const message of [reply.id, note.id]) {
+    await call("workspace", { action: { ...rewind, message } }, 409);
+  }
+  const branch = await work({ type: "fork", title: "Branch", message: reply.id });
+  assert.deepEqual(branch.map(m => m.body), [prompt.body, reply.body]);
+  assert.notEqual(branch[0].attachments[0].id, prompt.attachments[0].id);
+  assert.equal((await call("usage", { days: 7 })).chat.turns, 0);
+  await call("workspace", { action: rewind }, 409);
+  assert.deepEqual(await work({ type: "load" }, { chat: source.chat }), source.messages);
+  await call("workspace", { action: rewind, revision: source.revision }, 409);
+  assert.deepEqual(await work({ ...rewind, rewind: false }), source.messages);
+  const draft = await call("draft", { folder });
+  assert.deepEqual(draft, { body: "First", files, version: 1 });
+  await call("workspace", { action: rewind }, 409);
+  assert.equal((await agent("status")).phase, "ready");
+  await call("draft", { folder, body: "", files: [], version: draft.version });
+  assert.deepEqual(await work(rewind), []);
+  assert.equal((await agent("status")).phase, "offline");
+  assert.deepEqual(await call("draft", { folder }), { ...draft, version: 3 });
+  const other = (await call("workspace", { action: { type: "load" } })).chats.find(c => c.title === "Branch").id;
+  assert.deepEqual(await work({ type: "load" }, { chat: other }), branch);
+  assert.deepEqual(await call("attachment", { id: branch[0].attachments[0].id }), files[0]);
+});

@@ -39,6 +39,14 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+## Revisit an earlier message
+
+Hover over a message or focus its controls with the keyboard. On touch screens the actions stay visible.
+
+- **Prepare to resend** loads a sent request and its attachments into the composer. Review them before sending. The history stays intact.
+- **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
+- **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
+
 ## Hand off a conversation
 
 In the same conversation, select the next agent and choose **Review handoff** above the message box. Edit the first request and recent exchanges, remove sensitive details and add decisions, checks and remaining work. Choose **Include once**, type the new request and send. Switching agents clears the selection. Nothing is sent by opening the review.

@@ -100,3 +100,12 @@ export function appendDraft(chat: number, value: string) {
   store.edit({ body: next });
   return true;
 }
+
+export function emptyDraft(chat: number) {
+  const draft = open.get(chat)?.read();
+  return draft?.state === "saved" && !draft.body && !draft.files.length;
+}
+
+export async function reloadDraft(chat: number) {
+  if (emptyDraft(chat)) await open.get(chat)?.load();
+}

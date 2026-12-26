@@ -273,7 +273,8 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
          sum(reasoning),sum(coalesce(processed,input+output)),coalesce(max(partial),0),
          count(*),count(u.id),count(cost_usd),sum(cost_usd)
          FROM messages m JOIN agent_replies a ON a.message=m.id
-         LEFT JOIN agent_usage u ON m.id=u.message WHERE m.chat=? AND a.status!='running'",
+         LEFT JOIN agent_usage u ON m.id=u.message WHERE m.chat=? AND a.status!='running'
+         AND m.id > coalesce((SELECT inherited_through FROM branches WHERE chat=m.chat),0)",
         [request.chat],
         |r| {
             let mut totals = tokens(r, 0)?;

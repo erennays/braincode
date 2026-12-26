@@ -35,6 +35,8 @@ export type Action =
   | { type: "root"; folder: string | null }
   | { type: "archiveChat" | "archiveProject" | "pin"; value: boolean }
   | { type: "newChat" | "rename"; title: string }
+  | { type: "recall"; message: number; latest: number; rewind: boolean }
+  | { type: "fork"; message: number; title: string }
   | { type: "message"; body: string };
 
 export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal, limit = 12000): Promise<T> {

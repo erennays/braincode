@@ -6,7 +6,7 @@ import { Reply } from "./Reply";
 import { workspaceCopy } from "./workspaceCopy";
 import { agentCopy, agentNotice } from "./agentCopy";
 import type { Language } from "./language";
-import type { Chat, MessageHit, Snapshot } from "./workspaceApi";
+import type { Action, Chat, MessageHit, Snapshot } from "./workspaceApi";
 
 export function loadPins(chat: number): Set<number> {
   try {
@@ -22,10 +22,22 @@ type Props = {
   chat: Chat;
   messages: Snapshot["messages"];
   highlight?: MessageHit;
+  busy: boolean;
+  revision: number;
+  act: (action: Extract<Action, { type: "recall" | "fork" }>) => void;
 };
 
-export function History({ language, clock, chat, messages, highlight }: Props) {
+export function History({ language, clock, chat, messages, highlight, busy, revision, act }: Props) {
   const t = workspaceCopy[language];
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<{ id: number; revision: number; latest: number; rewind: boolean; count: number }>();
+  const [name, setName] = useState("");
+  const disabled = busy || messages.some(message => message.status === "running");
+  function preview(i: number, rewind: boolean) {
+    setReview({ id: messages[i].id, latest: messages.at(-1)!.id, revision, rewind, count: messages.length - i - 1 });
+    setName(Array.from(t.branch + " · " + chat.title).slice(0, 100).join(""));
+    dialog.current?.showModal();
+  }
   const end = useRef<HTMLDivElement>(null);
   const [pins, setPins] = useState(() => loadPins(chat.id));
   const [selected, select] = useState<number>();
@@ -86,7 +98,7 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
       {!messages.length && <div className="empty">
         <h1>{chat.title}</h1>
       </div>}
-      {messages.map(m => <article key={m.id} id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
+      {messages.map((m, i) => <article key={m.id} id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
         <div className="author">{m.status ? agentCopy[language].agent : t.you}
           {m.model && <small className="truncate">{m.model}</small>}
           <time dateTime={new Date(m.created * 1000).toISOString()}>
@@ -108,8 +120,33 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
           </> : m.body}</div>}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
+        <div className="history-actions">
+          {!m.status && messages[i + 1]?.status && <>
+            <button disabled={disabled} onClick={() => preview(i, true)}>{t.rewind}</button>
+            <button disabled={disabled} onClick={() => act({ type: "recall", message: m.id, latest: messages.at(-1)!.id, rewind: false })}>{t.resend}</button>
+          </>}
+          <button disabled={disabled} onClick={() => preview(i, false)}>{t.fork}</button>
+        </div>
       </article>)}
       <div ref={end} />
+      <dialog ref={dialog} className="history-review" aria-label={review?.rewind ? t.rewind : t.fork}>
+        {review && <>
+          <h2>{review.rewind ? t.rewind : t.fork}</h2>
+          <blockquote>{messages.find(m => m.id === review.id)?.body.slice(0, 220)}</blockquote>
+          <p>{review.rewind ? t.rewindHint : t.forkHint}</p>
+          {review.rewind ? <strong>{t.later} · {review.count}</strong>
+            : <input aria-label={t.title} maxLength={100} value={name} onChange={e => setName(e.target.value)} />}
+          <footer className="row">
+            <button onClick={() => dialog.current?.close()}>{t.cancel}</button>
+            <button className="primary" disabled={disabled || revision !== review.revision || (!review.rewind && !name.trim())}
+              onClick={() => {
+                dialog.current?.close();
+                act(review.rewind ? { type: "recall", message: review.id, latest: review.latest, rewind: true }
+                  : { type: "fork", message: review.id, title: name });
+              }}>{review.rewind ? t.rewindConfirm : t.fork}</button>
+          </footer>
+        </>}
+      </dialog>
     </div>
   </>;
 }

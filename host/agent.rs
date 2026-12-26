@@ -637,6 +637,19 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
 }
 
 impl Pool {
+    pub fn rewind<T>(&self, chat: i64, change: impl FnOnce() -> Result<T>) -> Result<T> {
+        let mut sessions = self.0.lock().map_err(|_| Error::Agent)?;
+        if sessions
+            .get(&chat)
+            .is_some_and(|s| matches!(s.status.phase, "running" | "connecting"))
+        {
+            return Err(Error::Running);
+        }
+        let result = change()?;
+        sessions.remove(&chat);
+        Ok(result)
+    }
+
     pub fn prune(&self, db: &Connection) {
         if let Ok(mut sessions) = self.0.lock() {
             sessions.retain(|id, s| {
