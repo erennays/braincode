@@ -40,6 +40,7 @@ for (const [path, pkg] of Object.entries(npm.packages)) {
   add("npm", path.split("node_modules/").at(-1), pkg.version, pkg.license, pkg.dev ? null : path);
 }
 add("Cargo", "SQLite (bundled)", "3.55.0", "Public domain (https://sqlite.org/copyright.html)");
+add("System", "claude CLI (optional, not bundled)", "Host installation", "Provider terms (https://code.claude.com/docs/en/legal-and-compliance)");
 add("System", "codex CLI (optional, not bundled)", "Host installation", "Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE)");
 add("System", "Git (optional, not bundled)", "Host installation", "GPL-2.0-only (https://git-scm.com/about)");
 add("System", "libwebkit2gtk-4.1-dev", "4.1 API", "LGPL and BSD (https://webkit.org/licensing-webkit/)");

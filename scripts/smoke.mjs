@@ -431,3 +431,26 @@ test("local CLI refuses missing sign-in, key billing and unexpected write access
     assert.deepEqual(await work(), []);
   }
 });
+
+test("stream-json controls select and reset effort without leaking child text", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, agent, settle } = await agentHost(t, {
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Stream" });
+  await agent("connect", { provider: "claude" });
+  const ready = await settle();
+  assert.equal(ready.phase, "ready");
+  assert.equal(JSON.stringify(ready).includes("private@"), false);
+  await agent("prompt", { model: "large", effort: "high", body: "Hello" });
+  assert.equal((await settle()).models.current, "large");
+  assert.equal((await work()).at(-1).body, "large/high\n\n✓");
+  await agent("prompt", { model: "default", body: "wait" });
+  while (!(await work()).at(-1).body) await delay(25);
+  await agent("cancel");
+  assert.equal((await settle()).error, "cancelled");
+  assert.equal((await work()).at(-1).body, "default/null");
+});

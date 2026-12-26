@@ -1,5 +1,5 @@
 use crate::{
-    acp, codex, folders,
+    acp, claude, codex, folders,
     transport::{self, Models},
     workspace::{self, Error, Result},
 };
@@ -48,11 +48,13 @@ enum Provider {
     #[default]
     Acp,
     Codex,
+    Claude,
 }
 
 enum Client {
     Acp(acp::Client),
     Codex(codex::Client),
+    Claude(claude::Client),
 }
 
 impl Client {
@@ -60,12 +62,14 @@ impl Client {
         match self {
             Self::Acp(c) => c.io.alive(),
             Self::Codex(c) => c.io.alive(),
+            Self::Claude(c) => c.io.alive(),
         }
     }
     fn models(&self) -> &Models {
         match self {
             Self::Acp(c) => &c.models,
             Self::Codex(c) => &c.models,
+            Self::Claude(c) => &c.models,
         }
     }
     fn prompt(
@@ -78,6 +82,7 @@ impl Client {
         match self {
             Self::Acp(c) => c.prompt(body, model, progress),
             Self::Codex(c) => c.prompt(body, model, effort, progress),
+            Self::Claude(c) => c.prompt(body, model, effort, progress),
         }
     }
 }
@@ -88,6 +93,7 @@ pub struct Status {
     effort: Option<String>,
     acp: Option<&'static str>,
     codex: Option<&'static str>,
+    claude: Option<&'static str>,
     phase: &'static str,
     error: Option<&'static str>,
     models: Models,
@@ -100,6 +106,7 @@ impl Status {
             effort: None,
             acp: transport::command("BRAINCODE_ACP").err(),
             codex: codex::command().err(),
+            claude: claude::command().err(),
             phase: "offline",
             error,
             models: Models::default(),
@@ -267,6 +274,9 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             thread::spawn(move || {
                 let result = match provider {
                     Provider::Acp => acp::Client::connect(&folder, cancel.clone()).map(Client::Acp),
+                    Provider::Claude => {
+                        claude::Client::connect(&folder, cancel.clone()).map(Client::Claude)
+                    }
                     Provider::Codex => {
                         codex::Client::connect(&folder, cancel.clone()).map(Client::Codex)
                     }

@@ -1,5 +1,6 @@
 mod acp;
 mod agent;
+mod claude;
 mod codex;
 mod files;
 mod folders;

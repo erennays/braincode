@@ -1,7 +1,6 @@
 use crate::transport::{self, MAX_REPLY, Model, Models, Result, Transport};
 use serde_json::{Value, json};
 use std::{
-    env,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -11,24 +10,7 @@ use std::{
 };
 
 pub fn command() -> Result<Vec<String>> {
-    let mut argv = if env::var_os("BRAINCODE_CODEX").is_some() {
-        transport::command("BRAINCODE_CODEX").map_err(|_| "invalidCodex")?
-    } else {
-        let path = env::var_os("PATH").ok_or("missingCodex")?;
-        let executable = env::split_paths(&path)
-            .filter(|dir| dir.is_absolute())
-            .map(|dir| dir.join(if cfg!(windows) { "codex.exe" } else { "codex" }))
-            .find(|file| file.is_file())
-            .ok_or("missingCodex")?;
-        vec![
-            executable
-                .into_os_string()
-                .into_string()
-                .map_err(|_| "invalidCodex")?,
-        ]
-    };
-    argv.push("app-server".into());
-    Ok(argv)
+    transport::provider_command("codex", "BRAINCODE_CODEX", &["app-server"])
 }
 
 pub struct Client {

@@ -70,6 +70,12 @@ Use a trusted CLI installation with an existing browser sign-in. If needed, run 
 
 BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app-server/) over standard I/O. It requests a read-only sandbox with command network access disabled and declines approval requests. Read-only commands can still run. The CLI can read files and send context to the provider. Review configured tools and only use trusted projects. Local messages stay in BrainCode after disconnection.
 
+## Connect the local `claude` CLI
+
+Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. BrainCode expects a first-party subscription session. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
+
+Choose **Connect agent → claude → Start session**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools requested. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
+
 ## Connect a local ACP agent
 
 Set `BRAINCODE_ACP` before launching the host or desktop app. Use a JSON array containing an absolute executable path followed by individual arguments. Windows requires an executable ending in `.exe`. Do not put credentials in the array. Configure authentication using the agent’s own tools.

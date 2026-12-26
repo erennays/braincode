@@ -39,11 +39,12 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const selectedKnown = !!choice;
   const reasoning = effort ?? (selected === agent?.models.current ? agent?.effort : null) ?? choice?.defaultEffort;
   const active = ready || !!waiting;
-  const preferred = agent?.acp ? "codex" : "acp";
+  const providers = ["codex", "claude", "acp"] as const;
+  const preferred = agent && !agent.acp ? "acp" : providers.find(p => agent && !agent[p]) ?? "codex";
   const source = agent && active ? agent.provider : provider ?? (agent?.error ? agent.provider : preferred);
   const setup = agent?.[source];
-  const codex = source === "codex";
-  const providerName = codex ? "codex" : "ACP";
+  const reader = source !== "acp";
+  const providerName = source === "acp" ? "ACP" : source;
 
   async function request(action: AgentAction) {
     const sequence = ++generation.current;
@@ -134,15 +135,16 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
         <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
       {!active && <div className="agent-options" role="group" aria-label={a.provider}>
-        {(["codex", "acp"] as const).map(value => <button key={value} aria-pressed={source === value}
-          onClick={() => setProvider(value)}>{value === "codex" ? "codex" : "ACP"}</button>)}
+        {providers.map(value => <button key={value} aria-pressed={source === value}
+          onClick={() => setProvider(value)}>{value === "acp" ? "ACP" : value}</button>)}
       </div>}
       {active && <p>{providerName} · {waiting ? a[waiting] : a.ready}</p>}
-      {setup ? <p role="status">{agentNotice(language, setup)}</p> : agent && <>
+      {setup ? <p role="status">{agentNotice(language, setup)}
+        {source !== "acp" && <code> BRAINCODE_{source.toUpperCase()}</code>}</p> : agent && <>
         {notice && agent.provider === source && <p role="status">{agentNotice(language, notice)}</p>}
         <code>{folder}</code>
-        {!active && <p>{codex ? a.codexTrust : a.trust}</p>}
-        <p>{codex ? a.codexLimits : a.limits}</p><p>{a.privacy}</p>
+        {!active && <p>{reader ? a.readerTrust : a.trust}</p>}
+        <p>{reader ? a.readerLimits : a.limits}</p><p>{a.privacy}</p>
         <div className="form-buttons">
           <button onClick={() => dialog.current?.close()}>{a.cancel}</button>
           <button className="primary" disabled={pending || (!active && !state.available)} onClick={() => {

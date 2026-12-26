@@ -1,6 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::{
+    env,
     io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, Command, Stdio},
@@ -44,6 +45,27 @@ pub fn command(key: &str) -> Result<Vec<String>> {
     Ok(argv)
 }
 
+pub fn provider_command(name: &str, key: &str, args: &[&str]) -> Result<Vec<String>> {
+    let mut argv = if env::var_os(key).is_some() {
+        command(key).map_err(|_| "providerPath")?
+    } else {
+        let path = env::var_os("PATH").ok_or("providerMissing")?;
+        let executable = env::split_paths(&path)
+            .filter(|dir| dir.is_absolute())
+            .map(|dir| dir.join(format!("{name}{}", env::consts::EXE_SUFFIX)))
+            .find(|file| file.is_file())
+            .ok_or("providerMissing")?;
+        vec![
+            executable
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "providerPath")?,
+        ]
+    };
+    argv.extend(args.iter().map(|arg| arg.to_string()));
+    Ok(argv)
+}
+
 pub struct Transport {
     child: Child,
     input: SyncSender<Value>,
@@ -69,6 +91,7 @@ impl Transport {
             .current_dir(folder)
             .env_remove("BRAINCODE_ACP")
             .env_remove("BRAINCODE_CODEX")
+            .env_remove("BRAINCODE_CLAUDE")
             .env_remove("BRAINCODE_DATA_DIR")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
