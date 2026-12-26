@@ -21,6 +21,7 @@ pub enum Error {
     Terminal,
     Git,
     GitLimit,
+    Unauthorized,
     TerminalOpen,
     Invalid,
     Stale,
@@ -43,6 +44,7 @@ impl IntoResponse for Error {
             Self::TerminalOpen | Self::Duplicate | Self::Running | Self::Agent | Self::Stale => {
                 StatusCode::CONFLICT
             }
+            Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Git => StatusCode::SERVICE_UNAVAILABLE,
             Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Terminal | Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
@@ -391,14 +393,15 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     match db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
-        0 | 1 => {
+        0..=2 => {
             let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
             setup.execute_batch(include_str!("schema.sql"))?;
             setup.execute_batch(include_str!("agent.sql"))?;
-            setup.pragma_update(None, "user_version", 2)?;
+            setup.execute_batch(include_str!("pairing.sql"))?;
+            setup.pragma_update(None, "user_version", 3)?;
             setup.commit()?;
         }
-        2 => {}
+        3 => {}
         _ => return Err(Error::Storage),
     }
     Ok(())

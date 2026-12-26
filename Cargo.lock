@@ -183,10 +183,12 @@ name = "braincode"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "getrandom 0.4.4",
  "portable-pty",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

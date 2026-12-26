@@ -4,6 +4,7 @@ mod files;
 mod folders;
 mod git;
 mod local;
+mod pairing;
 mod search;
 mod terminal;
 mod workspace;
@@ -61,6 +62,10 @@ async fn local_only(port: u16, request: Request, next: Next) -> Result<Response,
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),
     );
+    headers.insert(
+        header::REFERRER_POLICY,
+        header::HeaderValue::from_static("no-referrer"),
+    );
     headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static(
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
     ));
@@ -109,6 +114,12 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
                 )
             }),
         )
+        .route(
+            "/pair",
+            get(async || Html(include_str!("../dist/index.html"))),
+        )
+        .route("/api/devices", post(pairing::admin))
+        .merge(pairing::client_routes())
         .route("/api/host", get(info))
         .route("/api/agent", post(agent::handle).with_state(agents.clone()))
         .route(

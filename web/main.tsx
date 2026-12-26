@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import inventory from "../THIRD_PARTY.md?raw";
 import { copy } from "./copy";
 import { getHost, type HostInfo } from "./host";
-import { parsePreference, resolveLanguage } from "./language";
+import { parsePreference, resolveLanguage, type Language } from "./language";
 import "./style.css";
 import { Icon } from "./Icon";
+import { Devices, PairingPage } from "./Pairing";
 import { Workspace } from "./Workspace";
 
 const repository = "https://github.com/erennays/braincode";
@@ -41,7 +42,7 @@ function Notices({ text }: { text: Text }) {
   );
 }
 
-function Host({ text }: { text: Text }) {
+function Host({ text, language }: { text: Text; language: Language }) {
   const panel = useRef<HTMLDialogElement>(null);
   const [host, setHost] = useState<HostInfo | null>();
   async function refresh() {
@@ -79,6 +80,7 @@ function Host({ text }: { text: Text }) {
           <Icon name="refresh" />{host === null ? text.retry : text.refresh}
         </button>
       </div>
+      <Devices language={language} />
       <footer>
         <a href={repository} target="_blank" rel="noreferrer">{text.project}<Icon name="link" /></a>
         <a href={repository + "/issues/new"} target="_blank" rel="noreferrer">{text.report}<Icon name="link" /></a>
@@ -105,8 +107,10 @@ function App() {
   }, []);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
+  if (location.pathname === "/pair") return <PairingPage language={language} />;
+
   return (
-    <Workspace language={language} host={<Host text={text} />} languageControl={
+    <Workspace language={language} host={<Host text={text} language={language} />} languageControl={
         <label className="language"><Icon name="globe" />
           <select aria-label={text.language} value={preference} onChange={event => {
             const next = parsePreference(event.target.value);

@@ -1,0 +1,17 @@
+.panel .devices { color: var(--quiet); font-size: 13px; margin-top: 12px; padding: 0 6px; }
+.device-dialog form, .invitation, .grant { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
+.device-dialog input:not([type=checkbox]) { margin-bottom: 10px; }
+#device-link { font-family: var(--mono); }
+.grant small { display: block; margin-top: 4px; }
+.grant > div { min-width: 0; }
+.grant button { flex: none; }
+.pair-page { min-height: 100dvh; align-items: center; justify-content: center; padding: 24px; }
+.pair-page section { width: min(100%, 360px); overflow-wrap: anywhere; }
+.pair-page h1 { font-size: 15px; color: var(--muted); }
+.pair-page h2 { margin: 20px 0 6px; font-size: 20px; }
+.pair-page .row, .pair-page [role] { margin-top: 20px; }
+.device-connected { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.device-connected .icon { color: var(--accent); }
+@media (max-width: 420px) {
+  .grant, .device-dialog form .row { flex-wrap: wrap; }
+}

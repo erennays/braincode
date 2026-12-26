@@ -288,3 +288,59 @@ test("a terminal keeps project-scoped output across viewer changes", { timeout: 
   await terminal(read, 409);
   assert.deepEqual((await terminal({ type: "list" })).tabs, []);
 });
+
+test("one device can redeem a link, persist a session and lose access on revocation", { timeout: 15000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const data = await mkdtemp(resolve("target/device-test-"));
+  const executable = process.platform === "win32" ? "braincode.exe" : "braincode";
+  async function start() {
+    const host = spawn("./target/debug/" + executable, {
+      env: { ...process.env, BRAINCODE_PORT: "0", BRAINCODE_DATA_DIR: data },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    t.after(() => { if (host.exitCode === null && !host.killed) host.kill(); });
+    const [line] = await once(createInterface({ input: host.stdout }), "line");
+    return { host, url: line.split(" ").at(-1) };
+  }
+  let { host, url } = await start();
+  const request = (path, body, cookie = "", origin = url) => fetch(url + "/api/" + path, {
+    method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web", origin, cookie },
+  });
+  const manage = async body => (await request("devices", body)).json();
+  assert.equal((await fetch(url + "/pair")).headers.get("referrer-policy"), "no-referrer");
+  assert.equal((await request("devices", { type: "invite", name: " " })).status, 400);
+  const first = await manage({ type: "invite", name: "First" });
+  const id = first.grants[0].id;
+  assert.equal(first.grants[0].pending, true);
+  await manage({ type: "revoke", id });
+  assert.equal((await request("pair", { invitation: first.invitation })).status, 401);
+  const { invitation, grants } = await manage({ type: "invite", name: "Second" });
+  assert.equal((await request("pair", { invitation }, "", "https://outside.invalid")).status, 403);
+  const attempts = await Promise.all([request("pair", { invitation }), request("pair", { invitation })]);
+  assert.deepEqual(attempts.map(response => response.status).sort(), [200, 401]);
+  const successful = attempts.find(response => response.ok);
+  const device = await successful.json();
+  assert.equal(device, grants[0].id);
+  const header = successful.headers.get("set-cookie");
+  assert.ok(header.includes("HttpOnly") && header.includes("Secure") && header.includes("SameSite=Strict"));
+  assert.ok(header.includes("Path=/api/device/" + device));
+  const session = header.split(";")[0];
+  const status = cookie => request("device/" + device, { type: "status" }, cookie);
+  assert.equal((await status("")).status, 401);
+  assert.equal((await status("braincode_device=" + invitation)).status, 401);
+  assert.equal(await (await status(session)).json(), "Second");
+  assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
+  const exited = once(host, "exit");
+  host.kill();
+  await exited;
+  ({ host, url } = await start());
+  assert.equal(await (await status(session)).json(), "Second");
+  const inventory = await manage({ type: "list" });
+  assert.equal(inventory.invitation, null);
+  assert.equal(inventory.grants[0].pending, false);
+  assert.deepEqual((await manage({ type: "revoke", id: device })).grants, []);
+  assert.equal((await status(session)).status, 401);
+  assert.equal((await request("pair", { invitation })).status, 401);
+});
