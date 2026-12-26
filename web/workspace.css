@@ -228,3 +228,21 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 aside nav button[data-accent] .icon:first-child, .color-choices [data-accent] .icon:first-child {
   color: var(--folder); fill: color-mix(in srgb, currentColor 16%, transparent);
 }
+
+.history article { scroll-margin-block: 12px; }
+.history article:focus { outline: none; box-shadow: -3px 0 var(--accent); padding-left: 10px; }
+.history .author { align-items: center; }
+.message-pin { margin-left: auto; }
+.message-pin .icon, .pins .icon { width: 15px; height: 15px; }
+.message-pin[aria-pressed=true], .pins > .icon { color: var(--accent); }
+.message-pin[aria-pressed=true] .icon { fill: currentColor; }
+.pins {
+  display: flex; gap: 6px; align-items: center; min-width: 0; border-bottom: 1px solid var(--line);
+  padding: 4px max(5%, (100% - 780px) / 2); color: var(--quiet); background: var(--rail);
+}
+.pins select { flex: 1; font-size: 13px; text-overflow: ellipsis; }
+.pins select option { background: var(--panel); }
+.pin-previous .icon { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  .history article:not(:hover, :focus-within) .message-pin[aria-pressed=false] { opacity: 0; }
+}

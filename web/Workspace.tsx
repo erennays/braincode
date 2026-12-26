@@ -6,7 +6,7 @@ import { AppearanceForm, useAppearance } from "./Appearance";
 import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
 import { Composer } from "./Composer";
-import { agentCopy, agentNotice } from "./agentCopy";
+import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
 import "./workspace.css";
@@ -168,7 +168,6 @@ export function Workspace({ language, host, languageControl }: {
     else setCollapsed(!collapsed);
   };
   const [drafts, setDrafts] = useState<Record<number, string>>({});
-  const end = useRef<HTMLDivElement>(null);
   const project = state?.projects.find(p => p.id === state.project);
   const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
   function togglePanel(kind: "git" | "files") {
@@ -244,15 +243,6 @@ export function Workspace({ language, host, languageControl }: {
     const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".brand-row .square") : toggle.current;
     control?.focus();
   }, [visible]);
-  useEffect(() => {
-    const match = document.getElementById("message-match");
-    if (match) {
-      match.focus({ preventScroll: true });
-      match.scrollIntoView({ block: "center" });
-    } else {
-      end.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [chat?.id, state?.messages.length, highlight]);
   const select = (project: number | null, chat: number | null = null) => run({ type: "load" }, { project, chat });
   const active = state?.projects.filter(p => !p.archived) ?? [];
   const archived = state?.projects.filter(p => p.archived) ?? [];
@@ -421,26 +411,7 @@ export function Workspace({ language, host, languageControl }: {
         {project && state && <div className="work">
           {!state.available && <div className="problem">{t.missing} <button onClick={() => setModal("edit")}>{t.edit}</button></div>}
           {chat ? <>
-            <div className="history">
-              {!state.messages.length && <div className="empty">
-                <h1>{chat.title}</h1>
-              </div>}
-              {state.messages.map(m => <article key={m.id}>
-                <div className="author">{m.status ? agentCopy[language].agent : t.you}
-                  {m.model && <small className="truncate">{m.model}</small>}
-                  <time dateTime={new Date(m.created * 1000).toISOString()}>
-                    {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
-                  </time>
-                </div>
-                <div className="message-body">{highlight?.id === m.id ? <>
-                  {m.body.slice(0, highlight.start)}
-                  <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
-                  {m.body.slice(highlight.start + highlight.matched.length)}
-                </> : m.body}</div>
-                {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
-              </article>)}
-              <div ref={end} />
-            </div>
+            <History key={"history-" + chat.id} chat={chat} messages={state.messages} language={language} clock={clock} highlight={highlight} />
             <Composer key={chat.id} state={state} folder={project.folder} language={language}
               draft={draft} modifier={modifier} busy={busy}
               edit={value => setDrafts(values => ({ ...values, [chat.id]: value }))}

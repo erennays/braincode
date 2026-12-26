@@ -1,3 +1,4 @@
+import { loadPins } from "./History";
 import { projectColors } from "./projectColors";
 import { parseAppearance } from "./Appearance";
 import { afterEach, expect, test, vi } from "vitest";
@@ -40,4 +41,11 @@ test("device settings reject unknown values without losing valid choices", () =>
 test("project markers only restore palette colors for individual project IDs", () => {
   vi.stubGlobal("localStorage", { getItem: () => '{"1":"pink","2":"unknown","name":"blue","3":"red"}' });
   expect(projectColors()).toEqual({ 1: "pink", 3: "red" });
+});
+
+test("message pins keep only positive IDs from the selected conversation", () => {
+  vi.stubGlobal("localStorage", { getItem: (key: string) =>
+    key === "braincode.pins.12" ? '[4,4,2,"3",-1,0,null,1.2]' : "invalid" });
+  expect([...loadPins(12)]).toEqual([4, 2]);
+  expect(loadPins(13).size).toBe(0);
 });

@@ -1,5 +1,7 @@
 export const workspaceCopy = {
   en: {
+    pinMessage: "Pin message", unpinMessage: "Unpin message", pins: "Pinned messages",
+    previousPin: "Previous pinned message", nextPin: "Next pinned message",
     projectColor: "Project color", git: "Git changes", appearance: "Appearance",
     open: "Open folder", createProject: "New project",
     search: "Search", find: "Search projects, conversations and messages", noResults: "No matches found.",
@@ -29,6 +31,8 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    pinMessage: "Mesajı sabitle", unpinMessage: "Mesaj sabitlemesini kaldır", pins: "Sabitlenen mesajlar",
+    previousPin: "Önceki sabit mesaj", nextPin: "Sonraki sabit mesaj",
     projectColor: "Proje rengi", git: "Git değişiklikleri", appearance: "Görünüm",
     open: "Klasör aç", createProject: "Yeni proje",
     search: "Ara", find: "Proje, sohbet ve mesajlarda ara", noResults: "Sonuç bulunamadı.",

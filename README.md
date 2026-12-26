@@ -27,6 +27,8 @@ Select a project, choose **New conversation**, and save a message. Saving record
 
 Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
 
+Use the pin icon beside a message to save its position on this device. The pinned message list above the conversation jumps to the original text. Its arrows cycle through pins in conversation order. Unpin the last message to hide the list.
+
 Open the **More actions** menu in a project or conversation to rename or archive it. **Archived** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
