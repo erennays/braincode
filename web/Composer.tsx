@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { agentCopy, agentNotice } from "./agentCopy";
 import type { Language } from "./language";
-import { agentRequest, workspace, type AgentAction, type AgentStatus, type Snapshot } from "./workspaceApi";
+import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provider, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
 type Props = {
@@ -22,6 +22,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const a = agentCopy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const [agent, setAgent] = useState<AgentStatus>();
+  const [provider, setProvider] = useState<Provider>();
+  const [effort, setEffort] = useState<string>();
   const [model, setModel] = useState<string>();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -33,8 +35,15 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const canSend = !locked && !waiting && !writing && !!draft.trim();
   const choices = agent?.models.choices ?? [];
   const selected = model ?? agent?.models.current ?? "";
-  const selectedKnown = choices.some(m => m.id === selected);
-  const configured = agent && agent.error !== "unconfigured" && agent.error !== "invalidCommand";
+  const choice = choices.find(m => m.id === selected);
+  const selectedKnown = !!choice;
+  const reasoning = effort ?? (selected === agent?.models.current ? agent?.effort : null) ?? choice?.defaultEffort;
+  const active = ready || !!waiting;
+  const preferred = agent?.acp ? "codex" : "acp";
+  const source = agent && active ? agent.provider : provider ?? (agent?.error ? agent.provider : preferred);
+  const setup = agent?.[source];
+  const codex = source === "codex";
+  const providerName = codex ? "codex" : "ACP";
 
   async function request(action: AgentAction) {
     const sequence = ++generation.current;
@@ -45,7 +54,10 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       setAgent(next);
       setFailure(undefined);
       if (action.type === "prompt") edit("");
-      if (next.phase === "offline") setModel(undefined);
+      if (next.phase === "offline") {
+        setModel(undefined);
+        setEffort(undefined);
+      }
       if (action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);
@@ -90,13 +102,18 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       <div className="composer-controls">
         <button type="button" className="agent-link" onClick={() => dialog.current?.showModal()}>
           <span className={ready || waiting ? "dot online" : "dot"} />
-          {waiting ? a[waiting] : ready ? "ACP" : a.connect}
+          {waiting ? a[waiting] : ready ? providerName : a.connect}
           <Icon name="down" />
         </button>
         {ready && !!choices.length && <select className="model" aria-label={a.model} value={selected}
-          disabled={pending} onChange={e => setModel(e.target.value)}>
+          disabled={pending} onChange={e => { setModel(e.target.value); setEffort(undefined); }}>
           {!selectedKnown && <option value={selected}>{selected || a.model}</option>}
           {choices.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>}
+        {ready && !!choice?.efforts?.length && <select className="model effort" aria-label={a.effort} title={a.effort}
+          value={reasoning ?? ""} disabled={pending} onChange={e => setEffort(e.target.value || undefined)}>
+          {!choice.defaultEffort && <option value="">{a.automatic}</option>}
+          {choice.efforts.map(value => <option key={value}>{value}</option>)}
         </select>}
         <div className="submit-actions">
           {waiting ? <button className="secondary stop" type="button" disabled={pending}
@@ -105,7 +122,7 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
               {t.save}{!ready && <kbd aria-hidden="true">{modifier}<Icon name="enter" /></kbd>}
             </button>
             {ready && <button className="primary send" type="button" disabled={!canSend || !!failure || (!!model && !selectedKnown)}
-              onClick={() => request({ type: "prompt", body: draft, model: selectedKnown ? selected : null })}>
+              onClick={() => request({ type: "prompt", body: draft, model: selectedKnown ? selected : null, effort: reasoning })}>
               {a.send}
             </button>}
           </>}
@@ -116,16 +133,22 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       <div className="row"><h2 id={"agent-title-" + state.chat}>{a.title}</h2>
         <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
-      {notice && <p role="status">{agentNotice(language, notice)}</p>}
-      {configured && <>
+      {!active && <div className="agent-options" role="group" aria-label={a.provider}>
+        {(["codex", "acp"] as const).map(value => <button key={value} aria-pressed={source === value}
+          onClick={() => setProvider(value)}>{value === "codex" ? "codex" : "ACP"}</button>)}
+      </div>}
+      {active && <p>{providerName} · {waiting ? a[waiting] : a.ready}</p>}
+      {setup ? <p role="status">{agentNotice(language, setup)}</p> : agent && <>
+        {notice && agent.provider === source && <p role="status">{agentNotice(language, notice)}</p>}
         <code>{folder}</code>
-        {!ready && !waiting && <p>{a.trust}</p>}<p>{a.limits}</p><p>{a.privacy}</p>
+        {!active && <p>{codex ? a.codexTrust : a.trust}</p>}
+        <p>{codex ? a.codexLimits : a.limits}</p><p>{a.privacy}</p>
         <div className="form-buttons">
           <button onClick={() => dialog.current?.close()}>{a.cancel}</button>
-          <button className="primary" disabled={pending || (!ready && !state.available)} onClick={() => {
+          <button className="primary" disabled={pending || (!active && !state.available)} onClick={() => {
             dialog.current?.close();
-            void request({ type: ready || waiting ? "disconnect" : "connect" });
-          }}>{ready || waiting ? a.disconnect : a.start}</button>
+            void request(active ? { type: "disconnect" } : { type: "connect", provider: source });
+          }}>{active ? a.disconnect : a.start}</button>
         </div>
       </>}
     </dialog>

@@ -60,6 +60,16 @@ The reader port can change when the host restarts. To reopen a saved session in 
 
 Open **Appearance** from the sidebar or the welcome screen. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
 
+## Connect the local `codex` CLI
+
+Use a trusted CLI installation with an existing browser sign-in. If needed, run `codex login` separately. BrainCode looks for `codex` (Windows: `codex.exe`) on the host's absolute PATH entries. To override discovery, set `BRAINCODE_CODEX` to a JSON array containing the absolute executable and optional launcher arguments, then restart BrainCode. Windows requires an executable ending in `.exe`. BrainCode appends `app-server`. Keep credentials out of the command.
+
+1. Open a conversation and choose **Connect agent → codex**. Check the project folder, then choose **Start session**. The CLI can contact the provider to check the session and list models. This step sends no prompt.
+2. Choose a model and, when available, a reasoning effort. **Save** keeps text local. **Send** uses the connected account and can consume its allowance. Check your plan and balance before sending. This adapter rejects API key sessions.
+3. Choose **Stop** to interrupt a response and end the session. To end an idle session, choose **codex → Disconnect**. A new connection starts a fresh thread without replaying local history.
+
+BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app-server/) over standard I/O. It requests a read-only sandbox with command network access disabled and declines approval requests. Read-only commands can still run. The CLI can read files and send context to the provider. Review configured tools and only use trusted projects. Local messages stay in BrainCode after disconnection.
+
 ## Connect a local ACP agent
 
 Set `BRAINCODE_ACP` before launching the host or desktop app. Use a JSON array containing an absolute executable path followed by individual arguments. Windows requires an executable ending in `.exe`. Do not put credentials in the array. Configure authentication using the agent’s own tools.
@@ -71,7 +81,7 @@ export BRAINCODE_ACP="$(node -p 'JSON.stringify([process.execPath, require("node
 npm start
 ```
 
-Open a conversation and select **Connect agent**, review the project folder and choose **Start session**. **Send** passes the new prompt to the agent. **Save** and Ctrl+Enter keep it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn or open **ACP** to disconnect. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
+Open a conversation and select **Connect agent → ACP**, review the project folder and choose **Start session**. **Send** passes the new prompt to the agent. **Save** and Ctrl+Enter keep it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn or open **ACP** to disconnect. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
 
 Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
 

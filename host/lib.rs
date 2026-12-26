@@ -1,5 +1,6 @@
 mod acp;
 mod agent;
+mod codex;
 mod files;
 mod folders;
 mod git;
@@ -8,6 +9,7 @@ mod pairing;
 mod reader;
 mod search;
 mod terminal;
+mod transport;
 mod workspace;
 
 use axum::{

@@ -1,6 +1,6 @@
 use crate::{
-    acp::{self, Client, Models},
-    folders,
+    acp, codex, folders,
+    transport::{self, Models},
     workspace::{self, Error, Result},
 };
 use axum::{Json, extract::State};
@@ -29,22 +29,77 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Status,
-    Connect,
+    Connect {
+        #[serde(default)]
+        provider: Provider,
+    },
     Disconnect,
     Cancel,
-    Prompt { body: String, model: Option<String> },
+    Prompt {
+        body: String,
+        model: Option<String>,
+        effort: Option<String>,
+    },
+}
+
+#[derive(Default, Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Provider {
+    #[default]
+    Acp,
+    Codex,
+}
+
+enum Client {
+    Acp(acp::Client),
+    Codex(codex::Client),
+}
+
+impl Client {
+    fn alive(&mut self) -> bool {
+        match self {
+            Self::Acp(c) => c.io.alive(),
+            Self::Codex(c) => c.io.alive(),
+        }
+    }
+    fn models(&self) -> &Models {
+        match self {
+            Self::Acp(c) => &c.models,
+            Self::Codex(c) => &c.models,
+        }
+    }
+    fn prompt(
+        &mut self,
+        body: &str,
+        model: Option<&str>,
+        effort: Option<&str>,
+        progress: impl FnMut(&str) -> bool,
+    ) -> transport::Result<()> {
+        match self {
+            Self::Acp(c) => c.prompt(body, model, progress),
+            Self::Codex(c) => c.prompt(body, model, effort, progress),
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    provider: Provider,
+    effort: Option<String>,
+    acp: Option<&'static str>,
+    codex: Option<&'static str>,
     phase: &'static str,
     error: Option<&'static str>,
     models: Models,
 }
 
 impl Status {
-    fn offline(error: Option<&'static str>) -> Self {
+    fn offline(provider: Provider, error: Option<&'static str>) -> Self {
         Self {
+            provider,
+            effort: None,
+            acp: transport::command("BRAINCODE_ACP").err(),
+            codex: codex::command().err(),
             phase: "offline",
             error,
             models: Models::default(),
@@ -81,15 +136,12 @@ fn finish(
     session.touched = Instant::now();
     match result {
         Ok(client) if !session.cancel.load(Ordering::Relaxed) => {
-            session.status = Status {
-                phase: "ready",
-                error: None,
-                models: client.models.clone(),
-            };
+            session.status.phase = "ready";
+            session.status.models = client.models().clone();
             session.client = Some(client);
         }
-        Ok(_) => session.status = Status::offline(Some("cancelled")),
-        Err(e) => session.status = Status::offline(Some(e)),
+        Ok(_) => session.status = Status::offline(session.status.provider, Some("cancelled")),
+        Err(e) => session.status = Status::offline(session.status.provider, Some(e)),
     }
 }
 
@@ -167,15 +219,15 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
         if s.client.as_mut().is_some_and(|client| !client.alive()) || s.folder != folder {
             s.cancel.store(true, Ordering::Relaxed);
             s.client = None;
-            s.status = Status::offline(Some("disconnected"));
+            s.status = Status::offline(s.status.provider, Some("disconnected"));
         }
         s.touched = Instant::now();
     }
     match &request.action {
         Action::Status => Ok(entry
             .map(|s| s.status.clone())
-            .unwrap_or_else(|| Status::offline(acp::command().err()))),
-        Action::Connect => {
+            .unwrap_or_else(|| Status::offline(Provider::Acp, None))),
+        Action::Connect { provider } => {
             if let Some(s) = entry
                 && s.status.phase != "offline"
             {
@@ -197,11 +249,9 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 return Err(Error::Stale);
             }
             workspace::ensure_idle(&db, request.project, Some(chat))?;
-            let status = Status {
-                phase: "connecting",
-                error: None,
-                models: Models::default(),
-            };
+            let provider = *provider;
+            let mut status = Status::offline(provider, None);
+            status.phase = "connecting";
             let cancel = Arc::new(AtomicBool::new(false));
             sessions.insert(
                 chat,
@@ -215,7 +265,12 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             );
             drop(sessions);
             thread::spawn(move || {
-                let result = Client::connect(&folder, cancel.clone());
+                let result = match provider {
+                    Provider::Acp => acp::Client::connect(&folder, cancel.clone()).map(Client::Acp),
+                    Provider::Codex => {
+                        codex::Client::connect(&folder, cancel.clone()).map(Client::Codex)
+                    }
+                };
                 finish(&pool, chat, &cancel, result);
             });
             Ok(status)
@@ -228,9 +283,13 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 return Ok(s.status.clone());
             }
             sessions.remove(&chat);
-            Ok(Status::offline(acp::command().err()))
+            Ok(Status::offline(Provider::Acp, None))
         }
-        Action::Prompt { body, model } => {
+        Action::Prompt {
+            body,
+            model,
+            effort,
+        } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
                 return Err(Error::Agent);
@@ -244,17 +303,32 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 return Err(Error::Invalid);
             }
             let model = model.clone().or_else(|| s.status.models.current.clone());
+            let choice = s
+                .status
+                .models
+                .choices
+                .iter()
+                .find(|m| Some(&m.id) == model.as_ref());
+            if let Some(value) = effort
+                && !choice.is_some_and(|m| m.efforts.contains(value))
+            {
+                return Err(Error::Invalid);
+            }
+            let effort = effort
+                .clone()
+                .or_else(|| choice.and_then(|m| m.default_effort.clone()));
             let id = start(&mut db, &request, &folder, body, model.as_deref())?;
             let cancel = s.cancel.clone();
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.phase = "running";
+            s.status.effort = effort.clone();
             let status = s.status.clone();
             let body = body.clone();
             drop(sessions);
             thread::spawn(move || {
                 let mut reply = String::new();
                 let mut last = Instant::now();
-                let result = client.prompt(&body, model.as_deref(), |text| {
+                let result = client.prompt(&body, model.as_deref(), effort.as_deref(), |text| {
                     if reply.len() == text.len() && last.elapsed() < Duration::from_secs(5) {
                         return true;
                     }

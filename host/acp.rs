@@ -1,35 +1,13 @@
-use serde::Serialize;
+use crate::transport::{MAX_REPLY, Model, Models, Result, Transport};
 use serde_json::{Value, json};
 use std::{
-    io::{BufRead, BufReader, Read, Write},
-    path::Path,
-    process::{Child, Command, Stdio},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+        mpsc::RecvTimeoutError,
     },
-    thread,
     time::{Duration, Instant},
 };
-
-type Result<T> = std::result::Result<T, &'static str>;
-const MAX_FRAME: u64 = 2 * 1024 * 1024;
-const MAX_REPLY: usize = 1024 * 1024;
-
-#[derive(Clone, Serialize)]
-pub struct Model {
-    pub id: String,
-    name: String,
-}
-
-#[derive(Default, Clone, Serialize)]
-pub struct Models {
-    pub choices: Vec<Model>,
-    pub current: Option<String>,
-    #[serde(skip)]
-    key: Option<String>,
-}
 
 fn options(values: &[Value], choices: &mut Vec<Model>) {
     for item in values {
@@ -54,6 +32,8 @@ fn add_model(item: &Value, choices: &mut Vec<Model>) {
         let name = item["name"].as_str().unwrap_or(id);
         choices.push(Model {
             id: id.into(),
+            efforts: vec![],
+            default_effort: None,
             name: name.chars().take(100).collect(),
         });
     }
@@ -76,94 +56,19 @@ impl Models {
     }
 }
 
-pub fn command() -> Result<Vec<String>> {
-    let raw = std::env::var("BRAINCODE_ACP").map_err(|_| "unconfigured")?;
-    let argv: Vec<String> = serde_json::from_str(&raw).map_err(|_| "invalidCommand")?;
-    let executable = Path::new(argv.first().ok_or("invalidCommand")?);
-    if !executable.is_absolute() || !executable.is_file() {
-        return Err("invalidCommand");
-    }
-    #[cfg(windows)]
-    if !argv[0].to_ascii_lowercase().ends_with(".exe") {
-        return Err("invalidCommand");
-    }
-    Ok(argv)
-}
-
 pub struct Client {
-    child: Child,
-    input: SyncSender<Value>,
-    output: Receiver<Value>,
+    pub io: Transport,
     next: u64,
     session: String,
     pub models: Models,
     pub cancel: Arc<AtomicBool>,
 }
 
-impl Drop for Client {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 impl Client {
     pub fn connect(folder: &str, cancel: Arc<AtomicBool>) -> Result<Self> {
-        let argv = command()?;
-        let mut cmd = Command::new(&argv[0]);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
-        }
-        let mut child = cmd
-            .args(&argv[1..])
-            .current_dir(folder)
-            .env_remove("BRAINCODE_ACP")
-            .env_remove("BRAINCODE_DATA_DIR")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| "launchFailed")?;
-        let mut stdin = child.stdin.take().unwrap();
-        let mut stdout = BufReader::new(child.stdout.take().unwrap());
-        // Keep both pipes off the control thread so blocked I/O cannot prevent cancellation.
-        let (input, writes) = mpsc::sync_channel::<Value>(8);
-        let (reads, output) = mpsc::sync_channel(8);
-        thread::spawn(move || {
-            for packet in writes {
-                let mut bytes = packet.to_string().into_bytes();
-                bytes.push(b'\n');
-                if stdin.write_all(&bytes).and_then(|_| stdin.flush()).is_err() {
-                    break;
-                }
-            }
-        });
-        thread::spawn(move || {
-            loop {
-                let mut bytes = Vec::new();
-                if stdout
-                    .by_ref()
-                    .take(MAX_FRAME)
-                    .read_until(b'\n', &mut bytes)
-                    .is_err()
-                    || bytes.last() != Some(&b'\n')
-                {
-                    break;
-                }
-                let Ok(packet) = serde_json::from_slice(&bytes) else {
-                    break;
-                };
-                if reads.send(packet).is_err() {
-                    break;
-                }
-            }
-        });
+        let io = Transport::launch(folder, &crate::transport::command("BRAINCODE_ACP")?)?;
         let mut client = Self {
-            child,
-            input,
-            output,
+            io,
             next: 0,
             session: String::new(),
             models: Models::default(),
@@ -192,14 +97,6 @@ impl Client {
         Ok(client)
     }
 
-    pub fn alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
-    }
-
-    fn send(&self, packet: Value) -> Result<()> {
-        self.input.try_send(packet).map_err(|_| "protocol")
-    }
-
     fn call(
         &mut self,
         method: &str,
@@ -207,7 +104,8 @@ impl Client {
         mut progress: impl FnMut(&str) -> bool,
     ) -> Result<Value> {
         self.next += 1;
-        self.send(json!({"jsonrpc":"2.0","id":self.next,"method":method,"params":params}))?;
+        self.io
+            .send(json!({"jsonrpc":"2.0","id":self.next,"method":method,"params":params}))?;
         let prompt = method == "session/prompt";
         let timeout = Duration::from_secs(if prompt { 1800 } else { 30 });
         let started = Instant::now();
@@ -225,7 +123,7 @@ impl Client {
                     return Err("cancelled");
                 }
                 if cancelling.is_none() {
-                    self.send(json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":self.session}}))?;
+                    self.io.send(json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":self.session}}))?;
                     cancelling = Some(Instant::now());
                 }
             }
@@ -235,7 +133,7 @@ impl Client {
                 }
                 last = Instant::now();
             }
-            let packet = match self.output.recv_timeout(Duration::from_millis(100)) {
+            let packet = match self.io.output.recv_timeout(Duration::from_millis(100)) {
                 Ok(packet) => packet,
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(_) => return Err("disconnected"),
@@ -252,7 +150,7 @@ impl Client {
                     } else {
                         json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not supported"}})
                     };
-                    self.send(reply)?;
+                    self.io.send(reply)?;
                 }
                 Some("session/update") if params["sessionId"] == self.session => {
                     let update = &params["update"];

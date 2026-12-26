@@ -163,7 +163,7 @@ test("workspace separates shared folders, detects stale writes and survives a re
   }
 });
 
-test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
+async function agentHost(t, env) {
   const { mkdtemp } = await import("node:fs/promises");
   const { resolve } = await import("node:path");
   const { setTimeout: delay } = await import("node:timers/promises");
@@ -171,7 +171,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   const executable = process.platform === "win32" ? "braincode.exe" : "braincode";
   const host = spawn("./target/debug/" + executable, {
     env: { ...process.env, BRAINCODE_PORT: "0", BRAINCODE_DATA_DIR: data,
-      BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) },
+      ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => host.kill());
@@ -200,6 +200,15 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
       await delay(25);
     }
   }
+  return { work, agent, settle, call };
+}
+
+test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { resolve } = await import("node:path");
+  const {work, agent, settle, call} = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")])
+  });
   await work();
   await work({ type: "add", name: "Demo", folder: null, shared: false });
   await work({ type: "newChat", title: "Agent" });
@@ -377,4 +386,48 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal((await read({ project, chat })).status, 409);
   await manage({ type: "revoke", id: grant.grants[0].id });
   assert.equal((await read({})).status, 401);
+});
+
+async function connectLocal(t, mode) {
+  const { resolve } = await import("node:path");
+  const peer = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), mode]),
+  });
+  await peer.work();
+  await peer.work({ type: "add", name: "Demo", folder: null, shared: false });
+  await peer.work({ type: "newChat", title: "Local CLI" });
+  assert.equal((await peer.agent("status")).codex, null);
+  await peer.agent("connect", { provider: "codex" });
+  return peer;
+}
+
+test("local CLI validates model effort, isolates streams and interrupts a turn", { timeout: 20000 }, async t => {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, agent, settle } = await connectLocal(t, "session");
+  const ready = await settle();
+  assert.equal(ready.phase, "ready");
+  assert.equal(ready.provider, "codex");
+  assert.equal(JSON.stringify(ready).includes("private@"), false);
+  assert.deepEqual(ready.models.choices.map(m => m.id), ["small", "large"]);
+  await agent("prompt", { model: "small", effort: "high", body: "invalid" }, 400);
+  await agent("prompt", { model: "large", effort: "high", body: "Hello" });
+  assert.equal((await settle()).effort, "high");
+  assert.deepEqual((await work()).map(m => m.body), ["Hello", "Turn 1 (large/high) ✓"]);
+  await agent("prompt", { body: "wait", model: "small" });
+  while (!(await work()).at(-1).body) await delay(25);
+  await agent("cancel");
+  assert.equal((await settle()).phase, "offline");
+  const partial = (await work()).at(-1);
+  assert.equal(partial.status, "cancelled");
+  assert.equal(partial.body, "Turn 2 (small/low) ");
+});
+
+test("local CLI refuses missing sign-in, key billing and unexpected write access", { timeout: 20000 }, async t => {
+  for (const [mode, error] of [["signed-out", "codexLogin"], ["key", "accountUnsupported"], ["unsafe", "policyMismatch"]]) {
+    const { work, settle } = await connectLocal(t, mode);
+    const status = await settle();
+    assert.equal(status.phase, "offline");
+    assert.equal(status.error, error);
+    assert.deepEqual(await work(), []);
+  }
 });

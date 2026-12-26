@@ -66,14 +66,20 @@ export type MessageHit = {
 export const searchMessages = (query: string, language: string, signal: AbortSignal) =>
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
 
+export type Provider = "acp" | "codex";
 export type AgentStatus = {
+  provider: Provider;
+  acp: string | null;
+  codex: string | null;
+  effort: string | null;
   phase: "offline" | "connecting" | "ready" | "running";
   error: string | null;
-  models: { current: string | null; choices: { id: string; name: string }[] };
+  models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string }[] };
 };
 export type AgentAction =
-  | { type: "status" | "connect" | "disconnect" | "cancel" }
-  | { type: "prompt"; body: string; model: string | null };
+  | { type: "status" | "disconnect" | "cancel" }
+  | { type: "connect"; provider: Provider }
+  | { type: "prompt"; body: string; model: string | null; effort?: string };
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });
