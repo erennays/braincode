@@ -112,8 +112,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
         </div>
       </div>
     </form>
-    <dialog ref={dialog} aria-labelledby="agent-title" className="agent-panel">
-      <div className="row"><h2 id="agent-title">{a.title}</h2>
+    <dialog ref={dialog} aria-labelledby={"agent-title-" + state.chat} className="agent-panel">
+      <div className="row"><h2 id={"agent-title-" + state.chat}>{a.title}</h2>
         <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
       {notice && <p role="status">{agentNotice(language, notice)}</p>}

@@ -1,3 +1,4 @@
+import { splitPercent } from "./Split";
 import { byActivity, visibleProject } from "./SidebarSettings";
 import { changeLabels, normalizeLabel } from "./Labels";
 import { loadPins } from "./History";
@@ -82,4 +83,8 @@ test("active work overrides empty-project visibility and exceptions take priorit
   expect(visibleProject(2, new Set([2]), prefs)).toBe(true);
   expect(visibleProject(2, new Set(), { ...prefs, hideEmpty: false })).toBe(false);
   expect(visibleProject(3, new Set(), prefs)).toBe(false);
+});
+
+test("the split divider stays in bounds and invalid preferences reset to half", () => {
+  expect([-10, 28, 58.8, 72, 100, NaN].map(splitPercent)).toEqual([28, 28, 59, 72, 72, 50]);
 });

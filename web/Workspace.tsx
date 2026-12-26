@@ -8,6 +8,7 @@ import { Files } from "./Files";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
+import { Split } from "./Split";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
@@ -16,7 +17,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "sidebarSettings" | "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "split" | "sidebarSettings" | "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -129,6 +130,16 @@ function failure(error: unknown, t: Text) {
   return t.offline;
 }
 
+function stillOpen(view: Snapshot, data: Snapshot) {
+  return data.chats.some(c => c.id === view.chat && c.project === view.project && !c.archived)
+    && data.projects.some(p => p.id === view.project && !p.archived);
+}
+
+function shareMetadata(view: Snapshot | undefined, data: Snapshot) {
+  if (!view || view.revision > data.revision) return view;
+  return { ...view, revision: data.revision, chats: data.chats, projects: data.projects };
+}
+
 export function Workspace({ language, host, languageControl }: {
   language: Language; host: ReactNode; languageControl: ReactNode;
 }) {
@@ -148,6 +159,9 @@ export function Workspace({ language, host, languageControl }: {
   }
   const clock = appearance.settings.clock;
   const [state, update] = useState<Snapshot>();
+  const [side, setSide] = useState<Snapshot>();
+  const [focused, focus] = useState<number>();
+  const [wide, setWide] = useState(() => matchMedia("(min-width: 1050px)").matches);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
   const [modal, setModal] = useState<Dialog>();
@@ -179,7 +193,9 @@ export function Workspace({ language, host, languageControl }: {
     setPanel(project && panelKind !== kind ? { project: project.id, kind } : undefined);
   }
   const chat = state?.chats.find(c => c.id === state.chat);
-  const draft = chat ? drafts[chat.id] ?? "" : "";
+  const secondary = wide && !panelKind && side?.chat && side.chat !== chat?.id ? side : undefined;
+  const activePane = secondary?.chat === focused && focused ? focused : chat?.id;
+  const attachmentChat = activePane === chat?.id || secondary?.project === project?.id ? activePane : undefined;
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
 
   const run: Run = async (action, selection = current, target) => {
@@ -189,6 +205,15 @@ export function Workspace({ language, host, languageControl }: {
     try {
       const data = await workspace(action, selection, state?.revision);
       update(data);
+      if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
+        setSide(undefined);
+        focus(undefined);
+      } else if (side && action.type === "load") {
+        void workspace({ type: "load" }, { project: side.project, chat: side.chat }).then(result => {
+          setSide(previous => !previous || previous.chat !== side.chat || previous.revision > result.revision
+            ? previous : result.chat ? result : undefined);
+        }).catch(() => setError(new Error("offline")));
+      } else if (side) setSide(previous => shareMetadata(previous, data));
       if (data.project !== state?.project || action.type === "newChat" ||
           (data.chat && labelFilter?.value && !tags.labels[data.chat]?.includes(labelFilter.value))) {
         filterBy(undefined);
@@ -209,6 +234,47 @@ export function Workspace({ language, host, languageControl }: {
       return false;
     } finally { setBusy(false); }
   };
+  async function openSide(next: Chat) {
+    setBusy(true);
+    try {
+      const data = await workspace({ type: "load" }, { project: next.project, chat: next.id });
+      if (!data.chat || !state || !stillOpen(state, data)) throw new Error("stale");
+      setPanel(undefined);
+      setSide(data);
+      focus(next.id);
+      setModal(undefined);
+      setError(undefined);
+    } catch (cause) { setError(cause instanceof Error ? cause : new Error()); }
+    finally { setBusy(false); }
+  }
+
+  function receive(data: Snapshot, source: number) {
+    update(previous => {
+      if (!previous || previous.revision > data.revision) return previous;
+      if (previous.chat === source) return data;
+      return stillOpen(previous, data) ? shareMetadata(previous, data) : previous;
+    });
+    setSide(previous => {
+      if (!previous || previous.revision > data.revision) return previous;
+      if (previous.chat === source) return data.chat ? data : undefined;
+      return stillOpen(previous, data) ? shareMetadata(previous, data) : undefined;
+    });
+  }
+
+  async function saveSide(view: Snapshot, body: string) {
+    if (busy || !view.chat) return false;
+    setBusy(true);
+    try {
+      const data = await workspace({ type: "message", body }, { chat: view.chat, project: view.project }, view.revision);
+      receive(data, view.chat);
+      setError(undefined);
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause : new Error());
+      return false;
+    } finally { setBusy(false); }
+  }
+
   const refreshOnFocus = useEffectEvent(() => {
     if (state && !busy && !modal && !error && !open && !document.querySelector("dialog[open]")) void run({ type: "load" });
   });
@@ -235,6 +301,9 @@ export function Workspace({ language, host, languageControl }: {
     }
   });
   useEffect(() => {
+    const wideScreen = matchMedia("(min-width: 1050px)");
+    const resizeDeck = () => setWide(wideScreen.matches);
+    wideScreen.addEventListener("change", resizeDeck);
     const media = matchMedia("(max-width: 800px)");
     const resize = () => { setCompact(media.matches); setOpen(false); };
     const click = (e: Event) => { if (!menu.current?.contains(e.target as Node)) hideMenu(); };
@@ -244,6 +313,7 @@ export function Workspace({ language, host, languageControl }: {
     document.addEventListener("pointerdown", click);
     document.addEventListener("focusin", click);
     return () => {
+      wideScreen.removeEventListener("change", resizeDeck);
       media.removeEventListener("change", resize);
       window.removeEventListener("keydown", keydown);
       document.removeEventListener("pointerdown", click);
@@ -284,9 +354,29 @@ export function Workspace({ language, host, languageControl }: {
     <Icon name="add" />{t.newChat}
   </button>;
 
-  const attach = chat ? (value:string) => {
+  function pane(view: Snapshot, primary: boolean) {
+    const conversation = view.chats.find(item => item.id === view.chat)!;
+    const owner = view.projects.find(item => item.id === view.project)!;
+    const id = conversation.id;
+    const body = drafts[id] ?? "";
+    return {
+      id, name: owner.name + " / " + conversation.title,
+      content: <>
+        {!primary && !view.available && <div className="problem">{t.missing}</div>}
+        <History chat={conversation} messages={view.messages} language={language} clock={clock}
+          highlight={primary ? highlight : undefined} />
+        <Composer state={view} folder={owner.folder} language={language} draft={body} modifier={modifier} busy={busy}
+          edit={value => setDrafts(values => ({ ...values, [id]: value }))}
+          save={() => primary ? run({ type: "message", body }) : saveSide(view, body)}
+          refresh={data => receive(data, id)} />
+      </>,
+    };
+  }
+
+  const attach = attachmentChat ? (value:string) => {
+    const draft = drafts[attachmentChat] ?? "";
     const next = draft ? draft + "\n" + value : value;
-    if (next.length <= 120000) setDrafts({ ...drafts, [chat.id]: next });
+    if (next.length <= 120000) setDrafts({ ...drafts, [attachmentChat]: next });
     else setError(new Error("invalid"));
   } : undefined;
   const preferences = <>
@@ -366,6 +456,8 @@ export function Workspace({ language, host, languageControl }: {
           {project && <>
             {state?.repository && <button className="square git-toggle" title={t.git} aria-label={t.git}
               aria-expanded={panelKind === "git"} onClick={() => togglePanel("git")}><Icon name="branch" /></button>}
+            {wide && chat && activeChats.length > 1 && <button className="square split-open" title={t.split}
+              aria-label={t.split} onClick={() => setModal("split")}><Icon name="split" /></button>}
             <button className="square file-toggle" title={t.files} aria-label={t.files}
               aria-expanded={panelKind === "files"} onClick={() => togglePanel("files")}>
               <Icon name="files" />
@@ -439,14 +531,8 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {project && state && <div className="work">
           {!state.available && <div className="problem">{t.missing} <button onClick={() => setModal("edit")}>{t.edit}</button></div>}
-          {chat ? <>
-            <History key={"history-" + chat.id} chat={chat} messages={state.messages} language={language} clock={clock} highlight={highlight} />
-            <Composer key={chat.id} state={state} folder={project.folder} language={language}
-              draft={draft} modifier={modifier} busy={busy}
-              edit={value => setDrafts(values => ({ ...values, [chat.id]: value }))}
-              save={() => run({ type: "message", body: draft })}
-              refresh={data => update(previous => previous?.chat === chat.id && previous.revision <= data.revision ? data : previous)} />
-          </> : <section className="conversation-list">
+          {chat ? <Split language={language} main={pane(state, true)} second={secondary && pane(secondary, false)}
+            active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); focus(undefined); }} /> : <section className="conversation-list">
             <div className="project-lead">
               <div><h1>{project.name}</h1><small>{project.folder}</small></div>
               {state.repository && <button className="git" title={t.git} onClick={() => togglePanel("git")}><Icon name="branch" />Git</button>}
@@ -485,6 +571,13 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "split" && <div className="matches split-picker">
+          {activeChats.filter(c => c.id !== chat?.id).map(c =>
+            <button key={c.id} onClick={() => openSide(c)}>
+              <Icon name="chat" /><span className="truncate">{c.title}</span>
+              <small className="truncate">{activeNames.get(c.project)}</small>
+            </button>)}
+        </div>}
         {modal === "sidebarSettings" && <SidebarSettings {...sidebar} language={language}
           empty={active.filter(p => !populated.has(p.id))} />}
         {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}

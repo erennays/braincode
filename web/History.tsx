@@ -54,7 +54,7 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
   }
 
   useEffect(() => {
-    const match = document.getElementById("message-match");
+    const match = highlight && document.getElementById("message-match");
     if (match) {
       match.focus({ preventScroll: true });
       match.scrollIntoView({ block: "center" });

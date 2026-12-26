@@ -1,4 +1,6 @@
 const icons = {
+  split: "M3 4h18v16H3zM12 4v16",
+  swap: "M3 8h17l-4-4M21 16H4l4 4",
   tag: "M3 3h9l9 9-9 9-9-9zM8 7a1 1 0 1 1 0 2 1 1 0 0 1 0-2",
   contrast: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18m3-16v14m3-12v10",
   file: "M5 3h9l5 5v13H5zM14 3v6h5",

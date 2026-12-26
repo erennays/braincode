@@ -1,0 +1,18 @@
+.chat-deck { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pane-title { display: flex; align-items: center; gap: 4px; min-height: 40px; border-bottom: 1px solid var(--line); padding: 0 8px 0 16px; }
+.pane-title span { margin-right: auto; color: var(--muted); font-size: 13px; }
+.chat-pane[data-active=true] .pane-title { box-shadow: inset 0 -2px var(--accent); }
+.chat-pane[data-active=true] .pane-title span { color: var(--ink); }
+.divider { cursor: col-resize; touch-action: none; user-select: none; display: grid; justify-items: center; }
+.divider:focus-visible { outline: none; background: var(--selected); }
+.divider::after { content: ""; width: 1px; background: var(--edge); }
+.divider:hover::after, .divider:focus-visible::after, .divider:active::after { background: var(--accent); width: 2px; }
+.split .history { padding: 18px 14px; }
+.split .composer { width: calc(100% - 20px); margin-bottom: 12px; padding: 8px; }
+.split .composer kbd { display: none; }
+.split .composer-controls, .split .submit-actions { gap: 3px; flex-wrap: wrap; }
+.split .composer button { padding-inline: 6px; font-size: 12px; }
+.split .author { flex-wrap: wrap; gap: 4px 8px; }
+.split .author time { font-size: 11px; }
+.chat-pane .problem { padding: 8px 12px; margin: 8px 12px; }

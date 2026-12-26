@@ -37,6 +37,12 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+## Work in two conversations
+
+With a conversation open and at least two active conversations, choose **Open side by side** in the toolbar. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.
+
+Use **Swap panes** to reverse the layout. Drag the divider or focus it and use the left and right arrow keys. Home and End choose 28% and 72%. Enter or a double-click restores equal widths. The device remembers the width. **Close second pane** leaves the other conversation and running agents intact. Refreshing the workspace removes an archived or deleted second conversation from the layout.
+
 ## Test device pairing locally
 
 This step tests the invitation and session lifecycle on one computer. The host still listens on loopback only. The reader runs on a separate, automatically assigned loopback port. Only pairing, reading and disconnection are available there. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.

@@ -1,5 +1,7 @@
 export const workspaceCopy = {
   en: {
+    split: "Open side by side", swapPanes: "Swap panes", closeSplit: "Close second pane",
+    resizePanes: "Resize panes with arrow keys. Enter resets to half.",
     sidebarSettings: "Sidebar settings", hiddenProjects: "Hidden projects",
     labels: "Labels", selectedChats: "Selected", selectAll: "Select all", clearSelection: "Clear selection",
     newLabel: "New label", addLabel: "Add", removeLabel: "Remove label", allLabels: "All labels",
@@ -36,6 +38,8 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    split: "Yan yana aç", swapPanes: "Panellerin yerini değiştir", closeSplit: "İkinci paneli kapat",
+    resizePanes: "Ok tuşlarıyla genişliği değiştir. Enter ile eşitle.",
     sidebarSettings: "Kenar çubuğu ayarları", hiddenProjects: "Gizlenen projeler",
     labels: "Etiketler", selectedChats: "Seçilen", selectAll: "Tümünü seç", clearSelection: "Seçimi kaldır",
     newLabel: "Yeni etiket", addLabel: "Ekle", removeLabel: "Etiketi kaldır", allLabels: "Tüm etiketler",
