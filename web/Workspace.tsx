@@ -12,12 +12,17 @@ import { Split } from "./Split";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
+import { InfoCard } from "./InfoCard";
+import { ProjectBadge } from "./Badge";
+import { Sidebar } from "./Sidebar";
+import { visit, type Trail } from "./trail";
+import { WindowControls } from "./WindowControls";
 import "./workspace.css";
 
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "split" | "sidebarSettings" | "labels" | "projectColor" | "appearance" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "split" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -56,7 +61,7 @@ function FolderField({ text, value, set, required, id = "folder" }: {
   </>;
 }
 
-type Run = (action: Action, selection?: Selection, target?: MessageHit) => Promise<boolean>;
+type Run = (action: Action, selection?: Selection, target?: MessageHit, step?: number) => Promise<boolean>;
 
 function ProjectForm({ kind, state, project, text, run, inline = false, busy = false }: {
   kind: "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
@@ -170,6 +175,10 @@ export function Workspace({ language, host, languageControl }: {
   const [panel, setPanel] = useState<{ project: number; kind: "git" | "files" }>();
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
+  const [info, setInfo] = useState(() => matchMedia("(min-width: 1640px)").matches);
+  const [trail, setTrail] = useState<Trail>({ items: [], at: -1 });
+  const [target, setTarget] = useState<number>();
+  const [ticks, tick] = useState(0);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState<MessageHit>();
   const [showAll, setShowAll] = useState(false);
@@ -189,8 +198,11 @@ export function Workspace({ language, host, languageControl }: {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const project = state?.projects.find(p => p.id === state.project);
   const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
-  function togglePanel(kind: "git" | "files") {
-    setPanel(project && panelKind !== kind ? { project: project.id, kind } : undefined);
+  const infoShown = info && !panelKind;
+  const lastPanel = useRef<"git" | "files">("files");
+  function showPanel(kind?: "git" | "files") {
+    if (kind) lastPanel.current = kind;
+    setPanel(project && kind ? { project: project.id, kind } : undefined);
   }
   const chat = state?.chats.find(c => c.id === state.chat);
   const secondary = wide && !panelKind && side?.chat && side.chat !== chat?.id ? side : undefined;
@@ -198,7 +210,7 @@ export function Workspace({ language, host, languageControl }: {
   const attachmentChat = activePane === chat?.id || secondary?.project === project?.id ? activePane : undefined;
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
 
-  const run: Run = async (action, selection = current, target) => {
+  const run: Run = async (action, selection = current, target, step) => {
     if (busy) return false;
     setBusy(true);
     setError(undefined);
@@ -224,6 +236,7 @@ export function Workspace({ language, host, languageControl }: {
       }
       if (action.type === "removeProject" && project && accents[project.id]) markProject(project.id);
       setHighlight(target);
+      setTrail(previous => visit(previous, data, step));
       setOpen(false);
       setModal(undefined);
       try { localStorage.setItem("braincode.selection", JSON.stringify({ project: data.project, chat: data.chat })); }
@@ -240,6 +253,7 @@ export function Workspace({ language, host, languageControl }: {
       const data = await workspace({ type: "load" }, { project: next.project, chat: next.id });
       if (!data.chat || !state || !stillOpen(state, data)) throw new Error("stale");
       setPanel(undefined);
+      setInfo(false);
       setSide(data);
       focus(next.id);
       setModal(undefined);
@@ -292,7 +306,13 @@ export function Workspace({ language, host, languageControl }: {
         menu.current.querySelector("summary")?.focus();
       } else if (open) {
         toggleSidebar();
+      } else if (infoShown && !document.querySelector(":popover-open")) {
+        setInfo(false);
       }
+    }
+    if (event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      travel(event.key === "ArrowLeft" ? -1 : 1);
     }
     if (event.ctrlKey || event.metaKey) {
       const key = event.key.toLowerCase();
@@ -306,7 +326,12 @@ export function Workspace({ language, host, languageControl }: {
     wideScreen.addEventListener("change", resizeDeck);
     const media = matchMedia("(max-width: 800px)");
     const resize = () => { setCompact(media.matches); setOpen(false); };
-    const click = (e: Event) => { if (!menu.current?.contains(e.target as Node)) hideMenu(); };
+    const roomy = matchMedia("(min-width: 1640px)");
+    const click = (e: Event) => {
+      const element = e.target as Element;
+      if (!menu.current?.contains(element)) hideMenu();
+      if (!roomy.matches && element.closest && !element.closest(".info-card, .info-toggle")) setInfo(false);
+    };
     const keydown = (e: KeyboardEvent) => shortcut(e);
     media.addEventListener("change", resize);
     window.addEventListener("keydown", keydown);
@@ -323,10 +348,19 @@ export function Workspace({ language, host, languageControl }: {
   useLayoutEffect(() => {
     if (!restoreToggle.current) return;
     restoreToggle.current = false;
-    const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".brand-row .square") : toggle.current;
+    const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".side-toggle") : toggle.current;
     control?.focus();
   }, [visible]);
   const select = (project: number | null, chat: number | null = null) => run({ type: "load" }, { project, chat });
+  function travel(step: number) {
+    const next = trail.items[trail.at + step];
+    if (next && !busy) void run({ type: "load" }, next, undefined, step);
+  }
+  const refresh = () => { tick(ticks + 1); void run({ type: "load" }); };
+  function newChat(id?: number) {
+    setTarget(id ?? project?.id ?? sidebarProjects[0]?.id);
+    setModal("newChat");
+  }
   const active = state?.projects.filter(p => !p.archived) ?? [];
   const archived = state?.projects.filter(p => p.archived) ?? [];
   const activeNames = new Map(active.map(p => [p.id, p.name]));
@@ -350,7 +384,7 @@ export function Workspace({ language, host, languageControl }: {
     })),
   ].filter(item => item.name.toLocaleLowerCase(language).includes(query.trim().toLocaleLowerCase(language))) : [];
   const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
-  const addChat = <button className="primary" disabled={!state?.available || busy} onClick={() => setModal("newChat")}>
+  const addChat = <button className="primary" disabled={!state?.available || busy} onClick={() => newChat()}>
     <Icon name="add" />{t.newChat}
   </button>;
 
@@ -379,102 +413,35 @@ export function Workspace({ language, host, languageControl }: {
     if (next.length <= 120000) setDrafts({ ...drafts, [attachmentChat]: next });
     else setError(new Error("invalid"));
   } : undefined;
-  const preferences = <>
-    <button disabled={!state} onClick={() => setModal("root")}><Icon name="sliders" />{t.root}</button>
-    <button className="appearance" disabled={!state} aria-label={t.appearance} title={t.appearance} onClick={() => setModal("appearance")}>
-      <Icon name="contrast" /><span>{t.appearance}</span>
-    </button>
-    {languageControl}
-  </>;
-
   return <div className={firstRun ? "workspace first-run" : "workspace"}>
     {!open && <a className="skip" href="#content" onClick={event => {
       event.preventDefault();
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <aside ref={drawer} id="sidebar" hidden={!visible} aria-label={t.projects}>
-      <div className="brand-row">
-        <button className="brand" title={t.home} onClick={() => select(null)}>BrainCode</button>
-        <button className="square" title={t.sidebar} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={toggleSidebar}>
-          <Icon name={compact ? "close" : "sidebar"} />
-        </button>
-      </div>
-      <div className="navigation">
-        <button className="search" onClick={showSearch} disabled={!state}>
-          <Icon name="search" />{t.search}<kbd>{modifier} K</kbd>
-        </button>
-        <button className="archives" disabled={!state} onClick={() => setModal("archive")}>
-          <Icon name="archive" />{t.archives}
-          {archived.length + archivedChats.length > 0 && <small>{archived.length + archivedChats.length}</small>}
-        </button>
-      </div>
-      <div className="side-heading">
-        <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
-        <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
-          onClick={() => setModal("sidebarSettings")}><Icon name="sliders" /></button>
-        <button className="square add-project" title={t.add} aria-label={t.add} disabled={!state || busy}
-          onClick={() => setModal("add")}><Icon name="add" /></button>
-      </div>
-      <nav aria-label={t.projects}>
-        {sidebarProjects.map(p => <div key={p.id} className={populated.has(p.id) ? undefined : "empty-project"}>
-          <button data-accent={accents[p.id]} className={p.id === project?.id ? "current-project" : undefined} title={p.folder} aria-current={p.id === project?.id && !chat} onClick={() => select(p.id)}>
-            <Icon name={p.id === project?.id ? "open" : "folder"} />
-            <span className="truncate">{p.name}</span>
-            {p.pinned && <Icon name="pin" />}
-          </button>
-          {p.id === project?.id && !!chats.length && <div className="chat-list">
-            {chat && <button disabled={!state?.available} onClick={() => setModal("newChat")}><Icon name="add" />{t.newChat}</button>}
-            {filter && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={() => filterBy(undefined)}>
-              <span className="truncate">#{filter}</span><Icon name="close" />
-            </button>}
-            {chats.map(c => <button key={c.id} aria-current={c.id === chat?.id} onClick={() => select(p.id, c.id)}>
-              <span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} />
-            </button>)}
-          </div>}
-        </div>)}
-        {sidebarProjects.length < active.length && <button className="hidden-projects" onClick={() => setModal("sidebarSettings")}>
-          {t.hiddenProjects} · {active.length - sidebarProjects.length}
-        </button>}
-      </nav>
-      <div className="side-bottom">{preferences}</div>
-    </aside>}
+    {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+      modifier={modifier} projects={sidebarProjects} hidden={active.length - sidebarProjects.length} chats={activeChats}
+      current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
+      accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} toggle={toggleSidebar}
+      canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
+      show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     <div className="surface" inert={open}>
-      <header className="bar">
+      <header className="bar" data-tauri-drag-region="deep">
+        {!visible && <WindowControls language={language} />}
         {state && !firstRun && !visible && <button ref={toggle} className="square mobile-toggle" aria-label={t.sidebar}
           title={t.sidebar} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>}
         <div className="crumbs">
           {!project ? <span className={!state || firstRun ? "brand" : ""}>{!state || firstRun ? "BrainCode" : t.home}</span> : <>
             <button aria-label={project.name} title={project.folder} onClick={() => select(project.id)}>
-              <Icon name="folder" /><span className="truncate">{project.name}</span>
+              <ProjectBadge id={project.id} name={project.name} color={accents[project.id]} /><span className="truncate">{project.name}</span>
             </button>
-            <Icon name="right" /><span className="truncate">{chat?.title ?? t.chats}</span>
-          </>}
-        </div>
-        <div className="bar-tools">
-          {host}
-          {project && <>
-            {state?.repository && <button className="square git-toggle" title={t.git} aria-label={t.git}
-              aria-expanded={panelKind === "git"} onClick={() => togglePanel("git")}><Icon name="branch" /></button>}
-            {wide && chat && activeChats.length > 1 && <button className="square split-open" title={t.split}
-              aria-label={t.split} onClick={() => setModal("split")}><Icon name="split" /></button>}
-            <button className="square file-toggle" title={t.files} aria-label={t.files}
-              aria-expanded={panelKind === "files"} onClick={() => togglePanel("files")}>
-              <Icon name="files" />
-            </button>
-            <button className="square terminal-toggle" title="Terminal" aria-label="Terminal"
-              aria-expanded={terminal === project.id} onClick={() => setTerminal(terminal === project.id ? undefined : project.id)}>
-              <Icon name="terminal" />
-            </button>
-            <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={() => run({ type: "load" })}>
-              <Icon name="refresh" />
-            </button>
+            <Icon name="right" /><span className="truncate" title={chat?.title}>{chat?.title ?? t.chats}</span>
             <details ref={menu} className="tools">
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div onClick={hideMenu}>
-                {state?.repository && <button className="compact-git" aria-expanded={panelKind === "git"}
-                  onClick={() => togglePanel("git")}><Icon name="branch" />{t.git}</button>}
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
+                {wide && chat && activeChats.length > 1 && <button className="split-open" onClick={() => setModal("split")}>
+                  <Icon name="split" />{t.split}</button>}
                 <button className="project-color" onClick={() => setModal("projectColor")}><Icon name="contrast" />{t.projectColor}</button>
                 {!chat && <button onClick={() => run({ type: "pin", value: !project.pinned })}>
                   <Icon name="pin" />{project.pinned ? t.unpin : t.pin}
@@ -483,9 +450,6 @@ export function Workspace({ language, host, languageControl }: {
                   <Icon name="archive" />{t.archive}
                 </button>
                 {chat && <button className="edit-labels" onClick={() => setModal("labels")}><Icon name="tag" />{t.labels}</button>}
-                <button className="compact-refresh" disabled={busy} onClick={() => run({ type: "load" })}>
-                  <Icon name="refresh" />{t.refresh}
-                </button>
                 <button className="destructive" onClick={() => setModal(chat ? "delete" : "remove")}>
                   <Icon name="trash" />{chat ? t.delete : t.remove}
                 </button>
@@ -493,8 +457,22 @@ export function Workspace({ language, host, languageControl }: {
             </details>
           </>}
         </div>
+        <div className="bar-tools">
+          {!state || firstRun ? host : <>
+            <button className="square info-toggle" title={t.info} aria-label={t.info} aria-expanded={infoShown}
+              onClick={() => { setInfo(!infoShown); setPanel(undefined); }}><Icon name="info" /></button>
+            {project && <>
+              <button className="square terminal-toggle" title={t.terminalPanel} aria-label={t.terminalPanel}
+                aria-expanded={terminal === project.id} onClick={() => setTerminal(terminal === project.id ? undefined : project.id)}>
+                <Icon name="panelBottom" /></button>
+              <button className="square panel-toggle" title={t.sidePanel} aria-label={t.sidePanel} aria-expanded={!!panelKind}
+                onClick={() => showPanel(panelKind ? undefined : state.repository ? lastPanel.current : "files")}><Icon name="panelRight" /></button>
+            </>}
+          </>}
+        </div>
       </header>
       <div className="workspace-content">
+      <div className="stage">
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
         {!state && !error && <div className="loading">{t.loading}</div>}
@@ -535,7 +513,7 @@ export function Workspace({ language, host, languageControl }: {
             active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); focus(undefined); }} /> : <section className="conversation-list">
             <div className="project-lead">
               <div><h1>{project.name}</h1><small>{project.folder}</small></div>
-              {state.repository && <button className="git" title={t.git} onClick={() => togglePanel("git")}><Icon name="branch" />Git</button>}
+              {state.repository && <button className="git" title={t.git} onClick={() => showPanel("git")}><Icon name="branch" />Git</button>}
             </div>
             <div className="row list-heading">
               <h2>{t.chats} <span>{chats.length}</span></h2>
@@ -556,16 +534,29 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {project && state?.repository && panelKind === "git" && <GitPanel key={project.id + project.folder}
-        project={project} language={language} close={() => setPanel(undefined)} />}
-      {project && panelKind === "files" && <Files key={project.id + project.folder} project={project} language={language}
-        close={() => setPanel(undefined)} attach={attach} />}
+      {infoShown && state && !firstRun && <InfoCard key={project?.id} language={language} host={host} project={project}
+        repository={state.repository} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
+        openGit={() => showPanel("git")} />}
+      </div>
+      {project && state && panelKind && <div className="side-panel">
+        <div className="panel-tabs">
+          <button aria-pressed={panelKind === "files"} onClick={() => showPanel("files")}><Icon name="files" />{t.files}</button>
+          {state.repository && <button aria-pressed={panelKind === "git"} onClick={() => showPanel("git")}><Icon name="branch" />Git</button>}
+          <button className="square" title={t.close} aria-label={t.close} onClick={() => showPanel()}><Icon name="close" /></button>
+        </div>
+        {panelKind === "git" && state.repository
+          ? <GitPanel key={project.id + project.folder} project={project} language={language} />
+          : <Files key={project.id + project.folder} project={project} language={language} attach={attach} />}
+      </div>}
       </div>
       {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
         <TerminalPanel key={project.id} project={project} language={language} hide={() => setTerminal(undefined)}
           attach={attach} />
       </Suspense>}
-      {firstRun && <footer className="setup-footer">{preferences}</footer>}
+      {firstRun && <footer className="setup-footer">
+        <button onClick={() => setModal("settings")}><Icon name="gear" />{t.settings}</button>
+        {languageControl}
+      </footer>}
     </div>
     {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
       close={() => { setModal(undefined); setError(undefined); }}>
@@ -590,7 +581,12 @@ export function Workspace({ language, host, languageControl }: {
             <Icon name="folder" />{t.reset}{!accents[project.id] && <Icon name="check" />}
           </button>
         </div>}
-        {modal === "appearance" && <AppearanceForm language={language} {...appearance} />}
+        {modal === "settings" && <div className="settings-form">
+          {languageControl}
+          <AppearanceForm language={language} {...appearance} />
+          <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>
+          {!firstRun && <button className="secondary" onClick={() => setModal("sidebarSettings")}><Icon name="sliders" />{t.sidebarSettings}</button>}
+        </div>}
         {modal === "search" && <>
           <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
           <div className="matches">
@@ -612,8 +608,15 @@ export function Workspace({ language, host, languageControl }: {
           <ProjectForm text={t} project={project} kind={modal} state={state} run={run} />}
         {(modal === "newChat" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
-          void run({ type: modal, title: String(new FormData(e.currentTarget).get("title")) });
+          const title = String(new FormData(e.currentTarget).get("title"));
+          void run({ type: modal, title }, modal === "newChat" && target ? { project: target, chat: null } : current);
         }}>
+          {modal === "newChat" && active.length > 1 && <>
+            <label htmlFor="new-chat-project">{t.projectPicker}</label>
+            <select id="new-chat-project" value={target} onChange={e => setTarget(Number(e.target.value))}>
+              {active.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </>}
           <label htmlFor="title">{t.title}</label>
           <input id="title" name="title" autoFocus required maxLength={100} defaultValue={modal === "rename" ? chat?.title : ""} />
           <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary">{modal === "rename" ? t.save : t.newChat}</button></div>

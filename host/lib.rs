@@ -31,6 +31,17 @@ struct HostInfo {
     version: &'static str,
     platform: &'static str,
     architecture: &'static str,
+    name: Option<String>,
+}
+
+fn computer_name() -> Option<String> {
+    let name = if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/sys/kernel/hostname").ok()
+    } else {
+        env::var("COMPUTERNAME").ok()
+    };
+    name.map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
 }
 
 async fn info() -> Json<HostInfo> {
@@ -38,6 +49,7 @@ async fn info() -> Json<HostInfo> {
         version: env!("CARGO_PKG_VERSION"),
         platform: env::consts::OS,
         architecture: env::consts::ARCH,
+        name: computer_name(),
     })
 }
 

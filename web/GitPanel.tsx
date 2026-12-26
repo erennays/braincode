@@ -13,7 +13,7 @@ const copy = {
   en: {
     changes: "Changes", history: "History", clean: "Working tree clean.", empty: "No commits yet.",
     staged: "Staged", working: "Working tree", ignore: "Ignore whitespace", filter: "Filter files",
-    filterHistory: "Find a commit", back: "Back", close: "Close Git", refresh: "Refresh", loading: "Loading…",
+    filterHistory: "Find a commit", back: "Back", refresh: "Refresh", loading: "Loading…",
     failed: "Could not read this repository. Check that Git is installed and the project is accessible.",
     large: "The Git output exceeds 1 MiB.", unavailable: "No text preview available.", none: "No matches.",
     noDiff: "No visible differences.", next: "Next", previous: "Previous", search: "Find lines",
@@ -21,14 +21,14 @@ const copy = {
   tr: {
     changes: "Değişiklikler", history: "Geçmiş", clean: "Bekleyen değişiklik yok.", empty: "Henüz commit yok.",
     staged: "Hazırlananlar", working: "Çalışma dizini", ignore: "Boşluk farklarını yok say", filter: "Dosyaları filtrele",
-    filterHistory: "Commit ara", back: "Geri", close: "Git panelini kapat", refresh: "Yenile", loading: "Yükleniyor…",
+    filterHistory: "Commit ara", back: "Geri", refresh: "Yenile", loading: "Yükleniyor…",
     failed: "Depo okunamadı. Git’in kurulu olduğunu ve proje klasörüne erişimi kontrol et.",
     large: "Git çıktısı 1 MiB sınırını aşıyor.", unavailable: "Metin önizlemesi yok.", none: "Eşleşme yok.",
     noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara",
   },
 };
 
-export function GitPanel({ project, language, close }: { project: Project; language: Language; close: () => void }) {
+export function GitPanel({ project, language }: { project: Project; language: Language }) {
   const t = copy[language];
   const [history, showHistory] = useState(false);
   const [commit, selectCommit] = useState<Commit>();
@@ -81,7 +81,6 @@ export function GitPanel({ project, language, close }: { project: Project; langu
       {overview?.upstream && <small className="truncate" title={overview.upstream}>{overview.upstream} {overview.divergence}</small>}
       <button className="square git-refresh" title={t.refresh} aria-label={t.refresh}
         onClick={() => { show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
-      <button className="square git-close" title={t.close} aria-label={t.close} onClick={close}><Icon name="close" /></button>
     </div>
     {!file && !commit && <div className="modes">
       {[false, true].map(value => <button key={String(value)} aria-pressed={history === value}

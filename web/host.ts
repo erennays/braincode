@@ -2,6 +2,7 @@ export type HostInfo = {
   version: string;
   platform: string;
   architecture: string;
+  name?: string | null;
 };
 
 export async function getHost(): Promise<HostInfo> {

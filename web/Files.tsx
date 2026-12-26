@@ -13,7 +13,7 @@ type View =
 const copy = {
   en: {
     files: "Files", search: "Find names or text in this folder", hidden: "Include hidden and build folders",
-    error: "Could not open this path.", back: "Up one folder", close: "Close files", refresh: "Refresh",
+    error: "Could not open this path.", back: "Up one folder", refresh: "Refresh",
     empty: "No files found.", limited: "Partial results. Try a smaller folder.",
     large: "This file exceeds the 256 KiB preview limit.", binary: "No UTF-8 text preview available.",
     loading: "Loading…", add: "Add to draft", line: "Line", select: "Choose a line number. Shift-click to extend the selection.",
@@ -21,7 +21,7 @@ const copy = {
   },
   tr: {
     files: "Dosyalar", search: "Klasörde ad veya içerik ara", hidden: "Gizli klasörleri ve derleme çıktılarını göster",
-    error: "Bu yol açılamadı.", back: "Üst klasör", close: "Dosyaları kapat", refresh: "Yenile",
+    error: "Bu yol açılamadı.", back: "Üst klasör", refresh: "Yenile",
     empty: "Dosya bulunamadı.", limited: "Sonuçlar sınırlı. Daha küçük bir klasörde dene.",
     large: "Dosya 256 KiB önizleme sınırını aşıyor.", binary: "Bu dosya UTF-8 metni olarak görüntülenemiyor.",
     loading: "Yükleniyor…", add: "Taslağa ekle", line: "Satır", select: "Satır numarasını seç. Aralığı genişletmek için Shift ile tıkla.",
@@ -29,9 +29,9 @@ const copy = {
   },
 };
 
-type Props = { project: Project; language: Language; close: () => void; attach?: (text: string) => void };
+type Props = { project: Project; language: Language; attach?: (text: string) => void };
 
-export function Files({ project, language, close, attach }: Props) {
+export function Files({ project, language, attach }: Props) {
   const t = copy[language];
   const [directory, setDirectory] = useState(true);
   const [path, setPath] = useState("");
@@ -82,7 +82,6 @@ export function Files({ project, language, close, attach }: Props) {
       <b title={path || project.name} className="truncate folder-path"><bdi dir="ltr">{path || project.name}</bdi></b>
       <button className="square" title={t.refresh} aria-label={t.refresh}
         onClick={() => { select(undefined); setPage(0); setRetry(retry + 1); }}><Icon name="refresh" /></button>
-      <button className="square file-close" aria-label={t.close} title={t.close} onClick={close}><Icon name="close" /></button>
     </div>
     {directory && <div className="file-query">
       <input type="search" maxLength={128} placeholder={t.search} aria-label={t.search}

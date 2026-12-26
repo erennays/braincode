@@ -10,9 +10,3 @@
 .git-patch [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
 .git-patch [data-kind="@"] { background: var(--hover); color: var(--accent); }
 [data-wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
-.git-toggle[aria-expanded=true] { background: var(--selected); color: var(--accent); }
-.tools button.compact-git { display: none; }
-@media (max-width: 510px) {
-  .git-toggle { display: none; }
-  .tools button.compact-git { display: flex; }
-}

@@ -59,7 +59,7 @@ function Host({ text, language }: { text: Text; language: Language }) {
   return <>
     <button className="host-button" title={text.host} aria-label={text.host + " · " + text[status]}
       onClick={() => { panel.current?.showModal(); void refresh(); }}>
-      <span className={"dot " + status} /><span>{host ? text.host : text[status]}</span><Icon name="down" />
+      <span className={"dot " + status} /><span className="truncate">{host ? host.name || text.host : text[status]}</span><Icon name="down" />
     </button>
     <dialog className="panel" ref={panel} aria-labelledby="local-host">
       <div className="row">

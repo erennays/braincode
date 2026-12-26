@@ -1,0 +1,127 @@
+import { useEffect, useState, type Ref } from "react";
+import { ago } from "./ago";
+import { ProjectBadge } from "./Badge";
+import { readDevice, writeDevice } from "./device";
+import { Icon } from "./Icon";
+import { LabelText } from "./Labels";
+import type { Language } from "./language";
+import type { Color } from "./projectColors";
+import { WindowControls } from "./WindowControls";
+import type { Chat, Project } from "./workspaceApi";
+import { workspaceCopy } from "./workspaceCopy";
+
+const limit = 6;
+
+function storedFolds() {
+  const saved = readDevice("folded");
+  return new Set(Array.isArray(saved) ? saved.filter(id => Number.isSafeInteger(id)) as number[] : []);
+}
+
+type Props = {
+  ref: Ref<HTMLElement>;
+  language: Language;
+  visible: boolean;
+  compact: boolean;
+  busy: boolean;
+  modifier: string;
+  projects: Project[];
+  hidden: number;
+  chats: Chat[];
+  current: { project?: number; chat?: number };
+  filter: string;
+  clearFilter: () => void;
+  accents: Record<number, Color>;
+  labels: Record<number, string[]>;
+  travel: (step: number) => void;
+  canGo: { back: boolean; forward: boolean };
+  select: (project: number | null, chat?: number | null) => void;
+  newChat: (project?: number) => void;
+  show: (dialog: "search" | "add" | "settings" | "archive" | "sidebarSettings") => void;
+  refresh: () => void;
+  toggle: () => void;
+};
+
+export function Sidebar(props: Props) {
+  const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
+  const t = workspaceCopy[language];
+  const [folded, setFolded] = useState(storedFolds);
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  function fold(id: number) {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    setFolded(next);
+    writeDevice("folded", [...next]);
+  }
+
+  function group(p: Project) {
+    const all = chats.filter(chat => chat.project === p.id);
+    const matching = filter && p.id === current.project ? all.filter(chat => labels[chat.id]?.includes(filter)) : all;
+    const whole = expanded.has(p.id);
+    const visible = matching.filter((chat, i) => whole || i < limit || chat.id === current.chat);
+    const open = !folded.has(p.id);
+    return <div key={p.id} className="project-group">
+      <div className="project-row">
+        <button className="fold" aria-expanded={open} aria-label={p.name + " · " + t.chats} onClick={() => fold(p.id)}><Icon name="right" /></button>
+        <button className="project-name" title={p.folder} aria-current={p.id === current.project && !current.chat} onClick={() => select(p.id)}>
+          <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
+          <span className="truncate">{p.name}</span>
+          {p.pinned && <Icon name="pin" />}
+          {!!all.length && <small>{all.length}</small>}
+        </button>
+        <button className="square add-chat" title={t.newChat} aria-label={t.newChat + " · " + p.name} disabled={busy}
+          onClick={() => props.newChat(p.id)}><Icon name="compose" /></button>
+      </div>
+      {open && !!matching.length && <div className="chat-list">
+        {filter && p.id === current.project && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={props.clearFilter}>
+          <span className="truncate">#{filter}</span><Icon name="close" />
+        </button>}
+        {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}>
+          <span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
+          {chat.activity > 0 && <small>{ago(chat.activity, now, language)}</small>}
+        </button>)}
+        {matching.length > limit && <button className="show-more" aria-expanded={whole} onClick={() => {
+          const next = new Set(expanded);
+          if (!next.delete(p.id)) next.add(p.id);
+          setExpanded(next);
+        }}>{whole ? t.showLess : t.moreChats.replace("#", String(matching.length - visible.length))}</button>}
+      </div>}
+    </div>;
+  }
+
+  return <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects}>
+    <div className="brand-row" data-tauri-drag-region="deep">
+      <WindowControls language={language} />
+      <button className="square side-toggle" title={t.sidebar} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>
+        <Icon name={compact ? "close" : "sidebar"} />
+      </button>
+      <button className="brand" title={t.home} onClick={() => select(null)}>BrainCode</button>
+      <button className="square travel" title={t.goBack} aria-label={t.goBack} disabled={busy || !canGo.back} onClick={() => props.travel(-1)}><Icon name="back" /></button>
+      <button className="square travel" title={t.goForward} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
+    </div>
+    <div className="search-row">
+      <button className="search" onClick={() => show("search")}><Icon name="search" />{t.search}<kbd>{props.modifier} K</kbd></button>
+      <button className="square add-project" title={t.add} aria-label={t.add} disabled={busy} onClick={() => show("add")}><Icon name="open" /></button>
+      <button className="square new-chat" title={t.newChat} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
+    </div>
+    <div className="side-heading">
+      <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
+      <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
+        onClick={() => show("sidebarSettings")}><Icon name="sliders" /></button>
+    </div>
+    <nav aria-label={t.projects}>
+      {projects.map(group)}
+      {props.hidden > 0 && <button className="hidden-projects" onClick={() => show("sidebarSettings")}>{t.hiddenProjects} · {props.hidden}</button>}
+    </nav>
+    <div className="side-bottom">
+      <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => show("settings")}><Icon name="gear" /></button>
+      <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => show("archive")}><Icon name="archive" /></button>
+      <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
+    </div>
+  </aside>;
+}

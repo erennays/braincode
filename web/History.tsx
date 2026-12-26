@@ -83,7 +83,7 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
       {!messages.length && <div className="empty">
         <h1>{chat.title}</h1>
       </div>}
-      {messages.map(m => <article key={m.id} id={"message-" + m.id} tabIndex={-1}>
+      {messages.map(m => <article key={m.id} id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
         <div className="author">{m.status ? agentCopy[language].agent : t.you}
           {m.model && <small className="truncate">{m.model}</small>}
           <time dateTime={new Date(m.created * 1000).toISOString()}>

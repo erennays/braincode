@@ -1,0 +1,183 @@
+import { useId, useRef, useState, type RefObject } from "react";
+import { agentCopy, agentNotice } from "./agentCopy";
+import { favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite, providerNames, providers, type Choice, type Model } from "./agents";
+import { ProviderBadge } from "./Badge";
+import { writeDevice } from "./device";
+import { Icon } from "./Icon";
+import { isDesktop } from "./WindowControls";
+import type { Language } from "./language";
+import type { AgentStatus, Provider } from "./workspaceApi";
+import "./models.css";
+
+type Tab = Provider | "favorites";
+type Row = Model & { provider: Provider };
+
+type Props = {
+  language: Language;
+  menu: RefObject<HTMLDivElement | null>;
+  agent?: AgentStatus;
+  folder: string;
+  choice: Choice;
+  model?: Model;
+  effort?: string;
+  modelsOf: (provider: Provider) => Model[] | undefined;
+  waiting: boolean;
+  locked: boolean;
+  sending: boolean;
+  fresh: boolean;
+  modifier: string;
+  pick: (choice: Choice) => void;
+  connect: (provider: Provider) => void;
+  disconnect: () => void;
+};
+
+export function ModelMenu(props: Props) {
+  const { language, menu, agent, folder, choice, model, effort, modelsOf, waiting, locked, sending, fresh, modifier } = props;
+  const a = agentCopy[language];
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<Tab>(choice.provider);
+  const [query, setQuery] = useState("");
+  const [all, showAll] = useState(false);
+  const [favorites, setFavorites] = useState(loadFavorites);
+  const connected = agent && agent.phase !== "offline" ? agent.provider : undefined;
+  const needle = query.trim().toLocaleLowerCase(language);
+
+  function opened() {
+    const box = button.current!.getBoundingClientRect();
+    const edge = button.current!.closest("form")!.getBoundingClientRect().right;
+    const width = Math.min(560, innerWidth - 16);
+    const style = menu.current!.style;
+    style.width = width + "px";
+    style.left = Math.max(8, Math.min(edge - width, innerWidth - width - 8)) + "px";
+    style.bottom = innerHeight - box.top + 10 + "px";
+    style.maxHeight = Math.max(200, box.top - 20) + "px";
+    setTab(!sending && favorites.length ? "favorites" : choice.provider);
+    setQuery("");
+    showAll(false);
+    if (matchMedia("(pointer: fine)").matches) search.current?.focus();
+  }
+
+  function star(row: Row) {
+    const key = favoriteKey(row.provider, row.id);
+    const next = favorites.includes(key) ? favorites.filter(item => item !== key) : [...favorites, key];
+    setFavorites(next);
+    writeDevice("favorites", next);
+  }
+
+  const provider = tab === "favorites" ? undefined : tab;
+  const known = provider && modelsOf(provider);
+  const listed: Row[] = provider
+    ? (known?.length ? known : [{ id: "", name: a.defaultModel }]).map(item => ({ ...item, provider }))
+    : favorites.map(parseFavorite).flatMap(item => {
+      const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id);
+      return found ? [{ ...found, provider: item.provider }] : [];
+    });
+  const matches = listed.filter(row => (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
+  const selected = choice.provider === provider ? model?.id ?? null : null;
+  const rows = needle || all || !provider ? matches : foldModels(matches, selected);
+  const setup = provider && agent?.[provider];
+  const ask = provider && !setup && !isTrusted(provider, folder);
+  const blocked = locked || waiting;
+
+  function pick(row: Row) {
+    if (blocked || agent?.[row.provider]) return;
+    props.pick({ provider: row.provider, model: row.id || null });
+    setTab(row.provider);
+  }
+
+  function move(step: number) {
+    const items = [...menu.current!.querySelectorAll<HTMLElement>(".model-pick")];
+    const next = items.indexOf(document.activeElement as HTMLElement) + step;
+    if (next < 0) search.current?.focus();
+    else items[Math.min(next, items.length - 1)]?.focus();
+  }
+
+  return <>
+    <button ref={button} type="button" className="model-button" popoverTarget={id} aria-haspopup="dialog"
+      title={a.choose} aria-label={[a.choose, providerNames[choice.provider], model?.name, effort].filter(Boolean).join(" · ")}>
+      <ProviderBadge provider={choice.provider} />
+      <span className="truncate">{model?.name ?? providerNames[choice.provider]}</span>
+      {effort && <small>{effort}</small>}
+    </button>
+    <div ref={menu} id={id} popover="auto" role="dialog" aria-label={a.choose} className="model-menu"
+      onToggle={event => { if (event.newState === "open") opened(); }}
+      onKeyDown={event => {
+        if ((event.ctrlKey || event.metaKey) && /^[1-9]$/.test(event.key)) {
+          event.preventDefault();
+          const row = rows[Number(event.key) - 1];
+          if (row) pick(row);
+        } else if (event.key === "Enter" && event.target === search.current) {
+          event.preventDefault();
+          if (needle && rows[0]) pick(rows[0]);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          move(event.key === "ArrowDown" ? 1 : -1);
+        }
+      }}>
+      <div className="model-rail" role="group" aria-label={a.provider}>
+        <button type="button" aria-pressed={tab === "favorites"} title={a.favorites} aria-label={a.favorites}
+          onClick={() => setTab("favorites")}><Icon name="star" /></button>
+        {providers.filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
+          <button key={item} type="button" aria-pressed={tab === item} title={providerNames[item]} aria-label={providerNames[item]}
+            data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
+            <ProviderBadge provider={item} />
+          </button>)}
+      </div>
+      <div className="model-list">
+        <label className="model-search"><Icon name="search" />
+          <input ref={search} type="search" maxLength={100} placeholder={a.findModel} aria-label={a.findModel}
+            value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        <div className="model-scroll">
+          {provider && <h3>{providerNames[provider]}{connected === provider && <span className="dot online" title={a.ready} />}</h3>}
+          {setup ? <p role="status">{agentNotice(language, setup)}
+            {provider !== "acp" && <code> BRAINCODE_{provider!.toUpperCase()}</code>}</p> : <>
+            {!rows.length && <p>{needle ? a.noModels : a.noFavorites}</p>}
+            {rows.map((row, i) => {
+              const current = choice.provider === row.provider && (model?.id ?? "") === row.id;
+              const favorite = favorites.includes(favoriteKey(row.provider, row.id));
+              return <div className="model-row" key={row.provider + row.id}>
+                <button type="button" className="model-pick" aria-pressed={current} disabled={blocked || !!agent?.[row.provider]} onClick={() => pick(row)}>
+                  <ProviderBadge provider={row.provider} />
+                  <span className="truncate">{row.name}</span>
+                  {current && <Icon name="check" />}
+                  {isDesktop() && i < 9 && <kbd>{modifier}+{i + 1}</kbd>}
+                </button>
+                {row.id && <button type="button" className="square model-star" aria-pressed={favorite}
+                  title={favorite ? a.unfavorite : a.favorite} aria-label={(favorite ? a.unfavorite : a.favorite) + " · " + row.name}
+                  onClick={() => star(row)}><Icon name="star" /></button>}
+              </div>;
+            })}
+            {rows.length < matches.length && <button type="button" className="model-more" onClick={() => showAll(true)}>
+              {a.showMore} · {matches.length - rows.length}</button>}
+            {provider && (ask || !known) && <div className="model-connect">
+              {ask && <>
+                <b>{a.trustFolder}</b>
+                <code>{folder}</code>
+                <p>{provider === "acp" || provider === "antigravity" ? a.trust : a.readerTrust}</p>
+              </>}
+              <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
+                {ask ? sending ? a.trustSend : a.trustConnect : a.fetchModels}
+              </button>
+            </div>}
+          </>}
+        </div>
+      </div>
+      {!!model?.efforts?.length && <div className="model-efforts" role="group" aria-label={a.effort}>
+        <h3>{a.effort}</h3>
+        {model.efforts.map(value => <button key={value} type="button" aria-pressed={effort === value} disabled={blocked}
+          onClick={() => props.pick({ ...choice, model: model.id, effort: value })}>
+          {value}{effort === value && <Icon name="check" />}
+        </button>)}
+      </div>}
+      <div className="model-foot">
+        <span><Icon name="lock" />{choice.provider === "antigravity" || choice.provider === "acp" ? a.askDenied : a.readOnly}</span>
+        {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{a.disconnect}</button>}
+        <small>{choice.provider === "antigravity" ? a.cliRules : choice.provider === "acp" ? a.limits : a.readerLimits}
+          {fresh && " " + a.privacy}</small>
+      </div>
+    </div>
+  </>;
+}

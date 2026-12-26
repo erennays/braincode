@@ -59,6 +59,8 @@ fn main() -> tauri::Result<()> {
                 .title("BrainCode")
                 .inner_size(1120.0, 800.0)
                 .min_inner_size(360.0, 480.0)
+                // The page draws the title bar. macOS keeps its native one.
+                .decorations(cfg!(target_os = "macos"))
                 .on_navigation(move |target| target == &home)
                 .on_new_window(move |target, _| {
                     if permitted_link(&target, &url) {

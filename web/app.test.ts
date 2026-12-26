@@ -1,3 +1,6 @@
+import { foldModels, parseChoice, parseFavorite } from "./agents";
+import { ago } from "./ago";
+import { visit } from "./trail";
 import { splitPercent } from "./Split";
 import { byActivity, visibleProject } from "./SidebarSettings";
 import { changeLabels, normalizeLabel } from "./Labels";
@@ -87,4 +90,29 @@ test("active work overrides empty-project visibility and exceptions take priorit
 
 test("the split divider stays in bounds and invalid preferences reset to half", () => {
   expect([-10, 28, 58.8, 72, 100, NaN].map(splitPercent)).toEqual([28, 28, 59, 72, 72, 50]);
+});
+
+test("a stored agent choice drops unknown providers and malformed fields", () => {
+  expect(parseChoice({ provider: "unknown", model: "a" })).toBeUndefined();
+  expect(parseChoice({ provider: "claude", model: 4, effort: "high" })).toEqual({ provider: "claude", model: null, effort: "high" });
+  expect(parseFavorite("copilot/vendor/model")).toEqual({ provider: "copilot", id: "vendor/model" });
+});
+
+test("a folded model list keeps the selected model visible", () => {
+  const models = ["a", "b", "c", "d"].map(id => ({ id }));
+  expect(foldModels(models, "d", 2).map(model => model.id)).toEqual(["a", "b", "d"]);
+  expect(foldModels(models, "a", 2).map(model => model.id)).toEqual(["a", "b"]);
+});
+
+test("going back and opening another page replaces the forward history", () => {
+  const page = (chat: number) => ({ project: 1, chat });
+  let trail = [1, 2, 3].reduce((all, chat) => visit(all, page(chat)), visit({ items: [], at: -1 }, page(1)));
+  expect(trail.items).toHaveLength(3);
+  trail = visit(trail, page(2), -1);
+  expect(trail.at).toBe(1);
+  expect(visit(trail, page(4))).toEqual({ items: [page(1), page(2), page(4)], at: 2 });
+});
+
+test("relative times stay short and clocks that run ahead read as now", () => {
+  expect([-50, 59, 60, 7200, 259200, 1814400].map(age => ago(0, age, "tr"))).toEqual(["şimdi", "şimdi", "1 dk", "2 sa", "3 g", "3 hf"]);
 });

@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { ModelMenu } from "./ModelMenu";
 import { agentCopy, agentNotice } from "./agentCopy";
+import { isTrusted, knownModels, loadChoice, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
 import type { Language } from "./language";
 import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provider, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -20,31 +22,33 @@ type Props = {
 export function Composer({ state, folder, language, draft, busy, modifier, edit, save, refresh }: Props) {
   const t = workspaceCopy[language];
   const a = agentCopy[language];
-  const dialog = useRef<HTMLDialogElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [agent, setAgent] = useState<AgentStatus>();
-  const [provider, setProvider] = useState<Provider>();
-  const [effort, setEffort] = useState<string>();
-  const [model, setModel] = useState<string>();
+  const [stored, choose] = useState(() => loadChoice(state.chat!));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  // A message waiting for its session, first for folder trust and then for the connection.
+  const [queued, setQueued] = useState<"trust" | "connect">();
   const generation = useRef(0);
+
   const ready = agent?.phase === "ready";
   const waiting = agent?.phase === "connecting" || agent?.phase === "running" ? agent.phase : null;
   const writing = state.messages.at(-1)?.status === "running";
+  const live = agent && agent.phase !== "offline" ? agent : undefined;
+  const choice: Choice = stored
+    ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", model: null };
+  const modelsOf = (provider: Provider) =>
+    live?.provider === provider && live.phase !== "connecting" ? live.models.choices : knownModels(provider);
+  const session = live?.provider === choice.provider ? live : undefined;
+  const models = modelsOf(choice.provider) ?? [];
+  const model = models.find(item => item.id === (choice.model ?? session?.models.current))
+    ?? (choice.model ? undefined : models.find(item => item.id === "default"));
+  const effort = model?.efforts?.length
+    ? choice.effort && model.efforts.includes(choice.effort) ? choice.effort
+      : (model.id === session?.models.current ? session.effort : null) ?? model.defaultEffort
+    : undefined;
   const locked = busy || pending || !state.available;
-  const canSend = !locked && !waiting && !writing && !!draft.trim();
-  const choices = agent?.models.choices ?? [];
-  const selected = model ?? agent?.models.current ?? "";
-  const choice = choices.find(m => m.id === selected);
-  const selectedKnown = !!choice;
-  const reasoning = effort ?? (selected === agent?.models.current ? agent?.effort : null) ?? choice?.defaultEffort;
-  const active = ready || !!waiting;
-  const providers = ["codex", "claude", "antigravity", "copilot", "acp"] as const;
-  const preferred = agent && !agent.acp ? "acp" : providers.find(p => agent && !agent[p]) ?? "codex";
-  const source = agent && active ? agent.provider : provider ?? (agent?.error ? agent.provider : preferred);
-  const setup = agent?.[source];
-  const reader = source !== "acp" && source !== "antigravity";
-  const providerName = source === "acp" ? "ACP" : source;
+  const canWrite = !locked && !waiting && !writing && !queued && !!draft.trim();
 
   async function request(action: AgentAction) {
     const sequence = ++generation.current;
@@ -54,19 +58,59 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       if (sequence !== generation.current) return;
       setAgent(next);
       setFailure(undefined);
+      if (next.phase === "ready" || next.phase === "running") rememberModels(next.provider, next.models.choices);
       if (action.type === "prompt") edit("");
-      if (next.phase === "offline") {
-        setModel(undefined);
-        setEffort(undefined);
+      if (action.type === "status" && queued === "connect") {
+        if (next.phase === "ready") return await prompt(next);
+        if (next.phase === "offline") setQueued(undefined);
       }
       if (action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);
       }
     } catch (cause) {
-      if (sequence === generation.current) setFailure(cause instanceof Error ? cause.message : "failed");
+      if (sequence === generation.current) {
+        setQueued(undefined);
+        setFailure(cause instanceof Error ? cause.message : "failed");
+      }
     } finally {
       if (sequence === generation.current) setPending(false);
+    }
+  }
+
+  async function prompt(status: AgentStatus) {
+    setQueued(undefined);
+    const offered = status.models.choices.find(item => item.id === (choice.model ?? status.models.current));
+    if (choice.model && !offered) {
+      setFailure("modelUnavailable");
+      return;
+    }
+    // ACP agents only report levels for their current model.
+    const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
+    await request({ type: "prompt", body: draft, model: choice.model, effort: level });
+  }
+
+  async function connect(provider: Provider, send: boolean) {
+    trust(provider, folder);
+    if (choice.provider !== provider) pick({ provider, model: null });
+    if (live) await request({ type: "disconnect" });
+    setQueued(send ? "connect" : undefined);
+    await request({ type: "connect", provider });
+  }
+
+  function pick(next: Choice) {
+    choose(next);
+    setFailure(undefined);
+    saveChoice(state.chat!, next);
+  }
+
+  function send() {
+    if (!canWrite || !agent) return;
+    if (session && ready) void prompt(session);
+    else if (!agent[choice.provider] && isTrusted(choice.provider, folder)) void connect(choice.provider, true);
+    else {
+      setQueued("trust");
+      menu.current?.showPopover();
     }
   }
 
@@ -76,84 +120,53 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
     return () => { generation.current++; };
   }, []);
   useEffect(() => {
-    if (pending || !(waiting || writing) || failure) return;
+    if (pending || !(waiting || writing || queued === "connect") || failure) return;
     const timer = setTimeout(() => check(), 450);
     return () => clearTimeout(timer);
-  }, [agent, state, pending, waiting, writing, failure]);
+  }, [agent, state, pending, waiting, writing, queued, failure]);
+  const dismissed = useEffectEvent((event: Event) => {
+    if ((event as ToggleEvent).newState === "closed" && queued === "trust") setQueued(undefined);
+  });
+  useEffect(() => {
+    const element = menu.current!;
+    const listener = (event: Event) => dismissed(event);
+    element.addEventListener("toggle", listener);
+    return () => element.removeEventListener("toggle", listener);
+  }, []);
 
   const notice = failure ?? agent?.error;
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
-  return <>
-    <form className="composer" onSubmit={async e => {
-      e.preventDefault();
-      if (canSend && await save()) edit("");
-    }}>
-      <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
-        readOnly={busy || pending} onChange={e => edit(e.target.value)}
-        onKeyDown={e => {
-          if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            e.currentTarget.form?.requestSubmit();
-          }
-        }} />
-      {notice && !shownInHistory && notice !== "unconfigured" && <div className="agent-notice" role="status">
-        {agentNotice(language, notice)}
-        {failure && <button type="button" onClick={() => request({ type: "status" })}>{t.refresh}</button>}
-      </div>}
-      <div className="composer-controls">
-        <button type="button" className="agent-link" onClick={() => dialog.current?.showModal()}>
-          <span className={ready || waiting ? "dot online" : "dot"} />
-          {waiting ? a[waiting] : ready ? providerName : a.connect}
-          <Icon name="down" />
-        </button>
-        {ready && !!choices.length && <select className="model" aria-label={a.model} value={selected}
-          disabled={pending} onChange={e => { setModel(e.target.value); setEffort(undefined); }}>
-          {!selectedKnown && <option value={selected}>{selected || a.model}</option>}
-          {choices.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>}
-        {ready && !!choice?.efforts?.length && <select className="model effort" aria-label={a.effort} title={a.effort}
-          value={reasoning ?? ""} disabled={pending} onChange={e => setEffort(e.target.value || undefined)}>
-          {!choice.defaultEffort && <option value="">{a.automatic}</option>}
-          {choice.efforts.map(value => <option key={value}>{value}</option>)}
-        </select>}
-        <div className="submit-actions">
-          {waiting ? <button className="secondary stop" type="button" disabled={pending}
-            onClick={() => request({ type: "cancel" })}>{a.stop}</button> : <>
-            <button className={ready ? "local-save" : "primary"} title={a.local + " · " + modifier + " + Enter"} disabled={!canSend}>
-              {t.save}{!ready && <kbd aria-hidden="true">{modifier}<Icon name="enter" /></kbd>}
-            </button>
-            {ready && <button className="primary send" type="button" disabled={!canSend || !!failure || (!!model && !selectedKnown)}
-              onClick={() => request({ type: "prompt", body: draft, model: selectedKnown ? selected : null, effort: reasoning })}>
-              {a.send}
-            </button>}
-          </>}
-        </div>
+  return <form className="composer" onSubmit={event => { event.preventDefault(); send(); }}>
+    <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
+      readOnly={busy || pending || queued === "connect"} onChange={event => edit(event.target.value)}
+      onKeyDown={event => {
+        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+        if (!(event.ctrlKey || event.metaKey) && !matchMedia("(pointer: fine)").matches) return;
+        event.preventDefault();
+        send();
+      }} />
+    {notice && !shownInHistory && notice !== "unconfigured" && <div className="agent-notice" role="status">
+      {agentNotice(language, notice)}
+      {failure && <button type="button" onClick={() => request({ type: "status" })}>{t.refresh}</button>}
+    </div>}
+    <div className="composer-controls">
+      <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite}
+        onClick={async () => { if (await save()) edit(""); }}><Icon name="note" /></button>
+      {waiting && <small role="status"><span className="dot online" />{a[waiting]}</small>}
+      <div className="submit-actions">
+        <ModelMenu language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
+          modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
+          fresh={!session && state.messages.length > 0} modifier={modifier} pick={pick}
+          connect={provider => {
+            const sending = queued === "trust" && provider === choice.provider;
+            if (sending) menu.current?.hidePopover();
+            void connect(provider, sending);
+          }}
+          disconnect={() => request({ type: "disconnect" })} />
+        {waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
+          onClick={() => { setQueued(undefined); void request({ type: "cancel" }); }}><Icon name="stop" /></button>
+          : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent}><Icon name="up" /></button>}
       </div>
-    </form>
-    <dialog ref={dialog} aria-labelledby={"agent-title-" + state.chat} className="agent-panel">
-      <div className="row"><h2 id={"agent-title-" + state.chat}>{a.title}</h2>
-        <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
-      </div>
-      {!active && <div className="agent-options" role="group" aria-label={a.provider}>
-        {providers.map(value => <button key={value} aria-pressed={source === value}
-          onClick={() => setProvider(value)}>{value === "acp" ? "ACP" : value}</button>)}
-      </div>}
-      {active && <p>{providerName} · {waiting ? a[waiting] : a.ready}</p>}
-      {setup ? <p role="status">{agentNotice(language, setup)}
-        {source !== "acp" && <code> BRAINCODE_{source.toUpperCase()}</code>}</p> : agent && <>
-        {notice && agent.provider === source && <p role="status">{agentNotice(language, notice)}</p>}
-        <code>{folder}</code>
-        {!active && <p>{reader ? a.readerTrust : a.trust}</p>}
-        <p>{reader ? a.readerLimits : a.limits}</p>
-        {source === "antigravity" && <p>{a.cliRules}</p>}<p>{a.privacy}</p>
-        <div className="form-buttons">
-          <button onClick={() => dialog.current?.close()}>{a.cancel}</button>
-          <button className="primary" disabled={pending || (!active && !state.available)} onClick={() => {
-            dialog.current?.close();
-            void request(active ? { type: "disconnect" } : { type: "connect", provider: source });
-          }}>{active ? a.disconnect : a.start}</button>
-        </div>
-      </>}
-    </dialog>
-  </>;
+    </div>
+  </form>;
 }

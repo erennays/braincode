@@ -10,9 +10,6 @@
 .divider:hover::after, .divider:focus-visible::after, .divider:active::after { background: var(--accent); width: 2px; }
 .split .history { padding: 18px 14px; }
 .split .composer { width: calc(100% - 20px); margin-bottom: 12px; padding: 8px; }
-.split .composer kbd { display: none; }
-.split .composer-controls, .split .submit-actions { gap: 3px; flex-wrap: wrap; }
-.split .composer button { padding-inline: 6px; font-size: 12px; }
 .split .author { flex-wrap: wrap; gap: 4px 8px; }
 .split .author time { font-size: 11px; }
 .chat-pane .problem { padding: 8px 12px; margin: 8px 12px; }

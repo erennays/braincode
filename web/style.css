@@ -1,18 +1,18 @@
 :root {
   color-scheme: dark;
-  --canvas: #19191a;
-  --rail: #131314;
-  --panel: #212122;
-  --field: #141415;
-  --hover: #29292b;
-  --line: #303031;
-  --edge: #414143;
+  --canvas: #000;
+  --rail: #050505;
+  --panel: #121213;
+  --field: #0b0b0c;
+  --hover: #1c1c1e;
+  --line: #1f1f21;
+  --edge: #343437;
   --ink: #efeeed;
   --quiet: #c6c5c3;
   --muted: #a09fa1;
   --accent: #d9b485;
   --button-text: #181819;
-  --selected: #302e2c;
+  --selected: #211f1d;
   --error: #ffaaa7;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", monospace;
   color: var(--ink);
@@ -20,7 +20,7 @@
   font: 400 14px/1.5 system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 body, h1, h2, h3, p, dl, dd, fieldset, form { margin: 0; }
 button, select, input, textarea, fieldset {
   padding: 0; border: 0; background: none; color: inherit; font: inherit; min-width: 0;
@@ -58,8 +58,8 @@ code { font-size: 13px; color: var(--accent); }
 }
 .primary { color: var(--button-text); background: var(--primary, #e7e4df); }
 .primary:hover:enabled { background: var(--primary-hover, #fff); color: var(--button-text); }
-.secondary, .refresh { background: var(--secondary, #252526); border-color: var(--edge); }
-.secondary:hover:enabled, .refresh:hover:enabled { border-color: #616163; background: var(--secondary-hover, #313132); }
+.secondary, .refresh { background: var(--secondary, var(--panel)); border-color: var(--edge); }
+.secondary:hover:enabled, .refresh:hover:enabled { border-color: #616163; background: var(--secondary-hover, var(--hover)); }
 .danger { color: var(--danger-ink, #260905); background: var(--error); }
 .danger:hover:enabled { background: var(--danger-hover, #ffc4bf); color: var(--danger-ink, #260905); }
 dialog {
@@ -129,6 +129,16 @@ dialog .problem { margin-bottom: 12px; }
   *, *::before, *::after { transition: none !important; }
 }
 
+:root[data-theme=charcoal] {
+  --canvas: #19191a;
+  --rail: #131314;
+  --panel: #212122;
+  --field: #141415;
+  --hover: #29292b;
+  --line: #303031;
+  --edge: #414143;
+  --selected: #302e2c;
+}
 :root[data-theme=slate] {
   --canvas: #191f28; --rail: #131921; --panel: #212935; --field: #171d25;
   --hover: #2c3542; --line: #313c49; --edge: #465465; --accent: #9fc6e3; --selected: #2b3848;

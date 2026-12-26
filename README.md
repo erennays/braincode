@@ -25,7 +25,7 @@ Choose **Open folder** to register an existing folder or **New project** to crea
 
 Select a project, choose **New conversation**, and save a message. Saving records the message locally without sending it to a provider. Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
-Select **Projects** in the sidebar to see your projects and open conversations across projects. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Ctrl+Enter to save a message. On macOS, use Command in place of Ctrl.
+Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Alt+Left or Alt+Right to go back and forward. Enter sends a message and Shift+Enter adds a line. The note icon saves the text locally without sending it. On macOS, use Command in place of Ctrl.
 
 Use **Sidebar settings** beside **Projects** to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
 
@@ -39,7 +39,7 @@ The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a 
 
 ## Work in two conversations
 
-With a conversation open and at least two active conversations, choose **Open side by side** in the toolbar. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.
+With a conversation open and at least two active conversations, choose **More actions → Open side by side**. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.
 
 Use **Swap panes** to reverse the layout. Drag the divider or focus it and use the left and right arrow keys. Home and End choose 28% and 72%. Enter or a double-click restores equal widths. The device remembers the width. **Close second pane** leaves the other conversation and running agents intact. Refreshing the workspace removes an archived or deleted second conversation from the layout.
 
@@ -58,14 +58,18 @@ The reader port can change when the host restarts. To reopen a saved session in 
 
 ## Appearance
 
-Open **Appearance** from the sidebar or the welcome screen. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
+Open **Settings** from the sidebar or the welcome screen. The dark palette is black by default, with Charcoal and Slate as alternatives. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
+
+## Choose an agent and model
+
+The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. Choices, favorites and trusted folders stay on this device.
 
 ## Connect the local `codex` CLI
 
 Use a trusted CLI installation with an existing browser sign-in. If needed, run `codex login` separately. BrainCode looks for `codex` (Windows: `codex.exe`) on the host's absolute PATH entries. To override discovery, set `BRAINCODE_CODEX` to a JSON array containing the absolute executable and optional launcher arguments, then restart BrainCode. Windows requires an executable ending in `.exe`. BrainCode appends `app-server`. Keep credentials out of the command.
 
-1. Open a conversation and choose **Connect agent → codex**. Check the project folder, then choose **Start session**. The CLI can contact the provider to check the session and list models. This step sends no prompt.
-2. Choose a model and, when available, a reasoning effort. **Save** keeps text local. **Send** uses the connected account and can consume its allowance. Check your plan and balance before sending. This adapter rejects API key sessions.
+1. Open a conversation and open the model button and select **Codex**. Check the project folder, then choose **Trust and connect**. The CLI can contact the provider to check the session and list models. This step sends no prompt.
+2. Choose a model and, when available, a reasoning effort. The note icon keeps text local. **Send** uses the connected account and can consume its allowance. Check your plan and balance before sending. This adapter rejects API key sessions.
 3. Choose **Stop** to interrupt a response and end the session. To end an idle session, choose **codex → Disconnect**. A new connection starts a fresh thread without replaying local history.
 
 BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app-server/) over standard I/O. It requests a read-only sandbox with command network access disabled and declines approval requests. Read-only commands can still run. The CLI can read files and send context to the provider. Review configured tools and only use trusted projects. Local messages stay in BrainCode after disconnection.
@@ -74,7 +78,7 @@ BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app
 
 Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. BrainCode expects a first-party subscription session. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
 
-Choose **Connect agent → claude → Start session**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools requested. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
+Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools requested. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
 
 ## Connect the local `agy` or `copilot` CLI
 
@@ -96,13 +100,13 @@ export BRAINCODE_ACP="$(node -p 'JSON.stringify([process.execPath, require("node
 npm start
 ```
 
-Open a conversation and select **Connect agent → ACP**, review the project folder and choose **Start session**. **Send** passes the new prompt to the agent. **Save** and Ctrl+Enter keep it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn or open **ACP** to disconnect. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
+Open a conversation and open the model button, select **ACP**, review the project folder and choose **Trust and connect**. **Send** passes the new prompt to the agent. The note icon keeps it local. Choose a model when the agent advertises a model selector. Select **Stop** to interrupt a turn. Use **Disconnect** in the model menu to end the session. A fresh session starts without replaying saved messages. Each host keeps its own live sessions and closes idle sessions after about 15 minutes. A stopped or failed turn retains its status and any saved partial text. After an unexpected host exit, an abandoned turn expires after 30 seconds without updates.
 
 Only connect trusted executables to trusted projects. The agent starts in the selected folder with your operating system permissions and may use credentials, network access or tools independently. BrainCode provides no file or terminal tools through ACP and declines permission requests. Use an externally sandboxed agent if you require read-only access. The current adapter supports [ACP v1 over stdio](https://agentclientprotocol.com/protocol/transports), [model selection through configuration options](https://agentclientprotocol.com/protocol/session-config-options) and [text responses and cancellation](https://agentclientprotocol.com/protocol/prompt-turn). Replies are limited to 1 MiB. Automatic sign-in, tool approvals and restoring a provider session after a restart are not supported yet.
 
 ## Project files
 
-Choose **Files** in the project header to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
+Open the right panel from the header and choose **Files** to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
 
 Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
 
@@ -110,7 +114,7 @@ Choose **More actions → Project color** to mark a project folder in the sideba
 
 ## Inspect Git changes
 
-Open a trusted repository root and choose **Git changes** in the toolbar or the narrow-screen **More actions** menu. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
+Open a trusted repository root and choose **Git** in the right panel. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
 
 Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
 
@@ -118,7 +122,7 @@ This view does not stage, commit, fetch or push. It omits submodules and display
 
 ## Project terminals
 
-Open a project and choose **Terminal** in the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.
+Open a project and open the **Terminal panel** from the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.
 
 Switch tabs or hide the panel to keep a session running. Reopen the panel on the same running host to reconnect. The host retains up to 5,000 lines or 8 MiB of output per terminal in memory. Select output in a conversation to add it to the draft. Clearing history discards the retained output. Closing a terminal stops its shell. Close project terminals before editing, archiving or removing the project. The desktop and standalone hosts have separate live terminal sessions.
 
