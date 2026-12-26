@@ -1,0 +1,219 @@
+use crate::{
+    activity::Access,
+    attachments::{self, Attachment},
+    folders,
+    workspace::{self, Error, Result},
+};
+use axum::Json;
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+pub struct Draft {
+    project: i64,
+    chat: i64,
+    folder: String,
+    version: Option<i64>,
+    body: Option<String>,
+    files: Option<Vec<Attachment>>,
+}
+
+pub async fn draft(Json(input): Json<Draft>) -> Result<Json<Value>> {
+    tokio::task::spawn_blocking(move || access_draft(input).map(Json))
+        .await
+        .map_err(|_| Error::Storage)?
+}
+
+fn access_draft(input: Draft) -> Result<Value> {
+    let mut db = workspace::connection(&folders::data_dir()?)?;
+    let behavior = if input.body.is_some() {
+        TransactionBehavior::Immediate
+    } else {
+        TransactionBehavior::Deferred
+    };
+    let tx = db.transaction_with_behavior(behavior)?;
+    let chat = input.chat;
+    let folder: String = tx.query_row(
+        "SELECT p.folder FROM chats c JOIN projects p ON c.project=p.id
+         WHERE c.id=? AND p.id=? AND c.archived=0 AND p.archived=0",
+        params![chat, input.project],
+        |r| r.get(0),
+    )?;
+    if folder != input.folder {
+        return Err(Error::Stale);
+    }
+    let result = if let Some(body) = input.body {
+        if body.chars().count() > 120_000 {
+            return Err(Error::Invalid);
+        }
+        let version = input.version.ok_or(Error::Invalid)?;
+        let files = input.files.as_deref().map(encode).transpose()?;
+        if version == 0 {
+            tx.execute(
+                "INSERT OR IGNORE INTO drafts(chat,folder,version,body,files) VALUES(?,?,0,'','[]')",
+                params![chat, folder],
+            )?;
+        }
+        let changed = tx.execute(
+            "UPDATE drafts SET version=version+1,body=?,files=COALESCE(?,files)
+             WHERE chat=? AND folder=? AND version=?",
+            params![body, files, chat, folder, version],
+        )?;
+        if changed != 1 {
+            return Err(Error::Stale);
+        }
+        json!({"version":version+1})
+    } else {
+        let row = tx
+            .query_row(
+                "SELECT version,body,files,folder FROM drafts WHERE chat=?",
+                [chat],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                    ))
+                },
+            )
+            .optional()?;
+        if let Some((version, body, files, original)) = row {
+            if original != folder {
+                return Err(Error::Stale);
+            }
+            json!({"version":version,"body":body,"files":decode(&files)?})
+        } else {
+            json!({"version":0,"body":"","files":[]})
+        }
+    };
+    tx.commit()?;
+    Ok(result)
+}
+
+fn encode(files: &[Attachment]) -> Result<String> {
+    attachments::check(files)?;
+    serde_json::to_string(files).map_err(|_| Error::Invalid)
+}
+fn decode(files: &str) -> Result<Vec<Attachment>> {
+    serde_json::from_str(files).map_err(|_| Error::Storage)
+}
+
+#[derive(Serialize)]
+pub struct Preview {
+    id: i64,
+    body: String,
+    files: i64,
+    provider: String,
+    model: Option<String>,
+    access: Access,
+}
+
+pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {
+    let mut query = db.prepare(
+        "SELECT id,body,file_count,provider,model,access FROM followups
+         WHERE chat=? ORDER BY position,id",
+    )?;
+    let rows = query.query_map([chat], |r| {
+        Ok(Preview {
+            id: r.get(0)?,
+            body: r.get(1)?,
+            files: r.get(2)?,
+            provider: r.get(3)?,
+            model: r.get(4)?,
+            access: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or_default(),
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+pub struct Pending {
+    pub batch: i64,
+    pub provider: String,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub access: Access,
+    pub body: String,
+    pub files: Vec<Attachment>,
+}
+
+pub fn enqueue(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Result<()> {
+    if entry.body.chars().count() > 120_000
+        || entry.body.trim().is_empty() && entry.files.is_empty()
+    {
+        return Err(Error::Invalid);
+    }
+    let files = encode(&entry.files)?;
+    let access = serde_json::to_string(&entry.access).map_err(|_| Error::Invalid)?;
+    let inserted = db.execute(
+        "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,position)
+         SELECT ?,?,?,?,?,?,?,?,?,?,COALESCE(MAX(position),0)+1 FROM followups
+         WHERE chat=? HAVING COUNT(*)<100",
+        params![chat, folder, entry.batch, entry.provider, entry.model, entry.effort, access,
+            entry.body, files, entry.files.len() as i64, chat],
+    )?;
+    if inserted != 1 {
+        return Err(Error::Invalid);
+    }
+    Ok(())
+}
+
+pub fn next(db: &Connection, chat: i64, folder: &str) -> Result<(i64, Pending)> {
+    let mut query = db.prepare(
+        "SELECT id,batch,provider,model,effort,access,body,files,folder
+         FROM followups WHERE chat=? ORDER BY position,id LIMIT 1",
+    )?;
+    let mut rows = query.query([chat])?;
+    let row = rows.next()?.ok_or(Error::Stale)?;
+    let original: String = row.get(8)?;
+    if original != folder {
+        return Err(Error::Stale);
+    }
+    Ok((
+        row.get(0)?,
+        Pending {
+            batch: row.get(1)?,
+            provider: row.get(2)?,
+            model: row.get(3)?,
+            effort: row.get(4)?,
+            access: serde_json::from_str(&row.get::<_, String>(5)?).map_err(|_| Error::Storage)?,
+            body: row.get(6)?,
+            files: decode(&row.get::<_, String>(7)?)?,
+        },
+    ))
+}
+
+pub fn change(
+    db: &Connection,
+    chat: i64,
+    id: i64,
+    operation: &str,
+    body: Option<&str>,
+) -> Result<()> {
+    let n = match operation {
+        "remove" => db.execute(
+            "DELETE FROM followups WHERE chat=? AND id=?",
+            params![chat, id],
+        )?,
+        "first" => db.execute(
+            "UPDATE followups SET position=(SELECT MIN(position)-1 FROM followups WHERE chat=?1)
+             WHERE chat=?1 AND id=?2",
+            params![chat, id],
+        )?,
+        "edit" => {
+            let body = body
+                .filter(|s| s.chars().count() <= 120_000)
+                .ok_or(Error::Invalid)?;
+            db.execute(
+                "UPDATE followups SET body=? WHERE chat=? AND id=? AND (? OR file_count>0)",
+                params![body, chat, id, !body.trim().is_empty()],
+            )?
+        }
+        _ => return Err(Error::Invalid),
+    };
+    if n != 1 {
+        return Err(Error::Stale);
+    }
+    Ok(())
+}

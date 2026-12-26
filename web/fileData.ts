@@ -9,14 +9,6 @@ const direct = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 export type Held = Attachment & { key: number };
 let keys = 0;
 
-/** Unsent files survive a switch between conversations, like the draft text. */
-const held = new Map<number, Held[]>();
-export const heldFiles = (chat: number) => held.get(chat) ?? [];
-export function holdFiles(chat: number, files: Held[]) {
-  if (files.length) held.set(chat, files);
-  else held.delete(chat);
-}
-
 export const safeName = (name: string) =>
   Array.from(name.replace(/[\\/"<>\p{Cc}]/gu, "_")).slice(-200).join("").trim() || "file";
 

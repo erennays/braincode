@@ -9,6 +9,7 @@ mod files;
 mod folders;
 mod git;
 mod local;
+mod outbox;
 mod pairing;
 mod reader;
 mod search;
@@ -170,6 +171,10 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             post(agent::handle)
                 .with_state(agents.clone())
                 .layer(DefaultBodyLimit::max(attachments::MAX_REQUEST)),
+        )
+        .route(
+            "/api/draft",
+            post(outbox::draft).layer(DefaultBodyLimit::max(attachments::MAX_REQUEST)),
         )
         .route("/api/attachment", post(attachments::handle))
         .route(

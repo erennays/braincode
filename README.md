@@ -37,6 +37,14 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+## Drafts and follow-ups
+
+BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its project folder. Clear them before changing the project folder. Deleting a conversation removes both.
+
+While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's provider, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
+
+Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same provider and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.
+
 ## Work in two conversations
 
 With a conversation open and at least two active conversations, choose **More actions → Open side by side**. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.

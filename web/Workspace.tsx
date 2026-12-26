@@ -5,6 +5,7 @@ import { workspaceCopy } from "./workspaceCopy";
 import { AppearanceForm, useAppearance } from "./Appearance";
 import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
+import { appendDraft } from "./drafts";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
@@ -129,6 +130,7 @@ function Modal({ title, children, close, text }: {
 
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
+  if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
   if (key === "folder") return t.folderError;
@@ -196,7 +198,6 @@ export function Workspace({ language, host, languageControl }: {
     if (compact) setOpen(!open);
     else setCollapsed(!collapsed);
   };
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const project = state?.projects.find(p => p.id === state.project);
   const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
   const infoShown = info && !panelKind;
@@ -393,26 +394,21 @@ export function Workspace({ language, host, languageControl }: {
     const conversation = view.chats.find(item => item.id === view.chat)!;
     const owner = view.projects.find(item => item.id === view.project)!;
     const id = conversation.id;
-    const body = drafts[id] ?? "";
     return {
       id, name: owner.name + " / " + conversation.title,
       content: <>
         {!primary && !view.available && <div className="problem">{t.missing}</div>}
         <History chat={conversation} messages={view.messages} language={language} clock={clock}
           highlight={primary ? highlight : undefined} />
-        <Composer state={view} folder={owner.folder} language={language} draft={body} modifier={modifier} busy={busy}
-          edit={value => setDrafts(values => ({ ...values, [id]: value }))}
-          save={() => primary ? run({ type: "message", body }) : saveSide(view, body)}
+        <Composer state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
+          save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
       </>,
     };
   }
 
-  const attach = attachmentChat ? (value:string) => {
-    const draft = drafts[attachmentChat] ?? "";
-    const next = draft ? draft + "\n" + value : value;
-    if (next.length <= 120000) setDrafts({ ...drafts, [attachmentChat]: next });
-    else setError(new Error("invalid"));
+  const attach = attachmentChat ? (value: string) => {
+    if (!appendDraft(attachmentChat, value)) setError(new Error("invalid"));
   } : undefined;
   return <div className={firstRun ? "workspace first-run" : "workspace"}>
     {!open && <a className="skip" href="#content" onClick={event => {

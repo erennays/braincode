@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
 import { HeldFiles } from "./Attachments";
-import { heldFiles, holdFiles, maxFiles, prepare, type Held } from "./fileData";
+import { useDraft } from "./drafts";
+import { Followups, queueCopy } from "./Followups";
+import { maxFiles, prepare, type Held } from "./fileData";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { isTrusted, knownModels, loadChoice, permits, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
 import type { Language } from "./language";
@@ -14,15 +16,13 @@ type Props = {
   state: Snapshot;
   folder: string;
   language: Language;
-  draft: string;
   busy: boolean;
   modifier: string;
-  edit: (value: string) => void;
-  save: () => Promise<boolean>;
+  save: (body: string) => Promise<boolean>;
   refresh: (state: Snapshot) => void;
 };
 
-export function Composer({ state, folder, language, draft, busy, modifier, edit, save, refresh }: Props) {
+export function Composer({ state, folder, language, busy, modifier, save, refresh }: Props) {
   const t = workspaceCopy[language];
   const a = agentCopy[language];
   const menu = useRef<HTMLDivElement>(null);
@@ -34,7 +34,11 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const [queued, setQueued] = useState<"trust" | "connect">();
   const generation = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState(() => heldFiles(state.chat!));
+  const { body: draft, files, state: draftState, store } = useDraft(state.project!, state.chat!, folder);
+  const unavailable = draftState === "loading" || draftState === "stale";
+  const q = queueCopy[language];
+  const resumeId = useRef<number | undefined>(undefined);
+  const [preparing, setPreparing] = useState(false);
   const [fileError, setFileError] = useState<string>();
   const [dropping, setDropping] = useState(false);
 
@@ -55,18 +59,28 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       : (model.id === session?.models.current ? session.effort : null) ?? model.defaultEffort
     : undefined;
   const locked = busy || pending || !state.available;
-  const canWrite = !locked && !waiting && !writing && !queued && (!!draft.trim() || files.length > 0);
+  const canSubmit = !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
+  const canWrite = canSubmit && !waiting && !writing;
+  const canQueue = canSubmit && waiting === "running";
 
   async function request(action: AgentAction) {
     const sequence = ++generation.current;
     if (action.type !== "status") setPending(true);
     try {
       const next = await agentRequest(state, action);
+      if (action.type === "prompt" || action.type === "enqueue") {
+        store.edit({ body: "", files: [] });
+        setFileError(undefined);
+      }
       if (sequence !== generation.current) return;
       setAgent(next);
       setFailure(undefined);
       if (next.phase === "ready" || next.phase === "running") rememberModels(next.provider, next.models.choices);
-      if (action.type === "prompt") { edit(""); keep([]); }
+      if (action.type === "status" && resumeId.current !== undefined && next.phase !== "connecting") {
+        const id = resumeId.current;
+        resumeId.current = undefined;
+        if (next.phase === "ready") return await request({ type: "resume", id });
+      }
       if (action.type === "status" && queued === "connect") {
         if (next.phase === "ready") return await prompt(next);
         if (next.phase === "offline") setQueued(undefined);
@@ -79,6 +93,7 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       if (sequence === generation.current) {
         // A decision can arrive after the agent withdrew its request.
         if (action.type === "decide") return await request({ type: "status" });
+        resumeId.current = undefined;
         setQueued(undefined);
         setFailure(cause instanceof Error ? cause.message : "failed");
       }
@@ -105,16 +120,17 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   }
 
   function keep(next: Held[]) {
-    holdFiles(state.chat!, next);
-    setFiles(next);
+    store.edit({ files: next });
     setFileError(undefined);
   }
 
   async function attach(list: Iterable<File>) {
     const picked = [...list];
     const room = maxFiles - files.length;
+    setPreparing(true);
     const results = await Promise.allSettled(picked.slice(0, room).map(prepare));
-    keep([...heldFiles(state.chat!), ...results.flatMap(result => result.status === "fulfilled" ? [result.value] : [])]);
+    setPreparing(false);
+    keep([...store.read().files, ...results.flatMap(result => result.status === "fulfilled" ? [result.value] : [])]);
     const failed = results.find(result => result.status === "rejected");
     if (failed) setFileError(failed.reason instanceof Error ? failed.reason.message : "fileUnsupported");
     else if (picked.length > room) setFileError("fileCount");
@@ -134,7 +150,27 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
     saveChoice(state.chat!, next);
   }
 
+  function resume() {
+    const first = agent?.queue[0];
+    if (!first || !agent) return;
+    if (first.provider !== choice.provider || first.access !== choice.access || !isTrusted(first.provider, folder)) {
+      setFailure("reconnectQueue");
+      menu.current?.showPopover();
+      return;
+    }
+    if (ready && session?.access === first.access) void request({ type: "resume", id: first.id });
+    else {
+      resumeId.current = first.id;
+      void connect(choice.provider, false);
+    }
+  }
+
   function send() {
+    if (canQueue) {
+      if (!agent?.images && files.some(file => file.mime !== "text/plain")) return setFailure("noImages");
+      void request({ type: "enqueue", body: draft, files });
+      return;
+    }
     if (!canWrite || !agent) return;
     if (session && ready) void prompt(session);
     else if (!agent[choice.provider] && isTrusted(choice.provider, folder)) void connect(choice.provider, true);
@@ -150,7 +186,7 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
     return () => { generation.current++; };
   }, []);
   useEffect(() => {
-    if (pending || !(waiting || writing || queued === "connect") || failure) return;
+    if (pending || !(waiting || writing || queued === "connect") || (failure && !waiting)) return;
     const timer = setTimeout(() => check(), 450);
     return () => clearTimeout(timer);
   }, [agent, state, pending, waiting, writing, queued, failure]);
@@ -166,7 +202,7 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
 
   const notice = failure ?? agent?.error;
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
-  const canAttach = !busy && !pending && queued !== "connect";
+  const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
   return <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
     onDragOver={event => {
       if (!canAttach || !event.dataTransfer.types.includes("Files")) return;
@@ -185,20 +221,24 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
+    {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
     <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
-      readOnly={busy || pending || queued === "connect"} onChange={event => edit(event.target.value)}
+      readOnly={unavailable || busy || pending || queued === "connect"} onChange={event => store.edit({ body: event.target.value })} onBlur={store.flush}
       onKeyDown={event => {
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
         if (!(event.ctrlKey || event.metaKey) && !matchMedia("(pointer: fine)").matches) return;
         event.preventDefault();
         send();
       }} />
+    {draftState === "saving" && <small className="draft-status" role="status">{q.saving}</small>}
+    {(draftState === "failed" || draftState === "stale") && <button className="agent-notice" type="button"
+      onClick={draftState === "failed" ? store.flush : store.load}>{q[draftState]}</button>}
     {notice && !shownInHistory && notice !== "unconfigured" && <div className="agent-notice" role="status">
-      {agentNotice(language, notice)}
+      {notice === "reconnectQueue" ? q.reconnect : agentNotice(language, notice)}
       {failure && <button type="button" onClick={() => request({ type: "status" })}>{t.refresh}</button>}
     </div>}
     {fileError && <div className="agent-notice" role="alert">{agentNotice(language, fileError)}</div>}
@@ -210,8 +250,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
         event.target.value = "";
       }} />
       <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length}
-        onClick={async () => { if (await save()) edit(""); }}><Icon name="note" /></button>
-      {waiting && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
+        onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
+      {waiting && !canQueue && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
         <ModelMenu language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
@@ -222,8 +262,9 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
             void connect(provider, sending);
           }}
           disconnect={() => request({ type: "disconnect" })} />
+        {canQueue && <button className="queue-add" type="submit" aria-label={q.add} title={q.add}><Icon name="up" />{q.add}</button>}
         {waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
-          onClick={() => { setQueued(undefined); void request({ type: "cancel" }); }}><Icon name="stop" /></button>
+          onClick={() => { resumeId.current = undefined; setQueued(undefined); void request({ type: "cancel" }); }}><Icon name="stop" /></button>
           : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent}><Icon name="up" /></button>}
       </div>
     </div>

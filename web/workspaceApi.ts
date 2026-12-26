@@ -37,10 +37,12 @@ export type Action =
   | { type: "message"; body: string };
 
 export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal, limit = 12000): Promise<T> {
+  const body = JSON.stringify(data);
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },
-    body: JSON.stringify(data),
+    body,
+    keepalive: endpoint === "draft" && document.visibilityState === "hidden" && body.length < 16000,
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit),
   });
   if (!response.ok) throw new Error(await response.json().catch(() => "invalid"));
@@ -81,6 +83,7 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
+  queue: { id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
   provider: Provider;
   access: Access;
   approvals: Approval[];
@@ -96,6 +99,9 @@ export type AgentStatus = {
   models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string }[] };
 };
 export type AgentAction =
+  | { type: "enqueue"; body: string; files: Attachment[] }
+  | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
+  | { type: "resume"; id: number }
   | { type: "status" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }

@@ -16,6 +16,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     Folder,
     Duplicate,
+    PendingDrafts,
     Running,
     Agent,
     Terminal,
@@ -44,9 +45,12 @@ impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let status = match self {
             Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
-            Self::TerminalOpen | Self::Duplicate | Self::Running | Self::Agent | Self::Stale => {
-                StatusCode::CONFLICT
-            }
+            Self::TerminalOpen
+            | Self::PendingDrafts
+            | Self::Duplicate
+            | Self::Running
+            | Self::Agent
+            | Self::Stale => StatusCode::CONFLICT,
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Git | Self::Editor => StatusCode::SERVICE_UNAVAILABLE,
@@ -241,6 +245,22 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             shared,
         } => {
             let path = check_folder(db, folder, *shared, Some(project))?;
+            if path != current_folder(db, project)? {
+                let pending: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM chats c WHERE c.project=? AND
+                    (EXISTS(SELECT 1 FROM drafts d WHERE d.chat=c.id AND (d.body!='' OR d.files!='[]'))
+                     OR EXISTS(SELECT 1 FROM followups f WHERE f.chat=c.id)))",
+                    [project],
+                    |r| r.get(0),
+                )?;
+                if pending {
+                    return Err(Error::PendingDrafts);
+                }
+                db.execute(
+                    "DELETE FROM drafts WHERE chat IN (SELECT id FROM chats WHERE project=?)",
+                    [project],
+                )?;
+            }
             db.execute(
                 "UPDATE projects SET name=?,folder=?,shared=? WHERE id=? AND archived=0",
                 params![title(name)?, path, shared, project],
@@ -426,7 +446,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 7 {
+    if version(db)? == 8 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -438,14 +458,15 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=6 => {}
-        7 => return Ok(()),
+        4..=7 => {}
+        8 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     setup.execute_batch(include_str!("steps.sql"))?;
     setup.execute_batch(include_str!("attachments.sql"))?;
     setup.execute_batch(include_str!("usage.sql"))?;
-    setup.pragma_update(None, "user_version", 7)?;
+    setup.execute_batch(include_str!("outbox.sql"))?;
+    setup.pragma_update(None, "user_version", 8)?;
     setup.commit()?;
     Ok(())
 }
@@ -518,6 +539,34 @@ mod tests {
         .unwrap();
         assert_eq!((data.chats[0].activity, data.chats[0].latest), (0, 0));
         assert_eq!((data.chats[1].activity, data.chats[1].latest), (17, 2));
+    }
+
+    #[test]
+    fn drafts_and_followups_migrate_with_existing_chats_and_follow_their_lifetime() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=7;
+             INSERT INTO projects(name,folder,shared) VALUES('Project','.',0);
+             INSERT INTO chats(project,title) VALUES(1,'Existing');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "INSERT INTO drafts(chat,folder,version,body,files) VALUES(1,'.',1,'note','[]');
+             INSERT INTO followups(chat,folder,batch,provider,access,body,files,file_count,position)
+             VALUES(1,'.',3,'acp','ask','later','[]',0,1);
+             DELETE FROM chats WHERE id=1;",
+        )
+        .unwrap();
+        let remaining: i64 = db
+            .query_row(
+                "SELECT (SELECT count(*) FROM drafts)+(SELECT count(*) FROM followups)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, 0);
     }
 
     #[test]

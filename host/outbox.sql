@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS drafts (
+  chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+  folder TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  files TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS followups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  folder TEXT NOT NULL,
+  batch INTEGER NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT,
+  effort TEXT,
+  access TEXT NOT NULL,
+  body TEXT NOT NULL,
+  file_count INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  files TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS followups_by_chat ON followups(chat,position,id);

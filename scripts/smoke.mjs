@@ -187,8 +187,8 @@ async function agentHost(t, env) {
     assert.equal(res.status, status, JSON.stringify(value));
     return value;
   }
-  async function work(action = { type: "load" }) {
-    const { project, chat, revision, messages } = await call("workspace", { action });
+  async function work(action = { type: "load" }, selected = {}) {
+    const { project, chat, revision, messages } = await call("workspace", { action, ...selected });
     selection = { project, chat, revision };
     return messages;
   }
@@ -200,7 +200,7 @@ async function agentHost(t, env) {
       await delay(25);
     }
   }
-  return { work, agent, settle, call };
+  return { work, agent, settle, call, stop: () => host.kill() };
 }
 
 test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
@@ -345,7 +345,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "draft", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -676,4 +676,82 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
     args = await readFile(opened, "utf8").then(JSON.parse, () => undefined);
   }
   assert.deepEqual(args, [root, resolve(root, "a.txt")]);
+});
+
+test("drafts retain attachments across restarts and reject stale or cross-folder writes", { timeout: 15000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const env = { BRAINCODE_DATA_DIR: await mkdtemp(resolve("target/draft-test-")) };
+  const first = await agentHost(t, env);
+  await first.work();
+  await first.work({ type: "add", name: "Draft", folder: null, shared: false });
+  await first.work({ type: "newChat", title: "Draft" });
+  const snapshot = await first.call("workspace", { action: { type: "load" } });
+  const key = { project: snapshot.project, chat: snapshot.chat, folder: snapshot.projects[0].folder };
+  const files = [{ name: "readme.txt", mime: "text/plain", data: "şöyle" }];
+  assert.deepEqual(await first.call("draft", key), { body: "", files: [], version: 0 });
+  await first.call("draft", { ...key, body: "One", version: 0, files });
+  await first.call("draft", { ...key, body: "Two", version: 1 });
+  await first.call("draft", { ...key, body: "Stale", version: 1 }, 409);
+  await first.call("draft", { ...key, folder: "another", body: "Wrong", version: 2 }, 409);
+  first.stop();
+  const second = await agentHost(t, env);
+  assert.deepEqual(await second.call("draft", key), { body: "Two", version: 2, files });
+  await second.call("draft", { ...key, body: "", version: 2, files: [] });
+  assert.deepEqual(await second.call("draft", key), { body: "", files: [], version: 3 });
+});
+
+test("follow-ups drain in order once and remain paused after cancellation and host restart", { timeout: 25000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const env = { BRAINCODE_DATA_DIR: await mkdtemp(resolve("target/queue-test-")),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]) };
+  let peer = await agentHost(t, env);
+  await peer.work();
+  await peer.work({ type: "add", name: "Demo", folder: null, shared: false });
+  await peer.work({ type: "newChat", title: "Queue" });
+  const initial = await peer.call("workspace", { action: { type: "load" } });
+  const waitForApproval = async () => {
+    for (;;) {
+      const state = await peer.agent("status");
+      if (state.approvals.length) return state.approvals[0].id;
+      await delay(25);
+    }
+  };
+  const answer = async () => peer.agent("decide", { id: await waitForApproval(), allow: false });
+  const connect = async () => {
+    await peer.agent("connect", { provider: "codex", access: "ask" });
+    assert.equal((await peer.settle()).phase, "ready");
+  };
+  await connect();
+  await peer.agent("prompt", { body: "One" });
+  await waitForApproval();
+  const files = [{ name: "note.txt", mime: "text/plain", data: "Queued attachment" }];
+  const [second] = (await peer.agent("enqueue", { body: "Two", files })).queue;
+  const [,third] = (await peer.agent("enqueue", { body: "Three" })).queue;
+  const change = (id, operation, body) => peer.agent("changeQueue", { id, operation, body });
+  await change(third.id, "edit", "Priority");
+  assert.equal((await change(third.id, "first")).queue[0].body, "Priority");
+  const extra = (await peer.agent("enqueue", { body: "Remove me" })).queue.at(-1);
+  await change(extra.id, "remove");
+  await answer(); await answer();
+  await waitForApproval();
+  const history = await peer.work();
+  assert.deepEqual(history.filter(m => !m.status).map(m => m.body), ["One", "Priority"]);
+  await peer.agent("cancel");
+  assert.equal((await peer.settle()).queue[0].id, second.id);
+  await peer.work();
+  peer.stop();
+  peer = await agentHost(t, env);
+  await peer.work({ type: "load" }, { project: initial.project, chat: initial.chat });
+  await connect();
+  assert.equal((await peer.agent("status")).queue[0].id, second.id);
+  await peer.agent("resume", { id: second.id });
+  await peer.agent("resume", { id: second.id }, 409);
+  await answer(); await answer();
+  assert.deepEqual((await peer.settle()).queue, []);
+  const final = await peer.work();
+  assert.deepEqual(final.filter(m => !m.status).map(m => m.body), ["One", "Priority", "Two"]);
+  assert.equal(final.at(-2).attachments[0].name, "note.txt");
 });

@@ -2,7 +2,7 @@ use crate::{
     acp,
     activity::{Access, Approval, Control, Reply},
     attachments::{self, Attachment},
-    claude, codex, folders,
+    claude, codex, folders, outbox,
     transport::{self, Models, Turn},
     usage::Report,
     workspace::{self, Error, Result},
@@ -31,6 +31,23 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Status,
+    Enqueue {
+        body: String,
+        #[serde(default)]
+        files: Vec<Attachment>,
+    },
+    ChangeQueue {
+        id: i64,
+        operation: String,
+        body: Option<String>,
+    },
+    Resume {
+        id: i64,
+    },
+    #[serde(skip)]
+    Advance {
+        batch: i64,
+    },
     Connect {
         #[serde(default)]
         provider: Provider,
@@ -163,6 +180,7 @@ impl Status {
 }
 
 struct Session {
+    batch: i64,
     folder: String,
     control: Control,
     status: Status,
@@ -225,6 +243,7 @@ fn start(
     body: &str,
     files: &[Attachment],
     model: Option<&str>,
+    queued: Option<i64>,
 ) -> Result<i64> {
     attachments::check(files)?;
     if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > 120_000 {
@@ -235,6 +254,15 @@ fn start(
         "UPDATE settings SET revision=revision+1 WHERE revision=?",
         [request.revision],
     )? != 1
+    {
+        return Err(Error::Stale);
+    }
+    // Remove the entry and insert its message in the same transaction.
+    if let Some(id) = queued
+        && tx.execute(
+            "DELETE FROM followups WHERE chat=? AND id=?",
+            params![request.chat, id],
+        )? != 1
     {
         return Err(Error::Stale);
     }
@@ -291,7 +319,7 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
     Ok(())
 }
 
-fn dispatch(pool: Pool, request: Request) -> Result<Status> {
+fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
     let mut db = workspace::connection(&folders::data_dir()?)?;
     let chat = request.chat;
     let folder: String = db.query_row(
@@ -310,7 +338,73 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
         }
         s.touched = Instant::now();
     }
+    let mut queued = None;
+    let mut batch = None;
+    if matches!(
+        request.action,
+        Action::Advance { .. } | Action::Resume { .. }
+    ) {
+        let s = entry.as_ref().ok_or(Error::Agent)?;
+        let (id, next) = outbox::next(&db, chat, &folder)?;
+        if next.provider != s.status.provider.name() || next.access != s.status.access {
+            return Err(Error::Stale);
+        }
+        match request.action {
+            Action::Advance { batch }
+                if next.batch == batch && s.batch == batch && !s.control.cancelled() =>
+            {
+                request.revision =
+                    Some(db.query_row("SELECT revision FROM settings", [], |r| r.get(0))?);
+            }
+            Action::Resume { id: expected } if id == expected => {}
+            _ => return Err(Error::Stale),
+        }
+        queued = Some(id);
+        batch = Some(next.batch);
+        request.action = Action::Prompt {
+            body: next.body,
+            files: next.files,
+            model: next.model,
+            effort: next.effort,
+            access: Some(next.access),
+        };
+    }
     match &request.action {
+        Action::Resume { .. } | Action::Advance { .. } => unreachable!(),
+        Action::Enqueue { body, files } => {
+            let s = entry.ok_or(Error::Agent)?;
+            if s.status.phase != "running" || s.control.cancelled() {
+                return Err(Error::Stale);
+            }
+            if !s.status.images && files.iter().any(Attachment::image) {
+                return Err(Error::Invalid);
+            }
+            outbox::enqueue(
+                &db,
+                chat,
+                &folder,
+                outbox::Pending {
+                    batch: s.batch,
+                    provider: s.status.provider.name().into(),
+                    model: s.status.models.current.clone(),
+                    effort: s.status.effort.clone(),
+                    access: s.status.access,
+                    body: body.clone(),
+                    files: files.clone(),
+                },
+            )?;
+            Ok(s.view())
+        }
+        Action::ChangeQueue {
+            id,
+            operation,
+            body,
+        } => {
+            outbox::change(&db, chat, *id, operation, body.as_deref())?;
+            Ok(entry
+                .map(|s| s.view())
+                .unwrap_or_else(|| Status::offline(Provider::Acp, None)))
+        }
         Action::Status => Ok(entry
             .map(|s| s.view())
             .unwrap_or_else(|| Status::offline(Provider::Acp, None))),
@@ -351,6 +445,7 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             sessions.insert(
                 chat,
                 Session {
+                    batch: 0,
                     folder: folder.clone(),
                     control: control.clone(),
                     status: status.clone(),
@@ -430,7 +525,19 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             let effort = effort
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
-            let id = start(&mut db, &request, &folder, body, files, model.as_deref())?;
+            let id = start(
+                &mut db,
+                &request,
+                &folder,
+                body,
+                files,
+                model.as_deref(),
+                queued,
+            )?;
+            let project = request.project;
+            let batch = batch.unwrap_or(id);
+            s.batch = batch;
+            s.status.models.current = model.clone();
             let control = s.control.clone();
             control.clear();
             let provider = s.status.provider;
@@ -474,7 +581,20 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
                 } else {
                     result.map(|_| client)
                 };
+                let advance = result.is_ok() && outcome == "complete" && !control.cancelled();
                 finish(&pool, chat, &control, result);
+                if advance {
+                    // A stopped, failed or restarted session leaves its queue paused.
+                    let _ = dispatch(
+                        pool,
+                        Request {
+                            project,
+                            chat,
+                            revision: None,
+                            action: Action::Advance { batch },
+                        },
+                    );
+                }
             });
             Ok(status)
         }
@@ -520,11 +640,23 @@ impl Pool {
     }
 }
 
+#[derive(Serialize)]
+pub struct Response {
+    #[serde(flatten)]
+    status: Status,
+    queue: Vec<outbox::Preview>,
+}
 pub async fn handle(
     State(pool): State<Pool>,
     Json(request): Json<Request>,
-) -> Result<Json<Status>> {
-    tokio::task::spawn_blocking(move || dispatch(pool, request).map(Json))
-        .await
-        .map_err(|_| Error::Agent)?
+) -> Result<Json<Response>> {
+    tokio::task::spawn_blocking(move || {
+        let chat = request.chat;
+        let status = dispatch(pool, request)?;
+        let db = workspace::connection(&folders::data_dir()?)?;
+        let queue = outbox::list(&db, chat)?;
+        Ok(Json(Response { status, queue }))
+    })
+    .await
+    .map_err(|_| Error::Agent)?
 }
