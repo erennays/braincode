@@ -2,7 +2,7 @@ import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { SentFile } from "./Attachments";
-import { StepGroup, timeline } from "./Steps";
+import { Reply } from "./Reply";
 import { workspaceCopy } from "./workspaceCopy";
 import { agentCopy, agentNotice } from "./agentCopy";
 import type { Language } from "./language";
@@ -99,13 +99,13 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
           </button>
         </div>
         {m.attachments && <div className="sent-files">{m.attachments.map(file => <SentFile key={file.id} info={file} chat={chat.id} />)}</div>}
-        {!m.body && m.attachments ? null : m.steps && highlight?.id !== m.id ? timeline(m.body, m.steps).map((part, i) => typeof part === "string"
-          ? <div key={i} className="message-body">{part}</div>
-          : <StepGroup key={i} steps={part} live={m.status === "running"} language={language} />) : <div className="message-body">{highlight?.id === m.id ? <>
-          {m.body.slice(0, highlight.start)}
-          <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
-          {m.body.slice(highlight.start + highlight.matched.length)}
-        </> : m.body}</div>}
+        {!m.body && m.attachments ? null : m.status && highlight?.id !== m.id
+          ? <Reply body={m.body} steps={m.steps} live={m.status === "running"} language={language} />
+          : <div className="message-body">{highlight?.id === m.id ? <>
+            {m.body.slice(0, highlight.start)}
+            <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
+            {m.body.slice(highlight.start + highlight.matched.length)}
+          </> : m.body}</div>}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
       </article>)}

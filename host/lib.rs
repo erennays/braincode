@@ -129,6 +129,15 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             }),
         )
         .route(
+            "/Syntax.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../dist/Syntax.js"),
+                )
+            }),
+        )
+        .route(
             "/app.css",
             get(async || {
                 (

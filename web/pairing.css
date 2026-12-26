@@ -24,8 +24,8 @@
 .reader .device-connected .icon { width: 14px; }
 .reader-disconnect, .reader-back { padding: 0 8px; font-size: 13px; color: var(--quiet); }
 .reader section { width: min(100%, 760px); margin: 0 auto; padding: clamp(22px, 5vh, 60px) 20px 40px; overflow-wrap: anywhere; }
-.reader h1 { font-size: 22px; margin-bottom: 25px; }
-.reader h2 { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.reader section > h1 { font-size: 22px; margin-bottom: 25px; }
+.reader section > h2 { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 .reader-back { max-width: 100%; margin: 0 0 8px -8px; }
 .reader-item { width: 100%; min-height: 48px; text-align: left; border-radius: 0; border-top: 1px solid var(--line); }
 .reader-item .icon { color: var(--muted); }

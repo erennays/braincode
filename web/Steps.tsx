@@ -21,16 +21,21 @@ function Detail({ text, patch }: { text: string; patch: boolean }) {
 /** Splits a reply at the points where the agent used a tool. */
 export function timeline(body: string, steps: Step[]) {
   const parts: (string | Step[])[] = [];
+  const segment = (start: number, end: number) => {
+    while (start < end && body[start] === "\n") start++;
+    while (end > start && body[end - 1] === "\n") end--;
+    return body.slice(start, end);
+  };
   let from = 0;
   for (const step of steps) {
-    const text = body.slice(from, step.at).trim();
+    const text = segment(from, Math.min(step.at, body.length));
     if (text) parts.push(text);
     from = Math.max(from, step.at);
     const last = parts.at(-1);
     if (Array.isArray(last)) last.push(step);
     else parts.push([step]);
   }
-  const rest = body.slice(from).trim();
+  const rest = segment(from, body.length);
   if (rest) parts.push(rest);
   return parts;
 }

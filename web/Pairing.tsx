@@ -1,3 +1,4 @@
+import { Reply } from "./Reply";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
@@ -220,7 +221,8 @@ export function PairingPage({ language }: { language: Language }) {
               {new Date(message.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
             </time>
           </div>
-          <div className="message-body">{message.body}</div>
+          {message.agent ? <Reply body={message.body} language={language} />
+            : <div className="message-body">{message.body}</div>}
         </article>)}
         {cursors.length > 0 && <button className="secondary reader-newer" onClick={() =>
           request("status", { ...page, cursors: cursors.slice(0, -1) })}>{t.newer}</button>}

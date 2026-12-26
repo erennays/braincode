@@ -427,8 +427,10 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | @types/chai | 5.2.3 | MIT |
 | npm | @types/deep-eql | 4.0.2 | MIT |
 | npm | @types/estree | 1.0.11 | MIT |
+| npm | @types/hast | 3.0.5 | MIT |
 | npm | @types/react | 19.3.4 | MIT |
 | npm | @types/react-dom | 19.3.0 | MIT |
+| npm | @types/unist | 3.0.3 | MIT |
 | npm | @typescript/typescript-aix-ppc64 | 7.1.2 | Apache-2.0 |
 | npm | @typescript/typescript-android-arm64 | 7.1.2 | Apache-2.0 |
 | npm | @typescript/typescript-darwin-arm64 | 7.1.2 | Apache-2.0 |
@@ -457,12 +459,15 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | assertion-error | 2.0.1 | MIT |
 | npm | chai | 6.3.0 | MIT |
 | npm | csstype | 3.2.4 | MIT |
+| npm | dequal | 2.0.3 | MIT |
 | npm | detect-libc | 2.1.2 | Apache-2.0 |
+| npm | devlop | 1.1.0 | MIT |
 | npm | es-module-lexer | 2.3.2 | MIT |
 | npm | estree-walker | 3.0.3 | MIT |
 | npm | expect-type | 1.4.0 | Apache-2.0 |
 | npm | fdir | 6.5.0 | MIT |
 | npm | fsevents | 2.3.3 | MIT |
+| npm | highlight.js | 11.11.2 | BSD-3-Clause |
 | npm | lightningcss | 1.33.0 | MPL-2.0 |
 | npm | lightningcss-android-arm64 | 1.33.0 | MPL-2.0 |
 | npm | lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 |
@@ -475,7 +480,9 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 |
 | npm | lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 |
 | npm | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 |
+| npm | lowlight | 3.3.0 | MIT |
 | npm | magic-string | 1.5.3 | MIT |
+| npm | marked | 18.4.4 | MIT |
 | npm | nanoid | 3.3.20 | MIT |
 | npm | napi-windows-process-start-time | 0.1.0 | MIT |
 | npm | obug | 3.0.0 | MIT |

@@ -25,6 +25,7 @@ test("the built host serves the UI and rejects unknown hosts and paths", { timeo
     assert.equal((await fetch(url + asset)).status, 200);
   }
   assert.equal((await fetch(url + "/TerminalPanel.js")).status, 200);
+  assert.equal((await fetch(url + "/Syntax.js")).status, 200);
   assert.equal((await fetch(url + "/Cargo.toml")).status, 404);
   const [blocked] = await once(get(url, { headers: { Host: "external.invalid" } }), "response");
   blocked.resume();
@@ -322,6 +323,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   });
   const manage = async body => (await request("devices", body)).json();
   assert.equal((await fetch(url + "/pair")).headers.get("referrer-policy"), "no-referrer");
+  assert.equal((await fetch(reader + "/Syntax.js")).status, 200);
   assert.equal((await request("devices", { type: "invite", name: " " })).status, 400);
   const first = await manage({ type: "invite", name: "First" });
   const id = first.grants[0].id;
