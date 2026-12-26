@@ -81,6 +81,7 @@ fn plain(content: &Value) -> String {
 }
 
 pub struct Client {
+    pub commands: Vec<crate::catalog::Command>,
     pub io: Transport,
     pub models: Models,
     pub report: Report,
@@ -94,6 +95,7 @@ impl Client {
         let mut argv = command()?;
         argv.extend(tools(access).iter().map(|arg| arg.to_string()));
         let mut client = Self {
+            commands: Vec::new(),
             io: Transport::launch(folder, &argv)?,
             models: Models::default(),
             report: Report::default(),
@@ -111,6 +113,7 @@ impl Client {
         {
             return Err("policyMismatch");
         }
+        client.commands = crate::catalog::commands(&info["commands"]);
         let account = &info["account"];
         if account["apiProvider"] != "firstParty"
             || account["subscriptionType"]

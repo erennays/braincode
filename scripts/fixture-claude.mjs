@@ -49,7 +49,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "control_request") {
     let response = {};
     if (request.subtype === "initialize") {
-      response = { current_permission_mode: reads ? "dontAsk" : "default",
+      response = { commands: [{ name: "review", description: "Review changes" }, { name: "bad\ncommand" }, "review"],
+        current_permission_mode: reads ? "dontAsk" : "default",
         account: { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
         models: [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }] };
     } else if (request.subtype === "set_model") model = request.model;

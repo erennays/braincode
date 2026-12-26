@@ -172,6 +172,8 @@ fn confirmed_mode(result: &Value, mode: &str) -> bool {
 }
 
 pub struct Client {
+    pub commands: Vec<crate::catalog::Command>,
+    pending: Option<Value>,
     planning: bool,
     pub io: Transport,
     next: u64,
@@ -194,7 +196,9 @@ impl Client {
     ) -> Result<Self> {
         let io = Transport::launch(folder, argv)?;
         let mut client = Self {
+            commands: Vec::new(),
             io,
+            pending: None,
             planning: false,
             next: 0,
             session: String::new(),
@@ -232,6 +236,26 @@ impl Client {
             .into();
         client.models = Models::read(&session);
         Ok(client)
+    }
+
+    // Command lists may arrive immediately after the session response.
+    pub fn refresh_commands(&mut self) {
+        if self.pending.is_some() {
+            return;
+        }
+        for packet in self.io.output.try_iter().take(8) {
+            let params = &packet["params"];
+            if packet["method"] == "session/update"
+                && packet.get("id").is_none()
+                && params["sessionId"] == self.session
+                && params["update"]["sessionUpdate"] == "available_commands_update"
+            {
+                self.commands = crate::catalog::commands(&params["update"]["availableCommands"]);
+            } else {
+                self.pending = Some(packet);
+                break;
+            }
+        }
     }
 
     fn call(
@@ -287,7 +311,12 @@ impl Client {
                 };
                 self.io.send(outcome(&token["id"], answer))?;
             }
-            let packet = match self.io.output.recv_timeout(Duration::from_millis(100)) {
+            let packet = match self
+                .pending
+                .take()
+                .map(Ok)
+                .unwrap_or_else(|| self.io.output.recv_timeout(Duration::from_millis(100)))
+            {
                 Ok(packet) => packet,
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(_) => return Err("disconnected"),
@@ -334,6 +363,9 @@ impl Client {
                                 && !confirmed_mode(update, PLAN)))
                     {
                         return Err("policyMismatch");
+                    }
+                    if update["sessionUpdate"] == "available_commands_update" {
+                        self.commands = crate::catalog::commands(&update["availableCommands"]);
                     }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.models = Models::read(update);

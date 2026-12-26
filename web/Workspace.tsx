@@ -1,3 +1,4 @@
+import { SkillInventory } from "./Slash";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
 import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
@@ -594,6 +595,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "settings" && <div className="settings-form">
           {languageControl}
+          {project && <SkillInventory key={project.id} project={project} language={language} />}
           <AppearanceForm language={language} {...appearance} />
           <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>
           {!firstRun && <button className="secondary" onClick={() => setModal("sidebarSettings")}><Icon name="sliders" />{t.sidebarSettings}</button>}

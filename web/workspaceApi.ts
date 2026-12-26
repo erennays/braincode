@@ -89,7 +89,9 @@ export type Answer = { selected: number[]; text: string };
 export type QuestionForm = { id: number; questions: {
   question: string; multiple: boolean; options: { label: string; description?: string | null }[];
 }[] };
+export type Command = { name: string; description: string };
 export type AgentStatus = {
+  commands: Command[];
   question: QuestionForm | null;
   context: { used: number; size: number } | null;
   turns: number;

@@ -216,6 +216,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   assert.equal((await agent("status")).phase, "offline");
   await agent("connect");
   assert.equal((await settle()).models.current, "small");
+  assert.deepEqual((await agent("status")).commands, [{ name: "inspect", description: "Inspect a change" }]);
   await agent("prompt", { model: "bogus", body: "No" }, 400);
   await agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
   const first = { body: "Hello", model: "large" };
@@ -449,6 +450,7 @@ test("stream-json controls select and reset effort without leaking child text", 
   await agent("connect", { provider: "claude" });
   const ready = await settle();
   assert.equal(ready.phase, "ready");
+  assert.deepEqual(ready.commands, [{ name: "review", description: "Review changes" }]);
   assert.equal(JSON.stringify(ready).includes("private@"), false);
   await agent("prompt", { model: "large", effort: "high", body: "Hello", plan: true });
   assert.equal((await settle()).models.current, "large");
@@ -1101,4 +1103,24 @@ test("questions are scoped, validated and answered once without approving tools"
   await settle();
   await agent("answer", { id: cancelled.id, answers }, 409);
   assert.deepEqual(await call("questions", {}), []);
+});
+
+test("project skills stay within their checkout and expose only display metadata", async t => {
+  const { mkdir, writeFile, symlink } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { work, call } = await agentHost(t, {});
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  const { projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
+  const dir = join(folder, ".agents", "skills");
+  for (const name of ["inspect", "hidden"]) {
+    await mkdir(join(dir, name), { recursive: true });
+    await writeFile(join(dir, name, "SKILL.md"), "---\ndescription: Check changes\n" +
+      (name === "hidden" ? "user-invocable: false\n" : "") + "---\nPrivate instructions");
+  }
+  if (process.platform !== "win32") await symlink(join(dir, "inspect"), join(dir, "linked"));
+  await call("skills", { folder: folder + "-stale" }, 409);
+  assert.deepEqual(await call("skills", { folder }), [
+    { name: "inspect", description: "Check changes", provider: null, path: ".agents/skills/inspect/SKILL.md" },
+  ]);
 });

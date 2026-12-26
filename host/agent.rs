@@ -157,6 +157,7 @@ impl Client {
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    commands: Vec<crate::catalog::Command>,
     context: Option<transport::ContextWindow>,
     turns: u64,
     planning: bool,
@@ -181,6 +182,7 @@ impl Status {
     fn offline(provider: Provider, error: Option<&'static str>) -> Self {
         Self {
             provider,
+            commands: Vec::new(),
             context: None,
             turns: 0,
             planning: false,
@@ -254,6 +256,11 @@ fn finish(
                 Client::Acp(c) => c.context,
                 Client::Codex(c) => c.context,
                 Client::Claude(_) => None,
+            };
+            session.status.commands = match &client {
+                Client::Acp(c) => c.commands.clone(),
+                Client::Claude(c) => c.commands.clone(),
+                Client::Codex(_) => Vec::new(),
             };
             session.status.images = client.images();
             session.status.models = client.models().clone();
@@ -368,6 +375,10 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
             s.status = Status::offline(s.status.provider, Some("disconnected"));
+        }
+        if let Some(Client::Acp(c)) = &mut s.client {
+            c.refresh_commands();
+            s.status.commands = c.commands.clone();
         }
         s.touched = Instant::now();
     }

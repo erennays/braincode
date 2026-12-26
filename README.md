@@ -47,6 +47,21 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
 - **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
+## Choose commands and project skills
+
+Type `/` at the start of an empty message and filter by name or description. Use Up and Down to navigate, Enter or Tab to select, and Escape to keep the text. Local actions open the model picker (`/model`), enable planning where supported (`/plan`), or leave planning with read-only access (`/chat`).
+
+Connected Claude and ACP sessions can advertise commands. Choosing one inserts its invocation. Choosing a skill inserts a request to use its project-relative descriptor. Review the draft before sending. The menu does not execute scripts, install skills or change agent profiles. The agent needs access to read the selected file.
+
+Open **Settings → Project skills** to refresh the inventory and search by name or description when at least five skills are available. BrainCode looks for `<name>/SKILL.md` in these folders in the current project:
+
+- `.agents/skills` for shared project instructions
+- `.claude/skills` for Claude
+- `.github/skills` for Copilot
+- `.agent/skills` for Antigravity
+
+Use a simple folder name and a single-line `description` in the opening front matter. The catalog skips symbolic links and descriptors marked `user-invocable: false`. It inspects up to 256 entries per folder and reads up to 16 KiB per descriptor. It does not scan personal skill directories.
+
 ## Answer an agent question
 
 A question mark on a conversation or project means an agent needs input. Open the conversation, select an option or write your own response for each question, then choose **Send answers**. Checkboxes allow multiple selections. Entering text replaces the selection for that question. Switching conversations keeps unsent answers in this window until you reload. Stop the turn to cancel a pending request.

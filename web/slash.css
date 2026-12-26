@@ -1,0 +1,18 @@
+.slash-menu {
+  position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 5;
+  padding: 5px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel);
+  max-height: min(38dvh, 340px); overflow: auto; overscroll-behavior: contain; box-shadow: 0 8px 24px #0003;
+}
+.slash-menu [role=option] {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 12px; width: 100%;
+  text-align: left; padding: 8px 10px; border-radius: 7px; overflow-wrap: anywhere;
+}
+.slash-menu [aria-selected=true] { background: var(--hover); }
+.slash-menu [aria-selected=true] b { color: var(--accent); }
+.slash-menu span, .slash-menu code { grid-column: 1 / -1; font-size: 12px; color: var(--quiet); }
+.slash-menu > small { display: block; padding: 5px 10px; }
+.skill-inventory { min-width: 0; overflow-wrap: anywhere; }
+.skill-inventory summary { cursor: pointer; padding-block: 8px; }
+.skill-inventory > div { padding: 8px 0; border-top: 1px solid var(--edge); }
+.skill-inventory small, .skill-inventory code { display: block; color: var(--quiet); font-size: 12px; }
+.skill-inventory input { width: 100%; margin-block: 6px; }

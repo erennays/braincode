@@ -56,6 +56,9 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (method === "session/new") {
     if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
     send({ id, result: { sessionId, ...config() } });
+    send({ method: "session/update", params: { sessionId, update: {
+      sessionUpdate: "available_commands_update", availableCommands: [{ name: "inspect", description: "Inspect a change" }],
+    } } });
   } else if (method === "session/set_config_option") {
     if (copilot && params.configId === "mode") {
       if (!args.join(" ").includes("--disable-builtin-mcps --deny-tool write shell --available-tools view grep glob")) process.exit(10);

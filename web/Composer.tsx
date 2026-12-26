@@ -1,3 +1,4 @@
+import { useSlash } from "./Slash";
 import { Questions, clearAnswers } from "./Questions";
 import { Planning } from "./Planning";
 import { QuotaNotice } from "./QuotaNotice";
@@ -235,6 +236,18 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     return () => element.removeEventListener("toggle", listener);
   }, []);
 
+  const slash = useSlash({
+    project: state.project!, folder, language, draft, provider: choice.provider, commands: session?.commands,
+    planning: !!choice.plan, supported, enabled: !locked && !unavailable && !queued && !waiting && !writing,
+    edit: body => store.edit({ body }), plan: plan => pick({ ...choice, plan, access: "read" }),
+    model: () => menu.current?.showPopover(),
+  });
+  const refreshCommands = useEffectEvent(() => {
+    if (session?.phase === "ready" && !pending && !queued) check();
+  });
+  useEffect(() => {
+    if (slash.open) refreshCommands();
+  }, [slash.open]);
   const notice = failure ?? (agent?.provider === choice.provider ? agent.error : undefined);
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
@@ -278,9 +291,11 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       }} />}
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
-    <textarea value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
-      readOnly={unavailable || busy || pending || queued === "connect"} onChange={event => store.edit({ body: event.target.value })} onBlur={store.flush}
+    {slash.menu}
+    <textarea {...slash.input} value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
+      readOnly={unavailable || busy || pending || queued === "connect"} onBlur={() => { slash.input.onBlur(); store.flush(); }}
       onKeyDown={event => {
+        if (slash.keyDown(event)) return;
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
         if (!(event.ctrlKey || event.metaKey) && !matchMedia("(pointer: fine)").matches) return;
         event.preventDefault();

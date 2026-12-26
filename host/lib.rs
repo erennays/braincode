@@ -2,6 +2,7 @@ mod acp;
 mod activity;
 mod agent;
 mod attachments;
+mod catalog;
 mod checkpoint;
 mod claude;
 mod codex;
@@ -181,6 +182,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             "/api/questions",
             post(agent::pending_questions).with_state(agents.clone()),
         )
+        .route("/api/skills", post(catalog::handle))
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(
             "/api/agent",
