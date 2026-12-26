@@ -62,6 +62,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     pending = id;
     const text = params.prompt[0].text;
     if (text === "exit") process.exit(5);
+    send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "usage_update", used: 450, size: 2048 } } });
+    send({ method: "session/update", params: { sessionId: "elsewhere", update: { sessionUpdate: "usage_update", used: 2, size: 10 } } });
     chunk("Private test content", "agent_thought_chunk");
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
     if (params.prompt[1]) chunk(`${params.prompt[1].mimeType} ${text} `);

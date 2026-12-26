@@ -47,6 +47,12 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
 - **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
+## Manage agent context
+
+After a reply, the composer shows the request count for the current session. ACP agents can report window usage directly. For Codex, the last model request and the reported context window give an estimate (≈). Missing or inconsistent measurements show as unavailable. Billing totals and subscription limits are separate.
+
+Choose **New session** to close an idle connection without sending a message. The next request opens a fresh session. Saved history, pending follow-ups and the draft stay in the conversation. Use **Review handoff** to prepare context for the next request. **Short excerpt** selects the original task and up to two recent entries locally. Review and edit it before choosing **Include once**. It does not run a model or compress the provider session.
+
 ## Hand off a conversation
 
 In the same conversation, select the next agent and choose **Review handoff** above the message box. Edit the first request and recent exchanges, remove sensitive details and add decisions, checks and remaining work. Choose **Include once**, type the new request and send. Switching agents clears the selection. Nothing is sent by opening the review.

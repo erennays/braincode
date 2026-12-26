@@ -159,6 +159,11 @@ test("handoffs prioritize the task and recent replies without private notes or t
   expect(text).toContain("latest");
   expect(text).not.toMatch(/private|older/);
   expect(handoffText([row("private note")])).toBe("");
+  const brief = handoffText(messages, true);
+  expect(brief.length).toBeLessThan(2500);
+  expect(brief).toContain("latest");
+  expect(brief).toContain("retry");
+  expect(brief).not.toMatch(/private|older|more/);
 });
 
 import { alternatives, quota, type Limit } from "./quota";

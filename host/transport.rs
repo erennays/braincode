@@ -10,6 +10,19 @@ use std::{
     thread,
 };
 
+#[derive(Clone, Copy, Serialize)]
+pub struct ContextWindow {
+    used: u64,
+    size: u64,
+}
+
+impl ContextWindow {
+    pub fn read(used: &Value, size: &Value) -> Option<Self> {
+        let (used, size) = (used.as_u64()?, size.as_u64()?);
+        (size > 0 && size <= 9_007_199_254_740_991 && used <= size).then_some(Self { used, size })
+    }
+}
+
 pub type Result<T> = std::result::Result<T, &'static str>;
 /// Agents can echo a message with its images.
 const MAX_FRAME: u64 = 32 * 1024 * 1024;

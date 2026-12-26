@@ -86,6 +86,8 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
+  context: { used: number; size: number } | null;
+  turns: number;
   limits: Limit[];
   queue: { id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
   provider: Provider;
@@ -106,7 +108,7 @@ export type AgentAction =
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
   | { type: "resume"; id: number }
-  | { type: "status" | "disconnect" | "cancel" }
+  | { type: "status" | "fresh" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
   | { type: "prompt"; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };

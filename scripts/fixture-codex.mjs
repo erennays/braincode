@@ -67,7 +67,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     const total = mode === "partial" ? { totalTokens: 375 * turn }
       : { inputTokens: 1000 * turn, cachedInputTokens: 600 * turn, outputTokens: 50 * turn, reasoningOutputTokens: 15 * turn };
-    send({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage: { total } } });
+    send({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage: { total, last: { totalTokens: 640 }, modelContextWindow: turn === 1 ? 8192 : null } } });
     delta("wrong thread", { threadId: "other" });
     delta("wrong turn", { turnId: "other" });
     const prefix = "Turn " + turn + " (" + params.model + "/" + params.effort + ") ";

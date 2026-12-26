@@ -259,6 +259,8 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     {!waiting && !writing && state.messages.some(m => m.status) &&
       <Handoff key={choice.provider} messages={state.messages} provider={choice.provider} language={language}
+        session={live?.provider === choice.provider && ready ? live : undefined}
+        fresh={() => void request({ type: "fresh" })}
         value={handoff} change={setTransfer} disabled={locked || !!queued} />}
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}

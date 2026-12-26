@@ -162,6 +162,7 @@ pub struct Client {
     folder: String,
     access: Access,
     pub images: bool,
+    pub context: Option<crate::transport::ContextWindow>,
 }
 
 impl Client {
@@ -182,6 +183,7 @@ impl Client {
             folder: folder.into(),
             access: Access::Read,
             images: false,
+            context: None,
         };
         let hello = client.call(
             "initialize",
@@ -300,6 +302,10 @@ impl Client {
                     {
                         self.record(update, &mut reply);
                     }
+                    if prompt && update["sessionUpdate"] == "usage_update" {
+                        self.context =
+                            crate::transport::ContextWindow::read(&update["used"], &update["size"]);
+                    }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.models = Models::read(update);
                     }
@@ -393,6 +399,7 @@ impl Client {
     }
 
     pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
+        self.context = None;
         self.access = turn.access;
         if let Some(model) = turn.model
             && self.models.current.as_deref() != Some(model)

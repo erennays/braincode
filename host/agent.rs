@@ -64,6 +64,7 @@ enum Action {
         id: u64,
         allow: bool,
     },
+    Fresh,
     Disconnect,
     Cancel,
     Prompt {
@@ -150,6 +151,8 @@ impl Client {
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    context: Option<transport::ContextWindow>,
+    turns: u64,
     provider: Provider,
     access: Access,
     approvals: Vec<Approval>,
@@ -170,6 +173,8 @@ impl Status {
     fn offline(provider: Provider, error: Option<&'static str>) -> Self {
         Self {
             provider,
+            context: None,
+            turns: 0,
             access: Access::Read,
             approvals: Vec::new(),
             images: false,
@@ -234,6 +239,11 @@ fn finish(
     match result {
         Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
+            session.status.context = match &client {
+                Client::Acp(c) => c.context,
+                Client::Codex(c) => c.context,
+                Client::Claude(_) => None,
+            };
             session.status.images = client.images();
             session.status.models = client.models().clone();
             session.client = Some(client);
@@ -488,6 +498,21 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             });
             Ok(status)
         }
+        Action::Fresh => {
+            let s = entry.ok_or(Error::Stale)?;
+            if s.status.phase != "ready" {
+                return Err(Error::Running);
+            }
+            if db.query_row("SELECT revision FROM settings", [], |r| {
+                r.get::<_, Option<i64>>(0)
+            })? != request.revision
+            {
+                return Err(Error::Stale);
+            }
+            let provider = s.status.provider;
+            sessions.remove(&chat);
+            Ok(Status::offline(provider, None))
+        }
         Action::Disconnect | Action::Cancel => {
             if let Some(s) = entry
                 && matches!(s.status.phase, "running" | "connecting")
@@ -562,6 +587,8 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             control.clear();
             let provider = s.status.provider;
             let mut client = s.client.take().ok_or(Error::Agent)?;
+            s.status.context = None;
+            s.status.turns += 1;
             s.status.phase = "running";
             s.status.access = access;
             s.status.effort = effort.clone();

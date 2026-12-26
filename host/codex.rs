@@ -101,6 +101,7 @@ pub struct Client {
     pub io: Transport,
     pub models: Models,
     pub report: Report,
+    pub context: Option<crate::transport::ContextWindow>,
     /// Codex reports running totals for the thread.
     total: Tokens,
     control: Control,
@@ -115,6 +116,7 @@ impl Client {
             io: Transport::launch(folder, &command()?)?,
             models: Models::default(),
             report: Report::default(),
+            context: None,
             total: Tokens::default(),
             control,
             folder: folder.into(),
@@ -353,6 +355,7 @@ impl Client {
         mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<()> {
         self.check_account()?;
+        self.context = None;
         let model = options.model.ok_or("modelUnavailable")?;
         let (_, approval, sandbox) = policy(options.access, &self.folder);
         let mut input = vec![json!({"type":"text","text":options.body})];
@@ -451,7 +454,12 @@ impl Client {
                 }
                 _ if p["turnId"] != turn => continue,
                 Some("thread/tokenUsage/updated") => {
-                    let total = &p["tokenUsage"]["total"];
+                    let usage = &p["tokenUsage"];
+                    self.context = crate::transport::ContextWindow::read(
+                        &usage["last"]["totalTokens"],
+                        &usage["modelContextWindow"],
+                    );
+                    let total = &usage["total"];
                     if !total.is_object() {
                         continue;
                     }

@@ -308,3 +308,8 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 @media (hover: hover) and (pointer: fine) {
   .history article:not(:hover, :focus-within) .history-actions { opacity: 0; }
 }
+.context-window { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--quiet); font-size: 12px; }
+.context-window meter { width: 52px; }
+.handoff .fresh-session { margin-left: auto; }
+.handoff .excerpt-length { font-size: 13px; color: var(--accent); margin-bottom: 6px; }
+.handoff footer { flex-wrap: wrap; justify-content: flex-end; }

@@ -220,6 +220,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   const first = { body: "Hello", model: "large" };
   await agent("prompt", first);
   assert.equal((await settle()).models.current, "large");
+  assert.deepEqual((await agent("status")).context, { used: 450, size: 2048 });
   await agent("prompt", first, 409);
   const history = await work();
   assert.deepEqual(history.map(m => m.body), ["Hello", "Turn 1 (large) ✓"]);
@@ -227,6 +228,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   assert.equal(history[1].model, "large");
   await agent("prompt", { body: "wait" });
   while (!(await work()).at(-1).body) await delay(25);
+  await agent("fresh", {}, 409);
   await call("workspace", { action: { type: "archiveProject", value: true } }, 409);
   await agent("cancel");
   assert.equal((await settle()).phase, "offline");
@@ -978,4 +980,29 @@ test("fork preserves history and rewind replaces only an empty draft after revis
   const other = (await call("workspace", { action: { type: "load" } })).chats.find(c => c.title === "Branch").id;
   assert.deepEqual(await work({ type: "load" }, { chat: other }), branch);
   assert.deepEqual(await call("attachment", { id: branch[0].attachments[0].id }), files[0]);
+});
+
+test("context follows the current session and a fresh start preserves local history", async t => {
+  const { work, agent, settle } = await connectLocal(t, "session");
+  assert.equal((await settle()).context, null);
+  await agent("prompt", { body: "One", model: "small" });
+  const first = await settle();
+  assert.deepEqual(first.context, { used: 640, size: 8192 });
+  assert.equal(first.turns, 1);
+  await agent("fresh", {}, 409);
+  await work();
+  await agent("prompt", { body: "Two", model: "small" });
+  const second = await settle();
+  assert.equal(second.turns, 2);
+  assert.equal(second.context, null);
+  const history = await work();
+  assert.equal((await agent("fresh")).phase, "offline");
+  await agent("connect", { provider: "codex" });
+  const next = await settle();
+  assert.equal(next.turns, 0);
+  assert.equal(next.context, null);
+  assert.deepEqual(await work(), history);
+  await agent("prompt", { body: "Three", model: "small" });
+  await settle();
+  assert.match((await work()).at(-1).body, /^Turn 1 /);
 });
