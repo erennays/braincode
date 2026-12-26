@@ -1,4 +1,4 @@
-use crate::transport::{MAX_REPLY, Model, Models, Result, Transport};
+use crate::transport::{self, MAX_REPLY, Model, Models, Result, Transport};
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -8,6 +8,29 @@ use std::{
     },
     time::{Duration, Instant},
 };
+
+pub fn command() -> Result<Vec<String>> {
+    transport::command("BRAINCODE_ACP")
+}
+
+pub fn antigravity() -> Result<Vec<String>> {
+    transport::provider_command("agy", "BRAINCODE_ANTIGRAVITY", &["acp", "--sandbox"])
+}
+
+pub fn copilot() -> Result<Vec<String>> {
+    transport::provider_command(
+        "copilot",
+        "BRAINCODE_COPILOT",
+        &["--acp", "--available-tools", "view", "grep", "glob"],
+    )
+}
+
+fn select<'a>(result: &'a Value, field: &str, name: &str) -> Option<&'a Value> {
+    result["configOptions"]
+        .as_array()?
+        .iter()
+        .find(|o| o[field] == name && o["type"] == "select")
+}
 
 fn options(values: &[Value], choices: &mut Vec<Model>) {
     for item in values {
@@ -42,17 +65,34 @@ fn add_model(item: &Value, choices: &mut Vec<Model>) {
 impl Models {
     fn read(result: &Value) -> Self {
         let mut models = Self::default();
-        if let Some(config) = result["configOptions"].as_array().and_then(|a| {
-            a.iter()
-                .find(|o| o["category"] == "model" && o["type"] == "select")
-        }) {
+        if let Some(config) = select(result, "category", "model") {
             models.key = config["id"].as_str().map(str::to_owned);
             models.current = config["currentValue"].as_str().map(str::to_owned);
             if let Some(values) = config["options"].as_array() {
                 options(values, &mut models.choices);
             }
         }
+        // ACP reports levels for the selected model only. They refresh after a switch.
+        if let Some(config) = select(result, "category", "thought_level")
+            && let Some(values) = config["options"].as_array()
+            && let Some(model) = models
+                .choices
+                .iter_mut()
+                .find(|m| Some(&m.id) == models.current.as_ref())
+        {
+            let mut levels = Vec::new();
+            options(values, &mut levels);
+            model.efforts = levels.into_iter().take(32).map(|l| l.id).collect();
+            model.default_effort = config["currentValue"].as_str().map(str::to_owned);
+            models.effort_key = config["id"].as_str().map(str::to_owned);
+        }
         models
+    }
+
+    fn effort_is(&self, effort: &str) -> bool {
+        self.choices.iter().any(|m| {
+            Some(&m.id) == self.current.as_ref() && m.default_effort.as_deref() == Some(effort)
+        })
     }
 }
 
@@ -65,8 +105,14 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn connect(folder: &str, cancel: Arc<AtomicBool>) -> Result<Self> {
-        let io = Transport::launch(folder, &crate::transport::command("BRAINCODE_ACP")?)?;
+    /// `required` names an option and the value that keeps the agent asking before it acts.
+    pub fn connect(
+        folder: &str,
+        cancel: Arc<AtomicBool>,
+        argv: &[String],
+        required: Option<(&str, &str)>,
+    ) -> Result<Self> {
+        let io = Transport::launch(folder, argv)?;
         let mut client = Self {
             io,
             next: 0,
@@ -88,6 +134,11 @@ impl Client {
         let session = client.call("session/new", json!({"cwd":folder,"mcpServers":[]}), |_| {
             true
         })?;
+        if let Some((id, value)) = required
+            && select(&session, "id", id).is_none_or(|o| o["currentValue"] != value)
+        {
+            return Err("policyMismatch");
+        }
         client.session = session["sessionId"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -190,6 +241,7 @@ impl Client {
         &mut self,
         body: &str,
         model: Option<&str>,
+        effort: Option<&str>,
         mut progress: impl FnMut(&str) -> bool,
     ) -> Result<()> {
         if let Some(model) = model
@@ -204,6 +256,20 @@ impl Client {
             self.models = Models::read(&result);
             if self.models.current.as_deref() != Some(model) {
                 return Err("modelUnavailable");
+            }
+        }
+        if let Some(effort) = effort
+            && let Some(key) = self.models.effort_key.clone()
+            && !self.models.effort_is(effort)
+        {
+            let result = self.call(
+                "session/set_config_option",
+                json!({"sessionId":self.session,"configId":key,"value":effort}),
+                &mut progress,
+            )?;
+            self.models = Models::read(&result);
+            if !self.models.effort_is(effort) {
+                return Err("protocol");
             }
         }
         if self.cancel.load(Ordering::Relaxed) {

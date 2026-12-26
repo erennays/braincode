@@ -454,3 +454,37 @@ test("stream-json controls select and reset effort without leaking child text", 
   assert.equal((await settle()).error, "cancelled");
   assert.equal((await work()).at(-1).body, "default/null");
 });
+
+test("known ACP launchers restrict tools, select effort and refuse relaxed permissions", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const peer = (...args) => JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), ...args]);
+  const { work, agent, settle } = await agentHost(t, { BRAINCODE_ANTIGRAVITY: peer(), BRAINCODE_COPILOT: peer() });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Launchers" });
+  await agent("connect", { provider: "antigravity" });
+  const ready = await settle();
+  assert.deepEqual(ready.models.choices[0].efforts, ["low", "high"]);
+  await agent("prompt", { effort: "max", body: "No" }, 400);
+  await agent("prompt", { effort: "low", body: "Hello" });
+  assert.equal((await settle()).models.choices[0].defaultEffort, "low");
+  assert.equal((await work()).at(-1).body, "Turn 1 (small/low) ✓");
+  await agent("prompt", { model: "large", body: "Hello" });
+  assert.deepEqual((await settle()).models.choices[1].efforts, ["high", "max"]);
+  await work();
+  await agent("disconnect");
+  await agent("connect", { provider: "copilot" });
+  assert.deepEqual((await settle()).models.choices, []);
+  await agent("prompt", { body: "Hello" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).at(-1).body, "Turn 1 (small) ✓");
+
+  const relaxed = await agentHost(t, { BRAINCODE_ANTIGRAVITY: peer("unsafe"), BRAINCODE_COPILOT: peer("unsafe") });
+  await relaxed.work();
+  await relaxed.work({ type: "add", name: "Demo", folder: null, shared: false });
+  await relaxed.work({ type: "newChat", title: "Relaxed" });
+  for (const provider of ["antigravity", "copilot"]) {
+    await relaxed.agent("connect", { provider });
+    assert.equal((await relaxed.settle()).error, "policyMismatch");
+  }
+});

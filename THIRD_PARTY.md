@@ -496,6 +496,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | vitest | 5.1.2 | MIT |
 | npm | why-is-node-running | 3.2.1 | MIT |
 | Cargo | SQLite (bundled) | 3.55.0 | Public domain (https://sqlite.org/copyright.html) |
+| System | agy CLI (optional, not bundled) | Host installation | Provider terms (https://antigravity.google/terms) |
+| System | copilot CLI (optional, not bundled) | Host installation | Provider terms (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features) |
 | System | claude CLI (optional, not bundled) | Host installation | Provider terms (https://code.claude.com/docs/en/legal-and-compliance) |
 | System | codex CLI (optional, not bundled) | Host installation | Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE) |
 | System | Git (optional, not bundled) | Host installation | GPL-2.0-only (https://git-scm.com/about) |

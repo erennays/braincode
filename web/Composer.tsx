@@ -39,11 +39,11 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
   const selectedKnown = !!choice;
   const reasoning = effort ?? (selected === agent?.models.current ? agent?.effort : null) ?? choice?.defaultEffort;
   const active = ready || !!waiting;
-  const providers = ["codex", "claude", "acp"] as const;
+  const providers = ["codex", "claude", "antigravity", "copilot", "acp"] as const;
   const preferred = agent && !agent.acp ? "acp" : providers.find(p => agent && !agent[p]) ?? "codex";
   const source = agent && active ? agent.provider : provider ?? (agent?.error ? agent.provider : preferred);
   const setup = agent?.[source];
-  const reader = source !== "acp";
+  const reader = source !== "acp" && source !== "antigravity";
   const providerName = source === "acp" ? "ACP" : source;
 
   async function request(action: AgentAction) {
@@ -144,7 +144,8 @@ export function Composer({ state, folder, language, draft, busy, modifier, edit,
         {notice && agent.provider === source && <p role="status">{agentNotice(language, notice)}</p>}
         <code>{folder}</code>
         {!active && <p>{reader ? a.readerTrust : a.trust}</p>}
-        <p>{reader ? a.readerLimits : a.limits}</p><p>{a.privacy}</p>
+        <p>{reader ? a.readerLimits : a.limits}</p>
+        {source === "antigravity" && <p>{a.cliRules}</p>}<p>{a.privacy}</p>
         <div className="form-buttons">
           <button onClick={() => dialog.current?.close()}>{a.cancel}</button>
           <button className="primary" disabled={pending || (!active && !state.available)} onClick={() => {

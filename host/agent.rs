@@ -49,6 +49,8 @@ enum Provider {
     Acp,
     Codex,
     Claude,
+    Antigravity,
+    Copilot,
 }
 
 enum Client {
@@ -80,7 +82,7 @@ impl Client {
         progress: impl FnMut(&str) -> bool,
     ) -> transport::Result<()> {
         match self {
-            Self::Acp(c) => c.prompt(body, model, progress),
+            Self::Acp(c) => c.prompt(body, model, effort, progress),
             Self::Codex(c) => c.prompt(body, model, effort, progress),
             Self::Claude(c) => c.prompt(body, model, effort, progress),
         }
@@ -94,6 +96,8 @@ pub struct Status {
     acp: Option<&'static str>,
     codex: Option<&'static str>,
     claude: Option<&'static str>,
+    antigravity: Option<&'static str>,
+    copilot: Option<&'static str>,
     phase: &'static str,
     error: Option<&'static str>,
     models: Models,
@@ -104,9 +108,11 @@ impl Status {
         Self {
             provider,
             effort: None,
-            acp: transport::command("BRAINCODE_ACP").err(),
+            acp: acp::command().err(),
             codex: codex::command().err(),
             claude: claude::command().err(),
+            antigravity: acp::antigravity().err(),
+            copilot: acp::copilot().err(),
             phase: "offline",
             error,
             models: Models::default(),
@@ -272,8 +278,13 @@ fn dispatch(pool: Pool, request: Request) -> Result<Status> {
             );
             drop(sessions);
             thread::spawn(move || {
+                let acp = |argv: transport::Result<Vec<String>>, required| {
+                    acp::Client::connect(&folder, cancel.clone(), &argv?, required).map(Client::Acp)
+                };
                 let result = match provider {
-                    Provider::Acp => acp::Client::connect(&folder, cancel.clone()).map(Client::Acp),
+                    Provider::Acp => acp(acp::command(), None),
+                    Provider::Antigravity => acp(acp::antigravity(), Some(("mode", "default"))),
+                    Provider::Copilot => acp(acp::copilot(), Some(("allow_all", "off"))),
                     Provider::Claude => {
                         claude::Client::connect(&folder, cancel.clone()).map(Client::Claude)
                     }

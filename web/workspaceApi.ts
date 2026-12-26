@@ -66,12 +66,14 @@ export type MessageHit = {
 export const searchMessages = (query: string, language: string, signal: AbortSignal) =>
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
 
-export type Provider = "acp" | "codex" | "claude";
+export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
   provider: Provider;
   acp: string | null;
   codex: string | null;
   claude: string | null;
+  antigravity: string | null;
+  copilot: string | null;
   effort: string | null;
   phase: "offline" | "connecting" | "ready" | "running";
   error: string | null;

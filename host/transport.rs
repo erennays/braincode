@@ -29,6 +29,8 @@ pub struct Models {
     pub current: Option<String>,
     #[serde(skip)]
     pub key: Option<String>,
+    #[serde(skip)]
+    pub effort_key: Option<String>,
 }
 
 pub fn command(key: &str) -> Result<Vec<String>> {
@@ -92,6 +94,8 @@ impl Transport {
             .env_remove("BRAINCODE_ACP")
             .env_remove("BRAINCODE_CODEX")
             .env_remove("BRAINCODE_CLAUDE")
+            .env_remove("BRAINCODE_ANTIGRAVITY")
+            .env_remove("BRAINCODE_COPILOT")
             .env_remove("BRAINCODE_DATA_DIR")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

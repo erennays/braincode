@@ -76,6 +76,15 @@ Use an unmodified local installation. Sign in through the CLI and check `claude 
 
 Choose **Connect agent → claude → Start session**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools requested. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
 
+## Connect the local `agy` or `copilot` CLI
+
+Both use the ACP adapter described below with a launcher BrainCode already knows. Sign in through the CLI first. The host looks for `agy` or `copilot` on PATH. Override them with `BRAINCODE_ANTIGRAVITY` or `BRAINCODE_COPILOT` in the same launcher format as above. Sending a message uses your account allowance.
+
+- **antigravity** starts `agy acp --sandbox` and requires the default mode, which asks before edits and commands. BrainCode declines those requests. Rules you already allowed in the CLI still apply, so this session is not guaranteed to be read-only. Models and thinking levels come from the CLI. Levels appear for the current model and refresh after the first message to another model.
+- **copilot** starts `copilot --acp` with only the `view`, `grep` and `glob` tools and requires manual permissions. Its ACP support is in public preview and version 1.0.129 lists no models, so BrainCode shows no selector and the CLI's configured model is used.
+
+BrainCode closes the session if the CLI does not confirm the expected permission setting.
+
 ## Connect a local ACP agent
 
 Set `BRAINCODE_ACP` before launching the host or desktop app. Use a JSON array containing an absolute executable path followed by individual arguments. Windows requires an executable ending in `.exe`. Do not put credentials in the array. Configure authentication using the agent’s own tools.
