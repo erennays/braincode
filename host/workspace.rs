@@ -129,6 +129,8 @@ struct Chat {
 }
 #[derive(Serialize)]
 struct Message {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checkpoint: Option<String>,
     id: i64,
     body: String,
     created: i64,
@@ -369,7 +371,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
-            ELSE a.status END,a.model,s.steps FROM messages m LEFT JOIN agent_replies a ON a.message=m.id
+            ELSE a.status END,a.model,s.steps,k.state FROM messages m
+            LEFT JOIN checkpoints k ON k.message=m.id
+            LEFT JOIN agent_replies a ON a.message=m.id
             LEFT JOIN agent_steps s ON s.message=m.id
             WHERE m.chat=? ORDER BY m.id",
         )?
@@ -380,7 +384,10 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 created: r.get(2)?,
                 status: r.get(3)?,
                 model: r.get(4)?,
-                steps: r.get::<_, Option<String>>(5)?.and_then(|s| serde_json::from_str(&s).ok()),
+                steps: r
+                    .get::<_, Option<String>>(5)?
+                    .and_then(|s| serde_json::from_str(&s).ok()),
+                checkpoint: r.get(6)?,
                 attachments: Vec::new(),
             })
         })?
@@ -446,7 +453,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 8 {
+    if version(db)? == 9 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -458,15 +465,16 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=7 => {}
-        8 => return Ok(()),
+        4..=8 => {}
+        9 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     setup.execute_batch(include_str!("steps.sql"))?;
     setup.execute_batch(include_str!("attachments.sql"))?;
     setup.execute_batch(include_str!("usage.sql"))?;
     setup.execute_batch(include_str!("outbox.sql"))?;
-    setup.pragma_update(None, "user_version", 8)?;
+    setup.execute_batch(include_str!("checkpoint.sql"))?;
+    setup.pragma_update(None, "user_version", 9)?;
     setup.commit()?;
     Ok(())
 }
@@ -622,5 +630,33 @@ mod tests {
         assert_eq!(data.messages[0].status, None);
         assert_eq!(data.messages[1].status.as_deref(), Some("interrupted"));
         ensure_idle(&db, 1, Some(1)).unwrap();
+    }
+
+    #[test]
+    fn migration_keeps_previous_turns_and_cascades_checkpoint_deletion() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(include_str!("agent.sql")).unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=8;
+             INSERT INTO projects(name,folder,shared) VALUES('Project','.',0);
+             INSERT INTO chats(project,title) VALUES(1,'Existing');
+             INSERT INTO messages(chat,body) VALUES(1,'Earlier reply');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "INSERT INTO checkpoints(message,folder,state) VALUES(1,'.','ready');
+             INSERT INTO file_changes(message,path,original,result,executable) VALUES(1,'file','a','b',0);
+             DELETE FROM chats WHERE id=1;",
+        ).unwrap();
+        let remaining: i64 = db
+            .query_row(
+                "SELECT (SELECT count(*) FROM checkpoints)+(SELECT count(*) FROM file_changes)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, 0);
     }
 }

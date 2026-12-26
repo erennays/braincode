@@ -1,3 +1,4 @@
+import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { SentFile } from "./Attachments";
@@ -106,6 +107,7 @@ export function History({ language, clock, chat, messages, highlight }: Props) {
           {m.body.slice(highlight.start + highlight.matched.length)}
         </> : m.body}</div>}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
+        {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
       </article>)}
       <div ref={end} />
     </div>

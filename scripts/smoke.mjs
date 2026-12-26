@@ -345,7 +345,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "draft", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -769,4 +769,102 @@ test("reviewed history goes to the chosen provider once, separately from saved r
   await agent("prompt", { body: "Next" });
   assert.equal((await settle()).phase, "ready");
   assert.equal((await work()).at(-1).status, "complete");
+});
+
+test("turn snapshots survive restart and restore only unchanged files in the original unshared checkout", { timeout: 25000 }, async t => {
+  const { mkdtemp, writeFile, readFile, rename } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const folder = await mkdtemp(resolve("target/restore-test-"));
+  const git = (...args) => execFileSync("git", args, { cwd: folder, encoding: "utf8" });
+  git("init", "-q");
+  const write = (name, text) => writeFile(resolve(folder, name), text);
+  const read = name => readFile(resolve(folder, name), "utf8");
+  await write("code.txt", "staged");
+  git("add", "code.txt");
+  await write("code.txt", "unsaved work");
+  await write("other.txt", "original");
+  await write("lost.txt", "missing later");
+  await write(".gitignore", "ignored.txt\n");
+  await write("ignored.txt", "private");
+  await write(".env.local", "test data");
+  const env = { BRAINCODE_DATA_DIR: await mkdtemp(resolve("target/restore-data-")),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]) };
+  let peer = await agentHost(t, env);
+  await peer.work();
+  await peer.work({ type: "add", name: "Demo", folder, shared: false });
+  await peer.work({ type: "newChat", title: "Undo" });
+  const { project, chat } = await peer.call("workspace", { action: { type: "load" } });
+  await peer.agent("connect", { provider: "codex", access: "ask" });
+  assert.equal((await peer.settle()).phase, "ready");
+  await peer.agent("prompt", { body: "Change files" });
+  while (!(await peer.agent("status")).approvals.length) await delay(25);
+  await write("code.txt", "new work");
+  await write("other.txt", "agent edit");
+  await write("ignored.txt", "changed privately");
+  await write(".env.local", "still private");
+  await rename(resolve(folder, "lost.txt"), resolve(folder, "new.txt"));
+  await peer.agent("cancel");
+  await peer.settle();
+  const reply = (await peer.work()).at(-1);
+  assert.equal(reply.checkpoint, "partial");
+  const message = reply.id;
+  peer.stop();
+  peer = await agentHost(t, env);
+  await peer.work({ type: "load" }, { project, chat });
+  const inspect = (input, code) => peer.call("checkpoint", { message, ...input }, code);
+  assert.deepEqual((await inspect({})).map(e => e.path), ["code.txt", "lost.txt", "new.txt", "other.txt"]);
+  await inspect({ chat: chat + 1 }, 409);
+  await inspect({ path: "../code.txt", restore: true }, 409);
+  await inspect({ path: "new.txt", restore: true }, 400);
+  assert.equal((await inspect({ path: "other.txt" })).safe, true);
+  await write("other.txt", "later edit");
+  await inspect({ path: "other.txt", restore: true }, 409);
+  assert.equal(await read("other.txt"), "later edit");
+  await inspect({ path: "lost.txt", restore: true });
+  assert.equal(await read("lost.txt"), "missing later");
+  const path = "code.txt";
+  assert.deepEqual(await inspect({ path }), { before: "unsaved work", after: "new work", safe: true, restored: false });
+  const firstBranch = git("symbolic-ref", "HEAD").trim();
+  git("symbolic-ref", "HEAD", "refs/heads/other-branch");
+  await inspect({ path, restore: true }, 409);
+  git("symbolic-ref", "HEAD", firstBranch);
+  await inspect({ path, restore: true });
+  assert.equal(await read(path), "unsaved work");
+  assert.equal(git("show", ":code.txt"), "staged");
+  await inspect({ path, restore: true }, 409);
+  await peer.work({ type: "edit", folder, name: "Demo", shared: true });
+  await inspect({ path }, 409);
+});
+
+test("overlapping turns in separate conversations cannot restore each other's edits", { timeout: 20000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const folder = await mkdtemp(resolve("target/overlap-"));
+  execFileSync("git", ["init", "-q", folder]);
+  const { work, call, agent, settle } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder, shared: false });
+  const chats = [];
+  for (const title of ["First", "Second"]) {
+    await work({ type: "newChat", title });
+    const { chat } = await call("workspace", { action: { type: "load" } });
+    chats.push(chat);
+    await agent("connect", { provider: "codex", access: "ask" });
+    assert.equal((await settle()).phase, "ready");
+    await agent("prompt", { body: title });
+    while (!(await agent("status")).approvals.length) await delay(25);
+    await work();
+  }
+  for (const chat of chats) {
+    await work({ type: "load" }, { chat });
+    await agent("cancel");
+    await settle();
+    assert.equal((await work()).at(-1).checkpoint, "unavailable");
+  }
 });

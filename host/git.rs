@@ -56,7 +56,7 @@ pub enum View {
     Patch { patch: String },
 }
 
-fn run(root: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
     let mut cmd = Command::new("git");
     cmd.current_dir(root)
         .env("GIT_DIR", ".git")

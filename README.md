@@ -43,6 +43,14 @@ In the same conversation, select the next agent and choose **Review handoff** ab
 
 The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, previous attachments, tool records and unfinished replies. Visible messages can still contain sensitive information. The transfer is not stored as another message or applied to queued prompts. A new provider receives no personal notebook or native session state.
 
+## Review and restore one file
+
+In an unshared Git project, select **Review file changes** under an agent reply. Choose a file, inspect the changed region or expand the full versions. Choose **Restore this file** and confirm the path. This restores the working copy as it was before that turn, including uncommitted text. Missing files can be recreated in an existing directory. New files are preview-only. The Git index, commits, external actions and conversation history are unchanged.
+
+Each turn compares bounded snapshots of tracked and non-ignored untracked UTF-8 files. The local database retains changed text alongside the conversation. Changes from editors and terminals during the turn are indistinguishable from agent edits. Review carefully and avoid concurrent writes during restoration. The host checks the folder, branch, commit and current file content again before restoring. Overlapping turns in one project disable recovery for those turns.
+
+Capture skips symbolic links, binary files, files over 256 KiB, and names such as .env*, .ssh, *.pem and *.key. Other text files may contain sensitive data. Each scan is limited to 10,000 entries, 16 MiB of retained contents and two seconds of file scanning. A partial or unavailable snapshot is marked under the reply. Capture does not create commits. Recovery covers file contents, not permissions or other metadata.
+
 ## Drafts and follow-ups
 
 BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its project folder. Clear them before changing the project folder. Deleting a conversation removes both.

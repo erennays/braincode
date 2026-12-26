@@ -293,6 +293,7 @@ fn start(
         "INSERT INTO agent_replies(message,model,status) VALUES(?,?,'running')",
         params![id, model],
     )?;
+    crate::checkpoint::begin(&tx, request.project, id, folder)?;
     tx.commit()?;
     Ok(id)
 }
@@ -583,14 +584,21 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                     effort: effort.as_deref(),
                     access,
                 };
-                let result = client.prompt(&turn, |reply| {
-                    if saved.version == reply.version && last.elapsed() < Duration::from_secs(5) {
-                        return true;
-                    }
-                    saved.clone_from(reply);
-                    last = Instant::now();
-                    store(&mut db, id, &saved, "running").is_ok()
-                });
+                let before = crate::checkpoint::capture(&db, project, id, &folder);
+                let result = if control.cancelled() {
+                    Err("cancelled")
+                } else {
+                    client.prompt(&turn, |reply| {
+                        if saved.version == reply.version && last.elapsed() < Duration::from_secs(5)
+                        {
+                            return true;
+                        }
+                        saved.clone_from(reply);
+                        last = Instant::now();
+                        store(&mut db, id, &saved, "running").is_ok()
+                    })
+                };
+                crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 let _ = client
                     .report()
                     .save(&db, provider.name(), Some(id), model.as_deref());

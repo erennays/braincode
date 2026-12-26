@@ -25,7 +25,7 @@ export type Snapshot = Selection & {
   available: boolean;
   repository: boolean;
   editor: boolean;
-  messages: { id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
+  messages: { checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
   | { type: "load" | "removeChat" | "removeProject" }

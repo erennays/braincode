@@ -2,6 +2,7 @@ mod acp;
 mod activity;
 mod agent;
 mod attachments;
+mod checkpoint;
 mod claude;
 mod codex;
 mod editor;
@@ -166,6 +167,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             post(pairing::admin).with_state(address.port()),
         )
         .route("/api/host", get(info))
+        .route("/api/checkpoint", post(checkpoint::handle))
         .route(
             "/api/agent",
             post(agent::handle)
