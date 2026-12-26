@@ -52,6 +52,12 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
+    if (message.content[0].text === "Exhausted") {
+      send({ type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour",
+        resetsAt: Math.floor(Date.now() / 1000) + 3600 } });
+      send({ type: "result", subtype: "error_during_execution", is_error: true });
+      continue;
+    }
     const text = model + "/" + effort + (message.content[0].type === "image" ? " image " + message.content[1].text : "");
     if (message.content[0].type === "image") assert.match(message.content[0].source.media_type, /^image\/(png|jpeg)$/);
     const event = { type: "content_block_delta", delta: { type: "text_delta", text } };
@@ -63,7 +69,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "✓" } } });
       send({ type: "rate_limit_event", rate_limit_info: { status: "allowed_warning", rateLimitType: "five_hour",
         utilization: 0.83, resetsAt: Math.floor(Date.now() / 1000) + 3600 } });
-      send({ type: "result", subtype: "success", result: "✓", is_error: false,
+      send({ type: "result", subtype: "success", result: "✓", is_error: false, total_cost_usd: 0.002,
         usage: { input_tokens: 10, cache_creation_input_tokens: 20, cache_read_input_tokens: 70, output_tokens: 5 } });
     }
   }

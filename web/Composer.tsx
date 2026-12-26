@@ -1,3 +1,5 @@
+import { QuotaNotice } from "./QuotaNotice";
+import { quota } from "./quota";
 import { Handoff, type Transfer } from "./Handoff";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
@@ -30,6 +32,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   const [transfer, setTransfer] = useState<Transfer>();
   const [agent, setAgent] = useState<AgentStatus>();
   const [stored, choose] = useState(() => loadChoice(state.chat!));
+  const [held, setHeld] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
   // A message waiting for its session, first for folder trust and then for the connection.
@@ -72,6 +75,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     try {
       const next = await agentRequest(state, action);
       if (action.type === "prompt" || action.type === "enqueue") {
+        setHeld(false);
         setTransfer(undefined);
         store.edit({ body: "", files: [] });
         setFileError(undefined);
@@ -83,10 +87,21 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       if (action.type === "status" && resumeId.current !== undefined && next.phase !== "connecting") {
         const id = resumeId.current;
         resumeId.current = undefined;
-        if (next.phase === "ready") return await request({ type: "resume", id });
+        const head = next.queue[0];
+        if (next.phase === "ready" && head?.id === id &&
+            !quota(next.limits, head.provider, head.model, Date.now() / 1000).reached) {
+          return await request({ type: "resume", id });
+        }
       }
       if (action.type === "status" && queued === "connect") {
-        if (next.phase === "ready") return await prompt(next);
+        if (next.phase === "ready") {
+          if (quota(next.limits, next.provider, choice.model ?? next.models.current, Date.now() / 1000).reached) {
+            setHeld(true);
+            setQueued(undefined);
+            return;
+          }
+          return await prompt(next);
+        }
         if (next.phase === "offline") setQueued(undefined);
       }
       if (action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
@@ -151,6 +166,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
 
   function pick(next: Choice) {
     if (next.provider !== choice.provider) setTransfer(undefined);
+    setHeld(false);
     choose(next);
     setFailure(undefined);
     saveChoice(state.chat!, next);
@@ -196,6 +212,14 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     const timer = setTimeout(() => check(), 450);
     return () => clearTimeout(timer);
   }, [agent, state, pending, waiting, writing, queued, failure]);
+  const refreshQuota = useEffectEvent(() => {
+    if (agent && !pending && !waiting && !queued && !writing && !failure) check();
+  });
+  useEffect(() => {
+    const focus = () => refreshQuota();
+    window.addEventListener("focus", focus);
+    return () => window.removeEventListener("focus", focus);
+  }, []);
   const dismissed = useEffectEvent((event: Event) => {
     if ((event as ToggleEvent).newState === "closed" && queued === "trust") setQueued(undefined);
   });
@@ -206,7 +230,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
     return () => element.removeEventListener("toggle", listener);
   }, []);
 
-  const notice = failure ?? agent?.error;
+  const notice = failure ?? (agent?.provider === choice.provider ? agent.error : undefined);
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
   return <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
@@ -227,6 +251,9 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
+    {agent && !waiting && !writing && <QuotaNotice agent={agent} choice={choice} language={language}
+      model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
+      hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}

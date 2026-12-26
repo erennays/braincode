@@ -401,6 +401,7 @@ impl Client {
                     }
                 }
                 Some("result") => {
+                    self.report.cost_usd = packet["total_cost_usd"].as_f64().filter(|v| *v >= 0.0);
                     if packet["usage"].is_object() {
                         let count = |key: &str| packet["usage"][key].as_u64().unwrap_or_default();
                         let cached = count("cache_read_input_tokens");
@@ -410,6 +411,10 @@ impl Client {
                                 + cached,
                             cached,
                             output: count("output_tokens"),
+                            reasoning: None,
+                            processed: packet["usage"]["total_tokens"].as_u64(),
+                            partial: packet["usage"]["input_tokens"].as_u64().is_none()
+                                || packet["usage"]["output_tokens"].as_u64().is_none(),
                         });
                     }
                     let success = packet["subtype"] == "success" && packet["is_error"] != true;
@@ -426,7 +431,13 @@ impl Client {
                     if cancelling.is_some() {
                         return Err("cancelled");
                     }
-                    return if success { Ok(()) } else { Err("interrupted") };
+                    return if success {
+                        Ok(())
+                    } else if self.report.rejected() {
+                        Err("quota")
+                    } else {
+                        Err("interrupted")
+                    };
                 }
                 _ => {}
             }

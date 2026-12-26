@@ -453,7 +453,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 9 {
+    if version(db)? == 10 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -465,8 +465,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=8 => {}
-        9 => return Ok(()),
+        4..=9 => {}
+        10 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     setup.execute_batch(include_str!("steps.sql"))?;
@@ -474,7 +474,13 @@ fn migrate(db: &mut Connection) -> Result<()> {
     setup.execute_batch(include_str!("usage.sql"))?;
     setup.execute_batch(include_str!("outbox.sql"))?;
     setup.execute_batch(include_str!("checkpoint.sql"))?;
-    setup.pragma_update(None, "user_version", 9)?;
+    setup.execute_batch(
+        "ALTER TABLE agent_usage ADD COLUMN reasoning INTEGER;
+         ALTER TABLE agent_usage ADD COLUMN processed INTEGER;
+         ALTER TABLE agent_usage ADD COLUMN partial INTEGER NOT NULL DEFAULT 0;
+         ALTER TABLE agent_usage ADD COLUMN cost_usd REAL;",
+    )?;
+    setup.pragma_update(None, "user_version", 10)?;
     setup.commit()?;
     Ok(())
 }
@@ -630,6 +636,24 @@ mod tests {
         assert_eq!(data.messages[0].status, None);
         assert_eq!(data.messages[1].status.as_deref(), Some("interrupted"));
         ensure_idle(&db, 1, Some(1)).unwrap();
+    }
+
+    #[test]
+    fn usage_upgrade_preserves_existing_counts_and_unknown_fields() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(include_str!("usage.sql")).unwrap();
+        db.execute_batch(
+            "PRAGMA user_version=9;
+            INSERT INTO agent_usage(provider,input,cached,output) VALUES('codex',10,2,4);",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        migrate(&mut db).unwrap();
+        let count: i64 = db.query_row(
+            "SELECT input + output FROM agent_usage WHERE reasoning IS NULL AND cost_usd IS NULL",
+            [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 14);
     }
 
     #[test]

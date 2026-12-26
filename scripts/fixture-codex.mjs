@@ -39,7 +39,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       approvalPolicy: params.approvalPolicy });
   } else if (method === "account/rateLimits/read") {
     const window = (usedPercent, windowDurationMins) => ({ usedPercent, windowDurationMins, resetsAt: Math.floor(Date.now() / 1000) + 3600 });
-    reply({ rateLimits: { limitId: "codex", primary: window(12, 300), secondary: window(40, 10080) }, rateLimitsByLimitId: null });
+    reply({ rateLimits: { limitId: "codex", primary: window(mode === "full" ? 100 : 12, 300), secondary: window(40, 10080) }, rateLimitsByLimitId: null });
   } else if (method === "turn/start") {
     assert.equal(params.threadId, threadId);
     const asks = params.approvalPolicy === "on-request";
@@ -57,7 +57,16 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ turn: { id: turnId, status: "inProgress" } });
     const stream = { threadId, turnId, itemId: "a" };
     const delta = (delta, extra) => send({ method: "item/agentMessage/delta", params: { ...stream, delta, ...extra } });
-    const total = { inputTokens: 1000 * turn, cachedInputTokens: 600 * turn, outputTokens: 50 * turn };
+    if (mode === "quota" || mode === "last-turn") {
+      send({ method: "account/rateLimits/updated", params: { rateLimits: { limitId: "codex",
+        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 1800 } } } });
+    }
+    if (mode === "quota") {
+      send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error: { codexErrorInfo: "usageLimitExceeded" } } } });
+      continue;
+    }
+    const total = mode === "partial" ? { totalTokens: 375 * turn }
+      : { inputTokens: 1000 * turn, cachedInputTokens: 600 * turn, outputTokens: 50 * turn, reasoningOutputTokens: 15 * turn };
     send({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage: { total } } });
     delta("wrong thread", { threadId: "other" });
     delta("wrong turn", { turnId: "other" });

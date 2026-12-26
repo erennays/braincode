@@ -4,7 +4,7 @@ use crate::{
     attachments::{self, Attachment},
     claude, codex, folders, outbox,
     transport::{self, Models, Turn},
-    usage::Report,
+    usage::{self, Report},
     workspace::{self, Error, Result},
 };
 use axum::{Json, extract::State};
@@ -361,6 +361,9 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             Action::Advance { batch }
                 if next.batch == batch && s.batch == batch && !s.control.cancelled() =>
             {
+                if usage::exhausted(&db, &next.provider, next.model.as_deref())? {
+                    return Err(Error::Stale);
+                }
                 request.revision =
                     Some(db.query_row("SELECT revision FROM settings", [], |r| r.get(0))?);
             }
@@ -677,6 +680,7 @@ pub struct Response {
     #[serde(flatten)]
     status: Status,
     queue: Vec<outbox::Preview>,
+    limits: Vec<usage::Window>,
 }
 pub async fn handle(
     State(pool): State<Pool>,
@@ -687,7 +691,12 @@ pub async fn handle(
         let status = dispatch(pool, request)?;
         let db = workspace::connection(&folders::data_dir()?)?;
         let queue = outbox::list(&db, chat)?;
-        Ok(Json(Response { status, queue }))
+        let limits = usage::windows(&db).unwrap_or_default();
+        Ok(Json(Response {
+            status,
+            queue,
+            limits,
+        }))
     })
     .await
     .map_err(|_| Error::Agent)?

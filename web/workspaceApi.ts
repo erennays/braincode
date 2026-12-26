@@ -1,3 +1,4 @@
+import type { Limit } from "./quota";
 export type Project = {
   id: number;
   name: string;
@@ -83,6 +84,7 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
 export type AgentStatus = {
+  limits: Limit[];
   queue: { id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
   provider: Provider;
   access: Access;

@@ -13,6 +13,9 @@ pub struct Tokens {
     pub input: u64,
     pub cached: u64,
     pub output: u64,
+    pub reasoning: Option<u64>,
+    pub processed: Option<u64>,
+    pub partial: bool,
 }
 
 /// One subscription window, as the provider last reported it.
@@ -32,9 +35,34 @@ pub struct Limit {
 pub struct Report {
     pub limits: Vec<Limit>,
     pub tokens: Option<Tokens>,
+    pub cost_usd: Option<f64>,
+}
+
+impl Limit {
+    fn exhausted(&self) -> bool {
+        self.status.as_deref() == Some("rejected") || self.used.is_some_and(|v| v >= 100.0)
+    }
+
+    fn scope(&self, provider: &str) -> Option<&str> {
+        match provider {
+            "codex" => self
+                .key
+                .split_once('/')
+                .map(|(id, _)| id)
+                .filter(|id| *id != "codex"),
+            "claude" => self.key.strip_prefix("seven_day_"),
+            _ => None,
+        }
+    }
 }
 
 impl Report {
+    pub fn rejected(&self) -> bool {
+        self.limits
+            .iter()
+            .any(|l| l.status.as_deref() == Some("rejected"))
+    }
+
     pub fn limit(&mut self, limit: Limit) {
         self.limits.retain(|old| old.key != limit.key);
         if self.limits.len() < 32 {
@@ -62,8 +90,10 @@ impl Report {
     }
 
     pub fn claude(&mut self, info: &Value) {
-        let Some(kind) = info["rateLimitType"].as_str() else {
-            return;
+        let kind = match info["rateLimitType"].as_str() {
+            Some(kind) => kind,
+            None if info["status"] == "rejected" => "unknown",
+            _ => return,
         };
         self.limit(Limit {
             key: kind.into(),
@@ -101,17 +131,22 @@ impl Report {
                 ],
             )?;
         }
-        if let Some(tokens) = self.tokens {
+        if self.tokens.is_some() || self.cost_usd.is_some() {
+            let tokens = self.tokens.unwrap_or_default();
             db.execute(
-                "INSERT INTO agent_usage(message,provider,model,input,cached,output)
-                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?)",
+                "INSERT INTO agent_usage(message,provider,model,input,cached,output,reasoning,processed,partial,cost_usd)
+                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?)",
                 params![
                     message,
                     provider,
                     model,
                     tokens.input as i64,
                     tokens.cached as i64,
-                    tokens.output as i64
+                    tokens.output as i64,
+                    tokens.reasoning.and_then(|n| i64::try_from(n).ok()),
+                    tokens.processed.and_then(|n| i64::try_from(n).ok()),
+                    tokens.partial || self.tokens.is_none(),
+                    self.cost_usd
                 ],
             )?;
         }
@@ -126,7 +161,8 @@ pub struct Request {
 }
 
 #[derive(Serialize)]
-struct Window {
+pub struct Window {
+    scope: Option<String>,
     provider: String,
     #[serde(flatten)]
     limit: Limit,
@@ -146,7 +182,58 @@ struct Total {
 pub struct Summary {
     limits: Vec<Window>,
     models: Vec<Total>,
-    chat: Tokens,
+    chat: Conversation,
+}
+
+#[derive(Serialize)]
+struct Conversation {
+    #[serde(flatten)]
+    tokens: Tokens,
+    turns: i64,
+    reported: i64,
+    priced: i64,
+    cost_usd: Option<f64>,
+}
+
+pub fn windows(db: &Connection) -> Result<Vec<Window>> {
+    // A window that has reset says nothing about current use.
+    db.prepare(
+        "SELECT provider,key,name,minutes,used,resets,status,updated FROM agent_limits
+            WHERE resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
+    )?
+    .query_map([], |r| {
+        let provider: String = r.get(0)?;
+        let limit = Limit {
+            key: r.get(1)?,
+            name: r.get(2)?,
+            minutes: r.get(3)?,
+            used: r.get(4)?,
+            resets: r.get::<_, Option<i64>>(5)?.filter(|v| *v <= 253402300799),
+            status: r.get(6)?,
+        };
+        Ok(Window {
+            scope: limit.scope(&provider).map(str::to_owned),
+            provider,
+            limit,
+            updated: r.get(7)?,
+        })
+    })?
+    .collect::<rusqlite::Result<_>>()
+    .map_err(Error::from)
+}
+
+pub fn exhausted(db: &Connection, provider: &str, model: Option<&str>) -> Result<bool> {
+    Ok(windows(db)?.into_iter().any(|w| {
+        w.provider == provider
+            && w.limit.exhausted()
+            && w.scope.as_ref().is_none_or(|scope| {
+                model.is_some_and(|m| {
+                    m.eq_ignore_ascii_case(scope)
+                        || (provider == "claude"
+                            && m.split('-').any(|part| part.eq_ignore_ascii_case(scope)))
+                })
+            })
+    }))
 }
 
 fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
@@ -159,32 +246,16 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
             input: count(r, n)?,
             cached: count(r, n + 1)?,
             output: count(r, n + 2)?,
+            reasoning: r.get::<_, Option<i64>>(n + 3)?.map(|n| n.max(0) as u64),
+            processed: r.get::<_, Option<i64>>(n + 4)?.map(|n| n.max(0) as u64),
+            partial: r.get(n + 5)?,
         })
     };
-    // A window that has reset says nothing about current use.
-    let limits = db
-        .prepare(
-            "SELECT provider,key,name,minutes,used,resets,status,updated FROM agent_limits
-            WHERE resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
-        )?
-        .query_map([], |r| {
-            Ok(Window {
-                provider: r.get(0)?,
-                limit: Limit {
-                    key: r.get(1)?,
-                    name: r.get(2)?,
-                    minutes: r.get(3)?,
-                    used: r.get(4)?,
-                    resets: r.get(5)?,
-                    status: r.get(6)?,
-                },
-                updated: r.get(7)?,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+    let limits = windows(db)?;
     let models = db
         .prepare(
-            "SELECT provider,model,count(*),sum(input),sum(cached),sum(output) FROM agent_usage
+            "SELECT provider,model,count(*),sum(input),sum(cached),sum(output),sum(reasoning),
+            sum(coalesce(processed,input+output)),max(partial) FROM agent_usage
             WHERE created > unixepoch()-?*86400 GROUP BY provider,model
             ORDER BY sum(input)+sum(output) DESC LIMIT 100",
         )?
@@ -198,10 +269,25 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
         })?
         .collect::<rusqlite::Result<_>>()?;
     let chat = db.query_row(
-        "SELECT coalesce(sum(input),0),coalesce(sum(cached),0),coalesce(sum(output),0)
-        FROM agent_usage u JOIN messages m ON m.id=u.message WHERE m.chat=?",
+        "SELECT coalesce(sum(input),0),coalesce(sum(cached),0),coalesce(sum(output),0),
+         sum(reasoning),sum(coalesce(processed,input+output)),coalesce(max(partial),0),
+         count(*),count(u.id),count(cost_usd),sum(cost_usd)
+         FROM messages m JOIN agent_replies a ON a.message=m.id
+         LEFT JOIN agent_usage u ON m.id=u.message WHERE m.chat=? AND a.status!='running'",
         [request.chat],
-        |r| tokens(r, 0),
+        |r| {
+            let mut totals = tokens(r, 0)?;
+            let turns = r.get::<_, i64>(6)?;
+            let reported = r.get::<_, i64>(7)?;
+            totals.partial |= turns > reported;
+            Ok(Conversation {
+                tokens: totals,
+                turns,
+                reported,
+                priced: r.get(8)?,
+                cost_usd: r.get(9)?,
+            })
+        },
     )?;
     Ok(Summary {
         limits,
@@ -222,6 +308,23 @@ pub async fn handle(Json(request): Json<Request>) -> Result<Json<Summary>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn expired_and_unrelated_windows_do_not_pause_other_models() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("usage.sql")).unwrap();
+        db.execute_batch(
+            "INSERT INTO agent_limits(provider,key,used,resets,status) VALUES
+            ('codex','codex/secondary',100,unixepoch()-1,NULL),
+            ('claude','seven_day_opus',NULL,unixepoch()+60,'rejected'),
+            ('claude','five_hour',85,unixepoch()+30,'allowed_warning');",
+        )
+        .unwrap();
+        assert!(!exhausted(&db, "codex", None).unwrap());
+        assert!(!exhausted(&db, "claude", Some("claude-sonnet")).unwrap());
+        assert!(exhausted(&db, "claude", Some("claude-opus-1")).unwrap());
+        assert_eq!(windows(&db).unwrap().len(), 2);
+    }
 
     #[test]
     fn a_sparse_update_keeps_the_other_window() {

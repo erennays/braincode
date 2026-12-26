@@ -609,7 +609,8 @@ test("usage keeps reported limits and counts each reply once", { timeout: 20000 
     [["claude", 300, 83], ["codex", 300, 12], ["codex", 10080, 40]]);
   assert.deepEqual(usage.models.map(m => [m.provider, m.turns, m.input, m.cached, m.output]),
     [["codex", 2, 2000, 1200, 100], ["claude", 2, 200, 140, 10]]);
-  assert.deepEqual(usage.chat, { input: 2200, cached: 1340, output: 110 });
+  assert.deepEqual(usage.chat, { input: 2200, cached: 1340, output: 110, reasoning: 30,
+    processed: 2310, partial: false, turns: 4, reported: 4, priced: 2, cost_usd: 0.004 });
   await call("usage", { days: 0 }, 400);
   await work({ type: "removeChat" });
   assert.equal((await call("usage", { days: 7 })).models.length, 2);
@@ -867,4 +868,75 @@ test("overlapping turns in separate conversations cannot restore each other's ed
     await settle();
     assert.equal((await work()).at(-1).checkpoint, "unavailable");
   }
+});
+
+test("quota failures preserve the original request and switching agents does not retry it", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { agent, work, settle, call } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "quota"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  });
+  await work();
+  await work({ type: "add", name: "Limits", folder: null, shared: false });
+  await work({ type: "newChat", title: "Switch" });
+  await agent("connect", { provider: "codex" });
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { body: "Original" });
+  const exhausted = await settle();
+  assert.equal(exhausted.error, "quota");
+  assert.equal(exhausted.limits.find(w => w.key === "codex/primary").used, 100);
+  assert.deepEqual((await work()).map(m => m.status), [null, "quota"]);
+  await agent("connect", { provider: "claude" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).length, 2);
+  await agent("prompt", { body: "Exhausted" });
+  const second = await settle();
+  assert.equal(second.error, "quota");
+  const blocked = second.limits.find(w => w.provider === "claude");
+  assert.equal(blocked.used, null);
+  assert.equal(blocked.status, "rejected");
+  assert.ok(blocked.resets > Date.now() / 1000);
+  const usage = await call("usage", { days: 1 });
+  assert.equal(usage.chat.partial, true);
+  assert.equal(usage.chat.turns, 2);
+  assert.equal(usage.chat.reported, 0);
+});
+
+test("a successful last turn pauses automatic queue advancement without consuming the entry", { timeout: 20000 }, async t => {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, agent, settle } = await connectLocal(t, "last-turn");
+  await settle();
+  await agent("disconnect");
+  await agent("connect", { provider: "codex", access: "ask" });
+  await settle();
+  await agent("prompt", { body: "First" });
+  const approval = async () => {
+    for (;;) {
+      const state = await agent("status");
+      if (state.approvals.length) return state.approvals[0].id;
+      await delay(25);
+    }
+  };
+  const id = await approval();
+  const queued = await agent("enqueue", { body: "Hold" });
+  await agent("decide", { id, allow: false });
+  await agent("decide", { id: await approval(), allow: false });
+  const ready = await settle();
+  assert.deepEqual(ready.queue, queued.queue);
+  assert.equal(ready.limits.find(w => w.key === "codex/primary").used, 100);
+  assert.deepEqual((await work()).map(m => m.status), [null, "complete"]);
+});
+
+test("a provider reporting only processed totals is counted once and marked partial", { timeout: 20000 }, async t => {
+  const { agent, settle, work, call } = await connectLocal(t, "partial");
+  await settle();
+  for (const body of ["First", "Second"]) {
+    await agent("prompt", { body });
+    await settle();
+    await work();
+  }
+  const { chat } = await call("usage", { days: 7 });
+  assert.equal(chat.partial, true);
+  assert.equal(chat.processed, 750);
+  assert.equal(chat.reasoning, null);
 });

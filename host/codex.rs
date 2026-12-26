@@ -331,11 +331,16 @@ impl Client {
             let Some(packet) = self.receive()? else {
                 continue;
             };
-            if packet.get("method").is_some() {
+            if packet["method"] == "account/rateLimits/updated" {
+                self.report.codex(&packet["params"]["rateLimits"]);
+            } else if packet.get("method").is_some() {
                 if packet.get("id").is_some() {
                     self.decline(&packet)?;
                 }
             } else if packet["id"] == self.next {
+                if packet["error"]["data"]["codexErrorInfo"] == "usageLimitExceeded" {
+                    return Err("quota");
+                }
                 return packet.get("result").cloned().ok_or("protocol");
             }
         }
@@ -434,6 +439,9 @@ impl Client {
                     return match p["turn"]["status"].as_str() {
                         Some("completed") => Ok(()),
                         Some("interrupted") => Err("cancelled"),
+                        _ if p["turn"]["error"]["codexErrorInfo"] == "usageLimitExceeded" => {
+                            Err("quota")
+                        }
                         _ => Err("interrupted"),
                     };
                 }
@@ -443,17 +451,37 @@ impl Client {
                 }
                 _ if p["turnId"] != turn => continue,
                 Some("thread/tokenUsage/updated") => {
-                    let count =
-                        |key: &str| p["tokenUsage"]["total"][key].as_u64().unwrap_or_default();
+                    let total = &p["tokenUsage"]["total"];
+                    if !total.is_object() {
+                        continue;
+                    }
+                    let count = |key: &str| total[key].as_u64();
+                    let input = count("inputTokens");
+                    let output = count("outputTokens");
                     self.total = Tokens {
-                        input: count("inputTokens"),
-                        cached: count("cachedInputTokens"),
-                        output: count("outputTokens"),
+                        input: input.unwrap_or(before.input),
+                        cached: count("cachedInputTokens").unwrap_or(before.cached),
+                        output: output.unwrap_or(before.output),
+                        reasoning: count("reasoningOutputTokens"),
+                        processed: count("totalTokens"),
+                        partial: input.is_none() || output.is_none(),
                     };
                     self.report.tokens = Some(Tokens {
                         input: self.total.input.saturating_sub(before.input),
                         cached: self.total.cached.saturating_sub(before.cached),
                         output: self.total.output.saturating_sub(before.output),
+                        reasoning: self
+                            .total
+                            .reasoning
+                            .map(|n| n.saturating_sub(before.reasoning.unwrap_or(0))),
+                        processed: self.total.processed.map(|n| {
+                            n.saturating_sub(
+                                before
+                                    .processed
+                                    .unwrap_or(before.input.saturating_add(before.output)),
+                            )
+                        }),
+                        partial: self.total.partial,
                     });
                     continue;
                 }

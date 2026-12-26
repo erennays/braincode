@@ -166,6 +166,12 @@ If the `code` command is on `PATH`, the workspace details card and the file prev
 
 The meter button at the bottom of the sidebar shows the subscription limits reported by Codex and Claude, and the tokens used by replies in BrainCode. Codex reports its limits when it connects. Claude reports them while it answers and may leave out the percentage. ACP agents do not report token use. Records stay in the local database, including after a conversation is deleted.
 
+The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
+
+Choose **Switch agent** to compare other configured launchers. The list excludes unavailable launchers and providers with exhausted general windows. It ranks known remaining percentages by the tightest active window, followed by unknown allowances. Confirm to select the new agent’s default model. Read-only stays read-only and edit access returns to **Ask first**. Review the handoff separately before sending. Drafts and attachments stay in place. Queued requests remain assigned to the original provider.
+
+Allowance records reflect the last local report per provider, not separate profiles. **Refresh records** rereads local data. A launcher may still require sign-in. Expired windows are ignored. Reports without a reset time remain until updated. Conversation totals cover all time. Cached input and reasoning output are subsets of the totals. Missing token reports are marked incomplete. Reported USD costs cover only the indicated replies and may differ from subscription charges.
+
 ## Project terminals
 
 Open a project and open the **Terminal panel** from the header. Select a shell and choose **Open terminal** or **+** to start it. The host offers installed system shells from a fixed list. Shells run with the host user's permissions and can access files outside the project. Use BrainCode on a trusted single-user computer. Other local processes can reach the loopback host. Do not forward its port or expose it to other users.

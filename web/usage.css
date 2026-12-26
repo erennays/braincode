@@ -9,7 +9,8 @@
 .usage-limit progress::-webkit-progress-value { background: var(--fill); border-radius: 3px; }
 .usage-limit progress::-moz-progress-bar { background: var(--fill); }
 .usage-limit[data-state="near"] progress { --fill: #d99a1c; }
-.usage-limit[data-state="reached"] progress { --fill: #ed4545; }
+.usage-limit[data-state="reached"] { border-color: color-mix(in srgb, var(--error) 32%, var(--line)); }
+.usage-limit[data-state="reached"] strong { color: var(--error); }
 .usage-days { display: flex; gap: 4px; }
 .usage-days button { padding: 5px 11px; border-radius: 7px; font-size: 13px; color: var(--quiet); }
 .usage-days [aria-pressed="true"] { background: var(--hover); color: var(--ink); }
@@ -19,3 +20,22 @@
 .usage thead th { white-space: nowrap; color: var(--muted); font-size: 12px; }
 .usage th:first-child { text-align: left; }
 .usage th small { display: block; }
+
+.quota-notice, .quota-selected { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 3px 4px 7px; color: var(--quiet); font-size: 13px; }
+.quota-notice > span { flex: 1 1 200px; }
+.quota-notice b { color: var(--accent); font-weight: 500; }
+.quota-notice[data-full=true] b { color: var(--error); }
+.quota-notice > button { min-height: 28px; padding: 2px 8px; background: var(--hover); color: var(--ink); }
+.quota-option { width: 100%; margin-bottom: 4px; padding: 7px 10px; border: 1px solid var(--line); }
+.quota-option[aria-pressed=true] { background: var(--selected); border-color: var(--accent); }
+.quota-option small { margin-left: auto; }
+.quota-notice .form-buttons { flex-wrap: wrap; }
+.usage > .row { flex-wrap: wrap; }
+.usage > .row button { padding: 0 6px; font-size: 12px; color: var(--quiet); }
+.usage-limit > div { flex-wrap: wrap; }
+.usage-chat { padding: 10px 0; border-block: 1px solid var(--line); }
+.usage-chat p { margin-top: 6px; font-size: 13px; }
+.usage-chat strong { color: var(--accent); font-weight: 500; }
+.usage-chat dl { display: flex; gap: 8px 17px; flex-wrap: wrap; margin-top: 9px; }
+.usage-chat dt { font-size: 12px; color: var(--muted); }
+.usage-chat dd { font-variant-numeric: tabular-nums; font-weight: 500; }

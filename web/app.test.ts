@@ -160,3 +160,25 @@ test("handoffs prioritize the task and recent replies without private notes or t
   expect(text).not.toMatch(/private|older/);
   expect(handoffText([row("private note")])).toBe("");
 });
+
+import { alternatives, quota, type Limit } from "./quota";
+
+const sampleLimit: Limit = { provider: "claude", key: "five_hour", name: null, scope: null, minutes: 300,
+  used: 82, resets: 200, status: null, updated: 50 };
+
+test("the tightest active allowance wins without confusing model limits or expired windows", () => {
+  const limits = [sampleLimit, { ...sampleLimit, used: 100, resets: 100 },
+    { ...sampleLimit, used: 100, scope: "opus", resets: 300 }];
+  expect(quota(limits, "claude", "claude-sonnet", 100)).toEqual({ reached: false, near: true, remaining: 18, resets: 200 });
+  expect(quota(limits, "claude", "claude-opus-1", 100).reached).toBe(true);
+  expect(quota(limits, "claude", null, 300).remaining).toBeNull();
+  expect(quota([{ ...sampleLimit, used: null, status: "rejected" }], "claude", null, 100).reached).toBe(true);
+});
+
+test("agent alternatives exclude the current, unavailable and exhausted agents, with unknown quotas last", () => {
+  const agent = { codex: null, claude: null, acp: "unconfigured", antigravity: null, copilot: null,
+    limits: [sampleLimit, { ...sampleLimit, used: 40 }, { ...sampleLimit, provider: "codex" as const, used: 100 }] };
+  expect(alternatives(agent, "copilot", 100)).toEqual([
+    { provider: "claude", remaining: 18 }, { provider: "antigravity", remaining: null },
+  ]);
+});
