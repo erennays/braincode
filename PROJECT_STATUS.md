@@ -2,13 +2,21 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Safe database upgrades
+## Current milestone — New version notice
+
+Settings offers a manual GitHub check and an optional check on startup, off by default. The owner page can query the public latest release endpoint. Stable tags use X.Y.Z with an optional v prefix. Only a higher version shows a dismissible banner. Desktop allows the fixed official downloads page. No dependency changes, publishing or installation.
+
+Linux passed 33 web, 29 Rust, 33 integration and 1 desktop tests, builds, package inspection, formatting, Clippy and notices. English and Turkish browser checks covered the live no-release response and simulated newer releases, dismissal, opt-in and opt-out. There is no live release to download. See [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for both platforms.
+
+Next is in-app updating. Seek separate approval for dependencies, signing keys and publication. Resolve Claude Code terms before distribution.
+
+## Safe database upgrades
 
 The second installer milestone uses the existing rusqlite backup feature under a writer lock. Before migrating a nonempty store, BrainCode verifies the snapshot and keeps it in the private data directory. The schema remains at 17. Backup failures stop migration, SQL failures roll back and newer stores are rejected. The scheduler can initiate an upgrade on headless startup but does not keep retrying it.
 
 Linux passed 32 web, 29 Rust, 33 integration and 1 desktop tests, builds, package inspection, formatting, Clippy and notices. The host test covers concurrent opens, a WAL snapshot, a blocked backup and a newer schema. English and Turkish browser checks exercised all three errors and recovery with Refresh. See [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for Linux and Windows results.
 
-Limits: no automatic restore, backup pruning or application rollback. The next slice is the new version notice. Distribution still requires a decision on Claude Code terms.
+Limits: no automatic restore, backup pruning or application rollback.
 
 ## Installers
 

@@ -295,6 +295,12 @@ The desktop app starts its own host on 127.0.0.1:4318. If that port is busy, the
 
 Run `npm run build:desktop` to produce the optimized executable in `target/release`. Run `npm run test:desktop` to test desktop navigation rules.
 
+## Check for updates
+
+Choose **Settings → Check for updates** to compare the host version with the latest stable BrainCode release on GitHub. You can also enable **Check GitHub when BrainCode starts** on this device. It is off by default. The request goes directly to GitHub without credentials or workspace data.
+
+Choose **View downloads** to open the official release page. Nothing downloads or installs automatically. Dismissing the banner hides that version on this device. You can still find it in Settings. If a check fails, check your connection and retry later.
+
 ## Build an installer
 
 BrainCode has no published release yet. To build a package from source, run `npm run package` on the target platform.

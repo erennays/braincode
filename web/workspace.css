@@ -345,3 +345,9 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .brain-moved .row { flex-wrap: nowrap; padding: 6px 0; }
 .brain-moved span { min-width: 0; overflow-wrap: anywhere; }
 .brain-moved button { flex: none; }
+
+.updates { display: grid; gap: 8px; font-size: 13px; padding-block: 10px; border-block: 1px solid var(--line); }
+.updates [role=status]:empty { display: none; }
+.updates label { color: var(--quiet); }
+.release-notice { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--selected); padding: 4px 10px; font-size: 13px; }
+.updates a, .release-notice a { color: var(--accent); overflow-wrap: anywhere; }

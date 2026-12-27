@@ -19,6 +19,7 @@ fn permitted_link(url: &Url, origin: &Url) -> bool {
         url.as_str(),
         "https://github.com/erennays/braincode"
             | "https://github.com/erennays/braincode/issues/new"
+            | "https://github.com/erennays/braincode/releases/latest"
     ) || pull_link(url)
         || (url.origin() == origin.origin()
             && url.path() == "/notices.txt"
@@ -97,6 +98,12 @@ mod tests {
         let origin = Url::parse("http://127.0.0.1:5090/").unwrap();
         let allowed = |value| permitted_link(&origin.join(value).unwrap(), &origin);
         assert!(allowed("/notices.txt"));
+        assert!(allowed(
+            "https://github.com/erennays/braincode/releases/latest"
+        ));
+        assert!(!allowed(
+            "https://github.com/other/braincode/releases/latest"
+        ));
         assert!(allowed("https://github.com/example/my.repo/pull/42"));
         assert!(!allowed(
             "https://github.com/example/my.repo/pull/42?redirect=evil"

@@ -12,7 +12,7 @@ import { loadPins } from "./History";
 import { projectColors } from "./projectColors";
 import { parseAppearance } from "./Appearance";
 import { afterEach, expect, test, vi } from "vitest";
-import { getHost } from "./host";
+import { checkRelease, getHost } from "./host";
 import { parsePreference, resolveLanguage } from "./language";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -211,4 +211,24 @@ test("schedule summaries keep weekday bits and local times", () => {
   expect(describePlan(1 << 1 | 1, "09:00", "en", "Every day")).toBe("Mon, Sun · 09:00");
   expect(describePlan(127, "09:00", "tr", "Her gün")).toBe("Her gün · 09:00");
   expect(localTime(new Date(2027, 0, 3, 4, 5))).toBe("2027-01-03T04:05");
+});
+
+test("only a newer stable GitHub release offers a download", async () => {
+  const host = { platform: "linux", architecture: "x86_64", version: "1.9.2" };
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  function check(response: Response) {
+    fetch.mockResolvedValueOnce(Response.json(host)).mockResolvedValueOnce(response);
+    return checkRelease();
+  }
+  const release = (tag_name: string, prerelease = false) => Response.json({ tag_name, prerelease, draft: false });
+  await expect(check(release("v1.10.0"))).resolves.toEqual({ version: "1.10.0" });
+  expect(fetch).toHaveBeenLastCalledWith("https://api.github.com/repos/erennays/braincode/releases/latest",
+    expect.objectContaining({ credentials: "omit", redirect: "error" }));
+  await expect(check(release("1.9.2"))).resolves.toBe("current");
+  await expect(check(release("v1.8.99"))).resolves.toBe("current");
+  await expect(check(release("v2.0.0-beta"))).rejects.toThrow();
+  await expect(check(release("v2.0.0", true))).rejects.toThrow();
+  await expect(check(new Response(null, { status: 404 }))).resolves.toBe("unpublished");
+  await expect(check(new Response(null, { status: 403 }))).rejects.toThrow();
 });

@@ -85,6 +85,7 @@ async fn local_only(port: u16, request: Request, next: Next) -> Result<Response,
             return Err(StatusCode::FORBIDDEN);
         }
     }
+    let owner = request.uri().path() == "/";
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     headers.insert(
@@ -95,9 +96,13 @@ async fn local_only(port: u16, request: Request, next: Next) -> Result<Response,
         header::REFERRER_POLICY,
         header::HeaderValue::from_static("no-referrer"),
     );
-    headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static(
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    ));
+    let policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+    let policy = if owner {
+        header::HeaderValue::from_str(&format!("{policy}; connect-src 'self' https://api.github.com/repos/erennays/braincode/releases/latest")).unwrap()
+    } else {
+        header::HeaderValue::from_static(policy)
+    };
+    headers.insert(header::CONTENT_SECURITY_POLICY, policy);
     Ok(response)
 }
 

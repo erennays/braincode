@@ -1,3 +1,4 @@
+import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { SkillInventory } from "./Slash";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -203,6 +204,7 @@ export function Workspace({ language, host, languageControl }: {
   language: Language; host: ReactNode; languageControl: ReactNode;
 }) {
   const t = workspaceCopy[language];
+  const updates = useUpdates(language);
   const appearance = useAppearance();
   const tags = useLabels();
   const sidebar = useSidebarSettings();
@@ -543,6 +545,7 @@ export function Workspace({ language, host, languageControl }: {
           </>}
         </div>
       </header>
+      {updates.notice}
       <div className="workspace-content">
       <div className="stage">
       <main id="content" tabIndex={-1} aria-busy={busy}>
@@ -659,6 +662,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "settings" && <div className="settings-form">
           {languageControl}
+          {updates.settings}
           {project && <SkillInventory key={project.id + project.folder} project={project} language={language} />}
           <AppearanceForm language={language} {...appearance} />
           <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>
