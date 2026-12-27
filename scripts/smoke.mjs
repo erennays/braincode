@@ -1189,11 +1189,61 @@ test("worktree conversations retain their checkout and leave the source untouche
   assert.equal((await second.call("draft", { folder })).body, "Local");
   assert.equal((await second.call("git", { folder, revision: undefined })).branch, "feature/one");
   assert.deepEqual((await second.call("worktrees", { folder: source })).folders, [folder]);
-  await second.work({ type: "newChat", title: "Reuse", checkout: { kind: "existing", folder } });
-  assert.equal((await second.call("workspace", { action: load })).chats[0].folder, folder);
+  await second.work({ type: "newChat", title: "Reuse", parent: saved.chat, checkout: { kind: "existing", folder } });
+  const child = (await second.call("workspace", { action: load })).chats[0];
+  assert.equal(child.folder, folder);
+  assert.equal(child.parent, saved.chat);
+  assert.equal((await second.call("files", { folder, path: "sample", hidden: false })).text, "base");
+  await second.call("files", { folder: source, path: "sample", hidden: false }, 409);
   await second.work({ type: "removeChat" });
   await rename(folder, folder + "-moved");
   const missing = await second.call("workspace", { action: load, chat: saved.chat });
   assert.equal(missing.available, false);
   assert.equal(missing.chats[0].folder, folder);
+});
+
+test("parallel subagents keep questions, results and cancellation scoped", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, call, agent } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "questions"]),
+  });
+  const load = { type: "load" };
+  await work();
+  await work({ type: "add", name: "Reviews", folder: null, shared: false });
+  await work({ type: "newChat", title: "Parent" });
+  const { chat: parent } = await call("workspace", { action: load });
+  const ids = [];
+  for (const title of ["Linux", "Windows"]) {
+    await work({ type: "newChat", title, parent }, { chat: parent });
+    const { chat, chats } = await call("workspace", { action: load });
+    ids.push(chat);
+    assert.equal(chats.find(c => c.id === chat).parent, parent);
+    await call("workspace", { action: { type: "newChat", title, parent: chat } }, 400);
+    await agent("connect", { provider: "codex", access: "edit" }, 400);
+    await agent("connect", { provider: "acp", access: "read" }, 400);
+    await agent("connect", { provider: "codex", access: "read" });
+  }
+  for (const chat of ids) {
+    while ((await agent("status", { chat })).phase === "connecting") await delay(25);
+    await work(load, { chat });
+    await agent("prompt", { access: "ask", body: "Review" }, 400);
+    await agent("prompt", { access: "read", body: "Review" });
+  }
+  const children = async () => (await agent("status", { chat: parent })).children;
+  let rows;
+  while (!(rows = await children()).every(c => c.question)) await delay(25);
+  assert.equal(rows.length, 2);
+  await work(load, { chat: parent });
+  await call("workspace", { action: { type: "archiveChat", value: true } }, 409);
+  const answers = [{ selected: [0], text: "" }, { selected: [], text: "Build" }];
+  await agent("answer", { chat: rows[0].id, id: rows[0].question.id, answers });
+  while ((rows = await children())[0].phase === "running") await delay(25);
+  assert.equal(rows[0].result, "Continuing on Linux with Build");
+  assert.ok(rows[1].question);
+  await agent("cancel");
+  while ((rows = await children())[1].phase === "running") await delay(25);
+  assert.equal(rows[1].phase, "cancelled");
+  assert.equal(rows[0].phase, "complete");
+  assert.deepEqual(await work(), []);
 });

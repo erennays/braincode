@@ -47,6 +47,14 @@ The new branch starts at the selected local commit. BrainCode does not fetch or 
 
 Reopen the conversation to return to the same folder. If it has moved, restore the worktree at its recorded path. Removing the conversation leaves its branch and files in place. Close any open worktree terminals before archiving or removing the conversation. Manage worktree cleanup separately with Git.
 
+## Run parallel subagents
+
+Open a conversation and choose **More actions → New subagent**. Name the task and check the working folder. The default is the project folder even when the parent uses a worktree. Select an existing or new worktree to use a different checkout. Pick Codex or Claude, choose a model and send instructions in the child conversation. No parent messages are copied. The host requires read-only agent permissions. Local tools such as the terminal remain under your control.
+
+Choose **Parent** to return while the task runs. Repeat to start another task. In **Subagents**, answer supported questions, stop individual tasks or open a task for its full history and follow-ups. Stopping a running parent also stops its active children. **Stop all subagents** leaves the parent running.
+
+A completed reply shows its first 400 characters. Choose **Add excerpt to draft** to review the text before sending it to the parent agent. Each task keeps its own conversation and provider session. Children cannot create further children. Finish or stop running tasks before archiving or deleting the parent. Restore an archived parent to resume its tasks. Deleting the parent leaves the children as independent conversations.
+
 ## Revisit an earlier message
 
 Hover over a message or focus its controls with the keyboard. On touch screens the actions stay visible.

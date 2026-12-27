@@ -364,6 +364,43 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     let mut sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+    if matches!(
+        request.action,
+        Action::Connect { .. }
+            | Action::Prompt { .. }
+            | Action::Resume { .. }
+            | Action::Advance { .. }
+    ) {
+        let parent: Option<i64> =
+            db.query_row("SELECT parent FROM chats WHERE id=?", [chat], |r| r.get(0))?;
+        if let Some(parent) = parent {
+            workspace::effective_folder(&db, request.project, Some(parent))?;
+            if !matches!(
+                request.action,
+                Action::Connect {
+                    provider: Provider::Codex | Provider::Claude,
+                    access: Access::Read
+                } | Action::Prompt {
+                    access: Some(Access::Read),
+                    ..
+                } | Action::Resume { .. }
+                    | Action::Advance { .. }
+            ) {
+                return Err(Error::Invalid);
+            }
+        }
+    }
+    if matches!(request.action, Action::Cancel) {
+        let mut children = db.prepare("SELECT id FROM chats WHERE parent=?")?;
+        for id in children.query_map([chat], |r| r.get::<_, i64>(0))? {
+            if let Some(child) = sessions.get_mut(&id?)
+                && matches!(child.status.phase, "running" | "connecting")
+            {
+                child.control.cancel.store(true, Ordering::Relaxed);
+                child.control.refuse_all();
+            }
+        }
+    }
     let mut entry = sessions.get_mut(&chat);
     if let Some(s) = &mut entry {
         if s.client.as_mut().is_some_and(|client| !client.alive()) || s.folder != folder {
@@ -766,7 +803,54 @@ impl Pool {
 }
 
 #[derive(Serialize)]
+struct Child {
+    id: i64,
+    phase: String,
+    question: Option<crate::questions::Form>,
+    result: Option<String>,
+}
+
+fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
+    let mut query = db.prepare(
+        "SELECT c.id, CASE WHEN a.status='running' AND a.updated < unixepoch()-30
+            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400)
+        FROM chats c LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
+        LEFT JOIN agent_replies a ON a.message=m.id WHERE c.parent=? AND c.archived=0 ORDER BY c.id DESC",
+    )?;
+    let mut rows = query
+        .query_map([parent], |r| {
+            Ok(Child {
+                id: r.get(0)?,
+                phase: r
+                    .get::<_, Option<String>>(1)?
+                    .unwrap_or_else(|| "idle".into()),
+                question: None,
+                result: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+    for row in &mut rows {
+        if let Some(session) = sessions.get(&row.id) {
+            if matches!(session.status.phase, "running" | "connecting") {
+                row.phase = session.status.phase.into();
+                row.question = session.control.form();
+            } else if row.phase == "idle"
+                && let Some(error) = session.status.error
+            {
+                row.phase = error.into();
+            }
+        }
+        if row.phase != "complete" {
+            row.result = None;
+        }
+    }
+    Ok(rows)
+}
+
+#[derive(Serialize)]
 pub struct Response {
+    children: Vec<Child>,
     #[serde(flatten)]
     status: Status,
     queue: Vec<outbox::Preview>,
@@ -778,11 +862,12 @@ pub async fn handle(
 ) -> Result<Json<Response>> {
     tokio::task::spawn_blocking(move || {
         let chat = request.chat;
-        let status = dispatch(pool, request)?;
+        let status = dispatch(pool.clone(), request)?;
         let db = workspace::connection(&folders::data_dir()?)?;
         let queue = outbox::list(&db, chat)?;
         let limits = usage::windows(&db).unwrap_or_default();
         Ok(Json(Response {
+            children: children(&db, &pool, chat)?,
             status,
             queue,
             limits,

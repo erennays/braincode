@@ -323,3 +323,13 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .plan-preview { max-height: 40dvh; overflow: auto; overflow-wrap: anywhere; margin-top: 12px; }
 .planning footer { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .checkout-path { display: block; overflow-wrap: anywhere; margin-bottom: 8px; color: var(--quiet); }
+
+.subagents { max-height: 25vh; overflow: auto; font-size: .85rem; overflow-wrap: anywhere; }
+.subagents > div { border-top: 1px solid var(--edge); padding: 4px 0; }
+.subagents button { max-width: 100%; white-space: normal; margin-inline: 4px; }
+.subagents summary { cursor: pointer; white-space: pre-wrap; }
+
+.subagents .questions { max-height: none; overflow: visible; }
+.subagents:has(.questions) { max-height: 38dvh; }
+.subagents > div > button { color: var(--accent); padding: 5px 8px; }
+.subagents > div > small { color: var(--muted); }

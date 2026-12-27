@@ -26,7 +26,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -422,6 +422,7 @@ export function Workspace({ language, host, languageControl }: {
           }}
           highlight={primary ? highlight : undefined} />
         <Composer key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
+          visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
       </>,
@@ -459,6 +460,7 @@ export function Workspace({ language, host, languageControl }: {
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div onClick={hideMenu}>
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
+                {chat && !chat.parent && <button onClick={() => setModal("child")}><Icon name="add" />{t.child}</button>}
                 {wide && chat && activeChats.length > 1 && <button className="split-open" onClick={() => setModal("split")}>
                   <Icon name="split" />{t.split}</button>}
                 <button className="project-color" onClick={() => setModal("projectColor")}><Icon name="contrast" />{t.projectColor}</button>
@@ -627,11 +629,15 @@ export function Workspace({ language, host, languageControl }: {
         </>}
         {(modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
           <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
-        {(modal === "newChat" || modal === "rename") && <form onSubmit={e => {
+        {(modal === "child" || modal === "newChat" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           const title = String(form.get("title"));
-          void run({ type: modal, title, checkout: checkout(form) }, modal === "newChat" && target ? { project: target, chat: null } : current);
+          if (modal === "child" && chat) {
+            void run({ type: "newChat", parent: chat.id, title, checkout: checkout(form) });
+            return;
+          }
+          if (modal !== "child") void run({ type: modal, title, checkout: checkout(form) }, modal === "newChat" && target ? { project: target, chat: null } : current);
         }}>
           {modal === "newChat" && active.length > 1 && <>
             <label htmlFor="new-chat-project">{t.projectPicker}</label>
@@ -641,9 +647,10 @@ export function Workspace({ language, host, languageControl }: {
           </>}
           <label htmlFor="title">{t.title}</label>
           <input id="title" name="title" autoFocus required maxLength={100} defaultValue={modal === "rename" ? chat?.title : ""} />
+          {modal === "child" && root && <><small>{t.childHint}</small><Worktree project={root} language={language} /></>}
           {modal === "newChat" && targetProject &&
             <Worktree key={targetProject.id + targetProject.folder} project={targetProject} language={language} />}
-          <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : t.newChat}</button></div>
+          <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : modal === "child" ? t.child : t.newChat}</button></div>
         </form>}
         {modal === "archive" && <>
           {!archived.length && !archivedChats.length && <small>{t.noArchive}</small>}

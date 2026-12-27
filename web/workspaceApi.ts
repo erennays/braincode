@@ -8,7 +8,7 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
+export type Chat = { parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
@@ -35,7 +35,7 @@ export type Action =
   | { type: "edit"; name: string; folder: string; shared: boolean }
   | { type: "root"; folder: string | null }
   | { type: "archiveChat" | "archiveProject" | "pin"; value: boolean }
-  | { type: "newChat" | "rename"; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
+  | { type: "newChat" | "rename"; parent?: number; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
   | { type: "recall"; message: number; latest: number; rewind: boolean }
   | { type: "fork"; message: number; title: string }
   | { type: "message"; body: string };
@@ -92,6 +92,7 @@ export type QuestionForm = { id: number; questions: {
 }[] };
 export type Command = { name: string; description: string };
 export type AgentStatus = {
+  children?: { id: number; phase: string; question: QuestionForm | null; result: string | null }[];
   commands: Command[];
   question: QuestionForm | null;
   context: { used: number; size: number } | null;

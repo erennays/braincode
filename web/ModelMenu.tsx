@@ -13,6 +13,7 @@ type Tab = Provider | "favorites";
 type Row = Model & { provider: Provider };
 
 type Props = {
+  child: boolean;
   language: Language;
   menu: RefObject<HTMLDivElement | null>;
   agent?: AgentStatus;
@@ -74,7 +75,7 @@ export function ModelMenu(props: Props) {
       const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id);
       return found ? [{ ...found, provider: item.provider }] : [];
     });
-  const matches = listed.filter(row => (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
+  const matches = listed.filter(row => (!props.child || row.provider === "codex" || row.provider === "claude") && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
   const setup = provider && agent?.[provider];
@@ -119,7 +120,7 @@ export function ModelMenu(props: Props) {
       <div className="model-rail" role="group" aria-label={a.provider}>
         <button type="button" aria-pressed={tab === "favorites"} title={a.favorites} aria-label={a.favorites}
           onClick={() => setTab("favorites")}><Icon name="star" /></button>
-        {providers.filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
+        {providers.filter(item => !props.child || item === "codex" || item === "claude").filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
           <button key={item} type="button" aria-pressed={tab === item} title={providerNames[item]} aria-label={providerNames[item]}
             data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
             <ProviderBadge provider={item} />
@@ -174,7 +175,7 @@ export function ModelMenu(props: Props) {
       </div>}
       <div className="model-foot">
         <div className="access" role="group" aria-label={a.access}>
-          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || (!!choice.plan && level !== "read")}
+          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || ((props.child || !!choice.plan) && level !== "read")}
             title={a.levelHelp[level]} onClick={() => props.pick({ ...choice, access: level })}>
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>

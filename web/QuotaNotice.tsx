@@ -22,8 +22,8 @@ const copy = {
   },
 };
 
-export function QuotaNotice({ agent, choice, model, language, disabled, pick, hasHistory, held }: {
-  agent: AgentStatus; choice: Choice; model: string | null; language: Language;
+export function QuotaNotice({ child, agent, choice, model, language, disabled, pick, hasHistory, held }: {
+  child: boolean; agent: AgentStatus; choice: Choice; model: string | null; language: Language;
   disabled: boolean; pick: (choice: Choice) => void; hasHistory: boolean; held: boolean;
 }) {
   const t = copy[language];
@@ -40,7 +40,7 @@ export function QuotaNotice({ agent, choice, model, language, disabled, pick, ha
   }, [next]);
   const current = quota(agent.limits, choice.provider, model, now);
   const limited = agent.error === "quota" && agent.provider === choice.provider;
-  const options = alternatives(agent, choice.provider, now);
+  const options = alternatives(agent, choice.provider, now).filter(o => !child || o.provider === "codex" || o.provider === "claude");
   const selected = options.find(o => o.provider === target);
   const percent = (v: number) => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }).format(v / 100);
   if (!current.reached && !current.near && !limited) {

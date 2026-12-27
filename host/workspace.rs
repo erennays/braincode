@@ -106,6 +106,7 @@ enum Action {
     },
     RemoveProject,
     NewChat {
+        parent: Option<i64>,
         checkout: Option<crate::worktree::Choice>,
         title: String,
     },
@@ -132,6 +133,8 @@ struct Project {
 }
 #[derive(Serialize)]
 struct Chat {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<i64>,
     id: i64,
     project: i64,
     title: String,
@@ -323,6 +326,15 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
         }
         _ => {}
     }
+    if matches!(
+        request.action,
+        Action::RemoveChat | Action::ArchiveChat { value: true }
+    ) {
+        let mut children = db.prepare("SELECT id FROM chats WHERE parent=?")?;
+        for child in children.query_map([chat], |r| r.get(0))? {
+            ensure_idle(db, project, Some(child?))?;
+        }
+    }
     let changed = match &request.action {
         Action::Load => return Ok(()),
         Action::Root { folder } => {
@@ -409,12 +421,20 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
         Action::NewChat {
             title: name,
             checkout,
+            parent,
         } => {
+            if let Some(owner) = parent
+                && (*owner != chat || !db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM chats WHERE id=? AND project=? AND archived=0 AND parent IS NULL)",
+                    params![owner,project], |r|r.get::<_,bool>(0)
+                )?) {
+                return Err(Error::Invalid);
+            }
             let source = current_folder(db, project)?;
             folders::resolve(&source)?;
             db.execute(
-                "INSERT INTO chats(project,title) VALUES(?,?)",
-                params![project, title(name)?],
+                "INSERT INTO chats(project,title,parent) VALUES(?,?,?)",
+                params![project, title(name)?, parent],
             )?;
             let id = db.last_insert_rowid();
             if let Some(choice) = checkout {
@@ -478,7 +498,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
     let chats = db
         .prepare(
             "SELECT c.id,c.project,c.title,c.archived,
-             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder
+             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent
              FROM chats c LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
@@ -493,6 +513,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 activity: r.get(4)?,
                 latest: r.get(5)?,
                 folder: r.get(6)?,
+                parent: r.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -599,7 +620,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 13 {
+    if version(db)? == 14 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -612,8 +633,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=12 => {}
-        13 => return Ok(()),
+        4..=13 => {}
+        14 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -641,8 +662,9 @@ fn migrate(db: &mut Connection) -> Result<()> {
         message INTEGER PRIMARY KEY REFERENCES agent_replies(message) ON DELETE CASCADE
     )",
     )?;
-    setup.execute_batch(
-        "CREATE TABLE checkouts (
+    if previous < 13 {
+        setup.execute_batch(
+            "CREATE TABLE checkouts (
         chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
         folder TEXT NOT NULL, base TEXT NOT NULL, branch TEXT
     );
@@ -650,8 +672,13 @@ fn migrate(db: &mut Connection) -> Result<()> {
     CREATE VIEW chat_folders AS SELECT c.id AS chat,c.project,COALESCE(w.folder,p.folder) AS folder
         FROM chats c JOIN projects p ON p.id=c.project LEFT JOIN checkouts w ON w.chat=c.id
         WHERE c.archived=0 AND p.archived=0;",
+        )?;
+    }
+    setup.execute_batch(
+        "ALTER TABLE chats ADD COLUMN parent INTEGER REFERENCES chats(id) ON DELETE SET NULL;
+        CREATE INDEX chat_parent ON chats(parent);",
     )?;
-    setup.pragma_update(None, "user_version", 13)?;
+    setup.pragma_update(None, "user_version", 14)?;
     setup.commit()?;
     Ok(())
 }
@@ -776,6 +803,7 @@ mod tests {
     #[test]
     fn migration_does_not_upgrade_existing_invitations_or_sessions() {
         let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
         db.execute_batch(
             "PRAGMA user_version=3;
              CREATE TABLE device_grants (id TEXT PRIMARY KEY, pending INTEGER NOT NULL);

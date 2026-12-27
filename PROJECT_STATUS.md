@@ -2,9 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Next milestone — Parallel subagents
+## Next milestone — GitHub integration
 
-Start a fresh conversation to agree on the first slice. Review the delegation scenarios in the owner's specification. Decide how the parent selects a provider, shares a folder or creates a worktree, monitors work and cancels a child. No subagent execution has been added.
+Agree on the first GitHub workflow in a fresh conversation. Review the specification and confirm account access and publishing permissions before making changes.
+
+## Parallel subagents
+
+Users can create local, one-level child conversations from the parent menu. Each has a separate session, an explicit task and a project folder or worktree. The host restricts child sessions to read-only Codex and Claude. The parent shows progress, supported questions and a 400-character result excerpt for manual insertion into its draft. Users can open, message and stop children. Cancelling a parent run cancels active children. SQLite version 14 preserves relationships across restarts. No new dependencies.
+
+This slice covers user-directed tasks. Automatic model delegation, remote hosts, native provider child inspection, automatic result delivery and write-enabled children remain out of scope. Claude's restricted tool list does not include AskUserQuestion. Live providers were not exercised.
 
 ## Git worktrees
 
@@ -32,8 +38,8 @@ Use Git history and the CI run for the current commit on `main` to check subsequ
 - Saved history and provider memory have different lifetimes. Share only reviewed handoff text. Context measurements can be unavailable. A short excerpt is generated locally.
 - Planning is enabled for Codex, Claude and restricted Copilot sessions. General ACP and Antigravity lack verified write restrictions. Structured question handling covers Codex and supported Claude sessions. Question attachments and secret entry are unavailable.
 - Project skill discovery is read-only. It does not install packages or manage shared profile links. Agent commands appear when supported sessions advertise them.
-- The local suite uses fixtures. Live provider behavior requires separate verification. Git worktrees passed 31 web, 22 Rust, 28 integration and 1 desktop tests locally on Linux. Both builds, formatting, Clippy and notice checks passed. The English and Turkish forms created a worktree in a running browser. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the current commit on Linux and Windows.
+- The local suite uses fixtures. Live provider behavior requires separate verification. Parallel subagents passed 31 web, 22 Rust, 29 integration and 1 desktop tests locally on Linux. Both builds, formatting, Clippy and notice checks passed. In a running browser, English and Turkish flows created a child, answered its fixture question from the parent and inserted its result into the draft. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the current commit on Linux and Windows.
 
 ## Conversation order
 
-Use one fresh conversation per major feature. After Git worktrees, the agreed order is parallel subagents, GitHub integration, shared Brain memory, automation, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.
+Use one fresh conversation per major feature. After parallel subagents, the agreed order is GitHub integration, shared Brain memory, automation, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.

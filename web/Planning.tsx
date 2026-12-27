@@ -20,8 +20,8 @@ export const planningCopy = {
   },
 };
 
-export function Planning({ language, messages, active, supported, disabled, draft, toggle, prepare }: {
-  language: Language; messages: Snapshot["messages"]; active: boolean; supported: boolean;
+export function Planning({ child, language, messages, active, supported, disabled, draft, toggle, prepare }: {
+  child: boolean; language: Language; messages: Snapshot["messages"]; active: boolean; supported: boolean;
   disabled: boolean; draft: string; toggle: () => void; prepare: (text: string, revise: boolean) => void;
 }) {
   const t = planningCopy[language];
@@ -57,7 +57,7 @@ export function Planning({ language, messages, active, supported, disabled, draf
         <footer className="row">
           <button type="button" onClick={() => dialog.current?.close()}>{t.close}</button>
           <button type="button" disabled={disabled || tooLong || !supported} onClick={() => apply(true)}>{t.revise}</button>
-          <button type="button" className="primary" disabled={disabled || tooLong} onClick={() => apply(false)}>{t.implement}</button>
+          {!child && <button type="button" className="primary" disabled={disabled || tooLong} onClick={() => apply(false)}>{t.implement}</button>}
         </footer>
       </dialog>
     </>}
