@@ -3,15 +3,27 @@
 use std::process::Command;
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
 
+fn pull_link(url: &Url) -> bool {
+    let Some(path) = url.as_str().strip_prefix("https://github.com/") else {
+        return false;
+    };
+    let parts: Vec<_> = path.split('/').collect();
+    matches!(parts.as_slice(), [owner, repo, "pull", number]
+        if [owner, repo].iter().all(|part| !part.is_empty()
+            && part.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
+        && number.bytes().all(|b| b.is_ascii_digit()) && number.parse::<u32>().is_ok_and(|n| n > 0))
+}
+
 fn permitted_link(url: &Url, origin: &Url) -> bool {
     matches!(
         url.as_str(),
         "https://github.com/erennays/braincode"
             | "https://github.com/erennays/braincode/issues/new"
-    ) || (url.origin() == origin.origin()
-        && url.path() == "/notices.txt"
-        && url.query().is_none()
-        && url.fragment().is_none())
+    ) || pull_link(url)
+        || (url.origin() == origin.origin()
+            && url.path() == "/notices.txt"
+            && url.query().is_none()
+            && url.fragment().is_none())
 }
 
 fn open_link(url: &Url) {
@@ -85,6 +97,13 @@ mod tests {
         let origin = Url::parse("http://127.0.0.1:5090/").unwrap();
         let allowed = |value| permitted_link(&origin.join(value).unwrap(), &origin);
         assert!(allowed("/notices.txt"));
+        assert!(allowed("https://github.com/example/my.repo/pull/42"));
+        assert!(!allowed(
+            "https://github.com/example/my.repo/pull/42?redirect=evil"
+        ));
+        assert!(!allowed(
+            "https://github.com.evil.com/example/my.repo/pull/42"
+        ));
         assert!(allowed("https://github.com/erennays/braincode/issues/new"));
         assert!(!allowed("http://127.0.0.1:5010/notices.txt"));
         assert!(!allowed("https://example.org/notices.txt"));

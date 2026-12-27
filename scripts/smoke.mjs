@@ -351,7 +351,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "github", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "github/source", "github/create", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -656,6 +656,14 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   await call("github", { folder: root }, 400);
   git("remote", "add", "origin", "git@github.com:example/changed.git");
   await call("github", { folder: root, repo: "example/previous", number: 1 }, 409);
+  const proposal = {
+    folder: root, repo: "example/changed", source: { head: "feature", oid: "a".repeat(40) },
+    base: "main", draft: true, title: "New feature", body: "", confirmed: true,
+  };
+  for (const patch of [{ confirmed: false }, { title: " " }, { base: "feature" }, { base: "" }]) {
+    await call("github/create", { ...proposal, ...patch }, 400);
+  }
+  await call("github/create", { ...proposal, repo: "example/previous" }, 409);
   git("remote", "remove", "origin");
   const act = (action, status) => call("git/write", { folder: root, action }, status);
   const view = () => call("git", { folder: root, revision: undefined });
@@ -1250,4 +1258,52 @@ test("parallel subagents keep questions, results and cancellation scoped", { tim
   assert.equal(rows[1].phase, "cancelled");
   assert.equal(rows[0].phase, "complete");
   assert.deepEqual(await work(), []);
+});
+
+test("GitHub creation rechecks the published commit and sends only the approved fields", {
+  skip: process.platform === "win32" && "Uses a POSIX fixture executable",
+}, async t => {
+  const { mkdtemp, writeFile, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const root = await mkdtemp(resolve("target/pr-test-"));
+  const folder = resolve(root, "repo");
+  const git = (...args) => execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" }).trim();
+  execFileSync("git", ["init", "-q", "-b", "feat/one", folder]);
+  git("remote", "add", "origin", "https://github.com/demo/example.git");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+    "commit", "--allow-empty", "-m", "Feature");
+  const oid = git("rev-parse", "HEAD");
+  const log = resolve(root, "published");
+  const remote = resolve(root, "remote");
+  await writeFile(remote, oid);
+  await writeFile(resolve(root, "gh"), `#!/usr/bin/env node
+    import fs from "node:fs";
+    const input = JSON.parse(fs.readFileSync(0, "utf8"));
+    if (process.argv.includes("graphql") && input.variables.head === "refs/heads/feat/one") {
+      const ref = { target: { oid: fs.readFileSync(process.env.REMOTE_OID, "utf8") } };
+      console.log(JSON.stringify({ data: { repository: { defaultBranchRef: { name: "stable" }, ref } } }));
+    } else if (process.argv.includes("repos/demo/example/pulls")) {
+      fs.appendFileSync(process.env.PR_LOG, JSON.stringify(input) + "\\n");
+      console.log('{"number":42}');
+    } else process.exit(1);
+  `, { mode: 0o755 });
+  const { work, call } = await agentHost(t, {
+    PATH: root + ":" + process.env.PATH, REMOTE_OID: remote, PR_LOG: log,
+  });
+  await work();
+  await work({ type: "add", name: "Repo", folder, shared: false });
+  const location = { folder, repo: "demo/example" };
+  const options = await call("github/source", location);
+  assert.deepEqual(options, { source: { head: "feat/one", oid }, base: "stable" });
+  const fields = { title: "--help", body: "Örnek\n@file", base: "release", draft: true };
+  const input = { ...location, source: options.source, ...fields, confirmed: true };
+  await writeFile(remote, "b".repeat(40));
+  await call("github/create", input, 409);
+  await writeFile(remote, oid);
+  git("branch", "-m", "other");
+  await call("github/create", input, 409);
+  git("branch", "-m", "feat/one");
+  assert.equal(await call("github/create", input), 42);
+  assert.deepEqual(JSON.parse(await readFile(log, "utf8")), { head: "feat/one", ...fields });
 });

@@ -32,3 +32,12 @@
 .pr-check [data-state="SUCCESS"] { color: var(--accent); }
 .pr-check :is([data-state="FAILURE"], [data-state="ERROR"]) { color: var(--error); }
 .pr-body { margin-top: 14px; white-space: pre-wrap; line-height: 1.5; }
+.pr-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.pr-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pr-form :is(h3, p, small, .pr-body) { margin: 0; }
+.pr-form :is(input:not([type="checkbox"]), textarea) {
+  display: block; width: 100%; margin-top: 5px; padding: 8px 10px; font: inherit; color: inherit;
+  border: 1px solid var(--edge); border-radius: 8px; background: var(--field); resize: vertical;
+}
+.pr-form [role="alert"] { color: var(--error); }
+.github a { color: var(--accent); }

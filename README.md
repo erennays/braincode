@@ -213,11 +213,15 @@ Choose a staged or working-tree entry for a unified diff. Untracked text files u
 
 The change list omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
-### Read GitHub pull requests
+### GitHub pull requests
 
 With GitHub CLI (`gh`) installed and signed in on the host, open **Git → GitHub**. The host reads up to 30 open pull requests from the project's GitHub.com `origin` over the GitHub API. Use a standard HTTPS or SSH remote without embedded credentials. Git push credentials alone may not grant API access.
 
-Select a pull request to see its description, branches, head revision and reported CI checks. **Refresh** reloads the current list or detail. Return to the list to pick another request. GitHub access is read-only and available only in the owner interface. Each CLI request has a 15-second timeout and a 1 MiB output limit.
+Select a pull request to see its description, branches, head revision and reported CI checks. **Refresh** reloads the current list or detail. Return to the list to pick another request. Only the owner interface has GitHub access. Each CLI request has a 15-second timeout and a 1 MiB output limit.
+
+Choose **New PR** to propose changes from the current branch. The branch must already exist under the same name on GitHub’s `origin` with the same latest commit. Push separately if needed. Uncommitted changes are excluded. The target starts at the repository’s default branch. Enter a different existing target if needed, supply a title and optionally add a description. **Create as draft** starts checked.
+
+Choose **Review** to check the repository, branches, source commit, draft setting and text. **Edit** returns to the form. Only **Confirm and create PR** requests publication, which requires GitHub write access. BrainCode rechecks the source and never pushes or retries automatically. Open the resulting link to view the PR. If the result is uncertain, check open PRs before trying again.
 
 ### Commit and push
 

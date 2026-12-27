@@ -69,13 +69,7 @@ fn github_repo(url: &str) -> Option<&str> {
     (valid(owner) && valid(repo)).then_some(path)
 }
 
-fn read(input: Request) -> Result<Response> {
-    let root = git::repository(input.project, input.chat, &input.folder)?;
-    let url = git::run(&root, &["remote", "get-url", "origin"]).map_err(|_| Error::Invalid)?;
-    let repo = github_repo(url.trim()).ok_or(Error::Invalid)?;
-    if input.number.is_some() && input.repo.as_deref() != Some(repo) {
-        return Err(Error::Stale);
-    }
+fn cli() -> Command {
     let mut cmd = Command::new("gh");
     cmd.env("GH_PROMPT_DISABLED", "1")
         .env("GH_NO_UPDATE_NOTIFIER", "1")
@@ -89,6 +83,17 @@ fn read(input: Request) -> Result<Response> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    cmd
+}
+
+fn read(input: Request) -> Result<Response> {
+    let root = git::repository(input.project, input.chat, &input.folder)?;
+    let url = git::run(&root, &["remote", "get-url", "origin"]).map_err(|_| Error::Invalid)?;
+    let repo = github_repo(url.trim()).ok_or(Error::Invalid)?;
+    if input.number.is_some() && input.repo.as_deref() != Some(repo) {
+        return Err(Error::Stale);
+    }
+    let mut cmd = cli();
     cmd.arg("pr");
     match input.number {
         Some(0) => return Err(Error::Invalid),
@@ -128,6 +133,152 @@ fn read(input: Request) -> Result<Response> {
 
 pub async fn handle(Json(input): Json<Request>) -> Result<Json<Response>> {
     tokio::task::spawn_blocking(move || read(input).map(Json))
+        .await
+        .map_err(|_| Error::Git)?
+}
+
+#[derive(Deserialize)]
+pub struct Location {
+    project: i64,
+    chat: Option<i64>,
+    folder: String,
+    repo: String,
+}
+
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
+pub struct Source {
+    head: String,
+    oid: String,
+}
+
+#[derive(Serialize)]
+pub struct Options {
+    source: Source,
+    base: String,
+}
+
+#[derive(Deserialize)]
+pub struct Proposal {
+    #[serde(flatten)]
+    location: Location,
+    source: Source,
+    base: String,
+    title: String,
+    body: String,
+    draft: bool,
+    confirmed: bool,
+}
+
+fn api(endpoint: &str, payload: serde_json::Value) -> Result<serde_json::Value> {
+    let mut cmd = cli();
+    cmd.args([
+        "api",
+        "--hostname",
+        "github.com",
+        "--method",
+        "POST",
+        endpoint,
+        "--input",
+        "-",
+    ]);
+    let bytes = serde_json::to_vec(&payload).map_err(|_| Error::Invalid)?;
+    let output = git::capture_with_input(cmd, 15, Some(bytes))?;
+    serde_json::from_str(&output).map_err(|_| Error::Git)
+}
+
+fn local(location: &Location) -> Result<Source> {
+    let root = git::repository(location.project, location.chat, &location.folder)?;
+    let url = git::run(&root, &["remote", "get-url", "origin"])?;
+    if github_repo(url.trim()) != Some(&location.repo) {
+        return Err(Error::Stale);
+    }
+    let head = git::run(&root, &["branch", "--show-current"])?;
+    let head = head.trim_end();
+    if head.is_empty() {
+        return Err(Error::Invalid);
+    }
+    let oid = git::run(&root, &["rev-parse", "--verify", "HEAD"]).map_err(|_| Error::Invalid)?;
+    Ok(Source {
+        head: head.into(),
+        oid: oid.trim().into(),
+    })
+}
+
+fn inspect(location: &Location, expected: Option<&Source>) -> Result<Options> {
+    let source = local(location)?;
+    if expected.is_some_and(|reviewed| reviewed != &source) {
+        return Err(Error::Stale);
+    }
+    let (owner, name) = location.repo.split_once('/').ok_or(Error::Invalid)?;
+    let result = api(
+        "graphql",
+        serde_json::json!({
+            "query": "query($owner:String!, $name:String!, $head:String!) {
+            repository(owner:$owner, name:$name) {
+                defaultBranchRef { name }
+                ref(qualifiedName:$head) { target { oid } }
+            }
+        }",
+            "variables": { "owner": owner, "name": name, "head": format!("refs/heads/{}", source.head) }
+        }),
+    )?;
+    let repo = &result["data"]["repository"];
+    if !result["errors"].is_null() || !repo.is_object() {
+        return Err(Error::Git);
+    }
+    if repo["ref"]["target"]["oid"].as_str() != Some(&source.oid) {
+        return Err(Error::Stale);
+    }
+    let base = repo["defaultBranchRef"]["name"]
+        .as_str()
+        .ok_or(Error::Git)?;
+    Ok(Options {
+        source,
+        base: base.into(),
+    })
+}
+
+fn publish(input: Proposal) -> Result<u32> {
+    let title = input.title.trim();
+    if !input.confirmed
+        || title.is_empty()
+        || title.contains(['\r', '\n', '\0'])
+        || title.chars().count() > 256
+        || input.body.chars().count() > 65536
+        || input.base.is_empty()
+        || input.base == input.source.head
+        || input.base.starts_with('-')
+        || input.base.contains(':')
+    {
+        return Err(Error::Invalid);
+    }
+    let location = &input.location;
+    inspect(location, Some(&input.source))?;
+    if local(location)? != input.source {
+        return Err(Error::Stale);
+    }
+    let result = api(
+        &format!("repos/{}/pulls", location.repo),
+        serde_json::json!({
+            "head": input.source.head, "base": input.base, "title": title,
+            "body": input.body, "draft": input.draft
+        }),
+    )?;
+    result["number"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .filter(|n| *n > 0)
+        .ok_or(Error::Git)
+}
+
+pub async fn source(Json(input): Json<Location>) -> Result<Json<Options>> {
+    tokio::task::spawn_blocking(move || inspect(&input, None).map(Json))
+        .await
+        .map_err(|_| Error::Git)?
+}
+
+pub async fn create(Json(input): Json<Proposal>) -> Result<Json<u32>> {
+    tokio::task::spawn_blocking(move || publish(input).map(Json))
         .await
         .map_err(|_| Error::Git)?
 }

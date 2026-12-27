@@ -208,6 +208,8 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         .route("/api/files", post(files::handle))
         .route("/api/git", post(git::handle))
         .route("/api/github", post(github::handle))
+        .route("/api/github/source", post(github::source))
+        .route("/api/github/create", post(github::create))
         .route("/api/worktrees", post(worktree::handle))
         .route("/api/git/write", post(git::write))
         .route("/api/editor", post(editor::handle))

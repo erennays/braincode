@@ -2,15 +2,17 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Next milestone — GitHub pull request creation
+## Next milestone — Shared Brain memory
 
-Agree on the branch, base, draft and confirmation workflow before adding writes. Keep publishing permissions separate from reading GitHub data.
+Agree on opt-in, what may be read or written, and how the owner reviews shared context before implementation. Keep private content out of the public repository.
 
 ## GitHub integration
 
-The owner can open **Git → GitHub** to list up to 30 open pull requests, inspect a description, branches, head revision and checks, and refresh the current view. The host uses the existing signed-in GitHub CLI with a GitHub.com HTTPS or SSH origin. No new dependencies. Enterprise hosts, pagination, background watching, comments and publishing are outside this slice.
+The owner can open **Git → GitHub** to browse up to 30 open PRs, inspect details and CI, refresh or choose **New PR**. Creation uses the current branch on the same GitHub.com origin. The host checks the published tip against local HEAD before editing and again on confirmation. The target defaults to the GitHub default branch and is editable. Title is required, description optional and draft enabled initially. Review and explicit confirmation precede the single create request. No automatic push or retry. The resulting link opens in the browser.
 
-Local Linux verification passed 31 web, 23 Rust, 29 integration and 1 desktop tests, both builds, formatting, Clippy and notices. English and Turkish browser checks used a fixture CLI for list, detail, mixed check results, refresh and return navigation. Live GitHub PR data was not tested.
+Linux verification passed 31 web, 23 Rust, 30 integration and 1 desktop tests, both builds, formatting, Clippy and notices. English and Turkish browser checks with a fixture CLI covered cancel, edit, changed remote tip, refresh, draft and ready submissions and the resulting link. No live PR was created. The successful CLI fixture integration test uses a POSIX executable and skips Windows. See [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for platform results.
+
+The existing signed-in GitHub CLI needs write access for creation. GitHub accepts a branch name, so a concurrent push after the final check can change the proposed commits. Check open PRs after an uncertain result. Forks across repositories, Enterprise hosts, automatic watching and comments are outside this slice. No new dependencies.
 
 ## Parallel subagents
 

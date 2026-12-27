@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CreatePull } from "./CreatePull";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
 
@@ -11,7 +12,7 @@ type Pull = {
 type Response = { repo: string; pulls: Pull[] };
 const copy = {
   en: {
-    open: "Open pull requests", empty: "No open pull requests.", draft: "Draft", back: "← All open PRs",
+    create: "New PR", open: "Open pull requests", empty: "No open pull requests.", draft: "Draft", back: "← All open PRs",
     loading: "Loading GitHub…", none: "No checks reported.", checks: "CI checks",
     stale: "Repository changed. Return to the list to reload.",
     invalid: "Use a GitHub.com HTTPS or SSH URL for origin.", large: "GitHub output exceeds 1 MiB.",
@@ -19,7 +20,7 @@ const copy = {
     limit: "Showing up to 30 open pull requests.",
   },
   tr: {
-    open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Taslak", back: "← Tüm açık PR’lar",
+    create: "Yeni PR", open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Taslak", back: "← Tüm açık PR’lar",
     loading: "GitHub yükleniyor…", none: "Henüz kontrol bildirilmedi.", checks: "CI kontrolleri",
     stale: "Depo değişti. Yenilemek için listeye dön.",
     invalid: "origin için GitHub.com HTTPS veya SSH adresi kullan.", large: "GitHub çıktısı 1 MiB sınırını aşıyor.",
@@ -39,17 +40,21 @@ const states: Record<string, [string, string]> = {
 export function GitHub({ project, language, retry }: { project: Project; language: Language; retry: number }) {
   const t = copy[language];
   const [selected, select] = useState<{ number: number; repo: string }>();
+  const [creating, create] = useState<string>();
   const number = selected?.number;
   const [result, show] = useState<Response | { error: string }>();
   const { id, chat, folder } = project;
   useEffect(() => {
+    if (creating) return;
     const controller = new AbortController();
     show(undefined);
     post<Response>("github", { project: id, chat, folder, ...selected }, controller.signal, 22000)
       .then(data => { if (!controller.signal.aborted) show(data); })
       .catch(error => { if (!controller.signal.aborted) show({ error: error.message }); });
     return () => controller.abort();
-  }, [id, chat, folder, selected, retry]);
+  }, [id, chat, folder, selected, retry, creating]);
+  if (creating) return <CreatePull project={project} repo={creating} language={language} retry={retry}
+    close={() => { show(undefined); create(undefined); }} />;
   const label = (value: string) => states[value]?.[language === "tr" ? 1 : 0] ?? value;
   const data = result && "repo" in result ? result : undefined;
   const detail = data?.pulls.find(p => p.number === number);
@@ -71,7 +76,9 @@ export function GitHub({ project, language, retry }: { project: Project; languag
           }) : <p>{t.none}</p>}
           <div className="pr-body">{detail.body}</div>
         </> : <>
-          <h3>{t.open}</h3>
+          <div className="pr-actions"><h3>{t.open}</h3>
+            <button className="secondary" onClick={() => create(result.repo)}>{t.create}</button>
+          </div>
           {!result.pulls.length && <p>{t.empty}</p>}
           {result.pulls.map(p => <button className="pr-item" key={p.number} onClick={() => select({ number: p.number, repo: result.repo })}>
             <small>#{p.number} · {p.author?.login} {p.isDraft && "· " + t.draft}</small>{p.title}

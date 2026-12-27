@@ -5,7 +5,7 @@ use crate::{
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::{
-    io::Read,
+    io::{Read, Write as _},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
@@ -95,8 +95,25 @@ pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
     capture(cmd, 4)
 }
 
-pub(super) fn capture(mut cmd: Command, seconds: u64) -> Result<String> {
+pub(super) fn capture(cmd: Command, seconds: u64) -> Result<String> {
+    capture_with_input(cmd, seconds, None)
+}
+
+pub(super) fn capture_with_input(
+    mut cmd: Command,
+    seconds: u64,
+    input: Option<Vec<u8>>,
+) -> Result<String> {
+    if input.is_some() {
+        cmd.stdin(Stdio::piped());
+    }
     let mut child = cmd.spawn().map_err(|_| Error::Git)?;
+    if let Some(bytes) = input {
+        let mut stdin = child.stdin.take().ok_or(Error::Git)?;
+        thread::spawn(move || {
+            let _ = stdin.write_all(&bytes);
+        });
+    }
     let stdout = child.stdout.take().ok_or(Error::Git)?;
     let (sender, receiver) = mpsc::channel();
     const LIMIT: usize = 1024 * 1024;
