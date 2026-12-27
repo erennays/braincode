@@ -740,7 +740,9 @@ fn dispatch_with_session(
             if folders::printable(&root)? != folder {
                 return Err(Error::Folder);
             }
-            let guard = crate::guard::Guard::find(&db, &root)?;
+            let guard = crate::guard::Guard::find(&db, &root)?
+                .map(|g| g.for_project(&db, request.project))
+                .transpose()?;
             if let Some(id) = model
                 && !s.status.models.choices.iter().any(|m| m.id == *id)
             {
@@ -846,6 +848,21 @@ fn dispatch_with_session(
                     guard: guard.as_ref(),
                 };
                 let known = guard.as_ref().map(|g| g.snapshot()).transpose();
+                let mut scan = Instant::now() + Duration::from_secs(2);
+                let mut watch = crate::guard::Watch::default();
+                let mut moved = Vec::new();
+                let mut sweep = |db: &Connection, final_pass: bool| {
+                    if let (Some(guard), Ok(Some(known)), Ok(data)) =
+                        (&guard, &known, folders::data_dir())
+                    {
+                        let rows = guard.sweep(db, &data, id, known, &mut watch, final_pass);
+                        moved.extend(
+                            rows.into_iter()
+                                .filter(|(_, to)| final_pass || to.is_some())
+                                .take(50usize.saturating_sub(moved.len())),
+                        );
+                    }
+                };
                 let before =
                     (!planning).then(|| crate::checkpoint::capture(&db, project, id, &folder));
                 let result = if control.cancelled() {
@@ -854,6 +871,13 @@ fn dispatch_with_session(
                     Err(*error)
                 } else {
                     client.prompt(&turn, |reply| {
+                        let now = Instant::now();
+                        if guard.is_some() && now >= scan {
+                            sweep(&db, false);
+                            // A large folder must not keep the disk busy.
+                            scan =
+                                Instant::now() + (now.elapsed() * 20).max(Duration::from_secs(2));
+                        }
                         if saved.version == reply.version && last.elapsed() < Duration::from_secs(5)
                         {
                             return true;
@@ -866,10 +890,7 @@ fn dispatch_with_session(
                 let report = client.report();
                 // A failed session must stop before its files are moved.
                 let client = result.is_ok().then_some(client);
-                let moved = match (&guard, &known, folders::data_dir()) {
-                    (Some(guard), Ok(Some(known)), Ok(data)) => guard.sweep(&db, &data, id, known),
-                    _ => Vec::new(),
-                };
+                sweep(&db, true);
                 if let Some(before) = before {
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 }

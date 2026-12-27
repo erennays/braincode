@@ -15,6 +15,10 @@ use std::{
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum Action {
     Status,
+    Destination {
+        folder: Option<String>,
+        ids: Vec<i64>,
+    },
     Connect {
         folder: String,
     },
@@ -29,6 +33,8 @@ pub enum Action {
     },
     Restore {
         id: i64,
+        owner: Option<i64>,
+        reply: Option<i64>,
     },
     Project {
         slug: String,
@@ -52,6 +58,8 @@ pub enum Action {
 #[derive(Deserialize)]
 pub struct Request {
     vault: Option<String>,
+    project: Option<i64>,
+    chat: Option<i64>,
     #[serde(flatten)]
     action: Action,
 }
@@ -127,11 +135,33 @@ fn python(root: &Path, script: &str, args: &[&str], input: Option<Value>) -> Res
 fn process(req: Request) -> Result<Value> {
     let db = workspace::connection(&folders::data_dir()?)?;
     let vault = configured(&db)?;
+    let _lock = if matches!(
+        req.action,
+        Action::Restore { .. }
+            | Action::Destination { .. }
+            | Action::Connect { .. }
+            | Action::Disconnect
+            | Action::Install { .. }
+            | Action::Update { .. }
+    ) {
+        Some(crate::maintenance::exclusive()?)
+    } else {
+        None
+    };
     if matches!(req.action, Action::Status) {
         let moved = match &vault {
             Some(path) => guard::moved(&db, path)?,
             None => Vec::new(),
         };
+        if let (Some(path), Some(project), Some(chat)) = (&vault, req.project, req.chat)
+            && let Ok(cwd) = workspace::effective_folder(&db, project, Some(chat))
+            && let (Ok(folder), Ok(root)) = (folders::resolve(&cwd), folders::resolve(path))
+            && folder.starts_with(root)
+        {
+            return Ok(
+                json!({"vault":vault,"moved":moved,"destination":guard::linked(&db,path,project)?}),
+            );
+        }
         return Ok(json!({"vault":vault,"moved":moved}));
     }
     if req.vault != vault {
@@ -158,7 +188,8 @@ fn process(req: Request) -> Result<Value> {
             return Err(Error::Stale);
         }
         let root = folders::resolve(folder)?;
-        if root.parent().is_none() || root.starts_with(folders::data_dir()?) {
+        let data = std::fs::canonicalize(folders::data_dir()?).map_err(|_| Error::Folder)?;
+        if root.parent().is_none() || root.starts_with(&data) || data.starts_with(&root) {
             return Err(Error::Folder);
         }
         let path = folders::printable(&root)?;
@@ -188,8 +219,25 @@ fn process(req: Request) -> Result<Value> {
     if folders::printable(&root)? != path {
         return Err(Error::Stale);
     }
-    if let Action::Restore { id } = req.action {
-        guard::restore(&db, &path, id)?;
+    if let Action::Destination { folder, ids } = req.action {
+        let data = std::fs::canonicalize(folders::data_dir()?).map_err(|_| Error::Folder)?;
+        let project = req.project.ok_or(Error::Invalid)?;
+        guard::forward(
+            &db,
+            &data,
+            &path,
+            project,
+            req.chat.ok_or(Error::Invalid)?,
+            folder.as_deref(),
+            &ids,
+        )?;
+        return Ok(
+            json!({"destination":guard::linked(&db,&path,project)?,"moved":guard::moved(&db,&path)?}),
+        );
+    }
+    if let Action::Restore { id, owner, reply } = req.action {
+        let data = std::fs::canonicalize(folders::data_dir()?).map_err(|_| Error::Folder)?;
+        guard::restore(&db, &data, &path, id, owner, reply)?;
         return Ok(json!({"moved":guard::moved(&db, &path)?}));
     }
     let call = |args: &[&str], input| -> Result<Value> {

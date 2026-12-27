@@ -1358,7 +1358,7 @@ elif args[0] == "note-edit":
     print(json.dumps({"sha256": digest(p)}))
 `);
   const fixture = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
-  const { work, agent, settle, call } = await agentHost(t, {
+  const { data, work, agent, settle, call } = await agentHost(t, {
     BRAINCODE_CLAUDE: fixture("claude"), BRAINCODE_CODEX: fixture("codex"),
     BRAINCODE_ANTIGRAVITY: fixture("agent"), BRAINCODE_COPILOT: fixture("agent"),
   });
@@ -1408,11 +1408,56 @@ elif args[0] == "note-edit":
   }
   const { moved } = await brain("status");
   assert.deepEqual(moved.map(item => item.path), ["stray.bin", "stray.bin", "stray.bin", "app"]);
-  assert.equal((await brain("restore", { id: moved.at(-1).id })).moved.length, 3);
+  const restore = (item, status) => brain("restore", { id: item.id, owner: item.chat, reply: item.reply }, status);
+  assert.equal(await restore({ ...moved[0], chat: moved[1].chat }, 409), "stale");
+  assert.equal(await restore({ ...moved[0], reply: moved[1].reply }, 409), "stale");
+  assert.equal((await restore(moved.at(-1))).moved.length, 3);
   assert.equal(await readFile(resolve(vault, "app/package.json"), "utf8"), "{}");
   await brain("restore", { id: moved.at(-1).id }, 409);
-  await rm(moved[0].target);
-  assert.equal((await brain("status")).moved.length, 2);
+  const choose = (folder, ids, status) => brain("destination", { folder, ids }, status);
+  for (const path of [resolve(vault, "new"), resolve(data, "new"), root]) {
+    await choose(path, [moved[0].id], 403);
+  }
+  const external = resolve(root, "code");
+  await choose(external, [moved[1].id], 409);
+  await assert.rejects(access(external));
+  assert.equal((await choose(external + "/", [])).destination, external);
+  await writeFile(resolve(external, "stray.bin"), "keep");
+  const [sent] = (await choose(external, [moved[0].id])).moved;
+  assert.equal(sent.target, resolve(external, "stray.bin-2"));
+  assert.equal(sent.forwarded, true);
+  assert.equal((await brain("status")).destination, external);
+  await choose(null, []);
+  await writeFile(moved[0].target, "replacement");
+  await writeFile(resolve(vault, "stray.bin"), "occupied");
+  assert.equal(await restore(sent, 409), "duplicate");
+  assert.equal(await readFile(resolve(vault, "stray.bin"), "utf8"), "occupied");
+  const { rename } = await import("node:fs/promises");
+  await rename(resolve(vault, "stray.bin"), resolve(root, "occupied"));
+  await restore(sent);
+  assert.equal(await readFile(resolve(vault, "stray.bin"), "utf8"), "x");
+  assert.equal(await readFile(moved[0].target, "utf8"), "replacement");
+  assert.equal(await readFile(resolve(external, "stray.bin"), "utf8"), "keep");
+  await assert.rejects(access(sent.target));
+  await restore(sent, 409);
+  await work();
+  await agent("prompt", { body: "watch notes", access: "edit" });
+  const { setTimeout: delay } = await import("node:timers/promises");
+  let held;
+  while (!(held = (await brain("status")).moved.find(m => m.path === "during.bin"))) await delay(50);
+  assert.equal((await agent("status")).phase, "running");
+  assert.equal(await restore(held, 409), "running");
+  await writeFile(resolve(vault, "during.bin"), "second");
+  await agent("cancel");
+  await settle();
+  const runs = (await brain("status")).moved.filter(m => m.reply === held.reply);
+  assert.equal(runs.length, 2);
+  assert.deepEqual(await Promise.all(runs.map(m => readFile(m.target, "utf8"))), ["second", "first"]);
+  const last = (await work()).at(-1);
+  assert.equal(last.id, held.reply);
+  assert.equal(last.steps.filter(s => s.status === "moved").length, 2);
+  await rm(moved[1].target);
+  assert.equal((await brain("status")).moved.length, 3);
   assert.equal((await brain("disconnect")).vault, null);
 });
 

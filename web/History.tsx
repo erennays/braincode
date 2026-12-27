@@ -1,3 +1,4 @@
+import { Recovery } from "./Brain";
 import { planningCopy } from "./Planning";
 import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";
@@ -121,6 +122,7 @@ export function History({ language, clock, chat, messages, highlight, busy, revi
             {m.body.slice(highlight.start + highlight.matched.length)}
           </> : m.body}</div>}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
+        {m.steps?.some(step => step.status === "moved") && <Recovery language={language} chat={chat.id} reply={m.id} />}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
         <div className="history-actions">
           {!m.status && messages[i + 1]?.status && <>

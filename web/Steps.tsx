@@ -27,7 +27,13 @@ export function timeline(body: string, steps: Step[]) {
     return body.slice(start, end);
   };
   let from = 0;
+  const blocked = new Set<string>();
   for (const step of steps) {
+    if (step.status === "blocked") {
+      const key = JSON.stringify([step.kind, step.title, step.detail]);
+      if (blocked.has(key)) continue;
+      blocked.add(key);
+    }
     const text = segment(from, Math.min(step.at, body.length));
     if (text) parts.push(text);
     from = Math.max(from, step.at);

@@ -88,7 +88,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
     if (params.prompt[1]) chunk(`${params.prompt[1].mimeType} ${text} `);
     chunk(`Turn ${++count} (${antigravity ? model + "/" + level : model}) `);
-    if (text.endsWith("\n\nnotes")) {
+    if (text.endsWith("\n\nwatch notes")) {
+      writeFileSync("during.bin", "first");
+    } else if (text.endsWith("\n\nnotes")) {
       writeFileSync("stray.bin", "x");
       call("note");
     } else if (text === "work") call("run");

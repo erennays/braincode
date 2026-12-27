@@ -31,6 +31,10 @@ fn gate(dir: &Path, exclusive: bool) -> Result<File> {
     Ok(file)
 }
 
+pub(crate) fn exclusive() -> Result<File> {
+    gate(&folders::data_dir()?, true)
+}
+
 pub(crate) fn work(db: &rusqlite::Connection) -> Result<Arc<File>> {
     let dir = folders::data_dir()?;
     let lease = gate(&dir, false)?;

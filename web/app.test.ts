@@ -125,6 +125,9 @@ test("a reply is split where tools ran and hidden direction marks become visible
   const step = (at: number): Step => ({ kind: "command", title: "ls", status: "done", at });
   expect(timeline("Önce\n\nSonra", [step(4), step(4)])).toEqual(["Önce", [step(4), step(4)], "Sonra"]);
   expect(timeline("", [step(0)])).toEqual([[step(0)]]);
+  const blocked: Step = { ...step(0), status: "blocked" };
+  const moved: Step = { ...step(0), status: "moved" };
+  expect(timeline("", [blocked, blocked, moved, moved])).toEqual([[blocked, moved, moved]]);
   expect(reveal("rm \u202etxt")).toBe("rm \\u202etxt");
 });
 

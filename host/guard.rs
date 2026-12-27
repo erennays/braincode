@@ -27,7 +27,7 @@ const SUPPORT: &[&str] = &[
     ".trash",
 ];
 const SUPPORT_FILES: &[&str] = &[".gitignore", ".gitattributes", "beyin.py"];
-/// A new folder holding one of these is code, even if it also contains Markdown.
+/// Group new code trees only when they contain no notes.
 const CODE: &[&str] = &[
     ".git",
     "package.json",
@@ -48,6 +48,14 @@ pub enum Place {
     /// Allowed, but always shown to the user first.
     Support,
     Foreign,
+}
+
+/// What earlier passes of one run saw.
+#[derive(Default)]
+pub struct Watch {
+    seen: HashSet<PathBuf>,
+    failed: HashSet<PathBuf>,
+    holding: Option<PathBuf>,
 }
 
 #[derive(Clone)]
@@ -85,6 +93,12 @@ fn place(rest: &Path) -> Place {
     } else {
         Place::Foreign
     }
+}
+
+/// Whether nothing below a folder can be a note, so it moves as a whole.
+fn sealed(rest: &Path) -> bool {
+    let name = rest.file_name().unwrap_or_default().to_string_lossy();
+    name.starts_with('.') || name.eq_ignore_ascii_case("node_modules")
 }
 
 /// Resolves links in the parts that exist. A dangling link has no known target.
@@ -222,21 +236,31 @@ fn produces(program: &str, args: &[&str]) -> bool {
         "npx" | "bunx" => {
             first.starts_with("create-") || matches!(first, "degit" | "giget" | "tiged")
         }
-        "pip" | "pip3" => first == "install" && has(&["-t", "--target", "-e", "--editable"]),
-        "uv" => matches!(first, "init" | "add" | "venv" | "sync"),
+        "pip" | "pip3" => first == "install",
+        "uv" => {
+            matches!(first, "init" | "add" | "venv" | "sync")
+                || plain.starts_with(&["pip", "install"])
+        }
         "poetry" | "dotnet" => matches!(first, "new" | "init" | "install" | "build"),
-        "python" | "python3" | "py" => after(args, &["-m"]) == Some("venv"),
+        "python" | "python3" | "py" => {
+            after(args, &["-m"]) == Some("venv")
+                || matches!(plain.as_slice(), ["pip" | "pip3", "install", ..])
+        }
         "virtualenv" | "yt-dlp" | "youtube-dl" | "aria2c" | "cmake" | "make" | "gcc" | "g++"
         | "cc" | "clang" | "clang++" | "rustc" => true,
         "cargo" => matches!(first, "new" | "init" | "add" | "build" | "run" | "test"),
         "go" => matches!(first, "mod" | "get" | "build"),
         "git" => {
-            matches!(first, "clone" | "init")
+            plain.iter().any(|a| matches!(*a, "clone" | "init"))
                 || first == "submodule" && plain.get(1) == Some(&"add")
         }
         "gh" => plain.starts_with(&["repo", "clone"]),
         "wget" => true,
-        "curl" => has(&["--remote-name", "--output"]) || short(&['O', 'o']),
+        "curl" => {
+            has(&["--remote-name", "--output"])
+                || args.iter().any(|a| a.starts_with("--output="))
+                || short(&['O', 'o'])
+        }
         "unzip" | "unrar" => !short(&['l', 'p', 't']),
         "7z" => matches!(first, "x" | "e"),
         "tar" => has(&["--extract"]) || args.first().is_some_and(|a| a.contains('x')),
@@ -255,7 +279,12 @@ impl Guard {
         let Some(vault) = vault else {
             return Ok(None);
         };
-        let root = folders::resolve(&vault).unwrap_or_else(|_| vault.into());
+        let root = folders::resolve(&vault).unwrap_or_else(|_| PathBuf::from(&vault));
+        if folders::printable(&root)? != vault
+            && Path::new(&folders::printable(folder)?).starts_with(&vault)
+        {
+            return Err(Error::Forbidden);
+        }
         if folder.starts_with(&root) {
             return Ok(Some(Self {
                 projects: projects.filter(|p| !Path::new(p).starts_with(&root)),
@@ -267,6 +296,17 @@ impl Guard {
             return Err(Error::Forbidden);
         }
         Ok(None)
+    }
+
+    pub fn for_project(mut self, db: &Connection, project: i64) -> Result<Self> {
+        let data = fs::canonicalize(folders::data_dir()?).map_err(|_| Error::Folder)?;
+        if data.starts_with(&self.vault) || self.vault.starts_with(&data) {
+            return Err(Error::Forbidden);
+        }
+        self.projects = linked(db, &folders::printable(&self.vault)?, project)?
+            .or(self.projects)
+            .filter(|path| destination(path, &self.vault, &data).is_ok());
+        Ok(self)
     }
 
     pub fn place(&self, path: &str) -> Option<Place> {
@@ -330,7 +370,14 @@ impl Guard {
                 Some((first, rest)) => (first.rsplit(['/', '\\']).next().unwrap_or(first), rest),
                 None => ("", words),
             };
-            let program = program.strip_suffix(".exe").unwrap_or(program);
+            let lower = program.to_ascii_lowercase();
+            let program = lower.strip_suffix(".exe").unwrap_or(&lower);
+            if matches!(program, "powershell" | "pwsh" | "cmd")
+                && let Some(script) = after(args, &["-Command", "-command", "-c", "/c", "/C"])
+                && (depth == 4 || self.scan(script, cwd.clone(), depth + 1))
+            {
+                return true;
+            }
             if matches!(program, "cd" | "pushd") {
                 cwd = resolve(&cwd, args.first().copied().unwrap_or("~"));
                 continue;
@@ -351,6 +398,27 @@ impl Guard {
                 .collect();
             match program {
                 "tee" | "touch" => targets.extend(&plain),
+                "out-file" | "set-content" | "add-content" | "new-item" | "invoke-webrequest"
+                | "iwr" => {
+                    let download = matches!(program, "invoke-webrequest" | "iwr");
+                    if let Some(path) = after(
+                        args,
+                        &[
+                            "-OutFile",
+                            "-outfile",
+                            "-FilePath",
+                            "-filepath",
+                            "-Path",
+                            "-path",
+                            "-LiteralPath",
+                            "-literalpath",
+                        ],
+                    )
+                    .or_else(|| plain.first().copied().filter(|_| !download))
+                    {
+                        targets.push(path);
+                    }
+                }
                 "cp" | "mv" | "ln" | "rsync" | "install" => {
                     if let [sources @ .., last] = plain.as_slice() {
                         match resolve(&cwd, last) {
@@ -379,12 +447,25 @@ impl Guard {
                 continue;
             }
             let elsewhere = match program {
+                "git" if args.first() == Some(&"-C") && args.len() >= 3 => {
+                    let at = resolve(&cwd, args[1]);
+                    if at.is_none_or(|p| p.starts_with(&self.vault)) {
+                        return true;
+                    }
+                    continue;
+                }
                 "git" if plain.contains(&"clone") => {
                     let i = plain.iter().position(|a| *a == "clone").unwrap_or(0);
                     plain.get(i + 2).copied().or(after(args, &["-C"]))
                 }
                 "git" if plain.first() == Some(&"init") => plain.get(1).copied(),
                 "gh" => plain.get(3).copied(),
+                "pip" | "pip3" | "python" | "python3" | "py" | "uv" => {
+                    after(args, &["-t", "--target", "--prefix"])
+                }
+                "curl" if args.iter().any(|a| a.starts_with("--output=")) => {
+                    args.iter().find_map(|a| a.strip_prefix("--output="))
+                }
                 "curl" => args
                     .iter()
                     .position(|a| {
@@ -402,7 +483,7 @@ impl Guard {
                 Some(path) => resolve(&cwd, path),
                 None => cwd.clone(),
             };
-            if here.is_some_and(|p| p.starts_with(&self.vault)) {
+            if here.is_none_or(|p| p.starts_with(&self.vault)) {
                 return true;
             }
         }
@@ -412,7 +493,7 @@ impl Guard {
     /// Goes with each request, since not every CLI passes a refusal reason on to its model.
     pub fn notice(&self) -> String {
         let place = match &self.projects {
-            Some(root) => format!("a project folder under {root}"),
+            Some(root) => format!("the external code folder {root}"),
             None => "a separate project folder. Ask the user which one".into(),
         };
         format!(
@@ -420,36 +501,92 @@ impl Guard {
         )
     }
 
-    fn walk(&self, dir: &Path, visit: &mut impl FnMut(&Path, &Path, bool) -> bool) -> bool {
-        let Ok(children) = fs::read_dir(dir) else {
-            return true;
-        };
-        for item in children.flatten() {
+    fn walk(
+        &self,
+        dir: &Path,
+        known: Option<&HashSet<PathBuf>>,
+        entries: &mut std::collections::BTreeMap<PathBuf, fs::FileType>,
+    ) -> transport::Result<()> {
+        for item in fs::read_dir(dir).map_err(|_| "brainScan")? {
+            let item = item.map_err(|_| "brainScan")?;
             let path = item.path();
-            let Ok(rest) = path.strip_prefix(&self.vault) else {
-                continue;
-            };
-            let Ok(kind) = item.file_type() else { continue };
-            // Links are never followed.
+            let rest = path.strip_prefix(&self.vault).map_err(|_| "brainScan")?;
             if place(rest) == Place::Support {
                 continue;
             }
-            if visit(&path, rest, kind.is_dir()) && kind.is_dir() && !self.walk(&path, visit) {
-                return false;
+            if entries.len() >= ENTRY_LIMIT || rest.components().count() > 256 {
+                return Err("brainLarge");
+            }
+            let kind = item.file_type().map_err(|_| "brainScan")?;
+            entries.insert(rest.to_owned(), kind);
+            let new = known.is_some_and(|known| !known.contains(rest));
+            if kind.is_dir() && !kind.is_symlink() && !(new && sealed(rest)) {
+                self.walk(&path, known, entries)?;
             }
         }
-        true
+        Ok(())
     }
 
     pub fn snapshot(&self) -> transport::Result<HashSet<PathBuf>> {
-        let mut known = HashSet::new();
-        self.walk(&self.vault, &mut |_, rest, _| {
-            known.len() < ENTRY_LIMIT && known.insert(rest.to_owned())
-        });
-        if known.len() >= ENTRY_LIMIT {
-            return Err("brainLarge");
+        let mut entries = std::collections::BTreeMap::new();
+        self.walk(&self.vault, None, &mut entries)?;
+        Ok(entries.into_keys().collect())
+    }
+
+    fn candidates(&self, known: &HashSet<PathBuf>) -> transport::Result<Vec<PathBuf>> {
+        let mut entries = std::collections::BTreeMap::new();
+        self.walk(&self.vault, Some(known), &mut entries)?;
+        let mut keep = HashSet::new();
+        let mut code = HashSet::new();
+        let mut candidates = Vec::new();
+        // Visit children before their parents so even deeply nested notes keep their folders.
+        for (rest, kind) in entries.iter().rev() {
+            let parent = rest.parent().unwrap_or(Path::new(""));
+            let name = rest
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default();
+            if CODE.contains(&name) {
+                code.insert(parent);
+            }
+            if known.contains(rest)
+                || keep.contains(rest.as_path())
+                || kind.is_file() && place(rest) == Place::Note
+            {
+                keep.insert(parent);
+            } else if !kind.is_dir()
+                || kind.is_symlink()
+                || code.contains(rest.as_path())
+                || sealed(rest)
+            {
+                candidates.push(rest);
+            }
         }
-        Ok(known)
+        if candidates.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut tracked = HashSet::new();
+        if self.vault.join(".git").exists() {
+            match git::run(
+                &self.vault,
+                &["ls-tree", "-r", "--name-only", "-z", "@{upstream}"],
+            ) {
+                Ok(list) => {
+                    for file in list.split_terminator('\0') {
+                        tracked.extend(Path::new(file).ancestors().map(Path::to_owned));
+                    }
+                }
+                Err(Error::Git) => {}
+                Err(_) => return Err("brainScan"),
+            }
+        }
+        let mut found: Vec<PathBuf> = Vec::new();
+        for rest in candidates.into_iter().rev() {
+            if !tracked.contains(rest) && !found.last().is_some_and(|p| rest.starts_with(p)) {
+                found.push(rest.clone());
+            }
+        }
+        Ok(found)
     }
 
     /// Moves entries that appeared since the snapshot and are not notes to a holding folder.
@@ -460,115 +597,157 @@ impl Guard {
         data: &Path,
         reply: i64,
         known: &HashSet<PathBuf>,
+        watch: &mut Watch,
+        last: bool,
     ) -> Vec<(String, Option<String>)> {
-        let mut found = Vec::new();
-        self.walk(&self.vault, &mut |path, rest, directory| {
-            if known.contains(rest) {
-                return directory;
-            }
-            let link = fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
-            let code = directory
-                && (rest
-                    .file_name()
-                    .is_some_and(|n| n == "node_modules" || n == ".venv")
-                    || CODE
-                        .iter()
-                        .any(|n| fs::symlink_metadata(path.join(n)).is_ok()));
-            if code || link || !directory && place(rest) != Place::Note {
-                found.push((path.to_owned(), rest.to_owned()));
-                return false;
-            }
-            directory
-        });
-        // A pull brings in files the user already keeps with the notes on another computer.
-        if !found.is_empty()
-            && let Ok(list) = git::run(
-                &self.vault,
-                &["ls-tree", "-r", "--name-only", "-z", "@{upstream}"],
-            )
-        {
-            let kept: Vec<_> = list.split_terminator('\0').map(Path::new).collect();
-            found.retain(|(_, rest)| !kept.iter().any(|path| path.starts_with(rest)));
+        let Ok(mut found) = self.candidates(known) else {
+            return if last {
+                vec![(".".into(), None)]
+            } else {
+                vec![]
+            };
+        };
+        if !last {
+            // An editor saves a note through a short-lived file beside it. Wait for a second look.
+            let seen = std::mem::replace(&mut watch.seen, found.iter().cloned().collect());
+            found.retain(|rest| seen.contains(rest) && !watch.failed.contains(rest));
         }
-        if found.is_empty() {
-            return Vec::new();
-        }
-        let holding = folders::create(&data.join("moved"), &reply.to_string());
         found
             .into_iter()
-            .map(|(path, rest)| {
-                let shown = rest.to_string_lossy().replace('\\', "/");
-                let moved = holding.as_ref().ok().and_then(|root| {
-                    let target = Path::new(root).join(&rest);
-                    let printed = folders::printable(&target).ok()?;
-                    let vault = folders::printable(&self.vault).ok()?;
-                    // Recorded first, so a crash cannot lose track of a moved file.
-                    db.execute(
-                        "INSERT INTO moves(vault,path,target) VALUES(?,?,?)",
-                        params![vault, shown, printed],
-                    )
-                    .ok()?;
-                    let id = db.last_insert_rowid();
-                    if relocate(&path, &target).is_err() {
-                        let _ = db.execute("DELETE FROM moves WHERE id=?", [id]);
-                        return None;
-                    }
-                    Some(printed)
-                });
+            .map(|rest| {
+                let shown = rest
+                    .iter()
+                    .map(|n| n.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                let mut hold = |root: &Path| self.hold(db, root, reply, &rest, &shown, last).ok();
+                let mut moved = watch.holding.as_deref().and_then(&mut hold);
+                // The same name can appear again during a run.
+                if moved.is_none()
+                    && let Ok(root) = holding(data, &self.vault, reply)
+                {
+                    moved = hold(&root);
+                    watch.holding = Some(root);
+                }
+                if moved.is_none() {
+                    watch.failed.insert(rest);
+                }
                 (shown, moved)
             })
             .collect()
     }
-}
 
-fn copy(from: &Path, to: &Path) -> io::Result<()> {
-    let kind = fs::symlink_metadata(from)?;
-    if kind.is_dir() {
-        fs::create_dir(to)?;
-        for item in fs::read_dir(from)? {
-            let item = item?;
-            copy(&item.path(), &to.join(item.file_name()))?;
+    fn hold(
+        &self,
+        db: &Connection,
+        root: &Path,
+        reply: i64,
+        rest: &Path,
+        shown: &str,
+        last: bool,
+    ) -> Result<String> {
+        if rest.to_str().is_none() || relative(shown)? != rest {
+            return Err(Error::Folder);
         }
-        return Ok(());
+        let source = entry(&self.vault, rest, false)?;
+        let target = entry(root, rest, true)?;
+        if fs::symlink_metadata(&target).is_ok() {
+            return Err(Error::Duplicate);
+        }
+        let printed = folders::printable(&target)?;
+        let vault = folders::printable(&self.vault)?;
+        let key = identity(&source)?;
+        // Recorded first, so a crash cannot lose track of a moved entry.
+        let tx = db.unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO moves(vault,path,target) VALUES(?,?,?)",
+            params![vault, shown, printed],
+        )?;
+        let id = tx.last_insert_rowid();
+        let owned = tx.execute(
+            "INSERT INTO move_info(entry,identity,project,chat,reply)
+            SELECT ?,?,c.project,c.id,m.id FROM messages m JOIN chats c ON c.id=m.chat WHERE m.id=?",
+            params![id, key, reply],
+        )?;
+        if owned != 1 {
+            return Err(Error::Stale);
+        }
+        tx.commit()?;
+        // Another disk needs a copy, which is only safe once the agent has stopped writing.
+        let result = if last {
+            crate::relocate::transfer(&source, &target, || renew(db, id, &target))
+        } else {
+            crate::relocate::exclusive(&source, &target)
+        };
+        if result.is_err() {
+            db.execute("DELETE FROM move_info WHERE entry=?", [id])?;
+            db.execute("DELETE FROM moves WHERE id=?", [id])?;
+            return Err(Error::Folder);
+        }
+        Ok(printed)
     }
-    if kind.is_symlink() {
-        #[cfg(unix)]
-        return std::os::unix::fs::symlink(fs::read_link(from)?, to);
-        #[cfg(not(unix))]
-        return Err(io::ErrorKind::Unsupported.into());
-    }
-    fs::copy(from, to).map(|_| ())
 }
 
-/// Never replaces an existing entry. Falls back to a copy when the folders are on different disks.
-fn relocate(from: &Path, to: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(to).is_ok() {
-        return Err(io::ErrorKind::AlreadyExists.into());
+// A path can be reused after a move. Only recover the entry that was recorded.
+fn identity(path: &Path) -> Result<String> {
+    crate::relocate::identity(path).map_err(|_| Error::Stale)
+}
+
+fn renew(db: &Connection, id: i64, path: &Path) -> io::Result<()> {
+    let key = crate::relocate::identity(path)?;
+    db.execute(
+        "UPDATE move_info SET identity=? WHERE entry=?",
+        params![key, id],
+    )
+    .map(|_| ())
+    .map_err(io::Error::other)
+}
+
+fn relative(path: &str) -> Result<PathBuf> {
+    if !path.split('/').all(|part| {
+        !part.is_empty()
+            && !matches!(part, "." | "..")
+            && !(cfg!(windows) && part.contains(['\\', ':']))
+    }) {
+        return Err(Error::Folder);
     }
-    if let Some(parent) = to.parent() {
-        fs::create_dir_all(parent)?;
+    Ok(PathBuf::from(path))
+}
+
+// Reject redirected parents, including links that point back into the same root.
+fn entry(root: &Path, rest: &Path, create: bool) -> Result<PathBuf> {
+    if fs::canonicalize(root).map_err(|_| Error::Folder)? != root {
+        return Err(Error::Folder);
     }
-    let Err(error) = fs::rename(from, to) else {
-        return Ok(());
-    };
-    if error.kind() != io::ErrorKind::CrossesDevices {
-        return Err(error);
-    }
-    let directory = fs::symlink_metadata(from)?.is_dir();
-    if let Err(error) = copy(from, to) {
-        // Only this incomplete copy is removed. The original is still in place.
-        let _ = if directory {
-            fs::remove_dir_all(to)
-        } else {
-            fs::remove_file(to)
+    let mut dir = root.to_owned();
+    for part in rest.parent().ok_or(Error::Folder)?.components() {
+        let Component::Normal(name) = part else {
+            return Err(Error::Folder);
         };
-        return Err(error);
+        dir.push(name);
+        if create
+            && let Err(e) = fs::create_dir(&dir)
+            && e.kind() != io::ErrorKind::AlreadyExists
+        {
+            return Err(Error::Folder);
+        }
+        if !fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir() && !m.is_symlink())
+            || fs::canonicalize(&dir).map_err(|_| Error::Folder)? != dir
+        {
+            return Err(Error::Folder);
+        }
     }
-    if directory {
-        fs::remove_dir_all(from)
-    } else {
-        fs::remove_file(from)
+    Ok(dir.join(rest.file_name().ok_or(Error::Folder)?))
+}
+
+fn holding(data: &Path, vault: &Path, reply: i64) -> Result<PathBuf> {
+    let data = fs::canonicalize(data).map_err(|_| Error::Folder)?;
+    if data.starts_with(vault) {
+        return Err(Error::Forbidden);
     }
+    let parent = entry(&data, Path::new("moved/item"), true)?;
+    let folder = folders::create(parent.parent().ok_or(Error::Folder)?, &reply.to_string())?;
+    folders::resolve(&folder)
 }
 
 #[derive(Serialize)]
@@ -576,53 +755,236 @@ pub struct Moved {
     id: i64,
     path: String,
     target: String,
+    project: Option<i64>,
+    chat: Option<i64>,
+    reply: Option<i64>,
+    forwarded: bool,
+    #[serde(skip)]
+    destination: Option<String>,
+    #[serde(skip)]
+    identity: Option<String>,
+}
+
+fn records(db: &Connection, vault: &str, id: Option<i64>) -> Result<Vec<Moved>> {
+    let mut query = db.prepare(
+        "SELECT m.id,m.path,m.target,i.project,i.chat,i.reply,i.destination,i.forwarded,i.identity
+        FROM moves m LEFT JOIN move_info i ON i.entry=m.id
+        WHERE m.vault=? AND i.restored IS NULL AND (?2 IS NULL OR m.id=?2) ORDER BY m.id DESC",
+    )?;
+    Ok(query
+        .query_map(params![vault, id], |r| {
+            let held: String = r.get(2)?;
+            let forwarded: Option<String> = r.get(7)?;
+            let key: Option<String> = r.get(8)?;
+            let destination: Option<String> =
+                if forwarded.is_some() && identity(Path::new(&held)).ok() != key {
+                    r.get(6)?
+                } else {
+                    None
+                };
+            Ok(Moved {
+                identity: key,
+                id: r.get(0)?,
+                path: r.get(1)?,
+                target: if destination.is_some() {
+                    forwarded.unwrap_or(held)
+                } else {
+                    held
+                },
+                project: r.get(3)?,
+                chat: r.get(4)?,
+                reply: r.get(5)?,
+                forwarded: destination.is_some(),
+                destination,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 pub fn moved(db: &Connection, vault: &str) -> Result<Vec<Moved>> {
-    let mut query =
-        db.prepare("SELECT id,path,target FROM moves WHERE vault=? ORDER BY id DESC LIMIT 200")?;
-    let rows = query
-        .query_map([vault], |r| {
-            Ok(Moved {
-                id: r.get(0)?,
-                path: r.get(1)?,
-                target: r.get(2)?,
-            })
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    // The user may have taken a file out of the holding folder already.
-    Ok(rows
+    Ok(records(db, vault, None)?
         .into_iter()
         .filter(|row| fs::symlink_metadata(&row.target).is_ok())
         .collect())
 }
 
-pub fn restore(db: &Connection, vault: &str, id: i64) -> Result<()> {
-    // A run in progress would treat the restored entry as new and move it again.
-    if db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM agent_replies WHERE status='running' AND updated >= unixepoch()-30)",
-        [],
-        |r| r.get(0),
-    )? {
-        return Err(Error::Running);
+fn source(row: &Moved, data: &Path, vault: &Path) -> Result<PathBuf> {
+    let root = match &row.destination {
+        Some(folder) => destination(folder, vault, data)?,
+        None => data.join("moved"),
+    };
+    let printed = folders::printable(&root)?;
+    let rest = Path::new(&row.target)
+        .strip_prefix(printed)
+        .map_err(|_| Error::Forbidden)?;
+    let path = entry(&root, rest, false)?;
+    if let Some(key) = &row.identity
+        && &identity(&path)? != key
+    {
+        return Err(Error::Stale);
     }
-    let (path, target): (String, String) = db
+    Ok(path)
+}
+
+/// Accepts any spelling of a folder. Later uses of the stored path go through `destination`.
+fn choose(folder: &str, vault: &Path, data: &Path) -> Result<PathBuf> {
+    let raw = Path::new(folder);
+    if !raw.is_absolute() || raw.components().any(|p| matches!(p, Component::ParentDir)) {
+        return Err(Error::Folder);
+    }
+    if !raw.try_exists().map_err(|_| Error::Folder)? {
+        let parent =
+            fs::canonicalize(raw.parent().ok_or(Error::Folder)?).map_err(|_| Error::Folder)?;
+        let candidate = parent.join(raw.file_name().ok_or(Error::Folder)?);
+        if !separate(&candidate, vault, data) {
+            return Err(Error::Forbidden);
+        }
+        fs::create_dir(&candidate).map_err(|_| Error::Folder)?;
+    }
+    let dir = folders::resolve(folder)?;
+    destination(&folders::printable(&dir)?, vault, data)
+}
+
+fn separate(path: &Path, vault: &Path, data: &Path) -> bool {
+    [vault, data]
+        .iter()
+        .all(|root| !path.starts_with(root) && !root.starts_with(path))
+}
+
+/// A stored folder that now leads elsewhere is refused.
+fn destination(folder: &str, vault: &Path, data: &Path) -> Result<PathBuf> {
+    let dir = folders::resolve(folder)?;
+    if !separate(&dir, vault, data) || folders::printable(&dir)? != folder {
+        return Err(Error::Forbidden);
+    }
+    Ok(dir)
+}
+
+pub fn linked(db: &Connection, vault: &str, project: i64) -> Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    Ok(db
         .query_row(
-            "SELECT path,target FROM moves WHERE id=? AND vault=?",
-            params![id, vault],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            "SELECT folder FROM code_folders WHERE project=? AND vault=?",
+            params![project, vault],
+            |r| r.get(0),
         )
-        .map_err(|_| Error::Stale)?;
+        .optional()?)
+}
+
+pub fn forward(
+    db: &Connection,
+    data: &Path,
+    vault: &str,
+    project: i64,
+    chat: i64,
+    folder: Option<&str>,
+    ids: &[i64],
+) -> Result<()> {
     let root = folders::resolve(vault)?;
-    // A link created since the move must not redirect the entry elsewhere.
-    let home = real(&root, &path)
-        .filter(|p| p.starts_with(&root))
-        .ok_or(Error::Folder)?;
-    relocate(Path::new(&target), &home).map_err(|_| Error::Folder)?;
-    db.execute("DELETE FROM moves WHERE id=?", [id])?;
+    let cwd = crate::workspace::effective_folder(db, project, Some(chat))?;
+    if !folders::resolve(&cwd)?.starts_with(&root) {
+        return Err(Error::Forbidden);
+    }
+    let Some(folder) = folder else {
+        db.execute(
+            "DELETE FROM code_folders WHERE project=? AND vault=?",
+            params![project, vault],
+        )?;
+        return Ok(());
+    };
+    let rows = ids
+        .iter()
+        .map(|id| {
+            let row = records(db, vault, Some(*id))?.pop().ok_or(Error::Stale)?;
+            if row.project != Some(project) || row.forwarded {
+                return Err(Error::Stale);
+            }
+            let from = source(&row, data, &root)?;
+            Ok((row, from))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let dir = choose(folder, &root, data)?;
+    let folder = folders::printable(&dir)?;
+    db.execute(
+        "INSERT INTO code_folders(project,vault,folder) VALUES(?,?,?)
+        ON CONFLICT(project) DO UPDATE SET vault=excluded.vault,folder=excluded.folder",
+        params![project, vault, folder],
+    )?;
+    for (row, from) in rows {
+        let to = entry(&dir, &relative(&row.path)?, true)?;
+        let name = to
+            .file_name()
+            .and_then(|v| v.to_str())
+            .ok_or(Error::Folder)?;
+        for index in 1..=1000 {
+            let candidate = if index == 1 {
+                to.clone()
+            } else {
+                to.with_file_name(format!("{name}-{index}"))
+            };
+            if fs::symlink_metadata(&candidate).is_ok() {
+                if index == 1000 {
+                    return Err(Error::Duplicate);
+                }
+                continue;
+            }
+            // Persist both locations before renaming. An interrupted transfer still in
+            // holding takes precedence over an unrelated entry at the proposed name.
+            let target = folders::printable(&candidate)?;
+            db.execute(
+                "UPDATE move_info SET destination=?,forwarded=? WHERE entry=?",
+                params![folder, target, row.id],
+            )?;
+            if let Err(e) =
+                crate::relocate::transfer(&from, &candidate, || renew(db, row.id, &candidate))
+            {
+                db.execute(
+                    "UPDATE move_info SET destination=NULL,forwarded=NULL WHERE entry=?",
+                    [row.id],
+                )?;
+                if e.kind() == io::ErrorKind::AlreadyExists && index < 1000 {
+                    continue;
+                }
+                return Err(Error::Folder);
+            }
+            break;
+        }
+    }
     Ok(())
 }
 
+pub fn restore(
+    db: &Connection,
+    data: &Path,
+    vault: &str,
+    id: i64,
+    chat: Option<i64>,
+    reply: Option<i64>,
+) -> Result<()> {
+    let row = records(db, vault, Some(id))?.pop().ok_or(Error::Stale)?;
+    if row.chat != chat || row.reply != reply {
+        return Err(Error::Stale);
+    }
+    let root = folders::resolve(vault)?;
+    let from = source(&row, data, &root)?;
+    let home = entry(&root, &relative(&row.path)?, true)?;
+    crate::relocate::transfer(&from, &home, || Ok(())).map_err(|e| {
+        if e.kind() == io::ErrorKind::AlreadyExists {
+            Error::Duplicate
+        } else {
+            Error::Folder
+        }
+    })?;
+    if row.chat.is_some() {
+        db.execute(
+            "UPDATE move_info SET restored=unixepoch() WHERE entry=?",
+            [id],
+        )?;
+    } else {
+        db.execute("DELETE FROM moves WHERE id=?", [id])?;
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -670,6 +1032,14 @@ mod tests {
         let (base, guard) = fixture("commands");
         for text in [
             "npm install react",
+            "pip install requests",
+            "python3 -m pip install example",
+            "uv pip install example",
+            "git -C Projects init",
+            "curl --output=build.zip example.invalid",
+            "Invoke-WebRequest example.invalid -OutFile app.zip",
+            "Set-Content -Path main.py -Value hello",
+            "pwsh -Command 'New-Item -Path app.js'",
             "/bin/bash -lc 'cd Projects && git init'",
             "git clone https://example.invalid/a.git",
             "echo hi > app.py",
@@ -685,6 +1055,9 @@ mod tests {
         for text in [
             "cd ../code && npm install && echo hi > app.py",
             "git clone https://example.invalid/a.git ../code/a",
+            "git -C ../code init",
+            "pip install -t ../code example",
+            "Set-Content -Path note.md -Value hello",
             "git commit -m 'fix; npm install'",
             "cat > note.md <<'EOF'\nnpm install\nEOF",
             "python3 beyin.py context x 2>/dev/null",
@@ -706,9 +1079,14 @@ mod tests {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(
             "CREATE TABLE moves(id INTEGER PRIMARY KEY,vault TEXT,path TEXT,target TEXT);
-             CREATE TABLE agent_replies(status TEXT,updated INTEGER);",
+             CREATE TABLE agent_replies(status TEXT,updated INTEGER);
+             CREATE TABLE messages(id INTEGER,chat INTEGER);
+             CREATE TABLE chats(id INTEGER,project INTEGER);
+             INSERT INTO messages VALUES(7,2);
+             INSERT INTO chats VALUES(2,3);",
         )
         .unwrap();
+        db.execute_batch(include_str!("moves.sql")).unwrap();
         let write = |path: &str| {
             let file = guard.vault.join(path);
             fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -721,14 +1099,22 @@ mod tests {
             "Projects/new.png",
             "app/package.json",
             "app/README.md",
+            "app/.git/HEAD",
+            "app/node_modules/a/README.md",
             "topic/plan.md",
             "topic/run.py",
             ".claude/x.json",
         ] {
             write(path);
         }
+        let mut watch = Watch::default();
+        assert!(
+            guard
+                .sweep(&db, &base, 7, &known, &mut watch, false)
+                .is_empty()
+        );
         let mut names: Vec<_> = guard
-            .sweep(&db, &base, 7, &known)
+            .sweep(&db, &base, 7, &known, &mut watch, false)
             .into_iter()
             .map(|(path, target)| {
                 assert!(target.is_some());
@@ -736,7 +1122,16 @@ mod tests {
             })
             .collect();
         names.sort();
-        assert_eq!(names, ["Projects/new.png", "app", "topic/run.py"]);
+        assert_eq!(
+            names,
+            [
+                "Projects/new.png",
+                "app/.git",
+                "app/node_modules",
+                "app/package.json",
+                "topic/run.py"
+            ]
+        );
         for path in [
             "Projects/old.png",
             "Projects/new.md",
@@ -745,19 +1140,19 @@ mod tests {
         ] {
             assert!(guard.vault.join(path).exists(), "{path}");
         }
-        assert!(base.join("moved/7/app/README.md").exists());
+        assert!(guard.vault.join("app/README.md").exists());
         let vault = folders::printable(&guard.vault).unwrap();
         let app = moved(&db, &vault)
             .unwrap()
             .into_iter()
-            .find(|m| m.path == "app")
+            .find(|m| m.path == "app/package.json")
             .unwrap();
-        write("app/other.md");
-        assert!(restore(&db, &vault, app.id).is_err());
-        fs::remove_dir_all(guard.vault.join("app")).unwrap();
-        restore(&db, &vault, app.id).unwrap();
+        write("app/package.json");
+        assert!(restore(&db, &base, &vault, app.id, Some(2), Some(7)).is_err());
+        fs::rename(guard.vault.join("app/package.json"), base.join("conflict")).unwrap();
+        restore(&db, &base, &vault, app.id, Some(2), Some(7)).unwrap();
         assert!(guard.vault.join("app/package.json").exists());
-        assert_eq!(moved(&db, &vault).unwrap().len(), 2);
+        assert_eq!(moved(&db, &vault).unwrap().len(), 4);
         fs::remove_dir_all(base).unwrap();
     }
 }

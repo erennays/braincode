@@ -44,6 +44,38 @@ fn details(call: &Value, folder: &str) -> (Vec<String>, String) {
             paths.push(path.to_owned());
         }
     };
+    if kind(call) == "edit" {
+        let input = &call["rawInput"];
+        for key in [
+            "path",
+            "file_path",
+            "filePath",
+            "TargetFile",
+            "destination",
+            "move_path",
+            "movePath",
+        ] {
+            if let Some(path) = input[key].as_str() {
+                add(path);
+            }
+        }
+        for key in ["patch", "input"] {
+            if let Some(patch) = input[key].as_str() {
+                for line in patch.lines() {
+                    for prefix in [
+                        "*** Add File: ",
+                        "*** Update File: ",
+                        "*** Delete File: ",
+                        "*** Move to: ",
+                    ] {
+                        if let Some(path) = line.strip_prefix(prefix) {
+                            add(path.trim());
+                        }
+                    }
+                }
+            }
+        }
+    }
     for location in call["locations"].as_array().into_iter().flatten() {
         add(location["path"].as_str().unwrap_or_default());
     }
@@ -456,14 +488,17 @@ impl Client {
         self.record(call, reply);
         let (paths, mut detail) = details(call, &self.folder);
         let verdict = self.guard.as_ref().and_then(|guard| {
+            let input = &call["rawInput"];
+            let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str());
+            if text(&["command", "CommandLine", "cmd"])
+                .is_some_and(|command| guard.refuses(command, text(&["cwd", "Cwd", "workdir"])))
+            {
+                return Some(false);
+            }
             if kind(call) == "edit" {
                 return guard.edit(paths.iter().map(String::as_str));
             }
-            let input = &call["rawInput"];
-            let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str());
-            text(&["command", "CommandLine", "cmd"])
-                .is_some_and(|command| guard.refuses(command, text(&["cwd", "Cwd", "workdir"])))
-                .then_some(false)
+            None
         });
         if verdict == Some(false) {
             reply.end(call["toolCallId"].as_str().unwrap_or_default(), "blocked");

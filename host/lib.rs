@@ -19,6 +19,7 @@ mod outbox;
 mod pairing;
 mod questions;
 mod reader;
+mod relocate;
 mod schedule;
 mod search;
 mod terminal;

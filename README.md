@@ -126,9 +126,13 @@ Choose **New conversation group** beside Projects and name a group for an existi
 
 Open the Brain folder or one of its subfolders as a project to keep conversations among your notes. Select the sharing choice to use the same folder for several projects. Agents can read everything there and may write `.md`, `.canvas` and `.base` files. With **Allow edits**, notes are saved without asking. Deleting or moving notes, shell commands and changes to support files such as `.claude` or `beyin.py` still need your answer.
 
-BrainCode refuses other files, package installs, downloads, builds, `git clone` and `git init` in the folder, and tells the agent to use a project folder. If **Default folder** is set, it names that location. When a run ends, new entries that are not notes move to BrainCode's data directory. The reply lists them, and **Brain → Moved out of Brain → Put back** returns them. Files that already exist in the upstream Git branch stay in place, so a pull is not undone.
+BrainCode refuses other files, package installs, downloads, builds, `git clone` and `git init` in the folder, and tells the agent to use a project folder. It names the project's external code folder, or **Default folder** if none is chosen. While an agent runs and again when it finishes, new entries that are not notes move to BrainCode's data directory. Notes in the same folder stay where they are.
 
-Command checks recognize common tools and are not a sandbox. A command you approve can still change an existing file, and BrainCode cannot recover that earlier version. Files you add to the folder while an agent is running can be moved as well. Agents cannot start in a folder that contains the Brain folder, such as your home folder.
+To keep that code, open **Brain → External code folder**, enter an absolute path outside the Brain folder and confirm. BrainCode creates the last folder if needed, remembers it for this project and moves the waiting entries there. An occupied name gets a number. Your conversation stays in the Brain folder. **Unlink** forgets the folder and leaves its files in place.
+
+The reply lists what moved. **Review moved items** below it, or **Brain → Moved out of Brain**, returns an entry with **Put back**, even after it moved to the external folder. BrainCode refuses if something else now has the original name. Wait for running agents to finish first. Files that already exist in the upstream Git branch stay in place, so a pull is not undone.
+
+Command checks recognize common tools and are not a sandbox. A command you approve can still change an existing file, and BrainCode cannot recover that earlier version. Files you add to the folder while an agent is running can be moved as well. If BrainCode itself stops during a run, files that were not yet moved stay in the Brain folder. Agents cannot start in a folder that contains the Brain folder, such as your home folder.
 
 Use **Check for updates** and confirm **Update** to run the connected folder's updater. Save your edits and stop active agents first. **Disconnect** leaves every note in place.
 

@@ -2,7 +2,25 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Update safeguards and crash recovery
+## Current milestone — Brain folder protection
+
+Reviewed items 34–41 (the conversation and protection rows of *Local notes and separation of code*) against revision 3aba11b. The previous guard swept only after a run, moved mixed folders together with their notes and could not forward entries.
+
+- **Advance checks** — `host/guard.rs` also recognizes `pip`, `uv`, `git -C`, PowerShell writes and downloads and common archive tools. ACP edits include patch and move targets.
+- **Relocation** — A sweep runs about every two seconds during a run, less often in a large folder, and once at the end. A periodic pass moves an entry only after seeing it twice, so the short-lived file behind an atomic note save is left alone. Notes, existing entries and files from the upstream branch stay. Hidden folders and `node_modules` move whole.
+- **No replacement** — `host/relocate.rs` uses the operating system's no-replace rename. Between disks it copies, compares, publishes, records and only then removes the original. Periodic passes never copy.
+- **Records** — SQLite version 18 adds the owning project, conversation and reply, an entry identity and the forwarded location. Restore checks all of them and refuses an occupied name. The identity omits the device number because it can change after a restart.
+- **External code folder** — The owner chose selection in the Brain dialog, per project, with confirmation before moving held entries. Locations that overlap the Brain folder or private data are refused.
+- **Codex** — The owner deferred the account hook in item 36. The read-only sandbox, approval checks and sweeps remain.
+- **Repeated refusals** — Identical refusals in one reply appear once. Every move stays listed with its reply.
+
+Linux passed 33 web, 35 Rust, 37 integration and 3 desktop tests, both builds, Debian content inspection, formatting and Clippy. The signed-package test was skipped. Clippy also passed for the Windows GNU target. Chrome exercised refusal, selection, forwarding, unlinking, an occupied name and restore in Turkish at desktop width and English at phone width with a fixture agent. No new packages. Notice regeneration was omitted because dependencies are unchanged.
+
+Limits: earlier overwrites cannot be recovered. Command checks are heuristics. Entries created just before a host crash are treated as existing on the next run. Entries whose names are not valid Unicode are reported and stay. A filesystem without no-replace rename also leaves entries in place. The copy path between disks is covered by a unit test on one disk. Windows runtime and macOS are unverified for this revision. No live provider, push or CI run.
+
+Next, push after approval and check both platforms in CI.
+
+## Update safeguards and crash recovery
 
 Reviewed audit items 291, 293 and 294 against the specification and revision 90d86a5. The existing signed installer lacked an activity gate, migration snapshots did not restore a runtime and expired replies had no session recovery.
 

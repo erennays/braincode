@@ -3,6 +3,7 @@ import type { Language } from "./language";
 export const agentCopy = {
   en: {
     forbidden: "Agents cannot work in a folder that contains the connected Brain folder. Choose the Brain folder itself or another project folder.",
+    brainScan: "BrainCode could not check every file. Check folder permissions and try again.",
     brainLarge: "The Brain folder has too many files to protect, so the agent did not start.",
     choose: "Agent and model", defaultModel: "Default model", findModel: "Find a model…", favorites: "Favorites",
     favorite: "Add to favorites", unfavorite: "Remove from favorites", showMore: "Show more", noModels: "No matching models.",
@@ -51,6 +52,7 @@ export const agentCopy = {
   },
   tr: {
     forbidden: "Ajanlar, bağlı İkinci Beyin klasörünü kapsayan bir klasörde çalışamaz. İkinci Beyin klasörünün kendisini veya başka bir proje klasörünü seç.",
+    brainScan: "Tüm dosyalar denetlenemedi. Klasör izinlerini kontrol edip yeniden dene.",
     brainLarge: "İkinci Beyin klasöründe korunamayacak kadar çok dosya var. Bu yüzden ajan başlatılmadı.",
     choose: "Ajan ve model", defaultModel: "Varsayılan model", findModel: "Model ara…", favorites: "Favoriler",
     favorite: "Favorilere ekle", unfavorite: "Favorilerden çıkar", showMore: "Daha fazla göster", noModels: "Eşleşen model yok.",

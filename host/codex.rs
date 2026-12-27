@@ -55,7 +55,9 @@ fn change(item: &Value, folder: &str) -> Change {
         ..Change::default()
     };
     for row in item["changes"].as_array().into_iter().flatten() {
-        let moved = row["kind"]["move_path"].as_str();
+        let moved = row["kind"]["move_path"]
+            .as_str()
+            .or_else(|| row["kind"]["movePath"].as_str());
         change.removes |= moved.is_some() || row["kind"]["type"] == "delete";
         change.paths.extend(
             row["path"]
@@ -77,7 +79,10 @@ fn changes(item: &Value, folder: &str) -> (String, String) {
         let text = change["diff"].as_str().unwrap_or_default();
         names.push(name);
         detail += name;
-        if let Some(target) = change["kind"]["move_path"].as_str() {
+        if let Some(target) = change["kind"]["move_path"]
+            .as_str()
+            .or_else(|| change["kind"]["movePath"].as_str())
+        {
             detail += " → ";
             detail += short(folder, target);
         }

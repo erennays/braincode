@@ -2,7 +2,7 @@ import { Brain } from "./Brain";
 import { useRef, useState } from "react";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
-import type { AgentStatus, Provider, Snapshot } from "./workspaceApi";
+import type { AgentStatus, Provider, Selection, Snapshot } from "./workspaceApi";
 
 const copy = {
   en: { review: "Review handoff", attached: "Handoff ready", remove: "Remove", cancel: "Cancel", use: "Include once",
@@ -48,8 +48,8 @@ export function handoffText(messages: Snapshot["messages"], brief = false) {
 }
 
 export type Transfer = { provider: Provider; text: string };
-export function Handoff({ project, messages, provider, language, value, change, disabled, session, fresh }: {
-  project?: string; session?: AgentStatus; fresh: () => void;
+export function Handoff({ selection, project, messages, provider, language, value, change, disabled, session, fresh }: {
+  selection: Selection; project?: string; session?: AgentStatus; fresh: () => void;
   messages: Snapshot["messages"]; provider: Provider; language: Language; value?: Transfer;
   change: (value?: Transfer) => void; disabled: boolean;
 }) {
@@ -61,7 +61,7 @@ export function Handoff({ project, messages, provider, language, value, change, 
   const [custom, customize] = useState(false);
   const [text, edit] = useState("");
   return <div className="handoff">
-    <Brain project={project} language={language} disabled={disabled} attached={!!value} review={note => {
+    <Brain selection={selection} project={project} language={language} disabled={disabled} attached={!!value} review={note => {
       customize(true);
       edit(excerpt(note, true, limit));
       dialog.current?.showModal();
