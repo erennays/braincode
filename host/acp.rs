@@ -1,5 +1,6 @@
 use crate::{
     activity::{Access, Approval, Control, Reply, diff, inside, short},
+    guard::Guard,
     transport::{self, Model, Models, Result, Transport, Turn},
 };
 use serde_json::{Value, json};
@@ -182,6 +183,7 @@ pub struct Client {
     control: Control,
     folder: String,
     access: Access,
+    guard: Option<Guard>,
     pub images: bool,
     pub context: Option<crate::transport::ContextWindow>,
 }
@@ -206,6 +208,7 @@ impl Client {
             control,
             folder: folder.into(),
             access: Access::Read,
+            guard: None,
             images: false,
             context: None,
         };
@@ -430,10 +433,29 @@ impl Client {
         }
         self.record(call, reply);
         let (paths, mut detail) = details(call, &self.folder);
+        let verdict = self.guard.as_ref().and_then(|guard| {
+            if kind(call) == "edit" {
+                return guard.edit(paths.iter().map(String::as_str));
+            }
+            let input = &call["rawInput"];
+            let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str());
+            text(&["command", "CommandLine", "cmd"])
+                .is_some_and(|command| guard.refuses(command, text(&["cwd", "Cwd", "workdir"])))
+                .then_some(false)
+        });
+        if verdict == Some(false) {
+            reply.end(call["toolCallId"].as_str().unwrap_or_default(), "blocked");
+            return self
+                .io
+                .send(outcome(id, &json!(option(params, "reject_once"))));
+        }
         if self.access == Access::Edit
             && call["kind"] == "edit"
-            && !paths.is_empty()
-            && paths.iter().all(|path| inside(&self.folder, path))
+            && if self.guard.is_some() {
+                verdict == Some(true)
+            } else {
+                !paths.is_empty() && paths.iter().all(|path| inside(&self.folder, path))
+            }
         {
             return self.io.send(outcome(id, &json!(allow)));
         }
@@ -462,6 +484,7 @@ impl Client {
     pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
         self.context = None;
         self.access = turn.access;
+        self.guard = turn.guard.cloned();
         if let Some(model) = turn.model
             && self.models.current.as_deref() != Some(model)
         {

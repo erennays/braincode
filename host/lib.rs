@@ -12,6 +12,7 @@ mod files;
 mod folders;
 mod git;
 mod github;
+mod guard;
 mod local;
 mod outbox;
 mod pairing;

@@ -1,5 +1,6 @@
 use crate::{
     activity::{Access, Approval, Control, Reply, diff, short},
+    guard::Guard,
     transport::{self, Model, Models, Result, Transport, Turn},
     usage::{Report, Tokens},
 };
@@ -34,6 +35,37 @@ fn policy(access: Access, folder: &str) -> (&'static str, &'static str, Value) {
                 "excludeTmpdirEnvVar":false,"excludeSlashTmp":false}),
         ),
     }
+}
+
+/// What a file change shows in review, and every path it writes.
+#[derive(Default)]
+struct Change {
+    title: String,
+    detail: String,
+    paths: Vec<String>,
+    /// Deletes or moves a file, which always needs an answer in the notes folder.
+    removes: bool,
+}
+
+fn change(item: &Value, folder: &str) -> Change {
+    let (title, detail) = changes(item, folder);
+    let mut change = Change {
+        title,
+        detail,
+        ..Change::default()
+    };
+    for row in item["changes"].as_array().into_iter().flatten() {
+        let moved = row["kind"]["move_path"].as_str();
+        change.removes |= moved.is_some() || row["kind"]["type"] == "delete";
+        change.paths.extend(
+            row["path"]
+                .as_str()
+                .into_iter()
+                .chain(moved)
+                .map(str::to_owned),
+        );
+    }
+    change
 }
 
 /// Added and deleted files arrive as plain content, updates as a unified diff.
@@ -275,7 +307,9 @@ impl Client {
         packet: &Value,
         turn: &str,
         access: Access,
-        edits: &HashMap<String, (String, String)>,
+        edits: &HashMap<String, Change>,
+        guard: Option<&Guard>,
+        reply: &mut Reply,
     ) -> Result<()> {
         let p = &packet["params"];
         let item = p["itemId"].as_str().unwrap_or_default();
@@ -287,6 +321,32 @@ impl Client {
                 .question(json!({"id":packet["id"]}), &p["questions"])
         {
             return Ok(());
+        }
+        let edit = edits.get(item);
+        let verdict = guard.and_then(|guard| match packet["method"].as_str() {
+            Some("item/commandExecution/requestApproval") => guard
+                .refuses(p["command"].as_str().unwrap_or_default(), p["cwd"].as_str())
+                .then_some(false),
+            Some("item/fileChange/requestApproval") => {
+                guard.edit(edit?.paths.iter().map(String::as_str))
+            }
+            _ => None,
+        });
+        if verdict == Some(false) {
+            reply.end(item, "blocked");
+            return self.decline(packet);
+        }
+        if verdict == Some(true)
+            && access == Access::Edit
+            && !self.control.cancelled()
+            && p["threadId"] == self.thread
+            && p["turnId"] == turn
+            && p["grantRoot"].is_null()
+            && edit.is_some_and(|edit| !edit.removes)
+        {
+            return self
+                .io
+                .send(json!({"id":packet["id"],"result":{"decision":"accept"}}));
         }
         let shown = access != Access::Read
             && !self.control.cancelled()
@@ -309,7 +369,7 @@ impl Client {
                         })
                 }
                 Some("item/fileChange/requestApproval") => {
-                    edits.get(item).is_some_and(|(title, detail)| {
+                    edit.is_some_and(|Change { title, detail, .. }| {
                         self.control.ask(Approval {
                             id: 0,
                             kind: "edit",
@@ -366,7 +426,12 @@ impl Client {
         self.check_account()?;
         self.context = None;
         let model = options.model.ok_or("modelUnavailable")?;
-        let (_, approval, sandbox) = policy(options.access, &self.folder);
+        // Among notes the sandbox stays read-only, so each edit is checked before it happens.
+        let access = match options.access {
+            Access::Edit if options.guard.is_some() => Access::Ask,
+            access => access,
+        };
+        let (_, approval, sandbox) = policy(access, &self.folder);
         let mut input = vec![json!({"type":"text","text":options.body})];
         input.extend(
             options.files.iter().map(
@@ -435,7 +500,14 @@ impl Client {
                 continue;
             };
             if packet.get("id").is_some() && packet.get("method").is_some() {
-                self.review(&packet, turn, options.access, &edits)?;
+                self.review(
+                    &packet,
+                    turn,
+                    options.access,
+                    &edits,
+                    options.guard,
+                    &mut reply,
+                )?;
                 continue;
             }
             let p = &packet["params"];
@@ -511,7 +583,7 @@ impl Client {
                     if p["item"]["type"] == "fileChange"
                         && let Some(id) = p["item"]["id"].as_str()
                     {
-                        edits.insert(id.to_owned(), changes(&p["item"], &self.folder));
+                        edits.insert(id.to_owned(), change(&p["item"], &self.folder));
                     }
                     record(&mut reply, &p["item"], &self.folder);
                     continue;

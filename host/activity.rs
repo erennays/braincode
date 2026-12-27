@@ -264,7 +264,7 @@ impl Reply {
     pub fn output(&mut self, id: &str, detail: &str) {
         let budget = self.budget();
         if let Some(step) = self.step(id)
-            && step.status != "declined"
+            && !matches!(step.status, "declined" | "blocked")
         {
             step.detail = clip_start(detail, budget.max(step.detail.len()));
         }
@@ -292,9 +292,24 @@ impl Reply {
     /// A refusal stays visible even when the agent reports it as an error afterwards.
     pub fn end(&mut self, id: &str, status: &'static str) {
         if let Some(step) = self.step(id)
-            && step.status != "declined"
+            && !matches!(step.status, "declined" | "blocked")
         {
             step.status = status;
+        }
+    }
+
+    /// Records what the Brain guard took out of the notes folder after the run.
+    pub fn moved(&mut self, rows: Vec<(String, Option<String>)>) {
+        for (path, target) in rows.into_iter().take(50) {
+            self.steps.push(Step {
+                id: String::new(),
+                kind: "other",
+                title: clip(&path, 500),
+                status: if target.is_some() { "moved" } else { "failed" },
+                detail: target.unwrap_or_default(),
+                at: self.text.encode_utf16().count(),
+            });
+            self.version += 1;
         }
     }
 

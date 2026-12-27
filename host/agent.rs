@@ -292,7 +292,7 @@ fn start(
     {
         return Err(Error::Stale);
     }
-    crate::brain::separate(&tx, &folders::resolve(folder)?)?;
+    crate::guard::Guard::find(&tx, &folders::resolve(folder)?)?;
     // Remove the entry and insert its message in the same transaction.
     if let Some(id) = queued
         && tx.execute(
@@ -515,7 +515,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 return Err(Error::Running);
             }
             let root = folders::resolve(&folder)?;
-            crate::brain::separate(&db, &root)?;
+            crate::guard::Guard::find(&db, &root)?;
             if folders::printable(&root)? != folder {
                 return Err(Error::Folder);
             }
@@ -624,9 +624,11 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             if !s.permits(access) || (!s.status.images && files.iter().any(Attachment::image)) {
                 return Err(Error::Invalid);
             }
-            if folders::printable(&folders::resolve(&folder)?)? != folder {
+            let root = folders::resolve(&folder)?;
+            if folders::printable(&root)? != folder {
                 return Err(Error::Folder);
             }
+            let guard = crate::guard::Guard::find(&db, &root)?;
             if let Some(id) = model
                 && !s.status.models.choices.iter().any(|m| m.id == *id)
             {
@@ -688,6 +690,11 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             } else {
                 body
             };
+            // A CLI command must stay at the start of the message.
+            let body = match &guard {
+                Some(guard) if !body.starts_with('/') => format!("{}\n\n{body}", guard.notice()),
+                _ => body,
+            };
             let files: Vec<_> = files.iter().filter(|f| f.image()).cloned().collect();
             drop(sessions);
             thread::spawn(move || {
@@ -700,11 +707,15 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                     model: model.as_deref(),
                     effort: effort.as_deref(),
                     access,
+                    guard: guard.as_ref(),
                 };
+                let known = guard.as_ref().map(|g| g.snapshot()).transpose();
                 let before =
                     (!planning).then(|| crate::checkpoint::capture(&db, project, id, &folder));
                 let result = if control.cancelled() {
                     Err("cancelled")
+                } else if let Err(error) = &known {
+                    Err(*error)
                 } else {
                     client.prompt(&turn, |reply| {
                         if saved.version == reply.version && last.elapsed() < Duration::from_secs(5)
@@ -716,22 +727,28 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                         store(&mut db, id, &saved, "running").is_ok()
                     })
                 };
+                let report = client.report();
+                // A failed session must stop before its files are moved.
+                let client = result.is_ok().then_some(client);
+                let moved = match (&guard, &known, folders::data_dir()) {
+                    (Some(guard), Ok(Some(known)), Ok(data)) => guard.sweep(&db, &data, id, known),
+                    _ => Vec::new(),
+                };
                 if let Some(before) = before {
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 }
-                let _ = client
-                    .report()
-                    .save(&db, provider.name(), Some(id), model.as_deref());
+                let _ = report.save(&db, provider.name(), Some(id), model.as_deref());
                 saved.stop();
                 let outcome = match result {
                     Ok(()) if saved.text.is_empty() && saved.steps.is_empty() => "emptyReply",
                     Ok(()) => "complete",
                     Err(e) => e,
                 };
+                saved.moved(moved);
                 let result = if store(&mut db, id, &saved, outcome).is_err() {
                     Err("interrupted")
                 } else {
-                    result.map(|_| client)
+                    result.and_then(|_| client.ok_or("interrupted"))
                 };
                 let advance =
                     !planning && result.is_ok() && outcome == "complete" && !control.cancelled();

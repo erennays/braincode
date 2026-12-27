@@ -1,5 +1,5 @@
 use crate::{
-    files, folders, git,
+    files, folders, git, guard,
     workspace::{self, Error, Result},
 };
 use axum::Json;
@@ -20,6 +20,9 @@ pub enum Action {
     },
     Disconnect,
     Check,
+    Restore {
+        id: i64,
+    },
     Project {
         slug: String,
     },
@@ -58,17 +61,6 @@ pub fn outside(db: &Connection, folder: &Path) -> Result<()> {
         {
             return Err(Error::Forbidden);
         }
-    }
-    Ok(())
-}
-
-/// Agents can write throughout their folder, so it must not contain the vault either.
-pub fn separate(db: &Connection, folder: &Path) -> Result<()> {
-    outside(db, folder)?;
-    if let Some(path) = configured(db)?
-        && Path::new(&path).starts_with(folders::printable(folder)?)
-    {
-        return Err(Error::Forbidden);
     }
     Ok(())
 }
@@ -120,7 +112,11 @@ fn process(req: Request) -> Result<Value> {
     let db = workspace::connection(&folders::data_dir()?)?;
     let vault = configured(&db)?;
     if matches!(req.action, Action::Status) {
-        return Ok(json!({"vault":vault}));
+        let moved = match &vault {
+            Some(path) => guard::moved(&db, path)?,
+            None => Vec::new(),
+        };
+        return Ok(json!({"vault":vault,"moved":moved}));
     }
     if req.vault != vault {
         return Err(Error::Stale);
@@ -148,12 +144,16 @@ fn process(req: Request) -> Result<Value> {
         if db.execute("UPDATE settings SET brain=? WHERE brain IS NULL", [&path])? != 1 {
             return Err(Error::Stale);
         }
-        return Ok(json!({"vault":path,"version":version}));
+        return Ok(json!({"vault":path,"version":version,"moved":guard::moved(&db, &path)?}));
     }
     let path = vault.ok_or(Error::Forbidden)?;
     let root = folders::resolve(&path)?;
     if folders::printable(&root)? != path {
         return Err(Error::Stale);
+    }
+    if let Action::Restore { id } = req.action {
+        guard::restore(&db, &path, id)?;
+        return Ok(json!({"moved":guard::moved(&db, &path)?}));
     }
     let call = |args: &[&str], input| -> Result<Value> {
         serde_json::from_str(&run(&root, args, input)?).map_err(|_| Error::Storage)

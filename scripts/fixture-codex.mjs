@@ -1,6 +1,7 @@
 // Offline app-server protocol peer. Only test inputs go through these pipes.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
+import { writeFileSync } from "node:fs";
 
 assert.equal(process.argv.at(-1), "app-server");
 const send = packet => console.log(JSON.stringify(packet));
@@ -87,6 +88,13 @@ for await (const line of createInterface({ input: process.stdin })) {
     delta(prefix);
     if (asks) {
       pending = { ...stream, prefix, work: [] };
+      if (params.input[0].text.endsWith("\n\nnotes")) {
+        writeFileSync("stray.bin", "x");
+        const item = { id: "note", type: "fileChange", changes: [{ path: process.cwd() + "/Projects/note.md", kind: { type: "add" }, diff: "x" }] };
+        send({ method: "item/started", params: { ...stream, item } });
+        send({ id: "note", method: "item/fileChange/requestApproval", params: { ...stream, itemId: "note" } });
+        continue;
+      }
       const item = { id: "run", type: "commandExecution", command: "make test", commandActions: [{ type: "unknown" }], status: "inProgress" };
       send({ method: "item/started", params: { ...stream, item } });
       send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...stream, itemId: "run", command: "make test", cwd: process.cwd() } });
@@ -94,6 +102,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     pending = { ...stream, prefix: prefix + (image ? "image " + params.input[0].text + " " : ""), text: params.input[0].text };
     send({ id: "approval", method: "item/commandExecution/requestApproval", params: stream });
+  } else if (id === "note") {
+    pending.work.push(result.decision);
+    send({ method: "item/completed", params: { ...pending, item: { id, type: "fileChange", changes: [], status: "completed" } } });
+    const item = { id: "run", type: "commandExecution", command: "make test", commandActions: [] };
+    send({ method: "item/started", params: { ...pending, item } });
+    send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...pending, itemId: "run", command: "make test", cwd: process.cwd() } });
   } else if (id === "run" || id === "patch") {
     pending.work.push(result.decision);
     const status = result.decision === "accept" ? "completed" : "declined";

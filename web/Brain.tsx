@@ -5,10 +5,12 @@ import { Markdown } from "./Reply";
 
 const copy = {
   en: {
+    moved: "Moved out of Brain", back: "Put back", busy: "Wait for running agents to finish.",
+    backError: "Could not put the item back. Another item may be in its place.",
     title: "BrainCode Brain", button: "Brain", folder: "Brain folder",
     project: "Project note", restore: "Load Git version", git: "Loaded the committed copy into the editor. Review and save to restore it.",
     missing: "No readable committed copy found.",
-    trust: "Choose a Brain folder you trust on this host. Connecting runs the beyin.py program inside it with your account permissions. Agents cannot start in a project that contains this folder or sits inside it.",
+    trust: "Choose a Brain folder you trust on this host. Connecting runs the beyin.py program inside it with your account permissions. Agents working in this folder can write notes, while BrainCode keeps code and downloads out.",
     connect: "Trust and connect", disconnect: "Disconnect", check: "Check for updates", current: "Installed", latest: "Latest",
     query: "Search memory", path: "Note path", open: "Open or create", save: "Save note", saved: "Saved", create: "New note",
     review: "Review for handoff", preview: "Preview", edit: "Edit", close: "Close", none: "No matching notes",
@@ -18,10 +20,12 @@ const copy = {
     discard: "Discard unsaved changes?", replace: "Replace the prepared handoff?", loading: "Working…",
   },
   tr: {
+    moved: "İkinci Beyin dışına taşınanlar", back: "Geri koy", busy: "Çalışan ajanların bitmesini bekle.",
+    backError: "Geri konamadı. Yerinde başka bir öğe olabilir.",
     title: "BrainCode İkinci Beyin", button: "İkinci Beyin", folder: "İkinci Beyin klasörü",
     project: "Proje notu", restore: "Git sürümünü yükle", git: "Son commit düzenleyiciye yüklendi. Geri almak için inceleyip kaydet.",
     missing: "Okunabilir bir Git kaydı bulunamadı.",
-    trust: "Bu bilgisayarda güvendiğin İkinci Beyin klasörünü seç. Bağlanınca içindeki beyin.py programı hesabının yetkileriyle çalışır. Bu klasörün içindeki veya bu klasörü kapsayan projelerde ajan başlatılamaz.",
+    trust: "Bu bilgisayarda güvendiğin İkinci Beyin klasörünü seç. Bağlanınca içindeki beyin.py programı hesabının yetkileriyle çalışır. Bu klasörde çalışan ajanlar not yazabilir. BrainCode kodu ve indirmeleri dışarıda tutar.",
     connect: "Güven ve bağlan", disconnect: "Bağlantıyı kes", check: "Güncellemeleri denetle", current: "Kurulu", latest: "Son sürüm",
     query: "Hafızada ara", path: "Not yolu", open: "Aç veya oluştur", save: "Notu kaydet", saved: "Kaydedildi", create: "Yeni not",
     review: "Devir için incele", preview: "Önizle", edit: "Düzenle", close: "Kapat", none: "Eşleşen not yok",
@@ -31,7 +35,8 @@ const copy = {
     discard: "Kaydedilmemiş değişiklikler silinsin mi?", replace: "Hazır devir metni değiştirilsin mi?", loading: "İşleniyor…",
   }
 };
-type Result = { path?: string; vault?: string | null; version?: string; current?: string; latest?: string;
+type Moved = { id: number; path: string; target: string };
+type Result = { moved?: Moved[]; path?: string; vault?: string | null; version?: string; current?: string; latest?: string;
   rows?: { path: string; text: string }[]; content?: string | null; sha?: string | null };
 type Note = { path: string; text: string; original: string; sha: string | null };
 export function Brain({ project, language, disabled, review, attached }: {
@@ -45,6 +50,7 @@ export function Brain({ project, language, disabled, review, attached }: {
   const [path, setPath] = useState("");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Result["rows"]>();
+  const [moved, setMoved] = useState<Moved[]>([]);
   const [note, setNote] = useState<Note>();
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,13 +62,17 @@ export function Brain({ project, language, disabled, review, attached }: {
     setMessage("");
     try {
       const v = await post<Result>("brain", { action, vault, ...data }, undefined, 25000);
+      if (v.moved) setMoved(v.moved);
       if ("vault" in v) {
         if (vault !== v.vault) { setNote(undefined); setRows(undefined); setPath(""); setQuery(""); }
         setVault(v.vault);
         setMessage(v.version ? t.current + " " + v.version : "");
       }
       await done?.(v);
-    } catch { setMessage(action === "save" ? t.conflict : action === "committed" ? t.missing : t.error); }
+    } catch (cause) {
+      setMessage(action === "save" ? t.conflict : action === "committed" ? t.missing : action !== "restore" ? t.error
+        : cause instanceof Error && cause.message === "running" ? t.busy : t.backError);
+    }
     finally { setBusy(false); }
   }
   async function open(source: string, projectNote = false) {
@@ -105,6 +115,9 @@ export function Brain({ project, language, disabled, review, attached }: {
             <button type="button" onClick={() => void request("check", {}, v => setMessage(t.current + " " + v.current + " · " + t.latest + " " + v.latest))}>{t.check}</button>
             <button type="button" onClick={() => { if (discard()) void request("disconnect"); }}>{t.disconnect}</button>
           </div>
+          {!!moved.length && <details className="brain-moved"><summary>{t.moved} · {moved.length}</summary>{moved.map(m =>
+            <div className="row" key={m.id}><span>{m.path}<small>{m.target}</small></span>
+              <button type="button" onClick={() => void request("restore", { id: m.id })}>{t.back}</button></div>)}</details>}
           <div className="row">
             <input aria-label={t.query} placeholder={t.query} value={query} onChange={e => setQuery(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); search(); } }} />

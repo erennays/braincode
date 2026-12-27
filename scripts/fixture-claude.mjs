@@ -1,6 +1,7 @@
 // Offline stream-json peer for the local subscription adapter.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) {
   assert.ok(process.argv.includes(flag));
@@ -11,6 +12,7 @@ assert.equal(flag("--tools"), reads ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Wr
 if (!reads) assert.deepEqual([flag("--permission-mode"), flag("--permission-prompt-tool")], ["manual", "stdio"]);
 const calls = {
   run: ["Bash", { command: "make test", description: "Runs tests" }],
+  note: ["Write", { file_path: process.cwd() + "/Projects/note.md", content: "x" }],
   patch: ["Edit", { file_path: process.cwd() + "/a.txt", old_string: "old", new_string: "new" }],
 };
 const work = [];
@@ -39,7 +41,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     work.push(allowed ? "accept" : "decline");
     send({ type: "user", parent_tool_use_id: null, message: { content: [{ type: "tool_result", tool_use_id: id,
       is_error: !allowed, content: allowed ? [{ type: "text", text: "2 passed" }] : answer.response.message }] } });
-    if (id === "run") call("patch");
+    if (id === "note") call("run");
+    else if (id === "run") call("patch");
     else {
       send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: work.splice(0).join() } } });
       send({ type: "result", subtype: "success", is_error: false });
@@ -80,7 +83,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     const event = { type: "content_block_delta", delta: { type: "text_delta", text } };
     send({ type: "stream_event", event, parent_tool_use_id: "unrelated" });
     send({ type: "stream_event", event });
-    if (message.content[0].text === "work") call("run");
+    if (message.content[0].text?.endsWith("\n\nnotes")) {
+      mkdirSync("app");
+      writeFileSync("app/package.json", "{}");
+      call("note");
+    } else if (message.content[0].text === "work") call("run");
     else if (message.content[0].text !== "wait") {
       send({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
       send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "✓" } } });

@@ -621,7 +621,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 15 {
+    if version(db)? == 16 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -634,8 +634,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=14 => {}
-        15 => return Ok(()),
+        4..=15 => {}
+        16 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -681,8 +681,15 @@ fn migrate(db: &mut Connection) -> Result<()> {
         CREATE INDEX chat_parent ON chats(parent);",
         )?;
     }
-    setup.execute_batch("ALTER TABLE settings ADD COLUMN brain TEXT")?;
-    setup.pragma_update(None, "user_version", 15)?;
+    if previous < 15 {
+        setup.execute_batch("ALTER TABLE settings ADD COLUMN brain TEXT")?;
+    }
+    setup.execute_batch(
+        "CREATE TABLE moves (
+        id INTEGER PRIMARY KEY, vault TEXT NOT NULL, path TEXT NOT NULL, target TEXT NOT NULL
+    )",
+    )?;
+    setup.pragma_update(None, "user_version", 16)?;
     setup.commit()?;
     Ok(())
 }

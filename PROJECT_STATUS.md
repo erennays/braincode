@@ -4,11 +4,13 @@ Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [REA
 
 ## Current milestone — Shared Brain memory
 
-The first slice connects one existing memory folder per host through its own `beyin.py` program. It is off by default. Search, project notes, conflict-checked saves, loading the committed copy and reviewed one-time handoff work from the **Brain** dialog. The interface name is **BrainCode Brain** in English and **BrainCode İkinci Beyin** in Turkish. Do not show the upstream project's name in the application. Search and storage stay in the connected program so its updates apply without a BrainCode release. SQLite version 15 stores the folder. No new dependencies.
+The first slice connects one existing memory folder per host through its own `beyin.py` program. It is off by default. Search, project notes, conflict-checked saves, loading the committed copy and reviewed one-time handoff work from the **Brain** dialog. The interface name is **BrainCode Brain** in English and **BrainCode İkinci Beyin** in Turkish. Do not show the upstream project's name in the application. Search and storage stay in the connected program so its updates apply without a BrainCode release. No new dependencies.
 
-Agents cannot start in a project inside the connected folder or in one that contains it. This is a start check on the project folder and does not sandbox agents working elsewhere.
+Conversations can run inside the connected folder. `host/guard.rs` holds the single policy. Claude, Codex and ACP adapters apply it to every approval request, and a snapshot before each run lets the host move new files that are not notes to `moved/<reply>` in the data directory. SQLite version 16 records the moves for **Put back**. Codex uses a read-only sandbox there, so its account configuration needs no hook. A folder that contains the vault is refused. The command check is a heuristic. Changes to existing files cannot be recovered.
 
-Next: decide whether agents should ever run inside the folder with filtered writes, then add setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
+The policy is covered by fixtures for Claude, Codex, Antigravity and Copilot. See the README for the user-visible limits.
+
+Next: a clear entry point and badge for shared-folder conversations, moving a conversation between projects, setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
 
 ## GitHub integration
 

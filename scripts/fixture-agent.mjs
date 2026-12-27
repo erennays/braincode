@@ -1,5 +1,6 @@
-// A local ACP test peer. It never reads project files or contacts a provider.
+// A local ACP test peer. It never reads project files or contacts a provider. Only a "notes" turn writes a file.
 import { createInterface } from "node:readline";
+import { writeFileSync } from "node:fs";
 
 const send = payload => console.log(JSON.stringify({ jsonrpc: "2.0", ...payload }));
 const sessionId = "fixture";
@@ -31,6 +32,7 @@ const config = () => ({
 });
 const calls = {
   run: { title: "Run tests", kind: "execute", rawInput: { command: "make test" } },
+  note: { title: "Edit note.md", kind: "edit", locations: [{ path: process.cwd() + "/Projects/note.md" }] },
   patch: { title: "Edit a.txt", kind: "edit", locations: [{ path: process.cwd() + "/a.txt" }],
     content: [{ type: "diff", path: process.cwd() + "/a.txt", oldText: "old", newText: "new" }] },
 };
@@ -79,20 +81,24 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
     if (params.prompt[1]) chunk(`${params.prompt[1].mimeType} ${text} `);
     chunk(`Turn ${++count} (${antigravity ? model + "/" + level : model}) `);
-    if (text === "work") call("run");
+    if (text.endsWith("\n\nnotes")) {
+      writeFileSync("stray.bin", "x");
+      call("note");
+    } else if (text === "work") call("run");
     else if (text !== "wait") {
       send({ id: "check", method: "session/request_permission", params: {
         sessionId, toolCall: { toolCallId: "op", title: "Operation" },
         options: [{ optionId: "ok", name: "Allow", kind: "allow_once" }],
       } });
     }
-  } else if (id === "run" || id === "patch") {
+  } else if (["note", "run", "patch"].includes(id)) {
     const allowed = result.outcome.optionId === "yes";
     if (!allowed && result.outcome.optionId !== "no" && result.outcome.outcome !== "cancelled") process.exit(9);
     work.push(allowed ? "accept" : "decline");
     update(id, "tool_call_update", { status: allowed ? "completed" : "failed",
       ...id === "run" && allowed ? { content: [{ type: "content", content: { type: "text", text: "2 passed" } }] } : {} });
-    if (id === "run") call("patch");
+    if (id === "note") call("run");
+    else if (id === "run") call("patch");
     else {
       chunk(work.splice(0).join());
       send({ id: pending, result: { stopReason: "end_turn" } });

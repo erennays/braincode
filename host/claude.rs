@@ -1,5 +1,6 @@
 use crate::{
     activity::{Access, Approval, Control, Reply, diff, inside, short},
+    guard::Guard,
     transport::{self, Model, Models, Result, Transport, Turn},
     usage::{Report, Tokens},
 };
@@ -190,7 +191,13 @@ impl Client {
         )
     }
 
-    fn review(&self, packet: &Value, access: Access) -> Result<()> {
+    fn review(
+        &self,
+        packet: &Value,
+        access: Access,
+        guard: Option<&Guard>,
+        reply: &mut Reply,
+    ) -> Result<()> {
         let (id, request) = (&packet["request_id"], &packet["request"]);
         if request["subtype"] != "can_use_tool" {
             return self.io.send(
@@ -207,11 +214,30 @@ impl Client {
             return self.deny(id);
         }
         let (kind, title, detail) = describe(name, input, &self.folder);
+        let verdict = guard.and_then(|guard| match kind {
+            "edit" => guard.edit(input["file_path"].as_str()),
+            "command" => guard.refuses(&title, None).then_some(false),
+            _ => None,
+        });
+        if verdict == Some(false) {
+            reply.end(
+                request["tool_use_id"].as_str().unwrap_or_default(),
+                "blocked",
+            );
+            return self.answer(
+                id,
+                json!({"behavior":"deny","message":guard.map(Guard::notice)}),
+            );
+        }
         if access == Access::Edit
             && kind == "edit"
-            && input["file_path"]
-                .as_str()
-                .is_some_and(|path| inside(&self.folder, path))
+            && if guard.is_some() {
+                verdict == Some(true)
+            } else {
+                input["file_path"]
+                    .as_str()
+                    .is_some_and(|path| inside(&self.folder, path))
+            }
         {
             return self.answer(id, json!({"behavior":"allow","updatedInput":input}));
         }
@@ -261,7 +287,7 @@ impl Client {
                 continue;
             };
             if packet["type"] == "control_request" {
-                self.review(&packet, Access::Read)?;
+                self.review(&packet, Access::Read, None, &mut Reply::default())?;
             }
             if packet["type"] == "control_response" && packet["response"]["request_id"] == id {
                 return if packet["response"]["subtype"] == "success" {
@@ -362,7 +388,7 @@ impl Client {
                 {
                     continue;
                 }
-                self.review(&packet, turn.access)?;
+                self.review(&packet, turn.access, turn.guard, &mut reply)?;
                 continue;
             }
             if packet["type"] == "control_cancel_request" {

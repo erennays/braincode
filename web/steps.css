@@ -8,8 +8,8 @@ div.step, .step > summary { display: flex; align-items: center; gap: 9px; min-he
 .step > summary > .icon:last-child { opacity: .6; }
 .step code { font-size: 12px; color: var(--quiet); }
 .step small { flex: none; }
-.step small:is([data-status=failed], [data-status=declined]) { color: var(--error); }
-.step small[data-status=running] { color: var(--accent); }
+.step small:is([data-status=failed], [data-status=declined], [data-status=blocked]) { color: var(--error); }
+.step small:is([data-status=running], [data-status=moved]) { color: var(--accent); }
 .step-detail {
   margin: 4px 0 8px; padding: 9px 11px; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px;
   background: var(--field); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;

@@ -13,7 +13,7 @@ export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
   kind: Kind; title: string; detail?: string; at: number;
-  status: "running" | "done" | "failed" | "declined" | "stopped";
+  status: "running" | "done" | "failed" | "declined" | "stopped" | "blocked" | "moved";
 };
 export type AttachmentInfo = { id: number; name: string; mime: string };
 export type Attachment = { name: string; mime: string; data: string };

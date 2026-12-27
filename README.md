@@ -108,7 +108,15 @@ BrainCode can work with a local Markdown memory folder that provides its own `be
 
 Search the memory, open the project note or enter a note path. Project notes are matched by name in `300-Projects`, `Projects` or `Projeler`. Only Markdown notes are available. Hidden folders and agent instruction files are excluded. **Save note** changes the local file and refuses to overwrite a note that changed elsewhere. **Load Git version** brings the last committed copy into the editor for review before saving.
 
-Agents do not receive the memory automatically. **Review for handoff** opens an editable copy with the usual handoff limit, and **Include once** adds it to the next request only. While a folder is connected, agents cannot start in a project inside it or in one that contains it. This check covers the project folder. An agent working elsewhere can still reach the memory through an approved action or its own permissions.
+Agents working elsewhere do not receive the memory automatically. **Review for handoff** opens an editable copy with the usual handoff limit, and **Include once** adds it to the next request only.
+
+### Conversations inside the Brain folder
+
+Open the Brain folder or one of its subfolders as a project to keep conversations among your notes. Select the sharing choice to use the same folder for several projects. Agents can read everything there and may write `.md`, `.canvas` and `.base` files. With **Allow edits**, notes are saved without asking. Deleting or moving notes, shell commands and changes to support files such as `.claude` or `beyin.py` still need your answer.
+
+BrainCode refuses other files, package installs, downloads, builds, `git clone` and `git init` in the folder, and tells the agent to use a project folder. If **Default folder** is set, it names that location. When a run ends, new entries that are not notes move to BrainCode's data directory. The reply lists them, and **Brain → Moved out of Brain → Put back** returns them. Files that already exist in the upstream Git branch stay in place, so a pull is not undone.
+
+Command checks recognize common tools and are not a sandbox. A command you approve can still change an existing file, and BrainCode cannot recover that earlier version. Files you add to the folder while an agent is running can be moved as well. Agents cannot start in a folder that contains the Brain folder, such as your home folder.
 
 **Check for updates** only reports versions. Update the program with its own tools. **Disconnect** leaves every note in place.
 

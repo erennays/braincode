@@ -45,6 +45,8 @@ pub struct Turn<'a> {
     pub model: Option<&'a str>,
     pub effort: Option<&'a str>,
     pub access: Access,
+    /// Set when the conversation works inside the connected Brain folder.
+    pub guard: Option<&'a crate::guard::Guard>,
 }
 
 #[derive(Default, Clone, Serialize)]

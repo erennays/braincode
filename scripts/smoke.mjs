@@ -1308,14 +1308,13 @@ test("GitHub creation rechecks the published commit and sends only the approved 
   assert.deepEqual(JSON.parse(await readFile(log, "utf8")), { head: "feat/one", ...fields });
 });
 
-test("Brain memory stays opt-in, edits only reviewed notes and keeps agents outside", { timeout: 20000 }, async t => {
-  const { mkdtemp, mkdir, readFile, writeFile } = await import("node:fs/promises");
+test("Brain memory stays opt-in, protects notes and keeps code outside", { timeout: 20000 }, async t => {
+  const { access, mkdtemp, mkdir, readFile, rm, writeFile } = await import("node:fs/promises");
   const { resolve } = await import("node:path");
   const root = await mkdtemp(resolve("target/brain-test-"));
   const vault = resolve(root, "vault");
-  const inner = resolve(vault, "inner");
   const apart = resolve(root, "apart");
-  await mkdir(inner, { recursive: true });
+  await mkdir(vault);
   await mkdir(apart);
   await mkdir(resolve(vault, "Projects"));
   await writeFile(resolve(vault, "Projects/apart.md"), "old");
@@ -1337,11 +1336,13 @@ elif args[0] == "note-edit":
     p.write_text(req["content"] if "content" in req else req["edits"][0]["new"], "utf-8")
     print(json.dumps({"sha256": digest(p)}))
 `);
-  const { work, agent, call } = await agentHost(t, {
-    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]),
+  const fixture = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
+  const { work, agent, settle, call } = await agentHost(t, {
+    BRAINCODE_CLAUDE: fixture("claude"), BRAINCODE_CODEX: fixture("codex"),
+    BRAINCODE_ANTIGRAVITY: fixture("agent"), BRAINCODE_COPILOT: fixture("agent"),
   });
   const brain = (action, input = {}, status) => call("brain", { action, vault, ...input }, status);
-  assert.deepEqual(await brain("status"), { vault: null });
+  assert.deepEqual(await brain("status"), { vault: null, moved: [] });
   await brain("read", { vault: null, path: "Projects/apart.md" }, 403);
   await brain("connect", { vault: null, folder: apart }, 400);
   const linked = await brain("connect", { vault: null, folder: vault });
@@ -1359,11 +1360,37 @@ elif args[0] == "note-edit":
     await brain("save", { path, expected: null, original: null, content: "x" }, 400);
   }
   await work();
-  for (const [name, folder, allowed] of [["Inner", inner, false], ["Outer", root, false], ["Apart", apart, true]]) {
-    await work({ type: "add", name, folder, shared: false });
-    await work({ type: "newChat", title: name });
-    if (allowed) await agent("connect", { trusted: true });
-    else await agent("connect", { trusted: true }, 403);
+  await work({ type: "add", name: "Outer", folder: root, shared: false });
+  await work({ type: "newChat", title: "Outer" });
+  await agent("connect", { provider: "claude" }, 403);
+  await work({ type: "add", name: "Apart", folder: apart, shared: false });
+  await work({ type: "newChat", title: "Apart" });
+  await agent("connect", { provider: "claude" });
+  assert.equal((await settle()).phase, "ready");
+  for (const [provider, left] of [["claude", "app"], ["codex", "stray.bin"], ["antigravity", "stray.bin"], ["copilot", "stray.bin"]]) {
+    await work({ type: "add", name: provider, folder: vault, shared: true });
+    await work({ type: "newChat", title: provider });
+    await agent("connect", { provider, access: "edit" });
+    assert.equal((await settle()).phase, "ready");
+    await work();
+    await agent("prompt", { body: "notes", access: "edit" });
+    // The fixture asks for a note, "make test" and a.txt. No answer is needed for any of them.
+    assert.equal((await settle()).phase, "ready", provider);
+    const messages = await work();
+    assert.equal(messages.at(-2).body, "notes");
+    const { body, steps } = messages.at(-1);
+    assert.match(body, /accept,decline,decline$/, provider);
+    assert.deepEqual(steps.map(step => step.status), ["done", "blocked", "blocked", "moved"], provider);
+    assert.equal(steps.at(-1).title, left);
+    await assert.rejects(access(resolve(vault, left)));
+    await access(steps.at(-1).detail);
   }
-  assert.deepEqual(await brain("disconnect"), { vault: null });
+  const { moved } = await brain("status");
+  assert.deepEqual(moved.map(item => item.path), ["stray.bin", "stray.bin", "stray.bin", "app"]);
+  assert.equal((await brain("restore", { id: moved.at(-1).id })).moved.length, 3);
+  assert.equal(await readFile(resolve(vault, "app/package.json"), "utf8"), "{}");
+  await brain("restore", { id: moved.at(-1).id }, 409);
+  await rm(moved[0].target);
+  assert.equal((await brain("status")).moved.length, 2);
+  assert.equal((await brain("disconnect")).vault, null);
 });

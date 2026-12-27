@@ -2,7 +2,8 @@ import type { Language } from "./language";
 
 export const agentCopy = {
   en: {
-    forbidden: "Agents cannot work in a folder that contains the connected Brain or sits inside it. Choose another project folder.",
+    forbidden: "Agents cannot work in a folder that contains the connected Brain folder. Choose the Brain folder itself or another project folder.",
+    brainLarge: "The Brain folder has too many files to protect, so the agent did not start.",
     choose: "Agent and model", defaultModel: "Default model", findModel: "Find a model…", favorites: "Favorites",
     favorite: "Add to favorites", unfavorite: "Remove from favorites", showMore: "Show more", noModels: "No matching models.",
     noFavorites: "Star a model to keep it here.", trustFolder: "Trust this folder?", trustConnect: "Trust and connect",
@@ -19,7 +20,7 @@ export const agentCopy = {
     codexEdit: "Edits in this folder and sandboxed commands run without asking. Leaving the sandbox asks.",
     approval: "Approval needed", allow: "Allow", refuse: "Decline",
     asks: { command: "Wants to run a command", edit: "Wants to change files", read: "Wants to read", search: "Wants to search", other: "Wants permission" },
-    steps: { running: "Running", done: "Done", failed: "Failed", declined: "Declined", stopped: "Stopped" }, stepCount: "# actions",
+    steps: { running: "Running", done: "Done", failed: "Failed", declined: "Declined", stopped: "Stopped", blocked: "Kept out of Brain", moved: "Moved out of Brain" }, stepCount: "# actions",
     agent: "Agent", disconnect: "Disconnect", connecting: "Connecting…",
     send: "Send", stop: "Stop", ready: "Connected", running: "Working…",
     provider: "Provider", effort: "Reasoning effort",
@@ -49,7 +50,8 @@ export const agentCopy = {
     failed: "Check the connection and refresh before trying again.",
   },
   tr: {
-    forbidden: "Ajanlar, bağlı İkinci Beyin klasörünün içinde veya onu kapsayan bir klasörde çalışamaz. Başka bir proje klasörü seç.",
+    forbidden: "Ajanlar, bağlı İkinci Beyin klasörünü kapsayan bir klasörde çalışamaz. İkinci Beyin klasörünün kendisini veya başka bir proje klasörünü seç.",
+    brainLarge: "İkinci Beyin klasöründe korunamayacak kadar çok dosya var. Bu yüzden ajan başlatılmadı.",
     choose: "Ajan ve model", defaultModel: "Varsayılan model", findModel: "Model ara…", favorites: "Favoriler",
     favorite: "Favorilere ekle", unfavorite: "Favorilerden çıkar", showMore: "Daha fazla göster", noModels: "Eşleşen model yok.",
     noFavorites: "Bir modeli yıldızlarsan burada durur.", trustFolder: "Bu klasöre güveniyor musun?", trustConnect: "Güven ve bağlan",
@@ -66,7 +68,7 @@ export const agentCopy = {
     codexEdit: "Bu klasörü sormadan düzenler, komutları korumalı alanda çalıştırır. Dışına çıkacaksa sorar.",
     approval: "Onay gerekiyor", allow: "İzin ver", refuse: "Reddet",
     asks: { command: "Komut çalıştırmak istiyor", edit: "Dosya değiştirmek istiyor", read: "Okumak istiyor", search: "Aramak istiyor", other: "İzin istiyor" },
-    steps: { running: "Çalışıyor", done: "Bitti", failed: "Başarısız", declined: "Reddedildi", stopped: "Durduruldu" }, stepCount: "# işlem",
+    steps: { running: "Çalışıyor", done: "Bitti", failed: "Başarısız", declined: "Reddedildi", stopped: "Durduruldu", blocked: "İkinci Beyin korudu", moved: "İkinci Beyin dışına taşındı" }, stepCount: "# işlem",
     agent: "Ajan", disconnect: "Bağlantıyı kes", connecting: "Bağlanıyor…",
     send: "Gönder", stop: "Durdur", ready: "Bağlı", running: "Çalışıyor…",
     provider: "Sağlayıcı", effort: "Düşünme seviyesi",
