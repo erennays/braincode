@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-install-update"
+description = "Install a verified release for this desktop package."
+commands.allow = ["install_update"]

@@ -2,13 +2,19 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — New version notice
+## Current milestone — Signed desktop updates
+
+The fourth slice adds confirmed installation in Settings for packaged x64 Debian and Windows NSIS builds. The native command checks the requested version and official asset URL. Tauri verifies the signature and signed version. Linux uses pkexec with dpkg, Windows uses the updater's NSIS installer. The web client keeps the manual link. Only the public key belongs in this repository.
+
+Linux passed 33 web, 29 Rust, 33 integration and 3 desktop tests, plus the separate signed-package test. The latter accepted the local Debian package and rejected modified bytes and a mismatched version. English and Turkish browser checks used a simulated desktop bridge for confirmation, cancellation, failure and retry. See the README for release preparation and [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for platform checks.
+
+Limits: no release published, no live replacement of an installed version, no automatic rollback or active-task detection. Verify an upgrade between two builds on disposable Linux and Windows machines before rollout. Resolve Claude Code distribution terms and obtain publication approval first.
+
+## New version notice
 
 Settings offers a manual GitHub check and an optional check on startup, off by default. The owner page can query the public latest release endpoint. Stable tags use X.Y.Z with an optional v prefix. Only a higher version shows a dismissible banner. Desktop allows the fixed official downloads page. No dependency changes, publishing or installation.
 
 Linux passed 33 web, 29 Rust, 33 integration and 1 desktop tests, builds, package inspection, formatting, Clippy and notices. English and Turkish browser checks covered the live no-release response and simulated newer releases, dismissal, opt-in and opt-out. There is no live release to download. See [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for both platforms.
-
-Next is in-app updating. Seek separate approval for dependencies, signing keys and publication. Resolve Claude Code terms before distribution.
 
 ## Safe database upgrades
 
@@ -29,8 +35,6 @@ Decisions: nothing is published, and CI does not upload installers because this 
 Linux verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests, the package content check, formatting, Clippy and notices. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the install, start and removal checks on Linux and Windows.
 
 Limits: the window itself is not inspected by the package check. Packages cover x64. An upgrade over an older installed version is untested. macOS has no installer.
-
-In-app updates need a new dependency and a signing key, both subject to separate approval. Settle the Claude Code commercial terms before any distribution.
 
 ## Scheduled messages
 

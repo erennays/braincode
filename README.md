@@ -301,6 +301,8 @@ Choose **Settings → Check for updates** to compare the host version with the l
 
 Choose **View downloads** to open the official release page. Nothing downloads or installs automatically. Dismissing the banner hides that version on this device. You can still find it in Settings. If a check fails, check your connection and retry later.
 
+On installed x64 Linux and Windows builds, choose **Install update**, finish active tasks, save your work and confirm **Download and install**. The desktop app checks the release manifest and verifies the signed installer and its version before starting installation. On Linux, approve the system prompt and reopen BrainCode when installation finishes. This requires `pkexec` and `dpkg`. On Windows the app closes for setup. If the package is missing or installation fails, retry or use **View downloads**. The browser and development builds only offer the downloads page.
+
 ## Build an installer
 
 BrainCode has no published release yet. To build a package from source, run `npm run package` on the target platform.
@@ -311,6 +313,15 @@ BrainCode has no published release yet. To build a package from source, run `npm
 Removing the application keeps your projects and conversations. The Windows uninstaller offers a separate option to delete application data. Selecting it removes the default data directory, including your conversations.
 
 `npm run test:package` checks the package contents. The `--install` option also installs, starts and removes the application. CI uses it on disposable machines. Do not use it on your own computer.
+
+### Prepare signed updates locally
+
+Keep the encrypted Tauri signing key outside the checkout. Back up the key and its password separately. The public key in the desktop config verifies updates. This signature is separate from Windows publisher signing.
+
+1. Build and test both installers from the same version. Keep the original names and gather them under `target/release/bundle/deb` and `target/release/bundle/nsis` on the signing machine.
+2. Run `npx tauri signer sign --app-version X.Y.Z -f <private-key-path> <installer-path>` for each file. Use the exact version without the v prefix. Enter the password when prompted. Keep each resulting .sig next to its installer.
+3. Run `node scripts/update-manifest.mjs <deb-path> <exe-path>` to prepare `target/latest.json`. Passing one package is useful for local testing.
+4. Run `cargo test --locked -p braincode-desktop verify_release_packages -- --ignored` to verify the local files and manifest. A release tagged `vX.Y.Z` needs both installers and the matching `latest.json` as assets. These steps do not publish anything.
 
 ## Product decisions
 

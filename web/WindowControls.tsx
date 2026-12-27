@@ -1,9 +1,16 @@
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 
-type Shell = { invoke: (command: string) => Promise<unknown> };
+type Shell = { invoke: (command: string, args?: Record<string, string>) => Promise<unknown> };
 const shell = () => (window as { __TAURI_INTERNALS__?: Shell }).__TAURI_INTERNALS__;
 export const isDesktop = () => !!shell();
+
+export const canInstall = () => isDesktop() && (window as { __BRAINCODE_UPDATER__?: boolean }).__BRAINCODE_UPDATER__ === true;
+export async function installUpdate(version: string) {
+  const app = shell();
+  if (!app || !canInstall()) throw new Error("Unsupported package");
+  await app.invoke("install_update", { version });
+}
 
 const copy = {
   en: { close: "Close window", minimize: "Minimize", toggle_maximize: "Maximize or restore" },

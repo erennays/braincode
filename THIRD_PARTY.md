@@ -6,6 +6,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | --- | --- | --- | --- |
 | Cargo | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | Cargo | aho-corasick | 1.1.5 | Unlicense OR MIT |
+| Cargo | android_system_properties | 0.1.7 | MIT OR Apache-2.0 |
 | Cargo | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | Cargo | async-channel | 2.5.0 | Apache-2.0 OR MIT |
 | Cargo | atk | 0.19.0 | MIT |
@@ -77,6 +78,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | embed_plist | 1.2.2 | MIT OR Apache-2.0 |
 | Cargo | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | Cargo | erased-serde | 0.4.12 | MIT OR Apache-2.0 |
+| Cargo | errno | 0.3.15 | MIT OR Apache-2.0 |
 | Cargo | event-listener | 5.4.2 | Apache-2.0 OR MIT |
 | Cargo | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
 | Cargo | fallible-iterator | 0.3.0 | MIT/Apache-2.0 |
@@ -85,6 +87,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
 | Cargo | field-offset | 0.3.7 | MIT OR Apache-2.0 |
 | Cargo | filedescriptor | 0.8.3 | MIT |
+| Cargo | filetime | 0.2.30 | MIT/Apache-2.0 |
 | Cargo | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 |
 | Cargo | flate2 | 1.1.11 | MIT OR Apache-2.0 |
 | Cargo | fnv | 1.0.7 | Apache-2.0 / MIT |
@@ -106,6 +109,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | gdk-pixbuf-sys | 0.22.9 | MIT |
 | Cargo | gdk-sys | 0.19.0 | MIT |
 | Cargo | gdkwayland-sys | 0.19.0 | MIT |
+| Cargo | getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | Cargo | getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | Cargo | getrandom | 0.4.4 | MIT OR Apache-2.0 |
 | Cargo | gio | 0.22.11 | MIT |
@@ -118,6 +122,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | gtk | 0.19.0 | MIT |
 | Cargo | gtk-sys | 0.19.0 | MIT |
 | Cargo | gtk3-macros | 0.19.0 | MIT |
+| Cargo | hashbrown | 0.12.3 | MIT OR Apache-2.0 |
 | Cargo | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | Cargo | hashlink | 0.12.3 | MIT OR Apache-2.0 |
 | Cargo | heck | 0.5.0 | MIT OR Apache-2.0 |
@@ -129,6 +134,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | httpdate | 1.0.4 | MIT OR Apache-2.0 |
 | Cargo | hybrid-array | 0.4.16 | MIT OR Apache-2.0 |
 | Cargo | hyper | 1.13.1 | MIT |
+| Cargo | hyper-rustls | 0.27.11 | Apache-2.0 OR ISC OR MIT |
 | Cargo | hyper-util | 0.1.22 | MIT |
 | Cargo | ico | 0.6.0 | MIT |
 | Cargo | icu_collections | 2.4.0 | Unicode-3.0 |
@@ -141,6 +147,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | ident_case | 1.0.1 | MIT/Apache-2.0 |
 | Cargo | idna | 1.1.0 | MIT OR Apache-2.0 |
 | Cargo | idna_adapter | 1.2.2 | Apache-2.0 OR MIT |
+| Cargo | indexmap | 1.9.3 | Apache-2.0 OR MIT |
 | Cargo | indexmap | 2.15.0 | Apache-2.0 OR MIT |
 | Cargo | infer | 0.22.0 | MIT |
 | Cargo | ipnet | 2.12.3 | MIT OR Apache-2.0 |
@@ -148,6 +155,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | javascriptcore-rs | 2.1.0 | MIT |
 | Cargo | javascriptcore-rs-sys | 2.1.0 | MIT |
 | Cargo | jni | 0.21.1 | MIT/Apache-2.0 |
+| Cargo | jni | 0.22.5 | MIT OR Apache-2.0 |
+| Cargo | jni-macros | 0.22.5 | MIT OR Apache-2.0 |
 | Cargo | jni-sys | 0.3.1 | MIT OR Apache-2.0 |
 | Cargo | jni-sys | 0.4.1 | MIT OR Apache-2.0 |
 | Cargo | jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 |
@@ -160,6 +169,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | libredox | 0.1.25 | MIT |
 | Cargo | libsqlite3-sys | 0.41.0 | MIT |
 | Cargo | link-section | 0.19.5 | Apache-2.0 OR MIT |
+| Cargo | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | Cargo | litemap | 0.8.3 | Unicode-3.0 |
 | Cargo | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | Cargo | log | 0.4.35 | MIT OR Apache-2.0 |
@@ -168,6 +178,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | memchr | 2.8.4 | Unlicense OR MIT |
 | Cargo | memoffset | 0.9.1 | MIT |
 | Cargo | mime | 0.3.18 | MIT OR Apache-2.0 |
+| Cargo | minisign-verify | 0.3.2 | MIT |
 | Cargo | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | Cargo | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | Cargo | mio | 1.2.6 | MIT |
@@ -193,12 +204,15 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | objc2-exception-helper | 0.1.1 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | objc2-foundation | 0.3.2 | MIT |
 | Cargo | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| Cargo | objc2-osa-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | objc2-web-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | Cargo | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| Cargo | openssl-probe | 0.2.2 | MIT OR Apache-2.0 |
 | Cargo | option-ext | 0.2.0 | MPL-2.0 |
+| Cargo | osakit | 0.3.1 | MIT OR Apache-2.0 |
 | Cargo | pango | 0.22.9 | MIT |
 | Cargo | pango-sys | 0.22.11 | MIT |
 | Cargo | parking | 2.2.1 | Apache-2.0 OR MIT |
@@ -231,15 +245,26 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | Cargo | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | Cargo | reqwest | 0.13.5 | MIT OR Apache-2.0 |
+| Cargo | ring | 0.17.14 | Apache-2.0 AND ISC |
 | Cargo | rsqlite-vfs | 0.2.0 | MIT |
 | Cargo | rusqlite | 0.44.0 | MIT |
 | Cargo | rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | Cargo | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
+| Cargo | rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| Cargo | rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT |
+| Cargo | rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT |
+| Cargo | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 |
+| Cargo | rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 |
+| Cargo | rustls-platform-verifier-android | 0.2.0 | MIT OR Apache-2.0 |
+| Cargo | rustls-webpki | 0.103.17 | ISC |
 | Cargo | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | Cargo | same-file | 1.0.6 | Unlicense/MIT |
+| Cargo | schannel | 0.1.31 | MIT |
 | Cargo | schemars | 0.8.22 | MIT |
 | Cargo | schemars_derive | 0.8.22 | MIT |
 | Cargo | scopeguard | 1.2.0 | MIT OR Apache-2.0 |
+| Cargo | security-framework | 3.7.0 | MIT OR Apache-2.0 |
+| Cargo | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | Cargo | selectors | 0.41.0 | MPL-2.0 |
 | Cargo | semver | 1.0.28 | MIT OR Apache-2.0 |
 | Cargo | serde | 1.0.230 | MIT OR Apache-2.0 |
@@ -262,6 +287,8 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | shell-words | 1.1.1 | MIT/Apache-2.0 |
 | Cargo | shlex | 2.0.1 | MIT OR Apache-2.0 |
 | Cargo | simd-adler32 | 0.3.10 | MIT |
+| Cargo | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT |
+| Cargo | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
 | Cargo | siphasher | 1.0.6 | MIT OR Apache-2.0 |
 | Cargo | slab | 0.4.12 | MIT |
 | Cargo | smallvec | 1.16.7 | MIT OR Apache-2.0 |
@@ -274,6 +301,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | string_cache | 0.11.0 | MIT OR Apache-2.0 |
 | Cargo | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 |
 | Cargo | strsim | 0.11.1 | MIT |
+| Cargo | subtle | 2.6.1 | BSD-3-Clause |
 | Cargo | swift-rs | 1.0.9 | MIT OR Apache-2.0 |
 | Cargo | syn | 2.0.119 | MIT OR Apache-2.0 |
 | Cargo | syn | 3.0.10 | MIT OR Apache-2.0 |
@@ -283,15 +311,19 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | system-deps | 9.0.1 | MIT OR Apache-2.0 |
 | Cargo | tao | 0.38.0 | Apache-2.0 |
 | Cargo | tao-macros | 0.1.4 | MIT OR Apache-2.0 |
+| Cargo | tar | 0.4.47 | MIT OR Apache-2.0 |
 | Cargo | target-lexicon | 0.13.5 | Apache-2.0 WITH LLVM-exception |
 | Cargo | tauri | 2.13.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-build | 2.8.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-codegen | 2.8.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-macros | 2.8.1 | Apache-2.0 OR MIT |
+| Cargo | tauri-plugin | 2.8.1 | Apache-2.0 OR MIT |
+| Cargo | tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-runtime | 2.13.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT |
 | Cargo | tauri-utils | 2.11.1 | Apache-2.0 OR MIT |
 | Cargo | tauri-winres | 0.3.7 | MIT |
+| Cargo | tempfile | 3.27.0 | MIT OR Apache-2.0 |
 | Cargo | tendril | 0.5.1 | MIT OR Apache-2.0 |
 | Cargo | thiserror | 1.0.69 | MIT OR Apache-2.0 |
 | Cargo | thiserror | 2.0.24 | MIT OR Apache-2.0 |
@@ -303,6 +335,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | tinystr | 0.8.5 | Unicode-3.0 |
 | Cargo | tokio | 1.55.0 | MIT |
 | Cargo | tokio-macros | 2.7.2 | MIT |
+| Cargo | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 |
 | Cargo | tokio-util | 0.7.20 | MIT |
 | Cargo | toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | Cargo | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -320,6 +353,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | Cargo | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | Cargo | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 |
+| Cargo | untrusted | 0.9.0 | ISC |
 | Cargo | url | 2.5.9 | MIT OR Apache-2.0 |
 | Cargo | urlpattern | 0.6.0 | MIT |
 | Cargo | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
@@ -345,6 +379,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | web_atoms | 0.3.0 | MIT OR Apache-2.0 |
 | Cargo | webkit2gtk | 3.1.0 | MIT |
 | Cargo | webkit2gtk-sys | 3.1.0 | MIT |
+| Cargo | webpki-root-certs | 1.0.12 | CDLA-Permissive-2.0 |
 | Cargo | webview2-com | 0.39.1 | MIT |
 | Cargo | webview2-com-macros | 0.8.1 | MIT |
 | Cargo | webview2-com-sys | 0.39.1 | MIT |
@@ -360,32 +395,45 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | windows-implement | 0.60.2 | MIT OR Apache-2.0 |
 | Cargo | windows-interface | 0.59.3 | MIT OR Apache-2.0 |
 | Cargo | windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| Cargo | windows-link | 0.100.0 | MIT OR Apache-2.0 |
 | Cargo | windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | Cargo | windows-numerics | 0.3.1 | MIT OR Apache-2.0 |
 | Cargo | windows-result | 0.4.1 | MIT OR Apache-2.0 |
 | Cargo | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | Cargo | windows-sys | 0.45.0 | MIT OR Apache-2.0 |
+| Cargo | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | Cargo | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | Cargo | windows-targets | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows-threading | 0.2.1 | MIT OR Apache-2.0 |
 | Cargo | windows-version | 0.1.7 | MIT OR Apache-2.0 |
 | Cargo | windows_aarch64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_aarch64_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_i686_gnu | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| Cargo | windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_i686_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_x86_64_gnu | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_x86_64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | windows_x86_64_msvc | 0.42.2 | MIT OR Apache-2.0 |
+| Cargo | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | Cargo | winnow | 1.0.5 | MIT |
 | Cargo | winreg | 0.10.1 | MIT |
 | Cargo | winreg | 0.56.0 | MIT |
 | Cargo | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | Cargo | writeable | 0.6.4 | Unicode-3.0 |
 | Cargo | wry | 0.58.2 | Apache-2.0 OR MIT |
+| Cargo | xattr | 1.7.0 | MIT OR Apache-2.0 |
 | Cargo | yoke | 0.8.4 | Unicode-3.0 |
 | Cargo | yoke-derive | 0.8.4 | Unicode-3.0 |
 | Cargo | zerofrom | 0.1.8 | Unicode-3.0 |
 | Cargo | zerofrom-derive | 0.1.8 | Unicode-3.0 |
+| Cargo | zeroize | 1.9.2 | Apache-2.0 OR MIT |
 | Cargo | zerotrie | 0.2.5 | Unicode-3.0 |
 | Cargo | zerovec | 0.11.9 | Unicode-3.0 |
 | Cargo | zerovec-derive | 0.11.7 | Unicode-3.0 |

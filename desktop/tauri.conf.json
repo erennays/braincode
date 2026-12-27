@@ -6,6 +6,13 @@
     "windows": [],
     "security": { "capabilities": ["window"] }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/erennays/braincode/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGMEU3QzdDMDg0NkZBN0EKUldSNitrWUlmSHdPTDRvMTFLVUp0WW92R01nL0MvM29qUVQxQktUYnZiUjZJMmxPZ1B2YjZMUngK"
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["deb", "nsis"],

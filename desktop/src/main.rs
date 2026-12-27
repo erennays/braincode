@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod update;
+
 use std::process::Command;
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
 
@@ -52,6 +54,8 @@ fn open_link(url: &Url) {
 
 fn main() -> tauri::Result<()> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![update::install_update])
         .setup(|app| {
             // A stable origin preserves device preferences. Never attach to an unknown listener.
             let listener = match braincode::bind(Some("4318")) {
@@ -69,6 +73,11 @@ fn main() -> tauri::Result<()> {
             });
             let home = url.clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+                .initialization_script(if update::package().is_some() {
+                    "window.__BRAINCODE_UPDATER__ = true"
+                } else {
+                    ""
+                })
                 .title("BrainCode")
                 .inner_size(1120.0, 800.0)
                 .min_inner_size(360.0, 480.0)
