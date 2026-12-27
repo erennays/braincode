@@ -17,6 +17,7 @@ pub enum Error {
     Folder,
     Duplicate,
     PendingDrafts,
+    LinkedChat,
     Running,
     Agent,
     Terminal,
@@ -48,6 +49,7 @@ impl IntoResponse for Error {
             Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
             Self::Worktree
             | Self::TerminalOpen
+            | Self::LinkedChat
             | Self::PendingDrafts
             | Self::Duplicate
             | Self::Running
@@ -109,6 +111,10 @@ enum Action {
         parent: Option<i64>,
         checkout: Option<crate::worktree::Choice>,
         title: String,
+    },
+    MoveChat {
+        destination: i64,
+        keep: bool,
     },
     Rename {
         title: String,
@@ -444,6 +450,45 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             request.chat = Some(id);
             1
         }
+        Action::MoveChat { destination, keep } => {
+            ensure_idle(db, project, Some(chat))?;
+            let source = effective_folder(db, project, Some(chat))?;
+            let target = current_folder(db, *destination)?;
+            if project == *destination {
+                return Err(Error::Invalid);
+            }
+            if db.query_row("SELECT EXISTS(SELECT 1 FROM chats WHERE (id=?1 AND parent IS NOT NULL) OR parent=?1)
+                OR EXISTS(SELECT 1 FROM schedules WHERE chat=?1)",[chat],|r|r.get::<_,bool>(0))? {
+                return Err(Error::LinkedChat);
+            }
+            let to = folders::resolve(&target)?;
+            if folders::printable(&to)? != target {
+                return Err(Error::Folder);
+            }
+            if *keep && source != target {
+                if folders::printable(&folders::resolve(&source)?)? != source {
+                    return Err(Error::Folder);
+                }
+                db.execute(
+                    "INSERT OR IGNORE INTO checkouts(chat,folder,base) VALUES(?,?,'')",
+                    params![chat, source],
+                )?;
+            } else {
+                if source != target {
+                    if db.query_row("SELECT EXISTS(SELECT 1 FROM drafts WHERE chat=?1 AND (body!='' OR files!='[]'))
+                        OR EXISTS(SELECT 1 FROM followups WHERE chat=?1)",[chat],|r|r.get::<_,bool>(0))? {
+                        return Err(Error::PendingDrafts);
+                    }
+                    db.execute("DELETE FROM drafts WHERE chat=?", [chat])?;
+                }
+                db.execute("DELETE FROM checkouts WHERE chat=?", [chat])?;
+            }
+            request.project = Some(*destination);
+            db.execute(
+                "UPDATE chats SET project=? WHERE id=? AND project=? AND archived=0",
+                params![destination, chat, project],
+            )?
+        }
         Action::Rename { title: name } => db.execute(
             "UPDATE chats SET title=? WHERE id=? AND project=? AND archived=0
              AND project IN (SELECT id FROM projects WHERE archived=0)",
@@ -706,7 +751,10 @@ pub async fn workspace(
         let mut db = connection(&dir)?;
         let changes_project = matches!(
             request.action,
-            Action::ArchiveProject { value: true } | Action::RemoveProject | Action::Edit { .. }
+            Action::MoveChat { .. }
+                | Action::ArchiveProject { value: true }
+                | Action::RemoveProject
+                | Action::Edit { .. }
         );
         let closing_folder: Option<String> = if matches!(
             request.action,
@@ -723,7 +771,8 @@ pub async fn workspace(
         };
         let invalidate = matches!(
             request.action,
-            Action::ArchiveProject { .. }
+            Action::MoveChat { .. }
+                | Action::ArchiveProject { .. }
                 | Action::RemoveProject
                 | Action::Edit { .. }
                 | Action::RemoveChat

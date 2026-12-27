@@ -20,6 +20,13 @@ pub enum Action {
     },
     Disconnect,
     Check,
+    Install {
+        folder: String,
+        package: String,
+    },
+    Update {
+        version: String,
+    },
     Restore {
         id: i64,
     },
@@ -80,7 +87,11 @@ fn eligible(path: &str) -> bool {
 }
 
 fn run(root: &Path, args: &[&str], input: Option<Value>) -> Result<String> {
-    let launcher = files::resolve(root, "beyin.py")?;
+    python(root, "beyin.py", args, input)
+}
+
+fn python(root: &Path, script: &str, args: &[&str], input: Option<Value>) -> Result<String> {
+    let launcher = files::resolve(root, script)?;
     if !launcher.is_file() {
         return Err(Error::Folder);
     }
@@ -104,7 +115,12 @@ fn run(root: &Path, args: &[&str], input: Option<Value>) -> Result<String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    git::capture_with_input(cmd, 20, input.map(|v| v.to_string().into_bytes()))
+    let limit = if script != "beyin.py" || args == ["update"] {
+        180
+    } else {
+        20
+    };
+    git::capture_with_input(cmd, limit, input.map(|v| v.to_string().into_bytes()))
         .map_err(|_| Error::Storage)
 }
 
@@ -127,15 +143,36 @@ fn process(req: Request) -> Result<Value> {
         }
         return Ok(json!({"vault":null}));
     }
-    if let Action::Connect { folder } = req.action {
+    if matches!(req.action, Action::Update { .. } | Action::Install { .. })
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM agent_replies
+             WHERE status='running' AND updated >= unixepoch()-30)",
+            [],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Err(Error::Running);
+    }
+    if let Action::Connect { ref folder } | Action::Install { ref folder, .. } = req.action {
         if vault.is_some() {
             return Err(Error::Stale);
         }
-        let root = folders::resolve(&folder)?;
+        let root = folders::resolve(folder)?;
         if root.parent().is_none() || root.starts_with(folders::data_dir()?) {
             return Err(Error::Folder);
         }
         let path = folders::printable(&root)?;
+        if let Action::Install { package, .. } = &req.action {
+            let source = folders::resolve(package)?;
+            if std::fs::read_dir(&root)
+                .map_err(|_| Error::Folder)?
+                .next()
+                .is_some()
+            {
+                return Err(Error::Folder);
+            }
+            python(&source, "scripts/install_v3.py", &["--vault", &path], None)?;
+        }
         let version = run(&root, &["--version"], None)?;
         let version = version
             .trim()
@@ -189,9 +226,26 @@ fn process(req: Request) -> Result<Value> {
             }
             Ok(json!({"content":text}))
         }
+        Action::Update { version } => {
+            let check = call(&["update", "--check"], None)?;
+            if check["status"] != "available" || check["version"] != version {
+                return Err(Error::Stale);
+            }
+            run(&root, &["update"], None)?;
+            let actual = run(&root, &["--version"], None)?;
+            if actual.trim() != format!("Beyin {version}") {
+                return Err(Error::Storage);
+            }
+            Ok(json!({"current":version,"latest":version}))
+        }
         Action::Check => {
             let data = call(&["update", "--check"], None)?;
-            Ok(json!({"current":data["current_version"],"latest":data["version"]}))
+            if !data["current_version"].is_string() || !data["version"].is_string() {
+                return Err(Error::Storage);
+            }
+            Ok(
+                json!({"current":data["current_version"],"latest":data["version"],"available":data["status"]=="available"}),
+            )
         }
         Action::Search { query } if !query.trim().is_empty() && query.len() <= 1000 => {
             let data = call(

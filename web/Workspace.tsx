@@ -2,12 +2,12 @@ import { Worktree, checkout } from "./Worktree";
 import { SkillInventory } from "./Slash";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
+import { post, searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { AppearanceForm, useAppearance } from "./Appearance";
 import { GitPanel } from "./GitPanel";
 import { Files } from "./Files";
-import { appendDraft, emptyDraft, reloadDraft } from "./drafts";
+import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
@@ -27,7 +27,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "moveChat" | "group" | "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -68,17 +68,61 @@ function FolderField({ text, value, set, required, id = "folder" }: {
 
 type Run = (action: Action, selection?: Selection, target?: MessageHit, step?: number) => Promise<boolean>;
 
+function MoveChat({ text, run, project, choices }: { text: Text; run: Run; project: Project; choices: Project[] }) {
+  const key = "braincode.moveTargets";
+  const [recent] = useState<number[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return Array.isArray(saved) ? saved.filter(Number.isSafeInteger).slice(0, 8) : [];
+    } catch { return []; }
+  });
+  const rank = (id: number) => recent.includes(id) ? recent.indexOf(id) : 8;
+  const ordered = [...choices].sort((a,b) => rank(a.id) - rank(b.id) || b.id - a.id);
+  const [id, choose] = useState(ordered[0]?.id);
+  const target = choices.find(p => p.id === id);
+  const same = project.folder === target?.folder;
+  return <form onSubmit={async e => {
+    e.preventDefault();
+    const keep = !same && new FormData(e.currentTarget).get("folder") === "keep";
+    if (!target || !await run({ type: "moveChat", destination: target.id, keep })) return;
+    try { localStorage.setItem(key, JSON.stringify([id, ...recent.filter(n => n !== id)].slice(0, 8))); }
+    catch { /* Destination history is optional. */ }
+  }}>
+    <label htmlFor="destination">{text.projectPicker}</label>
+    <select id="destination" value={id} onChange={e => choose(Number(e.target.value))}>
+      {ordered.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+    {same ? <p>{text.same}</p> : <div key={id}>
+      <label className="sharing"><input type="radio" name="folder" value="keep" defaultChecked />{text.keep}</label>
+      <small>{project.folder}</small>
+      <label className="sharing"><input type="radio" name="folder" value="target" />{text.useTarget}</label>
+      <small>{target?.folder}</small>
+    </div>}
+    <p>{text.noFiles}</p>
+    <div className="form-buttons"><button className="primary" disabled={!target}>{text.move}</button></div>
+  </form>;
+}
+
 function ProjectForm({ kind, state, project, text, run, inline = false, busy = false }: {
-  kind: "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
+  kind: "group" | "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
 }) {
+  const group = kind === "group";
   const editing = kind === "edit";
   const adding = kind === "add" || kind === "createProject";
   const nameId = inline ? "first-name" : "name";
   const suggested = state.projects.find(item => item.shared && !item.archived);
-  const [customName, setName] = useState(editing ? project!.name : undefined);
-  const [folder, setFolder] = useState(kind === "root" ? state.root ?? "" : editing ? project!.folder : suggested?.folder ?? "");
+  const [customName, setName] = useState(editing ? project!.name : group ? "" : undefined);
+  const [folder, setFolder] = useState(kind === "root" ? state.root ?? "" : editing ? project!.folder : group && project?.shared ? project.folder : suggested?.folder ?? "");
+  useEffect(() => {
+    if (!group || suggested) return;
+    const controller = new AbortController();
+    void post<{ vault: string | null }>("brain", { action: "status" }, controller.signal)
+      .then(({ vault }) => { if (vault) setFolder(current => current || vault); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [group, suggested]);
   const [existing, setExisting] = useState(kind !== "createProject");
-  const [shared, setShared] = useState(editing ? project!.shared : false);
+  const [shared, setShared] = useState(editing ? project!.shared : group);
   const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
   const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
   return <form className="project-form" onSubmit={e => {
@@ -98,16 +142,17 @@ function ProjectForm({ kind, state, project, text, run, inline = false, busy = f
     {existing && <FolderField text={text} value={folder} set={setFolder}
       id={inline ? "first-folder" : "folder"} required={kind !== "root"} />}
     {kind !== "root" && <>
-      <label htmlFor={nameId}>{text.name}</label>
+      <label htmlFor={nameId}>{group ? text.groupName : text.name}</label>
       <input id={nameId} required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
     </>}
     {!existing && <small>{text.rootLabel} · {state.root ?? text.managed}</small>}
-    {kind !== "root" && existing && <label className="sharing">
+    {group && <small>{text.badge}</small>}
+    {!group && kind !== "root" && existing && <label className="sharing">
       <input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} />{text.shared}
     </label>}
     <div className="form-buttons">
       {kind === "root" && <button type="button" onClick={() => setFolder("")}>{text.reset}</button>}
-      <button className="primary" disabled={busy}>{adding ? (existing ? text.add : text.create) : text.save}</button>
+      <button className="primary" disabled={busy}>{group ? text.createGroup : adding ? (existing ? text.add : text.create) : text.save}</button>
     </div>
   </form>;
 }
@@ -134,6 +179,7 @@ function Modal({ title, children, close, text }: {
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
   if (key === "worktree") return t.worktree;
+  if (key === "linkedChat") return t.linked;
   if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
@@ -225,6 +271,7 @@ export function Workspace({ language, host, languageControl }: {
     setBusy(true);
     setError(undefined);
     try {
+      if (action.type === "moveChat" && selection.chat && !draftReady(selection.chat)) throw new Error("pendingDrafts");
       const data = await workspace(action, selection, state?.revision);
       if (action.type === "recall" && data.chat) {
         const id = data.chat;
@@ -462,6 +509,7 @@ export function Workspace({ language, host, languageControl }: {
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div onClick={hideMenu}>
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
+                {chat && !chat.parent && active.length > 1 && <button onClick={() => setModal("moveChat")}><Icon name="folder" />{t.moveChat}</button>}
                 {chat && !chat.parent && <button onClick={() => setModal("child")}><Icon name="add" />{t.child}</button>}
                 {wide && chat && activeChats.length > 1 && <button className="split-open" onClick={() => setModal("split")}>
                   <Icon name="split" />{t.split}</button>}
@@ -585,6 +633,7 @@ export function Workspace({ language, host, languageControl }: {
       close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy}>
+        {modal === "moveChat" && project && chat && <MoveChat text={t} run={run} project={project} choices={active.filter(p => p.id !== project.id)} />}
         {modal === "split" && <div className="matches split-picker">
           {activeChats.filter(c => c.id !== chat?.id).map(c =>
             <button key={c.id} onClick={() => openSide(c)}>
@@ -631,7 +680,7 @@ export function Workspace({ language, host, languageControl }: {
               } />}
           </div>
         </>}
-        {(modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
+        {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
           <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
         {(modal === "child" || modal === "newChat" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();

@@ -1,5 +1,8 @@
 export const workspaceCopy = {
   en: {
+    groupName: "Group name", createGroup: "Create group", group: "New conversation group", badge: "Shared folder", moveChat: "Move conversation", move: "Move",
+    keep: "Keep working in the current folder", useTarget: "Use the destination folder", same: "Both groups share the same folder.",
+    noFiles: "Only the conversation moves. Files stay in place.", linked: "Conversations linked to subagents or fixed schedules cannot move. Change the schedule target first.",
     automation: "Automation", settings: "Settings", usage: "Usage", editor: "Open in VS Code", editorFailed: "VS Code did not open. Try again.", goBack: "Back", goForward: "Forward", moreChats: "Show # more", projectPicker: "Project",
     info: "Workspace details", copyFolder: "Copy folder path", copied: "Copied", changes: "Changes", gitFailed: "Git unavailable",
     terminalPanel: "Terminal panel", sidePanel: "Files and Git panel",
@@ -47,6 +50,9 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    groupName: "Grup adı", createGroup: "Grup oluştur", group: "Yeni sohbet grubu", badge: "Paylaşımlı klasör", moveChat: "Sohbeti taşı", move: "Taşı",
+    keep: "Mevcut klasörde çalışmaya devam et", useTarget: "Hedef klasörü kullan", same: "İki grup da aynı klasörü kullanıyor.",
+    noFiles: "Yalnızca sohbet taşınır. Dosyalar yerinde kalır.", linked: "Alt ajana veya sabit otomasyona bağlı sohbetler taşınamaz. Otomasyon varsa önce hedefini değiştir.",
     automation: "Otomasyon", settings: "Ayarlar", usage: "Kullanım", editor: "VS Code’da aç", editorFailed: "VS Code açılmadı. Tekrar dene.", goBack: "Geri", goForward: "İleri", moreChats: "# tane daha göster", projectPicker: "Proje",
     info: "Çalışma bilgileri", copyFolder: "Klasör yolunu kopyala", copied: "Kopyalandı", changes: "Değişiklik", gitFailed: "Git okunamadı",
     terminalPanel: "Terminal paneli", sidePanel: "Dosya ve Git paneli",

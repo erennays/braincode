@@ -5,6 +5,10 @@ import { Markdown } from "./Reply";
 
 const copy = {
   en: {
+    setup: "Set up a new Brain", install: "Install and connect", package: "Extracted package folder",
+    setupHint: "Create an empty folder and enter it above. Extract a verified official release and choose the folder containing scripts/install_v3.py below.",
+    approve: "Run the installer with your account permissions? This sets up local agent hooks and skills in the empty folder.",
+    update: "Update", confirmUpdate: "Download and run the official updater? Managed files and local hooks can change. Close other Brain sessions first.",
     moved: "Moved out of Brain", back: "Put back", busy: "Wait for running agents to finish.",
     backError: "Could not put the item back. Another item may be in its place.",
     title: "BrainCode Brain", button: "Brain", folder: "Brain folder",
@@ -20,6 +24,10 @@ const copy = {
     discard: "Discard unsaved changes?", replace: "Replace the prepared handoff?", loading: "Working…",
   },
   tr: {
+    setup: "Yeni İkinci Beyin kur", install: "Kur ve bağlan", package: "Paketi çıkardığın klasör",
+    setupHint: "Boş bir klasör oluşturup yolunu yukarıya yaz. Doğruladığın resmî paketi aç ve scripts/install_v3.py içeren klasörü aşağıya yaz.",
+    approve: "Kurucu hesap yetkilerinle çalışsın mı? Boş klasöre yerel ajan kancaları ve becerileri kurulacak.",
+    update: "Güncelle", confirmUpdate: "Resmî güncelleme indirilip uygulansın mı? Yönetilen dosyalar ve yerel kancalar değişebilir. Önce diğer İkinci Beyin oturumlarını kapat.",
     moved: "İkinci Beyin dışına taşınanlar", back: "Geri koy", busy: "Çalışan ajanların bitmesini bekle.",
     backError: "Geri konamadı. Yerinde başka bir öğe olabilir.",
     title: "BrainCode İkinci Beyin", button: "İkinci Beyin", folder: "İkinci Beyin klasörü",
@@ -36,7 +44,7 @@ const copy = {
   }
 };
 type Moved = { id: number; path: string; target: string };
-type Result = { moved?: Moved[]; path?: string; vault?: string | null; version?: string; current?: string; latest?: string;
+type Result = { available?: boolean; moved?: Moved[]; path?: string; vault?: string | null; version?: string; current?: string; latest?: string;
   rows?: { path: string; text: string }[]; content?: string | null; sha?: string | null };
 type Note = { path: string; text: string; original: string; sha: string | null };
 export function Brain({ project, language, disabled, review, attached }: {
@@ -46,6 +54,8 @@ export function Brain({ project, language, disabled, review, attached }: {
   const slug = project?.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
   const dialog = useRef<HTMLDialogElement>(null);
   const [vault, setVault] = useState<string | null>();
+  const [source, setSource] = useState("");
+  const [upgrade, setUpgrade] = useState<string>();
   const [folder, setFolder] = useState("~/Brain");
   const [path, setPath] = useState("");
   const [query, setQuery] = useState("");
@@ -61,16 +71,17 @@ export function Brain({ project, language, disabled, review, attached }: {
     setBusy(true);
     setMessage("");
     try {
-      const v = await post<Result>("brain", { action, vault, ...data }, undefined, 25000);
+      const v = await post<Result>("brain", { action, vault, ...data }, undefined, action === "install" || action === "update" ? 215000 : 25000);
       if (v.moved) setMoved(v.moved);
       if ("vault" in v) {
         if (vault !== v.vault) { setNote(undefined); setRows(undefined); setPath(""); setQuery(""); }
+        setUpgrade(undefined);
         setVault(v.vault);
         setMessage(v.version ? t.current + " " + v.version : "");
       }
       await done?.(v);
     } catch (cause) {
-      setMessage(action === "save" ? t.conflict : action === "committed" ? t.missing : action !== "restore" ? t.error
+      setMessage(cause instanceof Error && cause.message === "running" ? t.busy : action === "save" ? t.conflict : action === "committed" ? t.missing : action !== "restore" ? t.error
         : cause instanceof Error && cause.message === "running" ? t.busy : t.backError);
     }
     finally { setBusy(false); }
@@ -107,12 +118,31 @@ export function Brain({ project, language, disabled, review, attached }: {
           <p>{t.trust}</p>
           <div className="row"><input aria-label={t.folder} value={folder} onChange={e => setFolder(e.target.value)} />
             <button type="button" className="primary" disabled={!folder.trim()} onClick={() => void request("connect", { folder })}>{t.connect}</button></div>
+          <details><summary>{t.setup}</summary>
+            <p>{t.setupHint}</p>
+            <div className="row"><input aria-label={t.package} placeholder={t.package} value={source} onChange={e => setSource(e.target.value)} />
+              <button type="button" disabled={!source.trim() || !folder.trim()} onClick={() => {
+                if (confirm([t.approve, source, folder].join("\n"))) void request("install", { folder, package: source });
+              }}>{t.install}</button>
+            </div>
+          </details>
         </>}
         {vault && <>
           <small>{vault}</small>
           <div className="row">
             {slug && <button type="button" onClick={() => void open("", true)}>{t.project}</button>}
-            <button type="button" onClick={() => void request("check", {}, v => setMessage(t.current + " " + v.current + " · " + t.latest + " " + v.latest))}>{t.check}</button>
+            <button type="button" onClick={() => {
+              setUpgrade(undefined);
+              void request("check", {}, v => {
+                setMessage(t.current + " " + v.current + " · " + t.latest + " " + v.latest);
+                if (v.available) setUpgrade(v.latest);
+              });
+            }}>{t.check}</button>
+            {upgrade && <button type="button" disabled={!!dirty} onClick={() => {
+              if (confirm([t.confirmUpdate, vault, upgrade].join("\n"))) void request("update", { version: upgrade }, v => {
+                setUpgrade(undefined); setMessage(t.current + " " + v.current);
+              });
+            }}>{t.update} · {upgrade}</button>}
             <button type="button" onClick={() => { if (discard()) void request("disconnect"); }}>{t.disconnect}</button>
           </div>
           {!!moved.length && <details className="brain-moved"><summary>{t.moved} · {moved.length}</summary>{moved.map(m =>

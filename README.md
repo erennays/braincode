@@ -104,11 +104,15 @@ The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, pr
 
 ## Use Brain memory
 
-BrainCode can work with a local Markdown memory folder that provides its own `beyin.py` program. The feature is off until you choose **Brain** above the message box, enter the folder and select **Trust and connect**. This runs `beyin.py` with your account permissions, so connect only a folder you trust. Python 3 must be available on the host. BrainCode does not install or bundle the program.
+BrainCode can work with a local Markdown memory folder that provides its own `beyin.py` program. The feature is off until you choose **Brain** above the message box, enter the folder and select **Trust and connect**. This runs `beyin.py` with your account permissions, so connect only a folder you trust. Python 3 must be available on the host. For a new setup, create an empty folder and enter its path. Download the [official release](https://github.com/avenoxai/avenoxbeyin/releases/latest), verify its ZIP against the published SHA-256 and extract it. Choose **Set up a new Brain**, enter the extracted folder containing `scripts/install_v3.py` and confirm **Install and connect**. This runs the installer as you and can create local hooks and skills. BrainCode does not bundle the engine.
 
 Search the memory, open the project note or enter a note path. Project notes are matched by name in `300-Projects`, `Projects` or `Projeler`. Only Markdown notes are available. Hidden folders and agent instruction files are excluded. **Save note** changes the local file and refuses to overwrite a note that changed elsewhere. **Load Git version** brings the last committed copy into the editor for review before saving.
 
 Agents working elsewhere do not receive the memory automatically. **Review for handoff** opens an editable copy with the usual handoff limit, and **Include once** adds it to the next request only.
+
+### Conversation groups
+
+Choose **New conversation group** beside Projects and name a group for an existing folder. A folder icon marks shared groups. In a conversation choose **More actions → Move conversation**. For different locations you can keep the current folder or work in the destination folder. Files stay where they are. Close project terminals first. Changing folders requires clearing drafts and queued prompts. Conversations with subagents or fixed schedules cannot move.
 
 ### Conversations inside the Brain folder
 
@@ -118,7 +122,7 @@ BrainCode refuses other files, package installs, downloads, builds, `git clone` 
 
 Command checks recognize common tools and are not a sandbox. A command you approve can still change an existing file, and BrainCode cannot recover that earlier version. Files you add to the folder while an agent is running can be moved as well. Agents cannot start in a folder that contains the Brain folder, such as your home folder.
 
-**Check for updates** only reports versions. Update the program with its own tools. **Disconnect** leaves every note in place.
+Use **Check for updates** and confirm **Update** to run the connected folder's updater. Save your edits and stop active agents first. **Disconnect** leaves every note in place.
 
 ## Review and restore one file
 

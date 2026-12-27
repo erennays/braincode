@@ -30,6 +30,7 @@ export type Snapshot = Selection & {
   messages: { plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
+  | { type: "moveChat"; destination: number; keep: boolean }
   | { type: "load" | "removeChat" | "removeProject" }
   | { type: "add"; name: string; folder: string | null; shared: boolean }
   | { type: "edit"; name: string; folder: string; shared: boolean }

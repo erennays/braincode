@@ -83,7 +83,7 @@ class DraftStore {
 
 export function useDraft(project: number, chat: number, folder: string) {
   let store = open.get(chat);
-  if (!store || store.target.folder !== folder) {
+  if (!store || store.target.project !== project || store.target.folder !== folder) {
     store = new DraftStore({ project, chat, folder });
     open.set(chat, store);
   }
@@ -108,4 +108,9 @@ export function emptyDraft(chat: number) {
 
 export async function reloadDraft(chat: number) {
   if (emptyDraft(chat)) await open.get(chat)?.load();
+}
+
+export function draftReady(chat: number) {
+  const store = open.get(chat);
+  return !store || store.read().state === "saved";
 }

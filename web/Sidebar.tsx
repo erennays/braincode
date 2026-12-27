@@ -37,7 +37,7 @@ type Props = {
   canGo: { back: boolean; forward: boolean };
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
-  show: (dialog: "search" | "add" | "settings" | "usage" | "automation" | "archive" | "sidebarSettings") => void;
+  show: (dialog: "group" | "search" | "add" | "settings" | "usage" | "automation" | "archive" | "sidebarSettings") => void;
   refresh: () => void;
   /** Loads conversations that a scheduled message opened. */
   sync: () => void;
@@ -78,6 +78,7 @@ export function Sidebar(props: Props) {
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
           {all.some(c => pending.includes(c.id)) && <QuestionBadge language={language} />}
+          {p.shared && <span title={t.badge} aria-label={t.badge} role="img"><Icon name="folder" /></span>}
           {p.pinned && <Icon name="pin" />}
           {!!all.length && <small>{all.length}</small>}
         </button>
@@ -118,6 +119,7 @@ export function Sidebar(props: Props) {
     </div>
     <div className="side-heading">
       <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
+      <button className="square" title={t.group} aria-label={t.group} disabled={busy} onClick={() => show("group")}><Icon name="add" /></button>
       <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
         onClick={() => show("sidebarSettings")}><Icon name="sliders" /></button>
     </div>

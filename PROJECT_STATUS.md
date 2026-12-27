@@ -24,7 +24,7 @@ Conversations can run inside the connected folder. `host/guard.rs` holds the sin
 
 The policy is covered by fixtures for Claude, Codex, Antigravity and Copilot. See the README for the user-visible limits.
 
-Remaining for the owner to schedule: a clear entry point and badge for shared-folder conversations, moving a conversation between projects, setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
+Shared groups have a sidebar shortcut and badge. Move one idle conversation at a time, keeping its folder or adopting the destination. Fixed schedules and parent/child links block moves. Setup needs an empty folder and a trusted extracted installer. Updates require confirmation. A live Codex test in a disposable vault wrote a Markdown note, blocked a Python file and refused Git initialization in the read-only sandbox. Browser checks covered shared-folder moves in English and Turkish, installation in an empty folder and a confirmed upgrade from 3.40.0 to 3.40.1. Local verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests. Keep private content out of the public repository.
 
 ## GitHub integration
 
