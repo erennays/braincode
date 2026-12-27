@@ -81,12 +81,15 @@ enum Action {
         access: Option<Access>,
         #[serde(default)]
         files: Vec<Attachment>,
+        /// The scheduled run that sends this prompt.
+        #[serde(skip)]
+        run: Option<i64>,
     },
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Provider {
+pub enum Provider {
     #[default]
     Acp,
     Codex,
@@ -201,10 +204,19 @@ impl Status {
             models: Models::default(),
         }
     }
+
+    /// Codex sets its sandbox per turn. The other CLIs fix their tools at launch.
+    fn permits(&self, access: Access) -> bool {
+        access == self.access
+            || self.provider == Provider::Codex
+            || (access != Access::Read && self.access != Access::Read)
+    }
 }
 
 struct Session {
     batch: i64,
+    /// Started by a schedule, so nobody may be looking at its approvals.
+    unattended: bool,
     folder: String,
     control: Control,
     status: Status,
@@ -219,13 +231,6 @@ impl Session {
             question: self.control.form(),
             ..self.status.clone()
         }
-    }
-
-    /// Codex sets its sandbox per turn. The other CLIs fix their tools at launch.
-    fn permits(&self, access: Access) -> bool {
-        access == self.status.access
-            || self.status.provider == Provider::Codex
-            || (access != Access::Read && self.status.access != Access::Read)
     }
 }
 
@@ -326,6 +331,15 @@ fn start(
         tx.execute("INSERT INTO proposals(message) VALUES(?)", [id])?;
     } else {
         crate::checkpoint::begin(&tx, request.project, id, folder)?;
+    }
+    // Linking the run and its message together keeps a scheduled prompt from being sent twice.
+    if let Action::Prompt { run: Some(run), .. } = request.action
+        && tx.execute(
+            "UPDATE schedule_runs SET message=?,status='sent' WHERE id=? AND status='starting'",
+            params![id, run],
+        )? != 1
+    {
+        return Err(Error::Stale);
     }
     tx.commit()?;
     Ok(id)
@@ -449,6 +463,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             model: next.model,
             effort: next.effort,
             access: Some(next.access),
+            run: None,
         };
     }
     match &request.action {
@@ -535,6 +550,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 chat,
                 Session {
                     batch: 0,
+                    unattended: false,
                     folder: folder.clone(),
                     control: control.clone(),
                     status: status.clone(),
@@ -599,6 +615,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             effort,
             access,
             files,
+            run,
         } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
@@ -621,7 +638,9 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             {
                 return Err(Error::Invalid);
             }
-            if !s.permits(access) || (!s.status.images && files.iter().any(Attachment::image)) {
+            if !s.status.permits(access)
+                || (!s.status.images && files.iter().any(Attachment::image))
+            {
                 return Err(Error::Invalid);
             }
             let root = folders::resolve(&folder)?;
@@ -668,6 +687,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.context = None;
             s.status.turns += 1;
+            s.unattended = run.is_some();
             let planning = *plan;
             s.status.planning = planning;
             s.status.phase = "running";
@@ -771,7 +791,112 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
     }
 }
 
+/// A scheduled prompt for one conversation.
+pub struct Task<'a> {
+    pub run: i64,
+    pub project: i64,
+    pub chat: i64,
+    pub provider: Provider,
+    pub model: Option<&'a str>,
+    pub access: Access,
+    pub body: &'a str,
+}
+
 impl Pool {
+    pub fn every(&self, pause: Duration, work: fn(&Self)) {
+        let weak = Arc::downgrade(&self.0);
+        thread::spawn(move || {
+            loop {
+                thread::sleep(pause);
+                let Some(pool) = weak.upgrade() else { break };
+                work(&Self(pool));
+            }
+        });
+    }
+
+    /// Conversations whose agent waits for an answer or an approval.
+    pub fn waiting(&self) -> Result<Vec<i64>> {
+        let sessions = self.0.lock().map_err(|_| Error::Agent)?;
+        Ok(sessions
+            .iter()
+            .filter(|(_, s)| s.control.needs_input() || !s.control.waiting().is_empty())
+            .map(|(id, _)| *id)
+            .collect())
+    }
+
+    /// Connects if needed and sends the prompt through the same checks as the composer.
+    pub fn launch(&self, task: &Task) -> std::result::Result<(), &'static str> {
+        let reason = |error| match error {
+            Error::Running | Error::Agent => "busy",
+            Error::Folder => "folder",
+            Error::Forbidden => "forbidden",
+            Error::Stale => "stale",
+            _ => "failed",
+        };
+        let db = folders::data_dir()
+            .and_then(|dir| workspace::connection(&dir))
+            .map_err(reason)?;
+        let send = |action: &dyn Fn() -> Action| {
+            // An unrelated change can move the revision between reading and sending.
+            for attempt in 0.. {
+                let request = Request {
+                    project: task.project,
+                    chat: task.chat,
+                    revision: db
+                        .query_row("SELECT revision FROM settings", [], |r| r.get(0))
+                        .map_err(|_| "storage")?,
+                    action: action(),
+                };
+                match dispatch(self.clone(), request) {
+                    Err(Error::Stale) if attempt < 5 => thread::sleep(Duration::from_millis(100)),
+                    result => return result.map_err(reason),
+                }
+            }
+            Err("stale")
+        };
+        let mut status = send(&|| Action::Status)?;
+        if status.phase == "offline" {
+            status = send(&|| Action::Connect {
+                provider: task.provider,
+                access: task.access,
+            })?;
+            while status.phase == "connecting" {
+                thread::sleep(Duration::from_millis(200));
+                status = send(&|| Action::Status)?;
+            }
+        }
+        match status.phase {
+            "offline" => return Err(status.error.unwrap_or("failed")),
+            "ready" => {}
+            _ => return Err("busy"),
+        }
+        // Replacing a session would discard the context the user built in it.
+        if status.provider != task.provider || !status.permits(task.access) {
+            return Err("session");
+        }
+        let model = task.model.or(status.models.current.as_deref());
+        if task
+            .model
+            .is_some_and(|id| !status.models.choices.iter().any(|m| m.id == id))
+        {
+            return Err("modelUnavailable");
+        }
+        if usage::exhausted(&db, task.provider.name(), model).map_err(reason)? {
+            return Err("quotaReached");
+        }
+        send(&|| Action::Prompt {
+            plan: false,
+            handoff: None,
+            body: task.body.into(),
+            model: task.model.map(Into::into),
+            effort: None,
+            access: Some(task.access),
+            files: Vec::new(),
+            run: Some(task.run),
+        })
+        .map(drop)
+    }
+
     pub fn rewind<T>(&self, chat: i64, change: impl FnOnce() -> Result<T>) -> Result<T> {
         let mut sessions = self.0.lock().map_err(|_| Error::Agent)?;
         if sessions
@@ -903,7 +1028,11 @@ pub async fn pending_questions(State(pool): State<Pool>) -> Result<Json<Vec<i64>
         Ok(Json(
             sessions
                 .iter()
-                .filter(|(_, s)| s.status.phase == "running" && s.control.needs_input())
+                .filter(|(_, s)| {
+                    s.status.phase == "running"
+                        && (s.control.needs_input()
+                            || s.unattended && !s.control.waiting().is_empty())
+                })
                 .map(|(id, _)| *id)
                 .collect(),
         ))

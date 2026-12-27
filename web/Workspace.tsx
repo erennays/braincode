@@ -16,6 +16,7 @@ import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
 import { Usage } from "./Usage";
+import { Automation } from "./Automation";
 import { InfoCard } from "./InfoCard";
 import { ProjectBadge } from "./Badge";
 import { Sidebar } from "./Sidebar";
@@ -26,7 +27,7 @@ import "./workspace.css";
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "newChat" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
@@ -303,9 +304,10 @@ export function Workspace({ language, host, languageControl }: {
     } finally { setBusy(false); }
   }
 
-  const refreshOnFocus = useEffectEvent(() => {
+  const refreshIdle = () => {
     if (state && !busy && !modal && !error && !open && !document.querySelector("dialog[open]")) void run({ type: "load" });
-  });
+  };
+  const refreshOnFocus = useEffectEvent(refreshIdle);
   useEffect(() => {
     void run({ type: "load" }, lastSelection());
     const refresh = () => refreshOnFocus();
@@ -441,7 +443,7 @@ export function Workspace({ language, host, languageControl }: {
     {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       modifier={modifier} projects={sidebarProjects} hidden={active.length - sidebarProjects.length} chats={activeChats}
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
-      accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} toggle={toggleSidebar}
+      accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
       show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     <div className="surface" inert={open}>
@@ -593,6 +595,8 @@ export function Workspace({ language, host, languageControl }: {
         {modal === "sidebarSettings" && <SidebarSettings {...sidebar} language={language}
           empty={active.filter(p => !populated.has(p.id))} />}
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
+        {modal === "automation" && <Automation language={language} projects={active} chats={activeChats}
+          current={{ project: project?.id, chat: chat?.id }} open={(project, chat) => void select(project, chat)} />}
         {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}

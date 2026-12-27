@@ -1,6 +1,7 @@
 import { loadChoice, saveChoice, foldModels, parseChoice, parseFavorite } from "./agents";
 import { safeName } from "./fileData";
 import { ago } from "./ago";
+import { dayNames, describe as describePlan, localTime } from "./schedule";
 import { visit } from "./trail";
 import { reveal, timeline } from "./Steps";
 import type { Step } from "./workspaceApi";
@@ -203,4 +204,11 @@ test("slash results match descriptions and separate local actions from provider 
   const plan = [{ name: "plan", description: "Native" }];
   expect(slashEntries("claude", plan, [], "plan", "en", false, true).map(item => item.kind)).toEqual(["local", "command"]);
   expect(slashEntries("acp", [], [], "plan", "en", false, false)).toEqual([]);
+});
+
+test("schedule summaries keep weekday bits and local times", () => {
+  expect(dayNames("en").map(({ day, name }) => day + name)).toEqual(["1Mon", "2Tue", "3Wed", "4Thu", "5Fri", "6Sat", "0Sun"]);
+  expect(describePlan(1 << 1 | 1, "09:00", "en", "Every day")).toBe("Mon, Sun · 09:00");
+  expect(describePlan(127, "09:00", "tr", "Her gün")).toBe("Her gün · 09:00");
+  expect(localTime(new Date(2027, 0, 3, 4, 5))).toBe("2027-01-03T04:05");
 });

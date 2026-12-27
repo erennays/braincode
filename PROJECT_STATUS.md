@@ -2,7 +2,21 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Shared Brain memory
+## Current milestone — Scheduled messages
+
+Users can schedule one message once or on weekdays from **Automation** in the sidebar, in a new conversation per run or in one fixed conversation. Create, edit, pause, resume, run now, delete and recent results work. No new dependencies.
+
+`host/schedule.rs` checks for due entries every two seconds. SQLite computes local times. The next time is moved forward and the run recorded in one transaction before sending, and `start` links the run to its message in the same transaction, so a crash or a second host does not repeat a prompt. `Pool::launch` sends through the normal `Prompt` action, which keeps the Brain guard, permission and folder checks. SQLite version 17 stores schedules and the last 20 runs of each.
+
+The owner decided that missed messages are only marked, never sent later. This also covers one-time entries, which differs from the specification. Scheduled approvals mark the conversation in the sidebar.
+
+Linux verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests, both builds, formatting, Clippy and notices. Browser checks with a fixture agent covered Turkish and English, a phone-sized window, an approval, a fixed conversation, a past date and deletion. No live provider was used. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the current commit on Linux and Windows.
+
+Limits: BrainCode must be running. There is no background service or desktop notification. Conversations created by a run appear after a refresh or window focus, or when they need an answer. Attachments, effort, webhooks and multi-step jobs are outside this slice.
+
+Next: installers and updates.
+
+## Shared Brain memory
 
 The first slice connects one existing memory folder per host through its own `beyin.py` program. It is off by default. Search, project notes, conflict-checked saves, loading the committed copy and reviewed one-time handoff work from the **Brain** dialog. The interface name is **BrainCode Brain** in English and **BrainCode İkinci Beyin** in Turkish. Do not show the upstream project's name in the application. Search and storage stay in the connected program so its updates apply without a BrainCode release. No new dependencies.
 
@@ -10,7 +24,7 @@ Conversations can run inside the connected folder. `host/guard.rs` holds the sin
 
 The policy is covered by fixtures for Claude, Codex, Antigravity and Copilot. See the README for the user-visible limits.
 
-Next: a clear entry point and badge for shared-folder conversations, moving a conversation between projects, setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
+Remaining for the owner to schedule: a clear entry point and badge for shared-folder conversations, moving a conversation between projects, setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
 
 ## GitHub integration
 
@@ -56,4 +70,4 @@ Use Git history and the CI run for the current commit on `main` to check subsequ
 
 ## Conversation order
 
-Use one fresh conversation per major feature. After GitHub integration, the agreed order is shared Brain memory, automation, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.
+Use one fresh conversation per major feature. After GitHub integration, the agreed order was shared Brain memory and automation, both done, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.

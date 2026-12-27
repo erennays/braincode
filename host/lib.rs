@@ -18,6 +18,7 @@ mod outbox;
 mod pairing;
 mod questions;
 mod reader;
+mod schedule;
 mod search;
 mod terminal;
 mod transport;
@@ -112,6 +113,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
     let bound = listener.local_addr()?;
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let agents = agent::Pool::new();
+    schedule::start(&agents);
     let terminals = terminal::Pool::default();
     let reader = tokio::net::TcpListener::from_std(bind(Some("0"))?)?;
     let address = reader.local_addr()?;
@@ -185,6 +187,10 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         .route(
             "/api/questions",
             post(agent::pending_questions).with_state(agents.clone()),
+        )
+        .route(
+            "/api/schedules",
+            post(schedule::handle).with_state(agents.clone()),
         )
         .route("/api/skills", post(catalog::handle))
         .route("/api/checkpoint", post(checkpoint::handle))

@@ -136,6 +136,16 @@ While an agent is working, type a follow-up and choose **Queue message** or pres
 
 Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same provider and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.
 
+## Schedule a message
+
+Select the clock at the bottom of the sidebar to open **Automation**. A scheduled message goes to an agent once or on chosen weekdays at a fixed time. Times follow the clock and time zone of the computer that runs BrainCode. Choose the project, agent, model and permissions, then either a new conversation for every run or one existing conversation. Entries can be paused, edited, deleted or started with **Run now**. The last five runs stay visible with a link to their conversation.
+
+BrainCode must be open and the computer awake. A message that is more than a minute late is marked **Missed** and never sent afterwards. This applies to one-time and repeating entries, so opening the app does not use your allowance unexpectedly. Nothing is retried automatically. A run is also skipped when the previous one is still active, the agent is busy, the reported usage limit is reached, or the project, conversation or folder is unavailable.
+
+New entries start as read-only. With **Ask first**, the run waits up to 30 minutes for your answer and its conversation is marked in the sidebar. Saving an entry trusts the agent in that folder. The rules for the Brain folder apply as usual.
+
+An idle agent disconnects after 15 minutes. A later run in the same conversation then starts a fresh session without the earlier messages. If you connected that conversation with another agent or with permissions the session cannot switch to, the run is skipped and your session is kept. Deleting a conversation or project also deletes the scheduled messages that target it. Attachments, reasoning effort, webhooks and multi-step jobs are not available.
+
 ## Work in two conversations
 
 With a conversation open and at least two active conversations, choose **More actions → Open side by side**. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.

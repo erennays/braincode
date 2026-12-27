@@ -1,5 +1,5 @@
 import { QuestionBadge, usePendingQuestions } from "./Questions";
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useEffectEvent, useState, type Ref } from "react";
 import { ago } from "./ago";
 import { ProjectBadge } from "./Badge";
 import { readDevice, writeDevice } from "./device";
@@ -37,8 +37,10 @@ type Props = {
   canGo: { back: boolean; forward: boolean };
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
-  show: (dialog: "search" | "add" | "settings" | "usage" | "archive" | "sidebarSettings") => void;
+  show: (dialog: "search" | "add" | "settings" | "usage" | "automation" | "archive" | "sidebarSettings") => void;
   refresh: () => void;
+  /** Loads conversations that a scheduled message opened. */
+  sync: () => void;
   toggle: () => void;
 };
 
@@ -46,6 +48,8 @@ export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
   const t = workspaceCopy[language];
   const pending = usePendingQuestions();
+  const discover = useEffectEvent(() => { if (pending.some(id => !chats.some(c => c.id === id))) props.sync(); });
+  useEffect(() => discover(), [pending]);
   const [folded, setFolded] = useState(storedFolds);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -124,6 +128,7 @@ export function Sidebar(props: Props) {
     <div className="side-bottom">
       <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => show("settings")}><Icon name="gear" /></button>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
+      <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => show("automation")}><Icon name="clock" /></button>
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => show("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
     </div>

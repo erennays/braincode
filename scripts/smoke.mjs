@@ -6,9 +6,10 @@ import { createInterface } from "node:readline";
 import test from "node:test";
 
 test("the built host serves the UI and rejects unknown hosts and paths", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
   const executable = process.platform === "win32" ? "braincode.exe" : "braincode";
   const host = spawn("./target/debug/" + executable, {
-    env: { ...process.env, BRAINCODE_PORT: "0" },
+    env: { ...process.env, BRAINCODE_PORT: "0", BRAINCODE_DATA_DIR: resolve("target/host-test") },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => host.kill());
@@ -201,7 +202,7 @@ async function agentHost(t, env) {
       await delay(25);
     }
   }
-  return { work, agent, settle, call, stop: () => host.kill() };
+  return { data, work, agent, settle, call, stop: () => host.kill() };
 }
 
 test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
@@ -1393,4 +1394,117 @@ elif args[0] == "note-edit":
   await rm(moved[0].target);
   assert.equal((await brain("status")).moved.length, 2);
   assert.equal((await brain("disconnect")).vault, null);
+});
+
+test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const acp = { BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) };
+  const { data, work, agent, call } = await agentHost(t, acp);
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Fixed" });
+  const { project, chat: fixed } = await call("workspace", { action: { type: "load" } });
+  // The host reads the clock, so entries become due by moving their stored time.
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec("PRAGMA busy_timeout=5000");
+  const late = (id, seconds) => db.prepare("UPDATE schedules SET next=unixepoch()-? WHERE id=?").run(seconds, id);
+  const schedules = (type = "list", args = {}, status = 200) => call("schedules", { type, ...args }, status);
+  const plan = { name: "Report", project, chat: null, body: "Hello", provider: "acp", model: "large", access: "read",
+    days: 127, time: "09:00", enabled: true };
+  const save = (change = {}, entry = null, status = 200) => schedules("save", { entry, plan: { ...plan, ...change } }, status);
+  const find = async id => (await schedules()).find(item => item.id === id);
+  async function until(id, status) {
+    for (;;) {
+      const item = await find(id);
+      if (item.runs[0]?.status === status) return item;
+      if (item.runs[0] && !["starting", "running", status].includes(item.runs[0].status)) assert.fail(JSON.stringify(item.runs));
+      await delay(50);
+    }
+  }
+  const messages = async chat => (await call("workspace", { chat, action: { type: "load" } })).messages;
+
+  for (const change of [{ days: 0, time: "2020-01-01T09:00" }, { time: "9:00" }, { body: " " }, { name: "" }]) {
+    assert.equal(await save(change, null, 400), "invalid");
+  }
+  await save({ project: 999 }, null, 409);
+  let [report] = await save();
+  assert.ok(report.next > Date.now() / 1000 && report.next <= Date.now() / 1000 + 90000);
+  assert.equal(new Date(report.next * 1000).getHours(), 9);
+
+  late(report.id, 5);
+  const [fresh] = (await until(report.id, "complete")).runs;
+  assert.notEqual(fresh.chat, fixed);
+  assert.deepEqual((await messages(fresh.chat)).map(m => m.body), ["Hello", "Turn 1 (large) ✓"]);
+  report = await find(report.id);
+  assert.equal(report.runs.length, 1);
+  assert.ok(report.enabled && report.next > Date.now() / 1000);
+
+  late(report.id, 3600);
+  while ((report = await find(report.id)).runs[0].status !== "missed") await delay(50);
+  assert.equal(report.runs.length, 2);
+  assert.equal(report.runs[0].chat, null);
+  assert.ok(report.next > Date.now() / 1000);
+
+  const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString("sv") + "T09:00";
+  const once = (await save({ name: "Once", chat: fixed, model: null, body: "wait", days: 0, time: tomorrow })).find(item => item.name === "Once");
+  late(once.id, 5);
+  let active = await until(once.id, "running");
+  assert.deepEqual([active.enabled, active.next, active.runs[0].chat], [false, null, fixed]);
+  const entry = [once.id, once.version];
+  assert.equal(await schedules("run", { entry }, 409), "running");
+  db.prepare("UPDATE schedules SET next=unixepoch()-5,enabled=1 WHERE id=?").run(once.id);
+  while ((active = await find(once.id)).runs.length < 2) await delay(50);
+  assert.deepEqual(active.runs.map(run => run.status), ["busy", "running"]);
+  assert.equal((await messages(fixed)).length, 2);
+  await agent("cancel", { chat: fixed });
+  while ((await find(once.id)).runs[1].status === "running") await delay(50);
+  assert.equal((await find(once.id)).runs[1].status, "cancelled");
+
+  await save({ name: "Once", chat: fixed, model: "bogus", body: "Again" }, entry);
+  assert.equal(await save({}, entry, 409), "stale");
+  let version = once.version + 1;
+  await schedules("run", { entry: [once.id, version] });
+  while ((await find(once.id)).runs[0].status !== "modelUnavailable") await delay(50);
+  assert.equal((await messages(fixed)).length, 2);
+
+  // The user's connected session keeps its settings. A supervised run asks and is flagged in the sidebar.
+  await save({ name: "Once", chat: fixed, model: null, body: "work", access: "ask" }, [once.id, version++]);
+  await schedules("run", { entry: [once.id, version] });
+  while ((await find(once.id)).runs[0].status !== "session") await delay(50);
+  await agent("disconnect", { chat: fixed });
+  await schedules("run", { entry: [once.id, version] });
+  while ((await find(once.id)).runs[0].status !== "waiting") await delay(50);
+  assert.deepEqual(await call("questions", {}), [fixed]);
+  for (;;) {
+    const state = await agent("status", { chat: fixed });
+    if (state.phase === "ready") break;
+    for (const approval of state.approvals) await agent("decide", { chat: fixed, id: approval.id, allow: false });
+    await delay(25);
+  }
+  await until(once.id, "complete");
+
+  await schedules("enable", { entry: [once.id, version++], value: false });
+  assert.deepEqual([(await find(once.id)).enabled, (await find(once.id)).next], [false, null]);
+  await schedules("enable", { entry: [once.id, version++], value: true });
+  assert.ok((await find(once.id)).next);
+  await work({ type: "load" }, { chat: fixed });
+  await work({ type: "archiveChat", value: true }, { chat: fixed });
+  await schedules("run", { entry: [once.id, version] });
+  while ((await find(once.id)).runs[0].status !== "archived") await delay(50);
+  await work({ type: "archiveChat", value: false }, { chat: fixed });
+  await work({ type: "removeChat" }, { chat: fixed });
+  assert.equal(await find(once.id), undefined);
+
+  const count = async () => (await call("workspace", { action: { type: "load" } })).chats.length;
+  const before = await count();
+  await save({ provider: "acp", model: "bogus" }, [report.id, report.version]);
+  await schedules("run", { entry: [report.id, report.version + 1] });
+  while ((await find(report.id)).runs[0].status !== "modelUnavailable") await delay(50);
+  while (await count() !== before) await delay(25);
+  await schedules("remove", { entry: [report.id, report.version + 1] });
+  assert.deepEqual(await schedules(), []);
+  assert.equal((await messages(fresh.chat)).length, 2);
 });

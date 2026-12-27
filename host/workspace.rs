@@ -175,7 +175,7 @@ pub struct Snapshot {
     messages: Vec<Message>,
 }
 
-fn title(input: &str) -> Result<&str> {
+pub(crate) fn title(input: &str) -> Result<&str> {
     let value = input.trim();
     if value.is_empty() || value.chars().count() > 100 || value.chars().any(char::is_control) {
         return Err(Error::Invalid);
@@ -621,7 +621,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 16 {
+    if version(db)? == 17 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -634,8 +634,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=15 => {}
-        16 => return Ok(()),
+        4..=16 => {}
+        17 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -684,12 +684,15 @@ fn migrate(db: &mut Connection) -> Result<()> {
     if previous < 15 {
         setup.execute_batch("ALTER TABLE settings ADD COLUMN brain TEXT")?;
     }
-    setup.execute_batch(
-        "CREATE TABLE moves (
+    if previous < 16 {
+        setup.execute_batch(
+            "CREATE TABLE moves (
         id INTEGER PRIMARY KEY, vault TEXT NOT NULL, path TEXT NOT NULL, target TEXT NOT NULL
     )",
-    )?;
-    setup.pragma_update(None, "user_version", 16)?;
+        )?;
+    }
+    setup.execute_batch(include_str!("schedule.sql"))?;
+    setup.pragma_update(None, "user_version", 17)?;
     setup.commit()?;
     Ok(())
 }
@@ -784,9 +787,40 @@ mod tests {
     }
 
     #[test]
+    fn schedules_join_an_existing_store_and_leave_with_their_target() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "DROP TABLE schedule_runs; DROP TABLE schedules; PRAGMA user_version=16;
+             INSERT INTO moves(vault,path,target) VALUES('.','a','b');
+             INSERT INTO projects(name,folder,shared) VALUES('Project','.',0);
+             INSERT INTO chats(project,title) VALUES(1,'Kept'),(1,'Target');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        db.execute_batch(
+            "INSERT INTO schedules(project,chat,name,body,provider,access,days,time,enabled)
+             VALUES(1,2,'A','a','','',1,'',1),(1,NULL,'B','b','','',1,'',1);
+             INSERT INTO schedule_runs(schedule,chat,status) VALUES(1,2,'sent'),(2,2,'sent');
+             DELETE FROM chats WHERE id=2;",
+        )
+        .unwrap();
+        let counts: (i64, i64, i64) = db
+            .query_row(
+                "SELECT (SELECT count(*) FROM moves),(SELECT count(*) FROM schedules),
+                 (SELECT count(*) FROM schedule_runs WHERE chat IS NULL)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(counts, (1, 1, 1));
+    }
+
+    #[test]
     fn drafts_and_followups_migrate_with_existing_chats_and_follow_their_lifetime() {
         let mut db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(include_str!("agent.sql")).unwrap();
         db.execute_batch(
             "PRAGMA user_version=7;
              INSERT INTO projects(name,folder,shared) VALUES('Project','.',0);

@@ -1,6 +1,6 @@
 export const workspaceCopy = {
   en: {
-    settings: "Settings", usage: "Usage", editor: "Open in VS Code", editorFailed: "VS Code did not open. Try again.", goBack: "Back", goForward: "Forward", moreChats: "Show # more", projectPicker: "Project",
+    automation: "Automation", settings: "Settings", usage: "Usage", editor: "Open in VS Code", editorFailed: "VS Code did not open. Try again.", goBack: "Back", goForward: "Forward", moreChats: "Show # more", projectPicker: "Project",
     info: "Workspace details", copyFolder: "Copy folder path", copied: "Copied", changes: "Changes", gitFailed: "Git unavailable",
     terminalPanel: "Terminal panel", sidePanel: "Files and Git panel",
     split: "Open side by side", swapPanes: "Swap panes", closeSplit: "Close second pane",
@@ -33,8 +33,8 @@ export const workspaceCopy = {
     chats: "Conversations", newChat: "New conversation", child: "New subagent", childHint: "Choose a folder, then send a task with Codex or Claude. Read-only. No chat history is shared.", title: "Conversation title", rename: "Rename",
     archive: "Archive", archives: "Archived", restore: "Restore", remove: "Remove project", delete: "Delete conversation",
     pin: "Pin project", unpin: "Unpin project", noArchive: "No archived projects or conversations.",
-    removeWarning: "All conversations in this project will be permanently removed. Files on disk will stay in place.",
-    deleteWarning: "This conversation and its messages will be permanently removed.",
+    removeWarning: "All conversations in this project will be permanently removed. Scheduled messages for this project will be removed too. Files on disk will stay in place.",
+    deleteWarning: "This conversation, its messages and any scheduled messages that continue it will be permanently removed.",
     message: "Write a message…",
     close: "Close",
     worktree: "Check the base branch, new branch name and destination. The new branch and folder must not already exist.",
@@ -47,7 +47,7 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
-    settings: "Ayarlar", usage: "Kullanım", editor: "VS Code’da aç", editorFailed: "VS Code açılmadı. Tekrar dene.", goBack: "Geri", goForward: "İleri", moreChats: "# tane daha göster", projectPicker: "Proje",
+    automation: "Otomasyon", settings: "Ayarlar", usage: "Kullanım", editor: "VS Code’da aç", editorFailed: "VS Code açılmadı. Tekrar dene.", goBack: "Geri", goForward: "İleri", moreChats: "# tane daha göster", projectPicker: "Proje",
     info: "Çalışma bilgileri", copyFolder: "Klasör yolunu kopyala", copied: "Kopyalandı", changes: "Değişiklik", gitFailed: "Git okunamadı",
     terminalPanel: "Terminal paneli", sidePanel: "Dosya ve Git paneli",
     split: "Yan yana aç", swapPanes: "Panellerin yerini değiştir", closeSplit: "İkinci paneli kapat",
@@ -80,8 +80,8 @@ export const workspaceCopy = {
     chats: "Sohbetler", newChat: "Yeni sohbet", child: "Yeni alt ajan", childHint: "Klasörü seç, ardından Codex veya Claude ile görev gönder. Erişim salt okunur. Sohbet geçmişi paylaşılmaz.", title: "Sohbet başlığı", rename: "Yeniden adlandır",
     archive: "Arşivle", archives: "Arşiv", restore: "Geri yükle", remove: "Projeyi kaldır", delete: "Sohbeti sil",
     pin: "Projeyi sabitle", unpin: "Sabitlemeyi kaldır", noArchive: "Arşivlenmiş proje veya sohbet yok.",
-    removeWarning: "Bu projedeki tüm sohbetler kalıcı olarak silinecek. Diskteki dosyalar korunacak.",
-    deleteWarning: "Bu sohbet ve mesajları kalıcı olarak silinecek.",
+    removeWarning: "Bu projedeki tüm sohbetler ve zamanlanmış mesajlar kalıcı olarak silinecek. Diskteki dosyalar korunacak.",
+    deleteWarning: "Bu sohbet, mesajları ve bu sohbete bağlı zamanlanmış mesajlar kalıcı olarak silinecek.",
     message: "Bir mesaj yaz…",
     close: "Kapat",
     worktree: "Başlangıç dalını, yeni dal adını ve hedefi kontrol et. Yeni dal ve klasör önceden var olmamalı.",
