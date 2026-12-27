@@ -2,9 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Next milestone — GitHub integration
+## Next milestone — GitHub pull request creation
 
-Agree on the first GitHub workflow in a fresh conversation. Review the specification and confirm account access and publishing permissions before making changes.
+Agree on the branch, base, draft and confirmation workflow before adding writes. Keep publishing permissions separate from reading GitHub data.
+
+## GitHub integration
+
+The owner can open **Git → GitHub** to list up to 30 open pull requests, inspect a description, branches, head revision and checks, and refresh the current view. The host uses the existing signed-in GitHub CLI with a GitHub.com HTTPS or SSH origin. No new dependencies. Enterprise hosts, pagination, background watching, comments and publishing are outside this slice.
+
+Local Linux verification passed 31 web, 23 Rust, 29 integration and 1 desktop tests, both builds, formatting, Clippy and notices. English and Turkish browser checks used a fixture CLI for list, detail, mixed check results, refresh and return navigation. Live GitHub PR data was not tested.
 
 ## Parallel subagents
 
@@ -42,4 +48,4 @@ Use Git history and the CI run for the current commit on `main` to check subsequ
 
 ## Conversation order
 
-Use one fresh conversation per major feature. After parallel subagents, the agreed order is GitHub integration, shared Brain memory, automation, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.
+Use one fresh conversation per major feature. After GitHub integration, the agreed order is shared Brain memory, automation, then installers and updates. Revisit the scope at each handoff. Keep personal memory and private project notes outside this public repository.

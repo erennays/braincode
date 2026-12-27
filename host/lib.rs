@@ -10,6 +10,7 @@ mod editor;
 mod files;
 mod folders;
 mod git;
+mod github;
 mod local;
 mod outbox;
 mod pairing;
@@ -206,6 +207,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         )
         .route("/api/files", post(files::handle))
         .route("/api/git", post(git::handle))
+        .route("/api/github", post(github::handle))
         .route("/api/worktrees", post(worktree::handle))
         .route("/api/git/write", post(git::write))
         .route("/api/editor", post(editor::handle))

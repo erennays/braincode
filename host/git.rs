@@ -92,6 +92,10 @@ pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    capture(cmd, 4)
+}
+
+pub(super) fn capture(mut cmd: Command, seconds: u64) -> Result<String> {
     let mut child = cmd.spawn().map_err(|_| Error::Git)?;
     let stdout = child.stdout.take().ok_or(Error::Git)?;
     let (sender, receiver) = mpsc::channel();
@@ -101,7 +105,7 @@ pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
         let result = stdout.take(LIMIT as u64 + 1).read_to_end(&mut bytes);
         let _ = sender.send(result.map(|_| bytes));
     });
-    let deadline = Instant::now() + Duration::from_secs(4);
+    let deadline = Instant::now() + Duration::from_secs(seconds);
     let read = receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()));
     let result = match read {
         Ok(Ok(bytes)) if bytes.len() > LIMIT => Err(Error::GitLimit),
@@ -186,7 +190,7 @@ fn status(root: &Path) -> Result<String> {
     )
 }
 
-fn repository(project: i64, chat: Option<i64>, folder: &str) -> Result<PathBuf> {
+pub(super) fn repository(project: i64, chat: Option<i64>, folder: &str) -> Result<PathBuf> {
     let root = files::project_root(project, chat, folder)?;
     root.join(".git")
         .symlink_metadata()

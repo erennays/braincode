@@ -351,7 +351,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -653,6 +653,10 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   await work();
   await work({ type: "add", name: "Repo", folder, shared: false });
   const root = (await call("workspace", { action: { type: "load" } })).projects[0].folder;
+  await call("github", { folder: root }, 400);
+  git("remote", "add", "origin", "git@github.com:example/changed.git");
+  await call("github", { folder: root, repo: "example/previous", number: 1 }, 409);
+  git("remote", "remove", "origin");
   const act = (action, status) => call("git/write", { folder: root, action }, status);
   const view = () => call("git", { folder: root, revision: undefined });
   await writeFile(resolve(folder, "a.txt"), "a\n");

@@ -21,3 +21,14 @@
 .git-patch [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
 .git-patch [data-kind="@"] { background: var(--hover); color: var(--accent); }
 [data-wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
+.git-panel .modes { gap: 14px; flex-wrap: wrap; }
+.file-scroll.github { padding: 12px 15px; font-size: 14px; overflow-wrap: anywhere; }
+.github h3, .github h4 { margin: 8px 0; font-size: 15px; }
+.github small, .github code { display: block; color: var(--muted); margin: 4px 0; }
+.github .pr-back { color: var(--accent); padding: 6px 0 12px; }
+.github .pr-item { display: block; width: 100%; text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.github .pr-check { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; }
+.pr-check strong { flex: none; font-weight: 500; }
+.pr-check [data-state="SUCCESS"] { color: var(--accent); }
+.pr-check :is([data-state="FAILURE"], [data-state="ERROR"]) { color: var(--error); }
+.pr-body { margin-top: 14px; white-space: pre-wrap; line-height: 1.5; }

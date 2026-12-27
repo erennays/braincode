@@ -213,6 +213,12 @@ Choose a staged or working-tree entry for a unified diff. Untracked text files u
 
 The change list omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
+### Read GitHub pull requests
+
+With GitHub CLI (`gh`) installed and signed in on the host, open **Git → GitHub**. The host reads up to 30 open pull requests from the project's GitHub.com `origin` over the GitHub API. Use a standard HTTPS or SSH remote without embedded credentials. Git push credentials alone may not grant API access.
+
+Select a pull request to see its description, branches, head revision and reported CI checks. **Refresh** reloads the current list or detail. Return to the list to pick another request. GitHub access is read-only and available only in the owner interface. Each CLI request has a 15-second timeout and a 1 MiB output limit.
+
 ### Commit and push
 
 Open **Git** in the side panel. Use **+** and **−** to choose what goes into the next commit, or review the full file list and explicitly confirm **Commit everything** when nothing is staged. A changed path list requires a new review. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.

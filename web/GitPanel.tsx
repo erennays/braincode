@@ -3,6 +3,7 @@ import { CommitBox, useGitActions } from "./CommitBox";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
+import { GitHub } from "./GitHub";
 import "./git.css";
 
 type Change = { path: string; status: string; staged: boolean };
@@ -31,7 +32,8 @@ const copy = {
 
 export function GitPanel({ project, language, changed }: { project: Project; language: Language; changed: () => void }) {
   const t = copy[language];
-  const [history, showHistory] = useState(false);
+  const [mode, setMode] = useState("changes");
+  const history = mode === "history";
   const [commit, selectCommit] = useState<Commit>();
   const [file, selectFile] = useState<Change>();
   const [ignoreSpace, ignore] = useState(false);
@@ -82,14 +84,15 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
       {file && !commit && <small>{file.staged ? t.staged : t.working}</small>}
       {overview?.upstream && <small className="truncate" title={overview.upstream}>{overview.upstream} {overview.divergence}</small>}
       <button className="square git-refresh" title={t.refresh} aria-label={t.refresh}
-        onClick={() => { show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
+        onClick={() => { if (mode !== "github") show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
     </div>
     {!file && !commit && <div className="modes">
-      {[false, true].map(value => <button key={String(value)} aria-pressed={history === value}
-        onClick={() => { showHistory(value); search(""); setPage(0); }}>
-        {value ? t.history : t.changes} {overview && (value ? overview.history.length : overview.changes.length)}
+      {(["changes", "history", "github"] as const).map(value => <button key={value} aria-pressed={mode === value}
+        onClick={() => { setMode(value); search(""); setPage(0); }}>
+        {value === "github" ? "GitHub" : t[value]} {overview && value !== "github" && overview[value].length}
       </button>)}
     </div>}
+    {mode === "github" ? <GitHub project={project} language={language} retry={retry} /> : <>
     <div className="file-query">
       <input type="search" aria-label={filter} placeholder={filter} value={query} maxLength={128}
         onChange={event => { search(event.target.value); setPage(0); }} />
@@ -133,5 +136,6 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
       <button disabled={!page} onClick={() => setPage(page - 1)}>{t.previous}</button>
       <button disabled={start + limit >= count} onClick={() => setPage(page + 1)}>{t.next}</button>
     </div>}
+    </>}
   </section>;
 }
