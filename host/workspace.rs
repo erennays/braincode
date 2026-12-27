@@ -357,6 +357,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                     Some(path) => folders::resolve(&path)?,
                     None => data.join("projects"),
                 };
+                crate::brain::outside(db, &base)?;
                 folders::create(&base, name)?
             };
             db.execute(
@@ -620,7 +621,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 14 {
+    if version(db)? == 15 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -633,8 +634,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=13 => {}
-        14 => return Ok(()),
+        4..=14 => {}
+        15 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -674,11 +675,14 @@ fn migrate(db: &mut Connection) -> Result<()> {
         WHERE c.archived=0 AND p.archived=0;",
         )?;
     }
-    setup.execute_batch(
-        "ALTER TABLE chats ADD COLUMN parent INTEGER REFERENCES chats(id) ON DELETE SET NULL;
+    if previous < 14 {
+        setup.execute_batch(
+            "ALTER TABLE chats ADD COLUMN parent INTEGER REFERENCES chats(id) ON DELETE SET NULL;
         CREATE INDEX chat_parent ON chats(parent);",
-    )?;
-    setup.pragma_update(None, "user_version", 14)?;
+        )?;
+    }
+    setup.execute_batch("ALTER TABLE settings ADD COLUMN brain TEXT")?;
+    setup.pragma_update(None, "user_version", 15)?;
     setup.commit()?;
     Ok(())
 }

@@ -292,6 +292,7 @@ fn start(
     {
         return Err(Error::Stale);
     }
+    crate::brain::separate(&tx, &folders::resolve(folder)?)?;
     // Remove the entry and insert its message in the same transaction.
     if let Some(id) = queued
         && tx.execute(
@@ -513,7 +514,9 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             if sessions.len() >= 16 {
                 return Err(Error::Running);
             }
-            if folders::printable(&folders::resolve(&folder)?)? != folder {
+            let root = folders::resolve(&folder)?;
+            crate::brain::separate(&db, &root)?;
+            if folders::printable(&root)? != folder {
                 return Err(Error::Folder);
             }
             if db.query_row("SELECT revision FROM settings", [], |r| {

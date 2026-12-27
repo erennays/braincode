@@ -333,3 +333,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .subagents:has(.questions) { max-height: 38dvh; }
 .subagents > div > button { color: var(--accent); padding: 5px 8px; }
 .subagents > div > small { color: var(--muted); }
+.brain fieldset { display: grid; gap: 10px; border: 0; min-width: 0; margin: 0; padding: 0; }
+.brain .row { gap: 8px; flex-wrap: wrap; align-items: center; }
+.brain .row input { flex: 1 1 150px; min-width: 0; margin: 0; background: var(--hover); padding: 8px; border-radius: 6px; }
+.brain small, .brain strong { overflow-wrap: anywhere; }
+.brain small { display: block; color: var(--quiet); }
+.brain textarea { width: 100%; height: 29dvh; }
+.brain-results { max-height: 20dvh; overflow: auto; }
+.brain-results button { display: block; width: 100%; text-align: left; overflow-wrap: anywhere; }

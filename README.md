@@ -102,6 +102,16 @@ In the same conversation, select the next agent and choose **Review handoff** ab
 
 The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, previous attachments, tool records and unfinished replies. Visible messages can still contain sensitive information. The transfer is not stored as another message or applied to queued prompts. A new provider receives no personal notebook or native session state.
 
+## Use Brain memory
+
+BrainCode can work with a local Markdown memory folder that provides its own `beyin.py` program. The feature is off until you choose **Brain** above the message box, enter the folder and select **Trust and connect**. This runs `beyin.py` with your account permissions, so connect only a folder you trust. Python 3 must be available on the host. BrainCode does not install or bundle the program.
+
+Search the memory, open the project note or enter a note path. Project notes are matched by name in `300-Projects`, `Projects` or `Projeler`. Only Markdown notes are available. Hidden folders and agent instruction files are excluded. **Save note** changes the local file and refuses to overwrite a note that changed elsewhere. **Load Git version** brings the last committed copy into the editor for review before saving.
+
+Agents do not receive the memory automatically. **Review for handoff** opens an editable copy with the usual handoff limit, and **Include once** adds it to the next request only. While a folder is connected, agents cannot start in a project inside it or in one that contains it. This check covers the project folder. An agent working elsewhere can still reach the memory through an approved action or its own permissions.
+
+**Check for updates** only reports versions. Update the program with its own tools. **Disconnect** leaves every note in place.
+
 ## Review and restore one file
 
 In an unshared Git project, select **Review file changes** under an agent reply. Choose a file, inspect the changed region or expand the full versions. Choose **Restore this file** and confirm the path. This restores the working copy as it was before that turn, including uncommitted text. Missing files can be recreated in an existing directory. New files are preview-only. The Git index, commits, external actions and conversation history are unchanged.

@@ -291,8 +291,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       send={answers => void request({ type: "answer", id: live.question!.id, answers })} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
-    {!waiting && !writing && state.messages.some(m => m.status) &&
-      <Handoff key={choice.provider} messages={state.messages} provider={choice.provider} language={language}
+    {!waiting && !writing &&
+      <Handoff project={state.projects.find(p => p.id === state.project)?.name} key={choice.provider} messages={state.messages} provider={choice.provider} language={language}
         session={live?.provider === choice.provider && ready ? live : undefined}
         fresh={() => void request({ type: "fresh" })}
         value={handoff} change={setTransfer} disabled={locked || !!queued} />}

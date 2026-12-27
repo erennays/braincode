@@ -1307,3 +1307,63 @@ test("GitHub creation rechecks the published commit and sends only the approved 
   assert.equal(await call("github/create", input), 42);
   assert.deepEqual(JSON.parse(await readFile(log, "utf8")), { head: "feat/one", ...fields });
 });
+
+test("Brain memory stays opt-in, edits only reviewed notes and keeps agents outside", { timeout: 20000 }, async t => {
+  const { mkdtemp, mkdir, readFile, writeFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const root = await mkdtemp(resolve("target/brain-test-"));
+  const vault = resolve(root, "vault");
+  const inner = resolve(vault, "inner");
+  const apart = resolve(root, "apart");
+  await mkdir(inner, { recursive: true });
+  await mkdir(apart);
+  await mkdir(resolve(vault, "Projects"));
+  await writeFile(resolve(vault, "Projects/apart.md"), "old");
+  await writeFile(resolve(vault, "beyin.py"), `import hashlib, json, pathlib, sys
+args = sys.argv[1:]
+digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+if args == ["--version"]:
+    print("Beyin 9.9.9")
+elif args[0] == "note-read":
+    p = pathlib.Path(args[1])
+    print(json.dumps({"exists": p.exists(), "sha256": digest(p), "content": p.read_text("utf-8") if p.exists() else None}))
+elif args[0] == "context":
+    print(json.dumps({"records": [{"source": s, "text": args[-1]} for s in ("Projects/apart.md", "AGENTS.md", "../x.md")]}))
+elif args[0] == "note-edit":
+    req = json.load(sys.stdin)
+    p = pathlib.Path(req["source"])
+    if digest(p) != req["expected_sha256"]:
+        sys.exit(1)
+    p.write_text(req["content"] if "content" in req else req["edits"][0]["new"], "utf-8")
+    print(json.dumps({"sha256": digest(p)}))
+`);
+  const { work, agent, call } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]),
+  });
+  const brain = (action, input = {}, status) => call("brain", { action, vault, ...input }, status);
+  assert.deepEqual(await brain("status"), { vault: null });
+  await brain("read", { vault: null, path: "Projects/apart.md" }, 403);
+  await brain("connect", { vault: null, folder: apart }, 400);
+  const linked = await brain("connect", { vault: null, folder: vault });
+  assert.equal(linked.version, "9.9.9");
+  assert.equal(linked.vault, vault);
+  assert.equal((await brain("project", { slug: "apart" })).path, "Projects/apart.md");
+  assert.deepEqual((await brain("search", { query: "--plan" })).rows, [{ path: "Projects/apart.md", text: "--plan" }]);
+  const note = await brain("read", { path: "Projects/apart.md" });
+  assert.equal(note.content, "old");
+  const edit = { path: "Projects/apart.md", expected: note.sha, original: "old", content: "yeni" };
+  await brain("save", edit);
+  assert.equal(await readFile(resolve(vault, "Projects/apart.md"), "utf8"), "yeni");
+  await brain("save", edit, 500);
+  for (const path of ["AGENTS.md", "../x.md", "beyin.py", ".git/x.md"]) {
+    await brain("save", { path, expected: null, original: null, content: "x" }, 400);
+  }
+  await work();
+  for (const [name, folder, allowed] of [["Inner", inner, false], ["Outer", root, false], ["Apart", apart, true]]) {
+    await work({ type: "add", name, folder, shared: false });
+    await work({ type: "newChat", title: name });
+    if (allowed) await agent("connect", { trusted: true });
+    else await agent("connect", { trusted: true }, 403);
+  }
+  assert.deepEqual(await brain("disconnect"), { vault: null });
+});

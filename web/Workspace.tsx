@@ -137,7 +137,7 @@ function failure(error: unknown, t: Text) {
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
   if (key === "folder") return t.folderError;
-  if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale") return t[key];
+  if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale" || key === "forbidden") return t[key];
   return t.offline;
 }
 

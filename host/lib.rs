@@ -2,6 +2,7 @@ mod acp;
 mod activity;
 mod agent;
 mod attachments;
+mod brain;
 mod catalog;
 mod checkpoint;
 mod claude;
@@ -205,6 +206,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
             "/api/terminal",
             post(terminal::handle).with_state(terminals),
         )
+        .route("/api/brain", post(brain::handle))
         .route("/api/files", post(files::handle))
         .route("/api/git", post(git::handle))
         .route("/api/github", post(github::handle))

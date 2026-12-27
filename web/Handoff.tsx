@@ -1,3 +1,4 @@
+import { Brain } from "./Brain";
 import { useRef, useState } from "react";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
@@ -47,8 +48,8 @@ export function handoffText(messages: Snapshot["messages"], brief = false) {
 }
 
 export type Transfer = { provider: Provider; text: string };
-export function Handoff({ messages, provider, language, value, change, disabled, session, fresh }: {
-  session?: AgentStatus; fresh: () => void;
+export function Handoff({ project, messages, provider, language, value, change, disabled, session, fresh }: {
+  project?: string; session?: AgentStatus; fresh: () => void;
   messages: Snapshot["messages"]; provider: Provider; language: Language; value?: Transfer;
   change: (value?: Transfer) => void; disabled: boolean;
 }) {
@@ -60,12 +61,17 @@ export function Handoff({ messages, provider, language, value, change, disabled,
   const [custom, customize] = useState(false);
   const [text, edit] = useState("");
   return <div className="handoff">
-    <button type="button" disabled={disabled} onClick={() => {
+    <Brain project={project} language={language} disabled={disabled} attached={!!value} review={note => {
+      customize(true);
+      edit(excerpt(note, true, limit));
+      dialog.current?.showModal();
+    }} />
+    {(value || messages.some(m => m.status)) && <button type="button" disabled={disabled} onClick={() => {
       shorten(false);
       customize(!!value);
       edit(value?.text ?? handoffText(messages));
       dialog.current?.showModal();
-    }}>{value ? t.attached : t.review} · {providerNames[provider]}</button>
+    }}>{value ? t.attached : t.review} · {providerNames[provider]}</button>}
     {value && <button type="button" disabled={disabled} onClick={() => change()}>{t.remove}</button>}
     {session ? <>
       <small className="context-window" title={provider === "codex" ? t.estimated : undefined}>

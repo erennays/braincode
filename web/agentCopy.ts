@@ -2,6 +2,7 @@ import type { Language } from "./language";
 
 export const agentCopy = {
   en: {
+    forbidden: "Agents cannot work in a folder that contains the connected Brain or sits inside it. Choose another project folder.",
     choose: "Agent and model", defaultModel: "Default model", findModel: "Find a model…", favorites: "Favorites",
     favorite: "Add to favorites", unfavorite: "Remove from favorites", showMore: "Show more", noModels: "No matching models.",
     noFavorites: "Star a model to keep it here.", trustFolder: "Trust this folder?", trustConnect: "Trust and connect",
@@ -48,6 +49,7 @@ export const agentCopy = {
     failed: "Check the connection and refresh before trying again.",
   },
   tr: {
+    forbidden: "Ajanlar, bağlı İkinci Beyin klasörünün içinde veya onu kapsayan bir klasörde çalışamaz. Başka bir proje klasörü seç.",
     choose: "Ajan ve model", defaultModel: "Varsayılan model", findModel: "Model ara…", favorites: "Favoriler",
     favorite: "Favorilere ekle", unfavorite: "Favorilerden çıkar", showMore: "Daha fazla göster", noModels: "Eşleşen model yok.",
     noFavorites: "Bir modeli yıldızlarsan burada durur.", trustFolder: "Bu klasöre güveniyor musun?", trustConnect: "Güven ve bağlan",

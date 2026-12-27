@@ -2,9 +2,13 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Next milestone — Shared Brain memory
+## Current milestone — Shared Brain memory
 
-Agree on opt-in, what may be read or written, and how the owner reviews shared context before implementation. Keep private content out of the public repository.
+The first slice connects one existing memory folder per host through its own `beyin.py` program. It is off by default. Search, project notes, conflict-checked saves, loading the committed copy and reviewed one-time handoff work from the **Brain** dialog. The interface name is **BrainCode Brain** in English and **BrainCode İkinci Beyin** in Turkish. Do not show the upstream project's name in the application. Search and storage stay in the connected program so its updates apply without a BrainCode release. SQLite version 15 stores the folder. No new dependencies.
+
+Agents cannot start in a project inside the connected folder or in one that contains it. This is a start check on the project folder and does not sandbox agents working elsewhere.
+
+Next: decide whether agents should ever run inside the folder with filtered writes, then add setup for users without a memory folder and updates after confirmation. Keep private content out of the public repository.
 
 ## GitHub integration
 
