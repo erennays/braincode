@@ -17,6 +17,7 @@ use std::{
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     project: i64,
+    chat: Option<i64>,
     folder: String,
     revision: Option<String>,
     path: Option<String>,
@@ -185,8 +186,8 @@ fn status(root: &Path) -> Result<String> {
     )
 }
 
-fn repository(project: i64, folder: &str) -> Result<PathBuf> {
-    let root = files::project_root(project, folder)?;
+fn repository(project: i64, chat: Option<i64>, folder: &str) -> Result<PathBuf> {
+    let root = files::project_root(project, chat, folder)?;
     root.join(".git")
         .symlink_metadata()
         .is_ok_and(|m| m.is_dir() || m.is_file())
@@ -195,7 +196,7 @@ fn repository(project: i64, folder: &str) -> Result<PathBuf> {
 }
 
 fn inspect(input: Request) -> Result<View> {
-    let root = repository(input.project, &input.folder)?;
+    let root = repository(input.project, input.chat, &input.folder)?;
     let revision = match input.revision {
         Some(id) if matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
             Some(format!("{id}^{{commit}}"))
@@ -279,6 +280,7 @@ fn remote(root: &Path) -> Result<Option<String>> {
 #[derive(Deserialize)]
 pub struct Write {
     project: i64,
+    chat: Option<i64>,
     folder: String,
     action: Action,
 }
@@ -380,7 +382,7 @@ fn act(root: &Path, args: &[&str]) -> Result<Outcome> {
 }
 
 fn change(input: Write) -> Result<Outcome> {
-    let root = repository(input.project, &input.folder)?;
+    let root = repository(input.project, input.chat, &input.folder)?;
     match &input.action {
         Action::Stage { path } | Action::Unstage { path } => {
             let mut args = if matches!(input.action, Action::Stage { .. }) {

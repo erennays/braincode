@@ -302,7 +302,7 @@ fn start(
         return Err(Error::Stale);
     }
     workspace::ensure_idle(&tx, request.project, Some(request.chat))?;
-    if workspace::current_folder(&tx, request.project)? != folder {
+    if workspace::effective_folder(&tx, request.project, Some(request.chat))? != folder {
         return Err(Error::Stale);
     }
     let inserted=tx.execute(
@@ -362,12 +362,7 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
 fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
     let mut db = workspace::connection(&folders::data_dir()?)?;
     let chat = request.chat;
-    let folder: String = db.query_row(
-        "SELECT p.folder FROM projects p JOIN chats c ON c.project=p.id
-        WHERE p.id=? AND c.id=? AND p.archived=0 AND c.archived=0",
-        params![request.project, chat],
-        |r| r.get(0),
-    )?;
+    let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     let mut sessions = pool.0.lock().map_err(|_| Error::Agent)?;
     let mut entry = sessions.get_mut(&chat);
     if let Some(s) = &mut entry {
@@ -738,8 +733,7 @@ impl Pool {
             sessions.retain(|id, s| {
                 let keep: bool = db
                     .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM chats c JOIN projects p ON p.id=c.project
-                    WHERE c.id=? AND c.archived=0 AND p.archived=0 AND p.folder=?)",
+                        "SELECT EXISTS(SELECT 1 FROM chat_folders WHERE chat=? AND folder=?)",
                         params![id, s.folder],
                         |r| r.get(0),
                     )

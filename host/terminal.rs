@@ -67,6 +67,7 @@ enum Action {
 
 #[derive(Deserialize)]
 pub struct Request {
+    chat: Option<i64>,
     project: i64,
     action: Action,
 }
@@ -228,7 +229,7 @@ fn open(
 fn run(pool: Pool, req: Request) -> Result<Value> {
     let db = workspace::connection(&folders::data_dir()?)?;
     let mut registry = pool.0.lock().map_err(|_| Error::Terminal)?;
-    let folder = workspace::current_folder(&db, req.project)?;
+    let folder = workspace::effective_folder(&db, req.project, req.chat)?;
     let id = match &req.action {
         Action::List => {
             let available: Vec<_> = shells()
@@ -330,9 +331,18 @@ fn run(pool: Pool, req: Request) -> Result<Value> {
 }
 
 impl Pool {
-    pub fn while_closed<T>(&self, project: i64, change: impl FnOnce() -> Result<T>) -> Result<T> {
+    pub fn while_closed<T>(
+        &self,
+        project: i64,
+        folder: Option<&str>,
+        change: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
         let registry = self.0.lock().map_err(|_| Error::Terminal)?;
-        if registry.sessions.values().any(|s| s.project == project) {
+        if registry
+            .sessions
+            .values()
+            .any(|s| s.project == project && folder.is_none_or(|path| s.folder == path))
+        {
             return Err(Error::TerminalOpen);
         }
         change()

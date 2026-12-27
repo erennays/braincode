@@ -61,7 +61,7 @@ export function Files({ project, language, editor, attach }: Props) {
     const controller = new AbortController();
     setView(undefined);
     const timer = setTimeout(() => {
-      post<View>("files", { project: project.id, folder: project.folder, path, hidden, query }, controller.signal)
+      post<View>("files", { project: project.id, chat: project.chat, folder: project.folder, path, hidden, query }, controller.signal)
         .then(result => { if (!controller.signal.aborted) setView(result); })
         .catch(() => { if (!controller.signal.aborted) setView(null); });
     }, query ? 250 : 0);

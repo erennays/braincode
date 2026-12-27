@@ -34,12 +34,7 @@ fn access_draft(input: Draft) -> Result<Value> {
     };
     let tx = db.transaction_with_behavior(behavior)?;
     let chat = input.chat;
-    let folder: String = tx.query_row(
-        "SELECT p.folder FROM chats c JOIN projects p ON c.project=p.id
-         WHERE c.id=? AND p.id=? AND c.archived=0 AND p.archived=0",
-        params![chat, input.project],
-        |r| r.get(0),
-    )?;
+    let folder = workspace::effective_folder(&tx, input.project, Some(chat))?;
     if folder != input.folder {
         return Err(Error::Stale);
     }

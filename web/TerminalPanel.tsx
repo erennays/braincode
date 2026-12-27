@@ -34,8 +34,8 @@ type Props = {
   attach?: (value: string) => void;
 };
 
-function call<T>(project: number, action: object) {
-  return post<T>("terminal", { project, action });
+function call<T>(project: Project, action: object) {
+  return post<T>("terminal", { project: project.id, chat: project.chat, action });
 }
 
 export default function TerminalPanel({ project, language, hide, attach }: Props) {
@@ -53,7 +53,7 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
 
   useEffect(() => {
     let active = true;
-    call<List>(project.id, { type: "list" }).then(result => {
+    call<List>(project, { type: "list" }).then(result => {
       if (!active) return;
       setList(result);
       setShell(result.shells[0] ?? "");
@@ -95,20 +95,20 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
     const resize = () => {
       if (!active || !element.clientWidth || !element.clientHeight) return;
       fit.fit();
-      void call(project.id, { type: "resize", id, cols: term.cols, rows: term.rows }).catch(fail);
+      void call(project, { type: "resize", id, cols: term.cols, rows: term.rows }).catch(fail);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     term.onSelectionChange(() => setSelection(term.getSelection()));
     term.onData(data => {
       writes = writes.then(async () => {
-        if (active && data) await call(project.id, { type: "write", id, data });
+        if (active && data) await call(project, { type: "write", id, data });
       });
       void writes.catch(fail);
     });
     async function read() {
       try {
-        const page = await call<Page>(project.id, { type: "read", id, cursor });
+        const page = await call<Page>(project, { type: "read", id, cursor });
         if (!active) return;
         if (page.reset) term.reset();
         cursor = page.cursor;
@@ -141,11 +141,11 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
     setPending(true);
     try {
       if (type === "open") {
-        const tab = await call<Tab>(project.id, { type, shell, folder: project.folder });
+        const tab = await call<Tab>(project, { type, shell, folder: project.folder });
         setList({ ...list, tabs: [...list.tabs, tab] });
         select(tab.id);
       } else {
-        await call(project.id, { type, id });
+        await call(project, { type, id });
         if (type === "close") {
           const tabs = list.tabs.filter(tab => tab.id !== id);
           setList({ ...list, tabs });

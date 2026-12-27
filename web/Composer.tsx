@@ -237,7 +237,7 @@ export function Composer({ state, folder, language, busy, modifier, save, refres
   }, []);
 
   const slash = useSlash({
-    project: state.project!, folder, language, draft, provider: choice.provider, commands: session?.commands,
+    project: state.project!, chat: state.chat!, folder, language, draft, provider: choice.provider, commands: session?.commands,
     planning: !!choice.plan, supported, enabled: !locked && !unavailable && !queued && !waiting && !writing,
     edit: body => store.edit({ body }), plan: plan => pick({ ...choice, plan, access: "read" }),
     model: () => menu.current?.showPopover(),

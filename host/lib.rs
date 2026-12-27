@@ -20,6 +20,7 @@ mod terminal;
 mod transport;
 mod usage;
 mod workspace;
+mod worktree;
 
 use axum::{
     Json, Router,
@@ -205,6 +206,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
         )
         .route("/api/files", post(files::handle))
         .route("/api/git", post(git::handle))
+        .route("/api/worktrees", post(worktree::handle))
         .route("/api/git/write", post(git::write))
         .route("/api/editor", post(editor::handle))
         .route("/api/usage", post(usage::handle))

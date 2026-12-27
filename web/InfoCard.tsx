@@ -18,7 +18,7 @@ export function InfoCard({ language, host, project, repository, editor, stamp, o
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    post<Summary>("git", { project: id, folder }, controller.signal).then(setGit)
+    post<Summary>("git", { project: id, chat: project?.chat, folder }, controller.signal).then(setGit)
       .catch(() => { if (!controller.signal.aborted) setGit(null); });
     return () => controller.abort();
   }, [id, folder, stamp]);

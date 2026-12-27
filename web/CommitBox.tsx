@@ -35,7 +35,7 @@ export function useGitActions(project: Project, language: Language, done: () => 
     setNote(undefined);
     let ok = false;
     try {
-      const result = await post<Outcome>("git/write", { project: project.id, folder: project.folder, action }, undefined, 130_000);
+      const result = await post<Outcome>("git/write", { project: project.id, chat: project.chat, folder: project.folder, action }, undefined, 130_000);
       ok = result.ok;
       if (!ok) setNote({ ok, text: result.output || t.failed });
       else if (action.type === "commit") setNote({ ok, text: t.committed });

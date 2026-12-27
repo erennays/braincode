@@ -26,9 +26,10 @@ pub struct Capture {
 
 fn exclusive(db: &Connection, project: i64, folder: &str) -> Result<bool> {
     Ok(db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM projects WHERE id=? AND folder=? AND shared=0 AND archived=0)
-         AND (SELECT count(*) FROM projects WHERE folder=?)=1",
-        params![project, folder, folder],
+        "SELECT EXISTS(SELECT 1 FROM projects p WHERE p.id=?1 AND p.shared=0 AND p.archived=0
+         AND (p.folder=?2 OR EXISTS(SELECT 1 FROM checkouts w JOIN chats c ON c.id=w.chat WHERE c.project=p.id AND w.folder=?2)))
+         AND (SELECT count(*) FROM projects WHERE folder=?2)+(SELECT count(*) FROM checkouts WHERE folder=?2)=1",
+        params![project, folder],
         |r| r.get(0),
     )?)
 }
@@ -270,7 +271,9 @@ fn review(input: Request) -> Result<Value> {
         params![input.message, input.chat, input.project],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    if !exclusive(&tx, input.project, &folder)? {
+    if workspace::effective_folder(&tx, input.project, Some(input.chat))? != folder
+        || !exclusive(&tx, input.project, &folder)?
+    {
         return Err(Error::Stale);
     }
     let Some(path) = input.path else {

@@ -48,6 +48,7 @@ pub fn commands(value: &Value) -> Vec<Command> {
 #[derive(Deserialize)]
 pub struct Request {
     project: i64,
+    chat: Option<i64>,
     folder: String,
 }
 
@@ -90,7 +91,7 @@ fn descriptor(root: &Path, path: &str) -> Option<String> {
 }
 
 fn scan(request: Request) -> Result<Vec<Skill>> {
-    let root = files::project_root(request.project, &request.folder)?;
+    let root = files::project_root(request.project, request.chat, &request.folder)?;
     let mut skills = Vec::new();
     for (dir, provider) in [
         (".agents/skills", None),

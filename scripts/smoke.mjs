@@ -1124,3 +1124,76 @@ test("project skills stay within their checkout and expose only display metadata
     { name: "inspect", description: "Check changes", provider: null, path: ".agents/skills/inspect/SKILL.md" },
   ]);
 });
+
+test("worktree conversations retain their checkout and leave the source untouched", { timeout: 30000 }, async t => {
+  const { mkdtemp, mkdir, writeFile, readFile, rename } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const dir = await mkdtemp(resolve("target/worktrees-"));
+  const source = resolve(dir, "repo");
+  const folder = resolve(dir, "repo-worktrees", "feature", "one");
+  const git = (...args) => execFileSync("git", args, { cwd: source, encoding: "utf8" }).trim();
+  await mkdir(source);
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.invalid");
+  git("config", "user.name", "Test");
+  git("config", "commit.gpgsign", "false");
+  await writeFile(resolve(source, "sample"), "base");
+  git("add", "sample");
+  git("commit", "-qm", "base");
+  git("branch", "stable");
+  await writeFile(resolve(source, "sample"), "latest");
+  git("commit", "-qam", "latest");
+  await writeFile(resolve(source, "sample"), "unsaved");
+  const env = { BRAINCODE_DATA_DIR: resolve(dir, "data"),
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) };
+  const first = await agentHost(t, env);
+  await first.work();
+  await first.work({ type: "add", name: "Repo", folder: source, shared: false });
+  await first.work({ type: "newChat", title: "Shared" });
+  const load = { type: "load" };
+  const original = await first.call("workspace", { action: load });
+  const options = await first.call("worktrees", { folder: source });
+  assert.equal(options.current, "main");
+  assert.deepEqual(options.branches, ["main", "stable"]);
+  const create = branch => ({ type: "newChat", title: "Separate", checkout: { kind: "new", base: "stable", branch } });
+  await mkdir(resolve(dir, "repo-worktrees", "busy"), { recursive: true });
+  for (const branch of ["main", "../escape", "busy", "bad..name"]) {
+    assert.equal(await first.call("workspace", { action: create(branch) }, 409), "worktree");
+  }
+  await first.work(create("feature/one"));
+  const saved = await first.call("workspace", { action: load });
+  assert.equal(saved.chats.length, 2);
+  assert.equal(saved.chats[0].folder, folder);
+  assert.equal(saved.projects[0].folder, source);
+  assert.equal(await readFile(resolve(folder, "sample"), "utf8"), "base");
+  assert.equal(await readFile(resolve(source, "sample"), "utf8"), "unsaved");
+  assert.equal(git("branch", "--show-current"), "main");
+  await first.call("git", { folder: source, revision: undefined }, 409);
+  assert.equal((await first.call("files", { folder, path: "sample", hidden: false })).text, "base");
+  await first.call("files", { folder, chat: original.chat, path: "sample", hidden: false }, 409);
+  await first.call("draft", { folder, version: 0, body: "Local", files: [] });
+  await first.agent("connect");
+  assert.equal((await first.settle()).phase, "ready");
+  const shell = process.platform === "win32" ? "cmd" : "sh";
+  const tab = await first.call("terminal", { action: { type: "open", shell, folder } });
+  assert.deepEqual((await first.call("terminal", { chat: original.chat, action: { type: "list" } })).tabs, []);
+  assert.equal(await first.call("workspace", { action: { type: "removeChat" } }, 409), "terminalOpen");
+  await first.call("terminal", { action: { type: "close", id: tab.id } });
+  await first.call("workspace", { action: create("feature/one") }, 409);
+  assert.equal((await first.agent("status")).phase, "ready");
+  await first.agent("disconnect");
+  first.stop();
+  const second = await agentHost(t, env);
+  await second.work(load, { project: saved.project, chat: saved.chat });
+  assert.equal((await second.call("draft", { folder })).body, "Local");
+  assert.equal((await second.call("git", { folder, revision: undefined })).branch, "feature/one");
+  assert.deepEqual((await second.call("worktrees", { folder: source })).folders, [folder]);
+  await second.work({ type: "newChat", title: "Reuse", checkout: { kind: "existing", folder } });
+  assert.equal((await second.call("workspace", { action: load })).chats[0].folder, folder);
+  await second.work({ type: "removeChat" });
+  await rename(folder, folder + "-moved");
+  const missing = await second.call("workspace", { action: load, chat: saved.chat });
+  assert.equal(missing.available, false);
+  assert.equal(missing.chats[0].folder, folder);
+});

@@ -18,18 +18,18 @@ const copy = {
 type Skill = Command & { path: string; provider: Provider | null };
 type Entry = Command & { kind: "local" | "skill" | "command"; path?: string };
 
-function useSkills(project: number, folder: string, open: boolean) {
+function useSkills(project: number, folder: string, open: boolean, chat?: number) {
   const [items, set] = useState<Skill[] | null>();
   const [version, refresh] = useState(0);
   useEffect(() => {
     set(undefined);
     if (!open) return;
     const controller = new AbortController();
-    post<Skill[]>("skills", { project, folder }, controller.signal).then(data => {
+    post<Skill[]>("skills", { project, folder, chat }, controller.signal).then(data => {
       if (!controller.signal.aborted) set(data);
     }).catch(() => { if (!controller.signal.aborted) set(null); });
     return () => controller.abort();
-  }, [project, folder, open, version]);
+  }, [project, folder, open, version, chat]);
   return { items, retry: () => refresh(v => v + 1) };
 }
 
@@ -40,7 +40,7 @@ function matches(item: Command, query: string) {
 export function SkillInventory({ project, language }: { project: Project; language: Language }) {
   const t = copy[language];
   const [query, search] = useState("");
-  const { items, retry } = useSkills(project.id, project.folder, true);
+  const { items, retry } = useSkills(project.id, project.folder, true, project.chat);
   const shown = items?.filter(item => matches(item, items.length >= 5 ? query : ""));
   return <details className="skill-inventory">
     <summary>{t.skills} · {project.name}</summary>
@@ -69,7 +69,7 @@ export function slashEntries(provider: Provider, commands: Command[], skills: Sk
     Number(b.name.toLowerCase().startsWith(query)) - Number(a.name.toLowerCase().startsWith(query)));
 }
 
-type Props = { project: number; folder: string; language: Language; draft: string; enabled: boolean;
+type Props = { chat: number; project: number; folder: string; language: Language; draft: string; enabled: boolean;
   provider: Provider; commands?: Command[]; planning: boolean; supported: boolean;
   edit: (text: string) => void; plan: (active: boolean) => void; model: () => void };
 
@@ -81,7 +81,7 @@ export function useSlash(props: Props) {
   const [closed, dismiss] = useState(false);
   const [index, highlight] = useState(0);
   const open = enabled && focused && !closed && /^\/[\p{L}\p{N}_.:-]*$/u.test(draft);
-  const { items, retry } = useSkills(project, folder, open);
+  const { items, retry } = useSkills(project, folder, open, props.chat);
   const entries = open ? slashEntries(provider, commands ?? [], items ?? [], draft.slice(1).toLowerCase(), language, planning, supported) : [];
   const active = Math.min(index, entries.length - 1);
   useEffect(() => {

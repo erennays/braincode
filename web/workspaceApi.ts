@@ -1,5 +1,6 @@
 import type { Limit } from "./quota";
 export type Project = {
+  chat?: number;
   id: number;
   name: string;
   folder: string;
@@ -7,7 +8,7 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
+export type Chat = { folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
@@ -34,7 +35,7 @@ export type Action =
   | { type: "edit"; name: string; folder: string; shared: boolean }
   | { type: "root"; folder: string | null }
   | { type: "archiveChat" | "archiveProject" | "pin"; value: boolean }
-  | { type: "newChat" | "rename"; title: string }
+  | { type: "newChat" | "rename"; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
   | { type: "recall"; message: number; latest: number; rewind: boolean }
   | { type: "fork"; message: number; title: string }
   | { type: "message"; body: string };
@@ -70,7 +71,7 @@ export function lastSelection(): Selection {
 }
 
 export const openEditor = (project: Project, path?: string) =>
-  post<true>("editor", { project: project.id, folder: project.folder, path });
+  post<true>("editor", { project: project.id, chat: project.chat, folder: project.folder, path });
 
 export type MessageHit = {
   id: number;

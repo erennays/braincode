@@ -16,6 +16,7 @@ const ENTRY_LIMIT: usize = 2000;
 #[derive(Deserialize)]
 pub struct Request {
     project: i64,
+    chat: Option<i64>,
     folder: String,
     path: String,
     hidden: bool,
@@ -38,9 +39,9 @@ pub enum View {
     Large,
 }
 
-pub fn project_root(project: i64, expected: &str) -> Result<PathBuf> {
+pub fn project_root(project: i64, chat: Option<i64>, expected: &str) -> Result<PathBuf> {
     let db = workspace::connection(&folders::data_dir()?)?;
-    let folder = workspace::current_folder(&db, project)?;
+    let folder = workspace::effective_folder(&db, project, chat)?;
     if folder != expected {
         return Err(Error::Stale);
     }
@@ -101,7 +102,7 @@ fn preview(file: &Path) -> Result<View> {
 }
 
 fn view(input: Request) -> Result<View> {
-    let root = project_root(input.project, &input.folder)?;
+    let root = project_root(input.project, input.chat, &input.folder)?;
     let file = resolve(&root, &input.path)?;
     if !file.is_dir() {
         return preview(&file);

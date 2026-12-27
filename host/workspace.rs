@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
@@ -21,6 +21,7 @@ pub enum Error {
     Agent,
     Terminal,
     Git,
+    Worktree,
     GitLimit,
     GitTimeout,
     Editor,
@@ -45,7 +46,8 @@ impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let status = match self {
             Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
-            Self::TerminalOpen
+            Self::Worktree
+            | Self::TerminalOpen
             | Self::PendingDrafts
             | Self::Duplicate
             | Self::Running
@@ -104,6 +106,7 @@ enum Action {
     },
     RemoveProject,
     NewChat {
+        checkout: Option<crate::worktree::Choice>,
         title: String,
     },
     Rename {
@@ -135,6 +138,8 @@ struct Chat {
     archived: bool,
     activity: i64,
     latest: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
 }
 #[derive(Serialize)]
 struct Message {
@@ -197,6 +202,17 @@ pub(crate) fn current_folder(db: &Connection, id: i64) -> Result<String> {
     )?)
 }
 
+pub(crate) fn effective_folder(db: &Connection, project: i64, chat: Option<i64>) -> Result<String> {
+    let Some(chat) = chat else {
+        return current_folder(db, project);
+    };
+    Ok(db.query_row(
+        "SELECT folder FROM chat_folders WHERE project=? AND chat=?",
+        params![project, chat],
+        |r| r.get(0),
+    )?)
+}
+
 pub(crate) fn ensure_idle(db: &Connection, project: i64, chat: Option<i64>) -> Result<()> {
     let running: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM agent_replies a JOIN messages m ON m.id=a.message
@@ -216,7 +232,7 @@ fn recall(
     rewind: bool,
     latest: i64,
 ) -> Result<()> {
-    let folder = current_folder(db, project)?;
+    let folder = effective_folder(db, project, Some(chat))?;
     folders::resolve(&folder)?;
     // Only a prompt followed immediately by an agent reply is a sent request.
     let body: String = db.query_row(
@@ -255,7 +271,7 @@ fn recall(
 }
 
 fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> Result<i64> {
-    folders::resolve(&current_folder(db, project)?)?;
+    folders::resolve(&effective_folder(db, project, Some(chat))?)?;
     if db.execute(
         "INSERT INTO chats(project,title)
         SELECT project,? FROM chats WHERE project=? AND id=? AND archived=0
@@ -266,6 +282,7 @@ fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> R
         return Err(Error::Stale);
     }
     let branch = db.last_insert_rowid();
+    db.execute("INSERT INTO checkouts(chat,folder,base,branch) SELECT ?,folder,base,branch FROM checkouts WHERE chat=?",params![branch,chat])?;
     let mut history = db.prepare("SELECT id FROM messages WHERE chat=? AND id<=? ORDER BY id")?;
     let ids = history
         .query_map(params![chat, message], |r| r.get::<_, i64>(0))?
@@ -346,7 +363,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             let path = check_folder(db, folder, *shared, Some(project))?;
             if path != current_folder(db, project)? {
                 let pending: bool = db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM chats c WHERE c.project=? AND
+                    "SELECT EXISTS(SELECT 1 FROM chats c WHERE c.project=? AND c.id NOT IN (SELECT chat FROM checkouts) AND
                     (EXISTS(SELECT 1 FROM drafts d WHERE d.chat=c.id AND (d.body!='' OR d.files!='[]'))
                      OR EXISTS(SELECT 1 FROM followups f WHERE f.chat=c.id)))",
                     [project],
@@ -356,7 +373,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                     return Err(Error::PendingDrafts);
                 }
                 db.execute(
-                    "DELETE FROM drafts WHERE chat IN (SELECT id FROM chats WHERE project=?)",
+                    "DELETE FROM drafts WHERE chat IN (SELECT id FROM chats WHERE project=?) AND chat NOT IN (SELECT chat FROM checkouts)",
                     [project],
                 )?;
             }
@@ -389,13 +406,21 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             request.chat = Some(fork(db, project, chat, *message, title(name)?)?);
             1
         }
-        Action::NewChat { title: name } => {
-            folders::resolve(&current_folder(db, project)?)?;
+        Action::NewChat {
+            title: name,
+            checkout,
+        } => {
+            let source = current_folder(db, project)?;
+            folders::resolve(&source)?;
             db.execute(
                 "INSERT INTO chats(project,title) VALUES(?,?)",
                 params![project, title(name)?],
             )?;
-            request.chat = Some(db.last_insert_rowid());
+            let id = db.last_insert_rowid();
+            if let Some(choice) = checkout {
+                crate::worktree::assign(db, id, &source, choice)?;
+            }
+            request.chat = Some(id);
             1
         }
         Action::Rename { title: name } => db.execute(
@@ -416,7 +441,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             if body.trim().is_empty() || body.chars().count() > 120_000 {
                 return Err(Error::Invalid);
             }
-            folders::resolve(&current_folder(db, project)?)?;
+            folders::resolve(&effective_folder(db, project, Some(chat))?)?;
             db.execute(
                 "INSERT INTO messages(chat,body)
                 SELECT id,? FROM chats WHERE id=? AND project=? AND archived=0",
@@ -453,8 +478,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
     let chats = db
         .prepare(
             "SELECT c.id,c.project,c.title,c.archived,
-             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0)
-             FROM chats c LEFT JOIN messages m ON m.id=(
+             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder
+             FROM chats c LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
              ORDER BY c.id DESC",
@@ -467,6 +492,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 archived: r.get(3)?,
                 activity: r.get(4)?,
                 latest: r.get(5)?,
+                folder: r.get(6)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -478,7 +504,13 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .iter()
         .find(|c| Some(c.project) == project && Some(c.id) == request.chat && !c.archived)
         .map(|c| c.id);
-    let folder = selected.and_then(|p| folders::resolve(&p.folder).ok());
+    let folder = selected
+        .and_then(|p| effective_folder(db, p.id, chat).ok())
+        .and_then(|path| {
+            folders::resolve(&path)
+                .ok()
+                .filter(|root| folders::printable(root).ok().as_ref() == Some(&path))
+        });
     let mut messages = db
         .prepare(
             "SELECT m.id,m.body,m.created,
@@ -567,7 +599,7 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 12 {
+    if version(db)? == 13 {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -580,8 +612,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=11 => {}
-        12 => return Ok(()),
+        4..=12 => {}
+        13 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -605,11 +637,21 @@ fn migrate(db: &mut Connection) -> Result<()> {
     )",
     )?;
     setup.execute_batch(
-        "CREATE TABLE proposals (
+        "CREATE TABLE IF NOT EXISTS proposals (
         message INTEGER PRIMARY KEY REFERENCES agent_replies(message) ON DELETE CASCADE
     )",
     )?;
-    setup.pragma_update(None, "user_version", 12)?;
+    setup.execute_batch(
+        "CREATE TABLE checkouts (
+        chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+        folder TEXT NOT NULL, base TEXT NOT NULL, branch TEXT
+    );
+    CREATE INDEX checkout_folder ON checkouts(folder);
+    CREATE VIEW chat_folders AS SELECT c.id AS chat,c.project,COALESCE(w.folder,p.folder) AS folder
+        FROM chats c JOIN projects p ON p.id=c.project LEFT JOIN checkouts w ON w.chat=c.id
+        WHERE c.archived=0 AND p.archived=0;",
+    )?;
+    setup.pragma_update(None, "user_version", 13)?;
     setup.commit()?;
     Ok(())
 }
@@ -625,6 +667,19 @@ pub async fn workspace(
             request.action,
             Action::ArchiveProject { value: true } | Action::RemoveProject | Action::Edit { .. }
         );
+        let closing_folder: Option<String> = if matches!(
+            request.action,
+            Action::RemoveChat | Action::ArchiveChat { value: true }
+        ) {
+            db.query_row(
+                "SELECT folder FROM checkouts WHERE chat=?",
+                [request.chat],
+                |r| r.get(0),
+            )
+            .optional()?
+        } else {
+            None
+        };
         let invalidate = matches!(
             request.action,
             Action::ArchiveProject { .. }
@@ -637,10 +692,12 @@ pub async fn workspace(
             pool.rewind(request.chat.ok_or(Error::Invalid)?, || {
                 run(&mut db, &dir, request)
             })?
-        } else if changes_project {
-            terminals.while_closed(request.project.unwrap_or_default(), || {
-                run(&mut db, &dir, request)
-            })?
+        } else if changes_project || closing_folder.is_some() {
+            terminals.while_closed(
+                request.project.unwrap_or_default(),
+                closing_folder.as_deref(),
+                || run(&mut db, &dir, request),
+            )?
         } else {
             run(&mut db, &dir, request)?
         };

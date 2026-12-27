@@ -1,3 +1,4 @@
+import { Worktree, checkout } from "./Worktree";
 import { SkillInventory } from "./Slash";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
@@ -131,6 +132,7 @@ function Modal({ title, children, close, text }: {
 
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
+  if (key === "worktree") return t.worktree;
   if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
@@ -200,7 +202,9 @@ export function Workspace({ language, host, languageControl }: {
     if (compact) setOpen(!open);
     else setCollapsed(!collapsed);
   };
-  const project = state?.projects.find(p => p.id === state.project);
+  const chat = state?.chats.find(c => c.id === state.chat);
+  const root = state?.projects.find(p => p.id === state.project);
+  const project = root && chat?.folder ? { ...root, folder: chat.folder, chat: chat.id } : root;
   const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
   const infoShown = info && !panelKind;
   const lastPanel = useRef<"git" | "files">("files");
@@ -208,10 +212,11 @@ export function Workspace({ language, host, languageControl }: {
     if (kind) lastPanel.current = kind;
     setPanel(project && kind ? { project: project.id, kind } : undefined);
   }
-  const chat = state?.chats.find(c => c.id === state.chat);
   const secondary = wide && !panelKind && side?.chat && side.chat !== chat?.id ? side : undefined;
   const activePane = secondary?.chat === focused && focused ? focused : chat?.id;
-  const attachmentChat = activePane === chat?.id || secondary?.project === project?.id ? activePane : undefined;
+  const sameFolder = secondary?.project === project?.id &&
+    secondary?.chats.find(c => c.id === activePane)?.folder === chat?.folder;
+  const attachmentChat = activePane === chat?.id || sameFolder ? activePane : undefined;
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
 
   const run: Run = async (action, selection = current, target, step) => {
@@ -371,6 +376,7 @@ export function Workspace({ language, host, languageControl }: {
     setModal("newChat");
   }
   const active = state?.projects.filter(p => !p.archived) ?? [];
+  const targetProject = active.find(p => p.id === target);
   const archived = state?.projects.filter(p => p.archived) ?? [];
   const activeNames = new Map(active.map(p => [p.id, p.name]));
   const archivedChats = state?.chats.filter(c => c.archived && activeNames.has(c.project)) ?? [];
@@ -400,6 +406,7 @@ export function Workspace({ language, host, languageControl }: {
   function pane(view: Snapshot, primary: boolean) {
     const conversation = view.chats.find(item => item.id === view.chat)!;
     const owner = view.projects.find(item => item.id === view.project)!;
+    const folder = conversation.folder ?? owner.folder;
     const id = conversation.id;
     return {
       id, name: owner.name + " / " + conversation.title,
@@ -414,7 +421,7 @@ export function Workspace({ language, host, languageControl }: {
             void run(action, { project: owner.id, chat: id });
           }}
           highlight={primary ? highlight : undefined} />
-        <Composer key={JSON.stringify([id, owner.folder, recalled[id]])} state={view} folder={owner.folder} language={language} modifier={modifier} busy={busy}
+        <Composer key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
       </>,
@@ -447,6 +454,7 @@ export function Workspace({ language, host, languageControl }: {
               <ProjectBadge id={project.id} name={project.name} color={accents[project.id]} /><span className="truncate">{project.name}</span>
             </button>
             <Icon name="right" /><span className="truncate" title={chat?.title}>{chat?.title ?? t.chats}</span>
+            {chat?.folder && <span className="truncate" title={chat.folder}><Icon name="branch" /> {chat.folder.split(/[\\/]/).at(-1)}</span>}
             <details ref={menu} className="tools">
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div onClick={hideMenu}>
@@ -519,7 +527,7 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
         {project && state && <div className="work">
-          {!state.available && <div className="problem">{t.missing} <button onClick={() => setModal("edit")}>{t.edit}</button></div>}
+          {!state.available && <div className="problem">{t.missing} {!chat?.folder && <button onClick={() => setModal("edit")}>{t.edit}</button>}</div>}
           {chat ? <Split language={language} main={pane(state, true)} second={secondary && pane(secondary, false)}
             active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); focus(undefined); }} /> : <section className="conversation-list">
             <div className="project-lead">
@@ -545,7 +553,7 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {infoShown && state && !firstRun && <InfoCard key={project?.id} language={language} host={host} project={project}
+      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={host} project={project}
         repository={state.repository} editor={state.editor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
         openGit={() => showPanel("git")} />}
       </div>
@@ -561,7 +569,7 @@ export function Workspace({ language, host, languageControl }: {
       </div>}
       </div>
       {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
-        <TerminalPanel key={project.id} project={project} language={language} hide={() => setTerminal(undefined)}
+        <TerminalPanel key={project.id + project.folder} project={project} language={language} hide={() => setTerminal(undefined)}
           attach={attach} />
       </Suspense>}
       {firstRun && <footer className="setup-footer">
@@ -595,7 +603,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "settings" && <div className="settings-form">
           {languageControl}
-          {project && <SkillInventory key={project.id} project={project} language={language} />}
+          {project && <SkillInventory key={project.id + project.folder} project={project} language={language} />}
           <AppearanceForm language={language} {...appearance} />
           <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>
           {!firstRun && <button className="secondary" onClick={() => setModal("sidebarSettings")}><Icon name="sliders" />{t.sidebarSettings}</button>}
@@ -618,11 +626,12 @@ export function Workspace({ language, host, languageControl }: {
           </div>
         </>}
         {(modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
-          <ProjectForm text={t} project={project} kind={modal} state={state} run={run} />}
+          <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
         {(modal === "newChat" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
-          const title = String(new FormData(e.currentTarget).get("title"));
-          void run({ type: modal, title }, modal === "newChat" && target ? { project: target, chat: null } : current);
+          const form = new FormData(e.currentTarget);
+          const title = String(form.get("title"));
+          void run({ type: modal, title, checkout: checkout(form) }, modal === "newChat" && target ? { project: target, chat: null } : current);
         }}>
           {modal === "newChat" && active.length > 1 && <>
             <label htmlFor="new-chat-project">{t.projectPicker}</label>
@@ -632,7 +641,9 @@ export function Workspace({ language, host, languageControl }: {
           </>}
           <label htmlFor="title">{t.title}</label>
           <input id="title" name="title" autoFocus required maxLength={100} defaultValue={modal === "rename" ? chat?.title : ""} />
-          <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary">{modal === "rename" ? t.save : t.newChat}</button></div>
+          {modal === "newChat" && targetProject &&
+            <Worktree key={targetProject.id + targetProject.folder} project={targetProject} language={language} />}
+          <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : t.newChat}</button></div>
         </form>}
         {modal === "archive" && <>
           {!archived.length && !archivedChats.length && <small>{t.noArchive}</small>}

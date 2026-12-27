@@ -39,13 +39,21 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+## Work in a separate Git folder
+
+Open a trusted Git repository with at least one commit. In **New conversation**, **Working folder** defaults to **Project folder**. You can share the files in an existing worktree or choose **New Git worktree**. Select a local base branch, enter an unused branch name and review the destination. For example, branch `feature/search` in a project folder named `shop` goes into the sibling folder `shop-worktrees/feature/search`. The destination must not exist.
+
+The new branch starts at the selected local commit. BrainCode does not fetch or copy uncommitted changes. The agent, terminal, files, editor, project skills and Git panel use the conversation's folder. The worktree shares Git history and configuration with the original repository. Only use trusted repositories because Git can run filters and checkout hooks.
+
+Reopen the conversation to return to the same folder. If it has moved, restore the worktree at its recorded path. Removing the conversation leaves its branch and files in place. Close any open worktree terminals before archiving or removing the conversation. Manage worktree cleanup separately with Git.
+
 ## Revisit an earlier message
 
 Hover over a message or focus its controls with the keyboard. On touch screens the actions stay visible.
 
 - **Prepare to resend** loads a sent request and its attachments into the composer. Review them before sending. The history stays intact.
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
-- **Branch here** copies the conversation through the selected message into a named conversation in the same project folder. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
+- **Branch here** copies the conversation through the selected message into a named conversation in the same working folder, including a selected worktree. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
 ## Choose commands and project skills
 
@@ -96,7 +104,7 @@ Capture skips symbolic links, binary files, files over 256 KiB, and names such a
 
 ## Drafts and follow-ups
 
-BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its project folder. Clear them before changing the project folder. Deleting a conversation removes both.
+BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its working folder. Clear them before changing the project folder. Deleting a conversation removes both.
 
 While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's provider, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
 

@@ -54,7 +54,7 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
 
   useEffect(() => {
     const controller = new AbortController();
-    const base = { project: project.id, folder: project.folder, path: file?.path };
+    const base = { project: project.id, chat: project.chat, folder: project.folder, path: file?.path };
     const request = untracked
       ? post<{ kind: string; text: string }>("files", { ...base, hidden: false }, controller.signal)
         .then(data => data.kind === "text" ? { patch: data.text } : { error: "preview" })

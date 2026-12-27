@@ -13,6 +13,7 @@ use std::{
 #[derive(Deserialize)]
 pub struct Request {
     project: i64,
+    chat: Option<i64>,
     folder: String,
     path: Option<String>,
 }
@@ -38,7 +39,7 @@ pub fn available() -> bool {
 }
 
 fn open(input: Request) -> Result<()> {
-    let root = files::project_root(input.project, &input.folder)?;
+    let root = files::project_root(input.project, input.chat, &input.folder)?;
     let file = input
         .path
         .map(|path| folders::printable(&files::resolve(&root, &path)?));
