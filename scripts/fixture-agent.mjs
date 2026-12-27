@@ -1,11 +1,12 @@
-// A local ACP test peer. It never reads project files or contacts a provider. Only a "notes" turn writes a file.
+// A local ACP test peer. It never reads project files or contacts a provider. Recovery fixtures log method names and the notes fixture writes a sample file.
 import { createInterface } from "node:readline";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 
 const send = payload => console.log(JSON.stringify({ jsonrpc: "2.0", ...payload }));
 const sessionId = "fixture";
 // Provider launchers append their own arguments, which select the matching profile.
 const args = process.argv.slice(2);
+const recovery = args.includes("recover") || args.includes("reject-load");
 const antigravity = args.includes("acp");
 const copilot = args.includes("--acp");
 if (antigravity && !args.includes("--sandbox")) process.exit(7);
@@ -52,9 +53,15 @@ const chunk = (text, sessionUpdate = "agent_message_chunk", target = sessionId) 
 });
 for await (const line of createInterface({ input: process.stdin })) {
   const { method, params, id, result, error } = JSON.parse(line);
+  if (recovery && method) appendFileSync("calls.log", method + "\n");
   if (method === "initialize") {
     if (Object.keys(params.clientCapabilities).length) process.exit(1);
-    send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : {} } });
+    send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : { loadSession: recovery } } });
+  } else if (method === "session/load") {
+    if (!recovery || params.sessionId !== sessionId || params.cwd !== process.cwd()) process.exit(11);
+    if (args.includes("reject-load")) process.exit(12);
+    chunk("Replayed history must not be saved");
+    send({ id, result: config() });
   } else if (method === "session/new") {
     if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
     send({ id, result: { sessionId, ...config() } });

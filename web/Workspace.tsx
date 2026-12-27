@@ -158,7 +158,8 @@ function ProjectForm({ kind, state, project, text, run, inline = false, busy = f
   </form>;
 }
 
-function Modal({ title, children, close, text }: {
+function Modal({ title, children, close, text, locked }: {
+  locked: boolean;
   title: string; children: ReactNode; close: () => void; text: Text;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -168,10 +169,10 @@ function Modal({ title, children, close, text }: {
     dialog.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus();
     return () => dialog.close();
   }, []);
-  return <dialog className="workspace-dialog" ref={ref} aria-labelledby="modal-title" onCancel={close}>
+  return <dialog className="workspace-dialog" ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
     <div className="row">
       <h2 id="modal-title">{title}</h2>
-      <button className="square" aria-label={text.close} onClick={close}><Icon name="close" /></button>
+      <button className="square" aria-label={text.close} disabled={locked} onClick={close}><Icon name="close" /></button>
     </div>
     {children}
   </dialog>;
@@ -634,9 +635,9 @@ export function Workspace({ language, host, languageControl }: {
       </footer>}
     </div>
     {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
-      close={() => { setModal(undefined); setError(undefined); }}>
+      locked={updates.installing} close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || updates.installing}>
         {modal === "moveChat" && project && chat && <MoveChat text={t} run={run} project={project} choices={active.filter(p => p.id !== project.id)} />}
         {modal === "split" && <div className="matches split-picker">
           {activeChats.filter(c => c.id !== chat?.id).map(c =>

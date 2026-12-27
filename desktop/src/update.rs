@@ -27,6 +27,7 @@ pub async fn install_update<R: tauri::Runtime>(
     static INSTALL: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
     let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
     let suffix = package().ok_or("unsupported")?;
+    let reservation = braincode::maintenance::reserve()?;
     let updater = app
         .updater_builder()
         .timeout(Duration::from_secs(120))
@@ -43,13 +44,31 @@ pub async fn install_update<R: tauri::Runtime>(
         .await
         .map_err(|_| "download")?;
     tauri::async_runtime::spawn_blocking(move || {
-        #[cfg(target_os = "linux")]
-        return install_deb(&bytes);
-        #[cfg(not(target_os = "linux"))]
-        update.install(bytes).map_err(|_| "install")
+        reservation.prepare(&version)?;
+        if let Err(error) = install_package(bytes, update) {
+            reservation.failed();
+            return Err(error);
+        }
+        // Keep new work paused until this process exits, including after the IPC call returns.
+        static INSTALLED: std::sync::OnceLock<braincode::maintenance::Installation> =
+            std::sync::OnceLock::new();
+        let _ = INSTALLED.set(reservation);
+        Ok(())
     })
     .await
     .map_err(|_| "install")?
+}
+
+fn install_package(
+    bytes: Vec<u8>,
+    _update: tauri_plugin_updater::Update,
+) -> Result<(), &'static str> {
+    #[cfg(target_os = "linux")]
+    {
+        install_deb(&bytes)
+    }
+    #[cfg(not(target_os = "linux"))]
+    _update.install(bytes).map_err(|_| "install")
 }
 
 #[cfg(target_os = "linux")]

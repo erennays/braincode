@@ -179,6 +179,7 @@ pub struct Client {
     pub io: Transport,
     next: u64,
     session: String,
+    pub resumable: bool,
     pub models: Models,
     control: Control,
     folder: String,
@@ -195,6 +196,7 @@ impl Client {
         control: Control,
         argv: &[String],
         required: Option<(&str, &str)>,
+        resume: Option<&str>,
     ) -> Result<Self> {
         let io = Transport::launch(folder, argv)?;
         let mut client = Self {
@@ -204,6 +206,7 @@ impl Client {
             planning: false,
             next: 0,
             session: String::new(),
+            resumable: false,
             models: Models::default(),
             control,
             folder: folder.into(),
@@ -224,21 +227,40 @@ impl Client {
             return Err("incompatible");
         }
         client.images = hello["agentCapabilities"]["promptCapabilities"]["image"] == true;
-        let session = client.call("session/new", json!({"cwd":folder,"mcpServers":[]}), |_| {
-            true
-        })?;
+        client.resumable = hello["agentCapabilities"]["loadSession"] == true;
+        let session = if let Some(id) = resume {
+            if !client.resumable {
+                return Err("incompatible");
+            }
+            client.session = id.into();
+            client.call(
+                "session/load",
+                json!({"sessionId":id,"cwd":folder,"mcpServers":[]}),
+                |_| true,
+            )?
+        } else {
+            let session =
+                client.call("session/new", json!({"cwd":folder,"mcpServers":[]}), |_| {
+                    true
+                })?;
+            client.session = session["sessionId"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or("protocol")?
+                .into();
+            session
+        };
         if let Some((id, value)) = required
             && select(&session, "id", id).is_none_or(|o| o["currentValue"] != value)
         {
             return Err("policyMismatch");
         }
-        client.session = session["sessionId"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .ok_or("protocol")?
-            .into();
         client.models = Models::read(&session);
         Ok(client)
+    }
+
+    pub fn recovery_id(&self) -> Option<&str> {
+        (self.resumable && self.session.len() <= 1024).then_some(&self.session)
     }
 
     // Command lists may arrive immediately after the session response.

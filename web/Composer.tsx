@@ -315,6 +315,12 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         event.preventDefault();
         send();
       }} />
+    {state.messages.at(-1)?.status === "interrupted" && !waiting && <div className="agent-notice" role="status">
+      {ready ? (language === "tr" ? "Oturum hazır. Yeni mesajını yazabilirsin." : "Session ready. Write your next message.")
+        : <button type="button" disabled={locked} onClick={() => menu.current?.showPopover()}>
+          {language === "tr" ? "Devam etmek için bağlantı seç" : "Choose a connection to continue"}
+        </button>}
+    </div>}
     {draftState === "saving" && <small className="draft-status" role="status">{q.saving}</small>}
     {(draftState === "failed" || draftState === "stale") && <button className="agent-notice" type="button"
       onClick={draftState === "failed" ? store.flush : store.load}>{q[draftState]}</button>}

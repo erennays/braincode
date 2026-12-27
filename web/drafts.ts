@@ -114,3 +114,11 @@ export function draftReady(chat: number) {
   const store = open.get(chat);
   return !store || store.read().state === "saved";
 }
+
+export function draftsSaved() {
+  for (const store of open.values()) {
+    store.flush();
+    if (store.read().state !== "saved") return false;
+  }
+  return true;
+}

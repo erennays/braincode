@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::{thread, time::Duration};
 
 /// A prompt later than this was missed, because BrainCode was closed or the computer was asleep.
-const GRACE: i64 = 60;
+pub(crate) const GRACE: i64 = 60;
 const HISTORY: i64 = 20;
 
 /// Bit 0 of `days` is Sunday. Zero means once, with a date in `time`.
@@ -198,7 +198,7 @@ fn claim(db: &Connection, schedule: i64) -> Result<Option<i64>> {
 }
 
 /// Moves every due entry forward before anything is sent, so a crash or a second host cannot repeat a prompt.
-fn due(db: &mut Connection) -> Result<Vec<(i64, Plan)>> {
+fn due(db: &mut Connection, blocked: bool) -> Result<Vec<(i64, Plan)>> {
     let now = now(db)?;
     let waiting: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM schedules WHERE next<=?)",
@@ -209,6 +209,16 @@ fn due(db: &mut Connection) -> Result<Vec<(i64, Plan)>> {
         return Ok(Vec::new());
     }
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let runs = advance(&tx, now, blocked)?;
+    tx.commit()?;
+    Ok(runs)
+}
+
+pub(crate) fn skip_due(db: &Connection) -> Result<()> {
+    advance(db, now(db)?, true).map(drop)
+}
+
+fn advance(tx: &Connection, now: i64, blocked: bool) -> Result<Vec<(i64, Plan)>> {
     let rows = tx
         .prepare("SELECT * FROM schedules WHERE next<=? ORDER BY next,id")?
         .query_map([now], |r| {
@@ -221,21 +231,20 @@ fn due(db: &mut Connection) -> Result<Vec<(i64, Plan)>> {
         let next = if plan.days == 0 {
             None
         } else {
-            next(&tx, plan.days, &plan.time, now)?
+            next(tx, plan.days, &plan.time, now)?
         };
         tx.execute(
             "UPDATE schedules SET next=?,enabled=? WHERE id=?",
             params![next, next.is_some(), id],
         )?;
-        if now - at > GRACE {
-            record(&tx, id, "missed")?;
-        } else if let Some(run) = claim(&tx, id)? {
+        if blocked || now - at > GRACE {
+            record(tx, id, "missed")?;
+        } else if let Some(run) = claim(tx, id)? {
             runs.push((run, plan));
         } else {
-            record(&tx, id, "busy")?;
+            record(tx, id, "busy")?;
         }
     }
-    tx.commit()?;
     Ok(runs)
 }
 
@@ -297,8 +306,9 @@ fn attempt(
     result
 }
 
-fn launch(pool: Pool, run: i64, plan: Plan) {
+fn launch(pool: Pool, run: i64, plan: Plan, lease: std::sync::Arc<std::fs::File>) {
     thread::spawn(move || {
+        let _lease = lease;
         let Ok(mut db) = folders::data_dir().and_then(|dir| workspace::connection(&dir)) else {
             return;
         };
@@ -320,11 +330,19 @@ pub fn start(pool: &Pool) {
         } else {
             workspace::current_connection
         };
-        let runs = folders::data_dir()
-            .and_then(|dir| connect(&dir))
-            .and_then(|mut db| due(&mut db));
-        for (run, plan) in runs.unwrap_or_default() {
-            launch(pool.clone(), run, plan);
+        let Ok(mut db) = folders::data_dir().and_then(|dir| connect(&dir)) else {
+            return;
+        };
+        match crate::maintenance::work(&db) {
+            Ok(lease) => {
+                for (run, plan) in due(&mut db, false).unwrap_or_default() {
+                    launch(pool.clone(), run, plan, lease.clone());
+                }
+            }
+            Err(Error::Running) => {
+                let _ = due(&mut db, true);
+            }
+            Err(_) => {}
         }
     });
 }
@@ -408,12 +426,16 @@ fn apply(db: &mut Connection, pool: &Pool, request: Request) -> Result<()> {
         }
         Request::Run { entry } => {
             let plan = load(entry)?;
-            started = Some((claim(&tx, entry.0)?.ok_or(Error::Running)?, plan));
+            started = Some((
+                crate::maintenance::work(&tx)?,
+                claim(&tx, entry.0)?.ok_or(Error::Running)?,
+                plan,
+            ));
         }
     }
     tx.commit()?;
-    if let Some((run, plan)) = started {
-        launch(pool.clone(), run, plan);
+    if let Some((lease, run, plan)) = started {
+        launch(pool.clone(), run, plan, lease);
     }
     Ok(())
 }

@@ -3,6 +3,7 @@ export type HostInfo = {
   platform: string;
   architecture: string;
   name?: string | null;
+  update?: { previous: string; target: string; state: string; backup: string } | null;
 };
 
 export async function getHost(): Promise<HostInfo> {

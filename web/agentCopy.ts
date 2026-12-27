@@ -46,7 +46,7 @@ export const agentCopy = {
     protocol: "The agent rejected the request or returned an invalid response.",
     modelUnavailable: "The selected model is unavailable.", emptyReply: "No text returned.",
     timeout: "The agent timed out.", tooLarge: "The reply exceeded 1 MiB.",
-    interrupted: "The run was interrupted.", stale: "Refresh before trying again. Check whether the message was saved.",
+    interrupted: "The run was interrupted. Review the saved reply before sending a new message.", stale: "Refresh before trying again. Check whether the message was saved.",
     failed: "Check the connection and refresh before trying again.",
   },
   tr: {
@@ -94,7 +94,7 @@ export const agentCopy = {
     protocol: "Ajan isteği reddetti veya geçersiz bir yanıt verdi.",
     modelUnavailable: "Seçilen model kullanılamıyor.", emptyReply: "Metin yanıtı gelmedi.",
     timeout: "Ajan zaman aşımına uğradı.", tooLarge: "Yanıt 1 MiB sınırını aştı.",
-    interrupted: "Çalışma kesildi.", stale: "Yeniden denemeden önce yenile ve mesajın kaydedilip kaydedilmediğini kontrol et.",
+    interrupted: "Çalışma kesildi. Yeni mesaj göndermeden önce kaydedilen yanıtı kontrol et.", stale: "Yeniden denemeden önce yenile ve mesajın kaydedilip kaydedilmediğini kontrol et.",
     failed: "Bağlantıyı kontrol et ve yeniden denemeden önce yenile.",
   },
 };

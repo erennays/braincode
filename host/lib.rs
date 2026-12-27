@@ -14,6 +14,7 @@ mod git;
 mod github;
 mod guard;
 mod local;
+pub mod maintenance;
 mod outbox;
 mod pairing;
 mod questions;
@@ -45,6 +46,7 @@ struct HostInfo {
     platform: &'static str,
     architecture: &'static str,
     name: Option<String>,
+    update: Option<maintenance::Outcome>,
 }
 
 fn computer_name() -> Option<String> {
@@ -63,6 +65,10 @@ async fn info() -> Json<HostInfo> {
         platform: env::consts::OS,
         architecture: env::consts::ARCH,
         name: computer_name(),
+        update: tokio::task::spawn_blocking(maintenance::report)
+            .await
+            .ok()
+            .flatten(),
     })
 }
 
@@ -115,13 +121,25 @@ pub fn bind(port: Option<&str>) -> io::Result<TcpListener> {
 }
 
 pub async fn serve(listener: TcpListener) -> io::Result<()> {
+    serve_bound(listener, bind(Some("0"))?).await
+}
+
+pub async fn serve_bound(listener: TcpListener, reader: TcpListener) -> io::Result<()> {
     let bound = listener.local_addr()?;
+    let reader = tokio::net::TcpListener::from_std(reader)?;
+    let address = reader.local_addr()?;
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let agents = agent::Pool::new();
+    let pool = agents.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        if let Ok(rows) = folders::data_dir().and_then(|dir| maintenance::recover(&dir)) {
+            agent::reconnect(&pool, rows);
+        }
+    })
+    .await;
     schedule::start(&agents);
     let terminals = terminal::Pool::default();
-    let reader = tokio::net::TcpListener::from_std(bind(Some("0"))?)?;
-    let address = reader.local_addr()?;
+
     let assets = Router::new()
         .route(
             "/braincode.png",

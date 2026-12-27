@@ -2,13 +2,25 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Signed desktop updates
+## Current milestone — Update safeguards and crash recovery
+
+Reviewed audit items 291, 293 and 294 against the specification and revision 90d86a5. The existing signed installer lacked an activity gate, migration snapshots did not restore a runtime and expired replies had no session recovery.
+
+- **291** — Hosts sharing a data directory use a shared activity lock through connection, prompt, automatic queue advancement and scheduled claim through launch. The installer needs exclusive ownership and rechecks SQLite before staging. Dirty drafts block confirmation. Pending follow-ups stay paused and due occurrences during installation are marked missed. This covers one local desktop target. Multi-target host and provider upgrades remain outside this milestone.
+- **293** — Stage a verified SQLite snapshot and fingerprinted copy of the previous executable. Keep the trial marker across restarts. Prepare both listeners and the window before committing migration and database checks together. On failed validation or interrupted startup, retain the compatible database including post-snapshot edits and start the verified previous executable. The owner chose manual package reinstallation. Host information shows versions and snapshot name. A changed runtime, incompatible schema or failed integrity check blocks unsafe fallback. Keep the data directory private and preserve the whole folder for manual recovery.
+- **294** — Retire orphaned runs under exclusive ownership and keep saved partial replies, attachments, drafts and queue entries. Only read-only generic ACP sessions advertising loadSession with an unchanged command and active folder qualify. Consume the recovery record once and attempt session/load at most three times. Never repeat a prompt or create a new session during recovery. A crash during recovery stops retries. Approval waits, stopped, queued and scheduled turns and other adapters use manual continuation. Unflushed edits and provider output not yet saved cannot be recovered.
+
+Linux passed 33 web, 33 Rust, 37 integration and 3 desktop tests, formatting, Clippy, both builds, Debian content inspection and diff checks. One signed-package test was skipped because no fresh signed release was prepared. The packaged executable launched a local fixture after a simulated interrupted trial. Chrome exercised busy and rollback notices in English and Turkish with a mock updater. No installed package, personal data or live provider was used. Dependencies and notice files are unchanged. Notice regeneration was omitted because it traverses dependency sources outside the authorized checkout.
+
+Next, test two actual signed versions on disposable Debian and Windows installations, including OS installer failure and fallback after a broken trial. Windows, live service behavior, a binary that cannot enter startup at all and failures after successful activation remain unverified. No push, CI run or publication.
+
+## Signed desktop updates
 
 The fourth slice adds confirmed installation in Settings for packaged x64 Debian and Windows NSIS builds. The native command checks the requested version and official asset URL. Tauri verifies the signature and signed version. Linux uses pkexec with dpkg, Windows uses the updater's NSIS installer. The web client keeps the manual link. Only the public key belongs in this repository.
 
 Linux passed 33 web, 29 Rust, 33 integration and 3 desktop tests, plus the separate signed-package test. The latter accepted the local Debian package and rejected modified bytes and a mismatched version. English and Turkish browser checks used a simulated desktop bridge for confirmation, cancellation, failure and retry. See the README for release preparation and [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for platform checks.
 
-Limits: no release published, no live replacement of an installed version, no automatic rollback or active-task detection. Verify an upgrade between two builds on disposable Linux and Windows machines before rollout. Resolve Claude Code distribution terms and obtain publication approval first.
+At that revision there was no published release, live replacement, automatic rollback or active-task detection. Verify an upgrade between two builds on disposable Linux and Windows machines before rollout. Resolve Claude Code distribution terms and obtain publication approval first.
 
 ## New version notice
 

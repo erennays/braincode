@@ -74,6 +74,14 @@ function Host({ text, language }: { text: Text; language: Language }) {
           <div><dt>{text.version}</dt><dd>{host ? "v" + host.version : "—"}</dd></div>
         </dl>
       )}
+      {host?.update && <p role="status">
+        v{host.update.previous} → v{host.update.target} · {host.update.state === "verified"
+          ? (language === "tr" ? "Doğrulandı" : "Verified")
+          : host.update.state === "restored"
+          ? (language === "tr" ? "Önceki sürüm yedekten çalışıyor. Güncel verilerin korundu. Önceki paketi yeniden kur." : "Running the previous version from backup. Current data was preserved. Reinstall the previous package.")
+          : (language === "tr" ? "Güncelleme doğrulanamadı. Gerekirse önceki sürümü yeniden kur." : "Update unverified. Reinstall the previous version if needed.")}
+        <br /><code>backups/{host.update.backup}</code>
+      </p>}
       <div className="row actions">
         <small><Icon name="lock" />{text.local}</small>
         <button className="refresh" disabled={host === undefined} onClick={refresh}>

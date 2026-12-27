@@ -218,7 +218,11 @@ async function agentHost(t, env) {
       await delay(25);
     }
   }
-  return { data, work, agent, settle, call, stop: () => host.kill() };
+  return { data, work, agent, settle, call, stop: () => host.kill(), crash: async () => {
+    const exited = once(host, "exit");
+    host.kill("SIGKILL");
+    await exited;
+  } };
 }
 
 test("ACP sessions restrict requests, preserve replies and never replay a submission", { timeout: 20000 }, async t => {
@@ -1559,4 +1563,108 @@ test("scheduled messages run once when due, never catch up and stop with their t
   await schedules("remove", { entry: [report.id, report.version + 1] });
   assert.deepEqual(await schedules(), []);
   assert.equal((await messages(fresh.chat)).length, 2);
+});
+
+test("a lost approval preserves the partial reply, draft and queue without a second submission", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const fixture = { BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "recover"]) };
+  const first = await agentHost(t, fixture);
+  await first.work();
+  await first.work({ type: "add", name: "Demo", folder: first.data, shared: false });
+  await first.work({ type: "newChat", title: "Recover" });
+  const { project, chat } = await first.call("workspace", { action: { type: "load" } });
+  const files = [{ name: "keep.txt", mime: "text/plain", data: "Keep this" }];
+  await first.agent("connect", { access: "ask" });
+  await first.settle();
+  await first.agent("prompt", { body: "work" });
+  while (!(await first.agent("status")).approvals.length || !(await first.work()).at(-1).body) await delay(25);
+  const { queue } = await first.agent("enqueue", { body: "Later", files });
+  await first.call("draft", { folder: first.data, body: "Unsent", files, version: 0 });
+  const env = { ...fixture, BRAINCODE_DATA_DIR: first.data };
+  const peer = await agentHost(t, env);
+  const load = host => host.work({ type: "load" }, { project, chat });
+  const live = await load(peer);
+  assert.equal(live.at(-1).status, "running");
+  await first.crash();
+  const next = await agentHost(t, env);
+  const history = await load(next);
+  assert.deepEqual(history.map(m => m.body), ["work", live.at(-1).body]);
+  assert.equal(history.at(-1).status, "interrupted");
+  const state = await next.agent("status");
+  assert.equal(state.phase, "offline");
+  assert.deepEqual(state.approvals, []);
+  assert.deepEqual(state.queue, queue);
+  assert.deepEqual(await next.call("draft", { folder: first.data }), { body: "Unsent", files, version: 1 });
+  assert.deepEqual(await load(peer), history);
+});
+
+for (const mode of ["recover", "reject-load"]) {
+  test("read-only ACP recovery never replays a prompt: " + mode, { timeout: 20000 }, async t => {
+    const { resolve } = await import("node:path");
+    const { readFile } = await import("node:fs/promises");
+    const { setTimeout: delay } = await import("node:timers/promises");
+    const env = { BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), mode]) };
+    const first = await agentHost(t, env);
+    await first.work();
+    await first.work({ type: "add", name: "Demo", folder: null, shared: false });
+    await first.work({ type: "newChat", title: "Read only" });
+    const { project, chat, projects } = await first.call("workspace", { action: { type: "load" } });
+    await first.agent("connect", { access: "read" });
+    await first.settle();
+    await first.agent("prompt", { body: "wait" });
+    while (!(await first.work()).at(-1).body) await delay(25);
+    await first.crash();
+    const restart = async () => {
+      const host = await agentHost(t, { ...env, BRAINCODE_DATA_DIR: first.data });
+      const history = await host.work({ type: "load" }, { project, chat });
+      assert.deepEqual(history.map(m => m.body), ["wait", "Turn 1 (small) "]);
+      assert.equal(history.at(-1).status, "interrupted");
+      return host;
+    };
+    const next = await restart();
+    assert.equal((await next.settle()).phase, mode === "recover" ? "ready" : "offline");
+    await next.crash();
+    assert.equal((await (await restart()).settle()).phase, "offline");
+    const calls = (await readFile(resolve(projects[0].folder, "calls.log"), "utf8")).trim().split("\n");
+    assert.deepEqual(calls, ["initialize", "session/new", "session/prompt",
+      ...Array(mode === "recover" ? 1 : 3).fill(["initialize", "session/load"]).flat()]);
+  });
+}
+
+test("a prepared update blocks connection, queue resume and manual and automatic schedule starts", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { data, agent, call, work, settle } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Queue" });
+  const { project, chat } = await call("workspace", { action: { type: "load" } });
+  await agent("connect");
+  await settle();
+  await agent("prompt", { body: "wait" });
+  const { queue } = await agent("enqueue", { body: "Held" });
+  await agent("cancel");
+  await settle();
+  const before = await work();
+  const [entry] = await call("schedules", { type: "save", plan: {
+    name: "Daily", project, chat, body: "Never send", provider: "acp", access: "read",
+    days: 127, time: "09:00", enabled: true,
+  } });
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec(`PRAGMA busy_timeout=5000;
+    CREATE TABLE update_trial(id,previous,target,backup,state,digest,schema_version);
+    INSERT INTO update_trial VALUES(1,'0.1.0','2.0.0','fixture','pending',NULL,17);
+    UPDATE schedules SET next=unixepoch();`);
+  assert.equal(await agent("connect", {}, 409), "running");
+  assert.equal(await agent("resume", { id: queue[0].id }, 409), "running");
+  assert.equal(await call("schedules", { type: "run", entry: [entry.id, entry.version] }, 409), "running");
+  while (!db.prepare("SELECT 1 FROM schedule_runs").get()) await delay(50);
+  assert.deepEqual(db.prepare("SELECT status FROM schedule_runs").all().map(r => r.status), ["missed"]);
+  assert.deepEqual((await agent("status")).queue, queue);
+  assert.deepEqual(await work(), before);
 });

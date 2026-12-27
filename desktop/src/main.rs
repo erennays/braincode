@@ -53,46 +53,80 @@ fn open_link(url: &Url) {
 }
 
 fn main() -> tauri::Result<()> {
+    let mut trial = braincode::maintenance::desktop_trial()?;
+    if trial.as_ref().is_some_and(|trial| trial.interrupted())
+        && let Some(previous) = trial.take()
+        && previous.activate().is_ok()
+    {
+        return Ok(());
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![update::install_update])
-        .setup(|app| {
-            // A stable origin preserves device preferences. Never attach to an unknown listener.
-            let listener = match braincode::bind(Some("4318")) {
-                Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
-                    braincode::bind(Some("0"))?
-                }
-                result => result?,
+        .setup(move |app| {
+            let prepare = || -> Result<_, Box<dyn std::error::Error>> {
+                // A stable origin preserves device preferences. Never attach to an unknown listener.
+                let listener = match braincode::bind(Some("4318")) {
+                    Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+                        braincode::bind(Some("0"))?
+                    }
+                    result => result?,
+                };
+                let reader = braincode::bind(Some("0"))?;
+                let url = Url::parse(&format!("http://{}/", listener.local_addr()?))?;
+                let home = url.clone();
+                let address = url.clone();
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+                    .initialization_script(if update::package().is_some() {
+                        "window.__BRAINCODE_UPDATER__ = true"
+                    } else {
+                        ""
+                    })
+                    .title("BrainCode")
+                    .inner_size(1120.0, 800.0)
+                    .min_inner_size(360.0, 480.0)
+                    // The page draws the title bar. macOS keeps its native one.
+                    .decorations(cfg!(target_os = "macos"))
+                    // Dropped files belong to the page, not to the native shell.
+                    .disable_drag_drop_handler()
+                    .on_navigation(move |target| target == &home)
+                    .on_new_window(move |target, _| {
+                        if permitted_link(&target, &url) {
+                            open_link(&target);
+                        }
+                        NewWindowResponse::Deny
+                    })
+                    .build()?;
+                Ok((listener, reader, address))
             };
-            let url = Url::parse(&format!("http://{}/", listener.local_addr()?))?;
-            println!("BrainCode desktop is listening at {url}");
+            let (listener, reader, address) = match prepare() {
+                Ok(bound) => bound,
+                Err(error) => {
+                    if let Some(trial) = trial {
+                        trial.restore()?;
+                        app.handle().exit(0);
+                        return Ok(());
+                    }
+                    return Err(error);
+                }
+            };
+            if let Some(trial) = trial {
+                match trial.activate() {
+                    Ok(false) => {
+                        app.handle().exit(0);
+                        return Ok(());
+                    }
+                    Ok(true) => {}
+                    // The host can still show diagnostics. Workspace access stays blocked.
+                    Err(error) => eprintln!("{error}"),
+                }
+            }
+            println!("BrainCode desktop is listening at {address}");
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = braincode::serve(listener).await {
+                if let Err(error) = braincode::serve_bound(listener, reader).await {
                     eprintln!("The local host stopped: {error}");
                 }
             });
-            let home = url.clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
-                .initialization_script(if update::package().is_some() {
-                    "window.__BRAINCODE_UPDATER__ = true"
-                } else {
-                    ""
-                })
-                .title("BrainCode")
-                .inner_size(1120.0, 800.0)
-                .min_inner_size(360.0, 480.0)
-                // The page draws the title bar. macOS keeps its native one.
-                .decorations(cfg!(target_os = "macos"))
-                // Dropped files belong to the page, not to the native shell.
-                .disable_drag_drop_handler()
-                .on_navigation(move |target| target == &home)
-                .on_new_window(move |target, _| {
-                    if permitted_link(&target, &url) {
-                        open_link(&target);
-                    }
-                    NewWindowResponse::Deny
-                })
-                .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())

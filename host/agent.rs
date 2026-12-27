@@ -368,14 +368,78 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
         )?;
     }
     if status != "running" {
+        if tx.table_exists(None, "reconnect")? {
+            tx.execute("DELETE FROM reconnect WHERE message=?", [id])?;
+        }
         tx.execute("UPDATE settings SET revision=revision+1", [])?;
     }
     tx.commit()?;
     Ok(())
 }
 
-fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
+fn dispatch(pool: Pool, request: Request) -> Result<Status> {
+    dispatch_with_session(pool, request, None)
+}
+
+fn command_id(argv: &[String]) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(serde_json::to_vec(argv).expect("string list")).to_vec()
+}
+
+pub(crate) struct Recovery {
+    project: i64,
+    chat: i64,
+    revision: i64,
+    folder: String,
+    session: String,
+    command: Vec<u8>,
+}
+
+// Consume the opportunity once, even if another host starts or recovery itself crashes.
+pub(crate) fn take_recovery(db: &Connection) -> Result<Vec<Recovery>> {
+    if !db.table_exists(None, "reconnect")? {
+        return Ok(Vec::new());
+    }
+    let rows = db.prepare("SELECT f.project,f.chat,s.revision,r.folder,r.session,r.command
+        FROM reconnect r JOIN messages m ON m.id=r.message JOIN agent_replies a ON a.message=m.id
+        JOIN chat_folders f ON f.chat=m.chat AND f.folder=r.folder JOIN settings s ON s.id=1
+        WHERE a.status='running' AND NOT EXISTS(SELECT 1 FROM messages WHERE chat=m.chat AND id>m.id)
+        ORDER BY m.id DESC LIMIT 16")?.query_map([], |row| Ok(Recovery {
+            project: row.get(0)?, chat: row.get(1)?, revision: row.get(2)?, folder: row.get(3)?,
+            session: row.get(4)?, command: row.get(5)?,
+        }))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    db.execute("DELETE FROM reconnect", [])?;
+    Ok(rows)
+}
+
+pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
+    for row in rows {
+        let request = Request {
+            project: row.project,
+            chat: row.chat,
+            revision: Some(row.revision),
+            action: Action::Connect {
+                provider: Provider::Acp,
+                access: Access::Read,
+            },
+        };
+        let _ = dispatch_with_session(pool.clone(), request, Some(row));
+    }
+}
+
+fn dispatch_with_session(
+    pool: Pool,
+    mut request: Request,
+    recovery: Option<Recovery>,
+) -> Result<Status> {
     let mut db = workspace::connection(&folders::data_dir()?)?;
+    let lease = match request.action {
+        Action::Connect { .. }
+        | Action::Prompt { .. }
+        | Action::Resume { .. }
+        | Action::Advance { .. } => Some(crate::maintenance::work(&db)?),
+        _ => None,
+    };
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     let mut sessions = pool.0.lock().map_err(|_| Error::Agent)?;
@@ -541,6 +605,12 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 return Err(Error::Stale);
             }
             workspace::ensure_idle(&db, request.project, Some(chat))?;
+            if let Some(row) = &recovery
+                && (row.folder != folder
+                    || command_id(&acp::command().map_err(|_| Error::Agent)?) != row.command)
+            {
+                return Err(Error::Stale);
+            }
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None);
             status.phase = "connecting";
@@ -560,9 +630,26 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             );
             drop(sessions);
             thread::spawn(move || {
+                let _lease = lease;
                 let acp = |argv: transport::Result<Vec<String>>, required| {
-                    acp::Client::connect(&folder, control.clone(), &argv?, required)
-                        .map(Client::Acp)
+                    let argv = argv?;
+                    let resume = recovery.as_ref().map(|row| row.session.as_str());
+                    for attempt in 1..=3 {
+                        if control.cancelled() {
+                            return Err("cancelled");
+                        }
+                        match acp::Client::connect(
+                            &folder,
+                            control.clone(),
+                            &argv,
+                            required,
+                            resume,
+                        ) {
+                            Err(_) if resume.is_some() && attempt < 3 => continue,
+                            result => return result.map(Client::Acp),
+                        }
+                    }
+                    unreachable!()
                 };
                 let mut result = match provider {
                     Provider::Acp => acp(acp::command(), None),
@@ -597,6 +684,12 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             Ok(Status::offline(provider, None))
         }
         Action::Disconnect | Action::Cancel => {
+            if db.table_exists(None, "reconnect")? {
+                db.execute(
+                    "DELETE FROM reconnect WHERE message IN (SELECT id FROM messages WHERE chat=?)",
+                    [chat],
+                )?;
+            }
             if let Some(s) = entry
                 && matches!(s.status.phase, "running" | "connecting")
             {
@@ -677,6 +770,28 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
                 model.as_deref(),
                 queued,
             )?;
+            // Read-only ACP cannot enter an approval or question wait. Never reconnect
+            // a scheduled job, a queued turn or a session with write permissions.
+            if s.status.provider == Provider::Acp
+                && access == Access::Read
+                && run.is_none()
+                && queued.is_none()
+                && let Some(Client::Acp(client)) = &s.client
+                && let Some(session) = client.recovery_id()
+                && let Ok(argv) = acp::command()
+                && db
+                    .execute_batch(
+                        "CREATE TABLE IF NOT EXISTS reconnect (
+                    message INTEGER PRIMARY KEY REFERENCES agent_replies(message) ON DELETE CASCADE,
+                    folder TEXT NOT NULL, session TEXT NOT NULL, command BLOB NOT NULL)",
+                    )
+                    .is_ok()
+            {
+                let _ = db.execute(
+                    "INSERT INTO reconnect VALUES(?,?,?,?)",
+                    params![id, folder, session, command_id(&argv)],
+                );
+            }
             let project = request.project;
             let batch = batch.unwrap_or(id);
             s.batch = batch;
@@ -718,6 +833,7 @@ fn dispatch(pool: Pool, mut request: Request) -> Result<Status> {
             let files: Vec<_> = files.iter().filter(|f| f.image()).cloned().collect();
             drop(sessions);
             thread::spawn(move || {
+                let _lease = lease;
                 let mut saved = Reply::default();
                 let mut last = Instant::now();
                 let turn = Turn {

@@ -667,13 +667,14 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
 pub(crate) fn current_connection(dir: &Path) -> Result<Connection> {
     let db = open(dir)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    crate::maintenance::check_runtime(&db)?;
     if version(&db)? != SCHEMA {
         return Err(Error::Storage);
     }
     Ok(db)
 }
 
-fn open(dir: &Path) -> Result<Connection> {
+pub(crate) fn open(dir: &Path) -> Result<Connection> {
     let mut options = fs::DirBuilder::new();
     options.recursive(true);
     #[cfg(unix)]
@@ -689,7 +690,7 @@ fn version(db: &Connection) -> Result<i64> {
     Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
 }
 
-fn backup(path: &Path, previous: i64) -> Result<()> {
+pub(crate) fn backup(path: &Path, previous: i64) -> Result<String> {
     let dir = path.with_file_name("backups");
     let id = getrandom::u64().map_err(|_| Error::BackupFailed)?;
     let file = dir.join(format!("workspace-v{previous}-{id:016x}.sqlite3"));
@@ -704,11 +705,12 @@ fn backup(path: &Path, previous: i64) -> Result<()> {
     }
     options.open(&pending).map_err(|_| Error::BackupFailed)?;
     let result = copy_database(path, &pending, previous)
-        .and_then(|()| fs::rename(&pending, file).map_err(|_| Error::BackupFailed));
+        .and_then(|()| fs::rename(&pending, &file).map_err(|_| Error::BackupFailed));
     if result.is_err() {
         let _ = fs::remove_file(pending);
     }
-    result
+    result?;
+    Ok(file.file_name().unwrap().to_string_lossy().into_owned())
 }
 
 fn copy_database(path: &Path, pending: &Path, previous: i64) -> Result<()> {
@@ -725,14 +727,19 @@ fn copy_database(path: &Path, pending: &Path, previous: i64) -> Result<()> {
 }
 
 fn migrate(db: &mut Connection) -> Result<()> {
+    crate::maintenance::check_runtime(db)?;
+    migrate_for(db, false)
+}
+
+pub(crate) fn migrate_for(db: &mut Connection, trial: bool) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
-    if version(db)? == SCHEMA {
+    if version(db)? == SCHEMA && !trial {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // Another host may finish a migration while this connection waits for the lock.
     let previous = version(&setup)?;
-    if previous == SCHEMA {
+    if previous == SCHEMA && !trial {
         return Ok(());
     }
     if previous > SCHEMA {
@@ -742,13 +749,23 @@ fn migrate(db: &mut Connection) -> Result<()> {
         || setup.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |r| {
             r.get::<_, bool>(0)
         })?;
-    if existing {
+    if existing && previous != SCHEMA {
         let path = setup.path().ok_or(Error::BackupFailed)?;
         if !path.is_empty() {
             backup(Path::new(path), previous).map_err(|_| Error::BackupFailed)?;
         }
     }
-    upgrade(setup, previous).map_err(|_| {
+    let activate = || -> Result<()> {
+        if previous != SCHEMA {
+            upgrade(&setup, previous)?;
+        }
+        if trial {
+            crate::maintenance::validate(&setup)?;
+        }
+        setup.commit()?;
+        Ok(())
+    };
+    activate().map_err(|_| {
         if existing {
             Error::UpgradeFailed
         } else {
@@ -757,7 +774,7 @@ fn migrate(db: &mut Connection) -> Result<()> {
     })
 }
 
-fn upgrade(setup: rusqlite::Transaction<'_>, previous: i64) -> Result<()> {
+fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     match previous {
         0..=2 => {
             setup.execute_batch(include_str!("schema.sql"))?;
@@ -823,7 +840,6 @@ fn upgrade(setup: rusqlite::Transaction<'_>, previous: i64) -> Result<()> {
     }
     setup.execute_batch(include_str!("schedule.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
-    setup.commit()?;
     Ok(())
 }
 
