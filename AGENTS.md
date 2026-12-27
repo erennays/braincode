@@ -30,7 +30,8 @@ With dependencies installed, run the following checks from the repository root. 
 cargo fmt --all --check
 npm run build
 npm test
-npm run build:desktop
+npm run package
+npm run test:package
 npm run test:desktop
 cargo clippy --workspace --locked --all-targets -- -D warnings
 node scripts/notices.mjs

@@ -509,5 +509,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | System | codex CLI (optional, not bundled) | Host installation | Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE) |
 | System | Git (optional, not bundled) | Host installation | GPL-2.0-only (https://git-scm.com/about) |
 | System | libwebkit2gtk-4.1-dev | 4.1 API | LGPL and BSD (https://webkit.org/licensing-webkit/) |
+| System | NSIS (Windows installer) | Downloaded by Tauri CLI | Zlib with bzip2 and CPL-1.0 compression modules (https://nsis.sourceforge.io/License) |
+| System | nsis-tauri-utils (Windows installer) | Downloaded by Tauri CLI | Apache-2.0 (https://github.com/tauri-apps/nsis-tauri-utils) |
 | CI | actions/checkout | 7.0.1 | MIT |
 | CI | actions/setup-node | 7.2.0 | MIT |

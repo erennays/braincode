@@ -285,7 +285,18 @@ Install the [desktop build prerequisites](https://v2.tauri.app/start/prerequisit
 
 The desktop app starts its own host on 127.0.0.1:4318. If that port is busy, the app uses a free port instead of connecting to the existing service. Browser storage is specific to each port. Closing the desktop app stops its embedded host. A standalone host started with `npm start` continues to run independently.
 
-Run `npm run build:desktop` to produce the optimized executable in `target/release`. Run `npm run test:desktop` to test desktop navigation rules. Installers and signing are not part of this build.
+Run `npm run build:desktop` to produce the optimized executable in `target/release`. Run `npm run test:desktop` to test desktop navigation rules.
+
+## Build an installer
+
+BrainCode has no published release yet. To build a package from source, run `npm run package` on the target platform.
+
+- **Linux** creates `target/release/bundle/deb/BrainCode_<version>_amd64.deb`. Install it with `sudo apt install ./<file>` and remove it with `sudo apt remove brain-code`. Build on the oldest distribution you plan to use, because the program needs the same or a newer C library.
+- **Windows** creates `target/release/bundle/nsis/BrainCode_<version>_x64-setup.exe`. It installs for the current user without administrator rights. The installer is unsigned, so Windows can show an unknown publisher warning. It downloads the Microsoft WebView2 runtime if it is missing.
+
+Removing the application keeps your projects and conversations. The Windows uninstaller offers a separate option to delete application data. Selecting it removes the default data directory, including your conversations.
+
+`npm run test:package` checks the package contents. The `--install` option also installs, starts and removes the application. CI uses it on disposable machines. Do not use it on your own computer.
 
 ## Product decisions
 

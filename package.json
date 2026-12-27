@@ -10,6 +10,8 @@
     "start": "cargo run --locked",
     "desktop": "npm run build:web && cargo run --locked -p braincode-desktop",
     "build:desktop": "npm run build:web && cd desktop && tauri build --ci --no-bundle -- --locked",
+    "package": "npm run build:web && cd desktop && tauri build --ci -- --locked",
+    "test:package": "node scripts/package-check.mjs",
     "test:desktop": "cargo test --locked -p braincode-desktop"
   },
   "dependencies": {

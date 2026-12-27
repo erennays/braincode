@@ -2,7 +2,21 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Scheduled messages
+## Current milestone — Installers
+
+The owner approved four slices: installers, safe upgrades, a new version notice and in-app updates. The first slice builds a `.deb` package for Linux and an NSIS setup program for Windows with `npm run package`. Both use the existing Tauri CLI. The owner approved NSIS, which the CLI downloads on Windows.
+
+`scripts/package-check.mjs` checks versions, package fields and files. With `--install`, CI installs the package, starts the application, reads the version from its host, removes it and confirms that data remains.
+
+Decisions: nothing is published, and CI does not upload installers because this repository is public. The Linux package is named `brain-code` so it cannot replace the owner's earlier `braincode` package. Do not publish to that application's old package feed. The Windows setup installs per user and is unsigned.
+
+Linux verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests, the package content check, formatting, Clippy and notices. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the install, start and removal checks on Linux and Windows.
+
+Limits: the window itself is not inspected by the package check. Packages cover x64. An upgrade over an older installed version is untested. macOS has no installer.
+
+Next: copy the database before a schema upgrade and explain a database from a newer version. Then the new version notice, which needs a published release to be useful. In-app updates need a new dependency and a signing key, both subject to separate approval. Settle the Claude Code commercial terms before any distribution.
+
+## Scheduled messages
 
 Users can schedule one message once or on weekdays from **Automation** in the sidebar, in a new conversation per run or in one fixed conversation. Create, edit, pause, resume, run now, delete and recent results work. No new dependencies.
 
@@ -13,8 +27,6 @@ The owner decided that missed messages are only marked, never sent later. This a
 Linux verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests, both builds, formatting, Clippy and notices. Browser checks with a fixture agent covered Turkish and English, a phone-sized window, an approval, a fixed conversation, a past date and deletion. No live provider was used. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the current commit on Linux and Windows.
 
 Limits: BrainCode must be running. There is no background service or desktop notification. Conversations created by a run appear after a refresh or window focus, or when they need an answer. Attachments, effort, webhooks and multi-step jobs are outside this slice.
-
-Next: installers and updates.
 
 ## Shared Brain memory
 

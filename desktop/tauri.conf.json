@@ -6,5 +6,40 @@
     "windows": [],
     "security": { "capabilities": ["window"] }
   },
-  "bundle": { "active": false }
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/512x512.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Berat Eren Nay",
+    "homepage": "https://github.com/erennays/braincode",
+    "copyright": "© 2026 Berat Eren Nay",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "category": "DeveloperTool",
+    "shortDescription": "Local workspace for coding agents",
+    "longDescription": "BrainCode is an independent desktop workspace for the coding agents installed on your computer. Projects and conversations stay on this computer.",
+    "linux": {
+      "deb": {
+        "depends": ["xdg-utils"],
+        "section": "devel",
+        "files": {
+          "/usr/share/doc/brain-code/copyright": "../LICENSE",
+          "/usr/share/doc/brain-code/NOTICES.txt": "../NOTICES.txt"
+        }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Turkish"]
+      }
+    }
+  }
 }

@@ -29,7 +29,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: npm run build
       - run: npm test
-      - run: npm run build:desktop
+      # Installers are checked here but never uploaded. Public artifacts would count as distribution.
+      - run: npm run package
+      - run: npm run test:package -- --install
       - run: npm run test:desktop
       - run: cargo clippy --workspace --locked --all-targets -- -D warnings
       - run: node scripts/notices.mjs
