@@ -56,7 +56,7 @@ fn main() -> tauri::Result<()> {
     let mut trial = braincode::maintenance::desktop_trial()?;
     if trial.as_ref().is_some_and(|trial| trial.interrupted())
         && let Some(previous) = trial.take()
-        && previous.activate().is_ok()
+        && previous.restore().is_ok()
     {
         return Ok(());
     }
@@ -110,23 +110,14 @@ fn main() -> tauri::Result<()> {
                     return Err(error);
                 }
             };
-            if let Some(trial) = trial {
-                match trial.activate() {
-                    Ok(false) => {
-                        app.handle().exit(0);
-                        return Ok(());
-                    }
-                    Ok(true) => {}
-                    // The host can still show diagnostics. Workspace access stays blocked.
-                    Err(error) => eprintln!("{error}"),
-                }
-            }
-            println!("BrainCode desktop is listening at {address}");
+            let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = braincode::serve_bound(listener, reader).await {
-                    eprintln!("The local host stopped: {error}");
+                match braincode::serve_bound(listener, reader, trial).await {
+                    Ok(()) => handle.exit(0),
+                    Err(error) => eprintln!("The local host stopped: {error}"),
                 }
             });
+            println!("BrainCode desktop is listening at {address}");
             Ok(())
         })
         .run(tauri::generate_context!())

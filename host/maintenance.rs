@@ -247,19 +247,31 @@ impl Trial {
         self.interrupted
     }
 
-    pub fn restore(mut self) -> std::io::Result<()> {
-        self.interrupted = true;
-        self.activate().map(drop)
+    pub fn restore(self) -> std::io::Result<()> {
+        self.activate(Err(std::io::Error::other("Desktop startup interrupted")))
+            .map(drop)
     }
 
-    pub fn activate(self) -> std::io::Result<bool> {
-        self.finish(|path| std::process::Command::new(path).spawn().map(drop))
-            .map_err(|_| std::io::Error::other("Recovery failed. Preserve the data directory and reinstall the previous version."))
+    pub(crate) fn activate(self, readiness: std::io::Result<()>) -> std::io::Result<bool> {
+        self.finish(readiness, |path| {
+            std::process::Command::new(path).spawn().map(drop)
+        })
+        .map_err(|_| {
+            std::io::Error::other(
+                "Recovery failed. Preserve the data directory and reinstall the previous version.",
+            )
+        })
     }
 
-    fn finish(self, launch: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<bool> {
+    fn finish(
+        self,
+        readiness: std::io::Result<()>,
+        launch: impl FnOnce(&Path) -> std::io::Result<()>,
+    ) -> Result<bool> {
         let mut db = workspace::open(&self.dir)?;
-        if !self.interrupted && workspace::migrate_for(&mut db, true).is_ok() {
+        if let Err(error) = readiness {
+            eprintln!("Update startup check failed: {error}");
+        } else if !self.interrupted && workspace::migrate_for(&mut db, true).is_ok() {
             return Ok(true);
         }
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -377,8 +389,8 @@ mod tests {
         (dir, db)
     }
 
-    #[test]
-    fn activation_keeps_new_edits_and_skips_due_work_once() {
+    #[tokio::test]
+    async fn activation_keeps_new_edits_and_skips_due_work_once() {
         let (dir, db) = staged();
         let row = outcome(&db).unwrap().unwrap();
         let copy = rusqlite::Connection::open(dir.join("backups").join(row.backup)).unwrap();
@@ -394,7 +406,23 @@ mod tests {
             "attached"
         );
         let trial = begin_trial(&dir, "2.0.0").unwrap().unwrap();
-        assert!(trial.finish(|_| panic!()).unwrap());
+        let owner = crate::bind(Some("0")).unwrap();
+        let guest = crate::bind(Some("0")).unwrap();
+        let addresses = (owner.local_addr().unwrap(), guest.local_addr().unwrap());
+        let (_release, waiting) = tokio::sync::watch::channel(false);
+        let server = crate::routes(owner, guest, crate::agent::Pool::new(), Some(waiting));
+        tokio::pin!(server);
+        let readiness = crate::ready(
+            server.as_mut(),
+            addresses.0,
+            addresses.1,
+            std::time::Duration::from_secs(5),
+        )
+        .await;
+        assert!(readiness.is_ok());
+        assert_eq!(outcome(&db).unwrap().unwrap().state, "probing");
+        assert_eq!(gate(&dir, false).unwrap_err(), Error::Running);
+        assert!(trial.finish(readiness, |_| panic!()).unwrap());
         assert!(begin_trial(&dir, "2.0.0").unwrap().is_none());
         assert_eq!(outcome(&db).unwrap().unwrap().state, "verified");
         assert_eq!(
@@ -406,6 +434,57 @@ mod tests {
             .unwrap(),
             1
         );
+    }
+
+    #[tokio::test]
+    async fn bound_ports_without_a_serving_host_never_verify_the_trial() {
+        use std::{io, time::Duration};
+        for stall in [false, true] {
+            let (dir, db) = staged();
+            let trial = begin_trial(&dir, "2.0.0").unwrap().unwrap();
+            let owner = crate::bind(Some("0")).unwrap();
+            let guest = crate::bind(Some("0")).unwrap();
+            let server = async {
+                if stall {
+                    std::future::pending::<()>().await;
+                }
+                Err(io::Error::other("startup failed"))
+            };
+            tokio::pin!(server);
+            let readiness = crate::ready(
+                server.as_mut(),
+                owner.local_addr().unwrap(),
+                guest.local_addr().unwrap(),
+                Duration::from_millis(100),
+            )
+            .await;
+            assert_eq!(
+                readiness.as_ref().unwrap_err().kind(),
+                if stall {
+                    io::ErrorKind::TimedOut
+                } else {
+                    io::ErrorKind::Other
+                }
+            );
+            assert_eq!(outcome(&db).unwrap().unwrap().state, "probing");
+            let mut launched = false;
+            assert!(
+                !trial
+                    .finish(readiness, |path| {
+                        assert_eq!(std::fs::read(path)?, b"previous runtime");
+                        launched = true;
+                        Ok(())
+                    })
+                    .unwrap()
+            );
+            assert!(launched);
+            assert_eq!(outcome(&db).unwrap().unwrap().state, "restored");
+            assert_eq!(
+                db.query_row("SELECT body FROM drafts", [], |r| r.get::<_, String>(0))
+                    .unwrap(),
+                "newer edit"
+            );
+        }
     }
 
     #[test]
@@ -420,7 +499,7 @@ mod tests {
         let mut started = false;
         assert!(
             !trial
-                .finish(|path| {
+                .finish(Ok(()), |path| {
                     assert_eq!(std::fs::read(path)?, b"previous runtime");
                     started = true;
                     Ok(())
@@ -453,7 +532,7 @@ mod tests {
                 db.pragma_update(None, "user_version", 999).unwrap();
             }
             let next = begin_trial(&dir, "2.0.0").unwrap().unwrap();
-            assert_eq!(next.finish(|_| panic!()), Err(Error::UpgradeFailed));
+            assert_eq!(next.finish(Ok(()), |_| panic!()), Err(Error::UpgradeFailed));
         }
     }
 

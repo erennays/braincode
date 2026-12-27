@@ -32,13 +32,15 @@ use axum::{
     extract::{DefaultBodyLimit, Request},
     http::{StatusCode, header},
     middleware::{self, Next},
-    response::{Html, Redirect, Response},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
 };
 use serde::Serialize;
 use std::env;
 use std::io;
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
+use std::time::Duration;
+use tokio::sync::watch;
 
 #[derive(Serialize)]
 struct HostInfo {
@@ -121,15 +123,10 @@ pub fn bind(port: Option<&str>) -> io::Result<TcpListener> {
 }
 
 pub async fn serve(listener: TcpListener) -> io::Result<()> {
-    serve_bound(listener, bind(Some("0"))?).await
+    serve_bound(listener, bind(Some("0"))?, None).await
 }
 
-pub async fn serve_bound(listener: TcpListener, reader: TcpListener) -> io::Result<()> {
-    let bound = listener.local_addr()?;
-    let reader = tokio::net::TcpListener::from_std(reader)?;
-    let address = reader.local_addr()?;
-    let listener = tokio::net::TcpListener::from_std(listener)?;
-    let agents = agent::Pool::new();
+async fn start_workers(agents: &agent::Pool) {
     let pool = agents.clone();
     let _ = tokio::task::spawn_blocking(move || {
         if let Ok(rows) = folders::data_dir().and_then(|dir| maintenance::recover(&dir)) {
@@ -137,7 +134,97 @@ pub async fn serve_bound(listener: TcpListener, reader: TcpListener) -> io::Resu
         }
     })
     .await;
-    schedule::start(&agents);
+    schedule::start(agents);
+}
+
+async fn probe(address: SocketAddr, path: &str) -> io::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut socket = tokio::net::TcpStream::connect(address).await?;
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+    socket.write_all(request.as_bytes()).await?;
+    let mut response = Vec::new();
+    socket.take(16384).read_to_end(&mut response).await?;
+    if !response.starts_with(b"HTTP/1.1 200 ")
+        || !response.ends_with(include_bytes!("../dist/index.html"))
+    {
+        return Err(io::Error::other("Unexpected startup response"));
+    }
+    Ok(())
+}
+
+async fn ready(
+    mut server: std::pin::Pin<&mut impl Future<Output = io::Result<()>>>,
+    owner: SocketAddr,
+    guest: SocketAddr,
+    timeout: Duration,
+) -> io::Result<()> {
+    tokio::select! {
+        biased;
+        result = &mut server => result.and(Err(io::Error::other("Host exited during startup"))),
+        result = tokio::time::timeout(timeout, async {
+            probe(owner, "/").await?;
+            probe(guest, "/pair").await
+        }) => result?,
+    }
+}
+
+pub async fn serve_bound(
+    listener: TcpListener,
+    reader: TcpListener,
+    trial: Option<maintenance::Trial>,
+) -> io::Result<()> {
+    let agents = agent::Pool::new();
+    let Some(trial) = trial else {
+        start_workers(&agents).await;
+        return routes(listener, reader, agents, None).await;
+    };
+    let (Ok(owner), Ok(guest)) = (listener.local_addr(), reader.local_addr()) else {
+        return trial.restore();
+    };
+    let (release, waiting) = watch::channel(false);
+    let server = routes(listener, reader, agents.clone(), Some(waiting));
+    tokio::pin!(server);
+    let readiness = ready(server.as_mut(), owner, guest, Duration::from_secs(10)).await;
+    let failed = readiness.is_err();
+    match trial.activate(readiness) {
+        Err(error) if failed => return Err(error),
+        Ok(false) => return Ok(()),
+        Ok(true) => start_workers(&agents).await,
+        // Keep diagnostics available when the runtime or database failed verification.
+        Err(error) => eprintln!("{error}"),
+    }
+    release.send_replace(true);
+    server.await
+}
+
+// During a trial only the two static entry pages may respond before activation.
+fn guarded(router: Router, waiting: Option<watch::Receiver<bool>>, page: &'static str) -> Router {
+    let Some(waiting) = waiting else {
+        return router;
+    };
+    router.layer(middleware::from_fn(move |request: Request, next: Next| {
+        let mut waiting = waiting.clone();
+        async move {
+            if !(request.method() == axum::http::Method::GET && request.uri().path() == page)
+                && waiting.wait_for(|ready| *ready).await.is_err()
+            {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            next.run(request).await
+        }
+    }))
+}
+
+async fn routes(
+    listener: TcpListener,
+    reader: TcpListener,
+    agents: agent::Pool,
+    waiting: Option<watch::Receiver<bool>>,
+) -> io::Result<()> {
+    let bound = listener.local_addr()?;
+    let reader = tokio::net::TcpListener::from_std(reader)?;
+    let address = reader.local_addr()?;
+    let listener = tokio::net::TcpListener::from_std(listener)?;
     let terminals = terminal::Pool::default();
 
     let assets = Router::new()
@@ -252,6 +339,8 @@ pub async fn serve_bound(listener: TcpListener, reader: TcpListener) -> io::Resu
         .layer(middleware::from_fn(move |request, next| {
             local_only(bound.port(), request, next)
         }));
+    let app = guarded(app, waiting.clone(), "/");
+    let guest = guarded(guest, waiting, "/pair");
     tokio::select! {
         result = axum::serve(listener, app) => result,
         result = axum::serve(reader, guest) => result,
