@@ -1412,6 +1412,42 @@ elif args[0] == "note-edit":
   assert.equal((await brain("disconnect")).vault, null);
 });
 
+test("database upgrades require a readable snapshot and reject newer stores", async t => {
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { readdir, rename, writeFile } = await import("node:fs/promises");
+  const { data, work, call } = await agentHost(t);
+  const backups = resolve(data, "backups");
+  const load = { action: { type: "load" } };
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Keep me" });
+  await assert.rejects(readdir(backups), { code: "ENOENT" });
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0");
+  const version = db.prepare("PRAGMA user_version").get().user_version;
+  db.exec(`PRAGMA user_version=${version + 1}`);
+  assert.equal(await call("workspace", load, 500), "newerDatabase");
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, version + 1);
+
+  await writeFile(backups, "blocked");
+  db.exec("DROP TABLE schedule_runs; DROP TABLE schedules; PRAGMA user_version=16");
+  assert.equal(await call("workspace", load, 500), "backupFailed");
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+  await rename(backups, resolve(data, "unblocked"));
+  await Promise.all([call("workspace", load), call("workspace", load)]);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
+  const files = await readdir(backups);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^workspace-v16-[a-f0-9]+[.]sqlite3$/);
+  const copy = new DatabaseSync(resolve(backups, files[0]), { readOnly: true });
+  t.after(() => copy.close());
+  assert.equal(copy.prepare("PRAGMA user_version").get().user_version, 16);
+  assert.equal(copy.prepare("SELECT title FROM chats").get().title, "Keep me");
+  assert.equal(copy.prepare("SELECT name FROM sqlite_schema WHERE name='schedules'").get(), undefined);
+});
+
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
   const { resolve } = await import("node:path");
   const { setTimeout: delay } = await import("node:timers/promises");

@@ -312,9 +312,16 @@ fn launch(pool: Pool, run: i64, plan: Plan) {
 }
 
 pub fn start(pool: &Pool) {
-    pool.every(Duration::from_secs(2), |pool| {
+    // Allow headless startup, but never repeat a failed backup every two seconds.
+    let mut first = true;
+    pool.every(Duration::from_secs(2), move |pool| {
+        let connect = if std::mem::take(&mut first) {
+            workspace::connection
+        } else {
+            workspace::current_connection
+        };
         let runs = folders::data_dir()
-            .and_then(|dir| workspace::connection(&dir))
+            .and_then(|dir| connect(&dir))
             .and_then(|mut db| due(&mut db));
         for (run, plan) in runs.unwrap_or_default() {
             launch(pool.clone(), run, plan);

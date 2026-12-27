@@ -31,6 +31,9 @@ pub enum Error {
     TerminalOpen,
     Invalid,
     Stale,
+    NewerDatabase,
+    BackupFailed,
+    UpgradeFailed,
     Storage,
 }
 
@@ -60,7 +63,11 @@ impl IntoResponse for Error {
             Self::Git | Self::Editor => StatusCode::SERVICE_UNAVAILABLE,
             Self::GitTimeout => StatusCode::GATEWAY_TIMEOUT,
             Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
-            Self::Terminal | Self::Storage => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Terminal
+            | Self::Storage
+            | Self::NewerDatabase
+            | Self::BackupFailed
+            | Self::UpgradeFailed => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, Json(self)).into_response()
     }
@@ -649,7 +656,24 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
+const SCHEMA: i64 = 17;
+
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
+    let mut db = open(dir)?;
+    migrate(&mut db)?;
+    Ok(db)
+}
+
+pub(crate) fn current_connection(dir: &Path) -> Result<Connection> {
+    let db = open(dir)?;
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    if version(&db)? != SCHEMA {
+        return Err(Error::Storage);
+    }
+    Ok(db)
+}
+
+fn open(dir: &Path) -> Result<Connection> {
     let mut options = fs::DirBuilder::new();
     options.recursive(true);
     #[cfg(unix)]
@@ -658,20 +682,82 @@ pub(crate) fn connection(dir: &Path) -> Result<Connection> {
         options.mode(0o700);
     }
     options.create(dir).map_err(|_| Error::Storage)?;
-    let mut db = Connection::open(dir.join("workspace.sqlite3"))?;
-    migrate(&mut db)?;
-    Ok(db)
+    Ok(Connection::open(dir.join("workspace.sqlite3"))?)
+}
+
+fn version(db: &Connection) -> Result<i64> {
+    Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
+}
+
+fn backup(path: &Path, previous: i64) -> Result<()> {
+    let dir = path.with_file_name("backups");
+    let id = getrandom::u64().map_err(|_| Error::BackupFailed)?;
+    let file = dir.join(format!("workspace-v{previous}-{id:016x}.sqlite3"));
+    let pending = file.with_extension("partial");
+    fs::create_dir_all(&dir).map_err(|_| Error::BackupFailed)?;
+    let mut options = fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(&pending).map_err(|_| Error::BackupFailed)?;
+    let result = copy_database(path, &pending, previous)
+        .and_then(|()| fs::rename(&pending, file).map_err(|_| Error::BackupFailed));
+    if result.is_err() {
+        let _ = fs::remove_file(pending);
+    }
+    result
+}
+
+fn copy_database(path: &Path, pending: &Path, previous: i64) -> Result<()> {
+    // The migration holds the writer lock. A separate reader includes committed WAL pages.
+    let source = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    source.backup(rusqlite::MAIN_DB, pending, None::<fn(_)>)?;
+    let copy = Connection::open(pending)?;
+    if version(&copy)? != previous
+        || copy.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))? != "ok"
+    {
+        return Err(Error::BackupFailed);
+    }
+    Ok(())
 }
 
 fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
-    let version = |db: &Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(db)? == 17 {
+    if version(db)? == SCHEMA {
         return Ok(());
     }
     let setup = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     // Another host may finish a migration while this connection waits for the lock.
     let previous = version(&setup)?;
+    if previous == SCHEMA {
+        return Ok(());
+    }
+    if previous > SCHEMA {
+        return Err(Error::NewerDatabase);
+    }
+    let existing = previous != 0
+        || setup.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |r| {
+            r.get::<_, bool>(0)
+        })?;
+    if existing {
+        let path = setup.path().ok_or(Error::BackupFailed)?;
+        if !path.is_empty() {
+            backup(Path::new(path), previous).map_err(|_| Error::BackupFailed)?;
+        }
+    }
+    upgrade(setup, previous).map_err(|_| {
+        if existing {
+            Error::UpgradeFailed
+        } else {
+            Error::Storage
+        }
+    })
+}
+
+fn upgrade(setup: rusqlite::Transaction<'_>, previous: i64) -> Result<()> {
     match previous {
         0..=2 => {
             setup.execute_batch(include_str!("schema.sql"))?;
@@ -680,7 +766,6 @@ fn migrate(db: &mut Connection) -> Result<()> {
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
         4..=16 => {}
-        17 => return Ok(()),
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -737,7 +822,7 @@ fn migrate(db: &mut Connection) -> Result<()> {
         )?;
     }
     setup.execute_batch(include_str!("schedule.sql"))?;
-    setup.pragma_update(None, "user_version", 17)?;
+    setup.pragma_update(None, "user_version", SCHEMA)?;
     setup.commit()?;
     Ok(())
 }

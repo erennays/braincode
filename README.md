@@ -39,6 +39,14 @@ Open the **More actions** menu in a project or conversation to rename or archive
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
+### Database upgrades
+
+Before changing an existing database schema, BrainCode saves a verified SQLite snapshot in the data directory under `backups/workspace-v<schema>-<id>.sqlite3`. First use and normal restarts do not make copies. These files contain private history, are unencrypted and are kept until you remove them. They do not include project files. Allow space for a full copy.
+
+If the backup fails, the upgrade stops. Check disk space and folder permissions, then select **Refresh**. If the upgrade itself fails, SQLite rolls back the changes and the snapshot stays available. If a newer app wrote the database, use that version or a newer one.
+
+To inspect a backup, open a copy in a read-only SQLite viewer. Keep the original data directory intact. BrainCode does not restore backups automatically. Starting BrainCode on a restored workspace may run saved schedules.
+
 ## Work in a separate Git folder
 
 Open a trusted Git repository with at least one commit. In **New conversation**, **Working folder** defaults to **Project folder**. You can share the files in an existing worktree or choose **New Git worktree**. Select a local base branch, enter an unused branch name and review the destination. For example, branch `feature/search` in a project folder named `shop` goes into the sibling folder `shop-worktrees/feature/search`. The destination must not exist.

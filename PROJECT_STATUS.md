@@ -2,7 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Installers
+## Current milestone — Safe database upgrades
+
+The second installer milestone uses the existing rusqlite backup feature under a writer lock. Before migrating a nonempty store, BrainCode verifies the snapshot and keeps it in the private data directory. The schema remains at 17. Backup failures stop migration, SQL failures roll back and newer stores are rejected. The scheduler can initiate an upgrade on headless startup but does not keep retrying it.
+
+Linux passed 32 web, 29 Rust, 33 integration and 1 desktop tests, builds, package inspection, formatting, Clippy and notices. The host test covers concurrent opens, a WAL snapshot, a blocked backup and a newer schema. English and Turkish browser checks exercised all three errors and recovery with Refresh. See [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for Linux and Windows results.
+
+Limits: no automatic restore, backup pruning or application rollback. The next slice is the new version notice. Distribution still requires a decision on Claude Code terms.
+
+## Installers
 
 The owner approved four slices: installers, safe upgrades, a new version notice and in-app updates. The first slice builds a `.deb` package for Linux and an NSIS setup program for Windows with `npm run package`. Both use the existing Tauri CLI. The owner approved NSIS, which the CLI downloads on Windows.
 
@@ -14,7 +22,7 @@ Linux verification passed 32 web, 29 Rust, 32 integration and 1 desktop tests, t
 
 Limits: the window itself is not inspected by the package check. Packages cover x64. An upgrade over an older installed version is untested. macOS has no installer.
 
-Next: copy the database before a schema upgrade and explain a database from a newer version. Then the new version notice, which needs a published release to be useful. In-app updates need a new dependency and a signing key, both subject to separate approval. Settle the Claude Code commercial terms before any distribution.
+In-app updates need a new dependency and a signing key, both subject to separate approval. Settle the Claude Code commercial terms before any distribution.
 
 ## Scheduled messages
 

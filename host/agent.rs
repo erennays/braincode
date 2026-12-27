@@ -803,7 +803,7 @@ pub struct Task<'a> {
 }
 
 impl Pool {
-    pub fn every(&self, pause: Duration, work: fn(&Self)) {
+    pub fn every(&self, pause: Duration, mut work: impl FnMut(&Self) + Send + 'static) {
         let weak = Arc::downgrade(&self.0);
         thread::spawn(move || {
             loop {
