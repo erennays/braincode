@@ -2,7 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Brain folder protection
+## Current milestone — Brain attachment protection
+
+Periodic and final scans now keep regular photo and PDF files and numbered private receipt sidecars. This does not expand agent write permissions. The guard identifies attachments by extension and cannot determine who added them. Sealed folders still move as a unit.
+
+The isolated integration test reproduced a missing receipt before the fix and verified unchanged contents during and after the run after the fix. Linux passed 33 web, 35 Rust, 37 integration and 3 desktop tests, the web and host build, formatting and Clippy. The signed-package check was skipped. No live vault was used. Packaging and Windows checks remain unverified for this fix.
+
+Next, implement conversation management, drafts and message actions in a fresh conversation.
+
+## Brain folder protection
 
 Reviewed items 34–41 (the conversation and protection rows of *Local notes and separation of code*) against revision 3aba11b. The previous guard swept only after a run, moved mixed folders together with their notes and could not forward entries.
 
@@ -16,9 +24,7 @@ Reviewed items 34–41 (the conversation and protection rows of *Local notes and
 
 Linux passed 33 web, 35 Rust, 37 integration and 3 desktop tests, both builds, Debian content inspection, formatting and Clippy. The signed-package test was skipped. Clippy also passed for the Windows GNU target. Chrome exercised refusal, selection, forwarding, unlinking, an occupied name and restore in Turkish at desktop width and English at phone width with a fixture agent. No new packages. Notice regeneration was omitted because dependencies are unchanged.
 
-Limits: earlier overwrites cannot be recovered. Command checks are heuristics. Entries created just before a host crash are treated as existing on the next run. Entries whose names are not valid Unicode are reported and stay. A filesystem without no-replace rename also leaves entries in place. The copy path between disks is covered by a unit test on one disk. Windows runtime and macOS are unverified for this revision. No live provider, push or CI run.
-
-Next, push after approval and check both platforms in CI.
+Limits: earlier overwrites cannot be recovered. Command checks are heuristics. Entries created just before a host crash are treated as existing on the next run. Entries whose names are not valid Unicode are reported and stay. A filesystem without no-replace rename also leaves entries in place. The copy path between disks is covered by a unit test on one disk. Windows runtime and macOS are unverified for this revision. No live provider was used. Revision e2fff09 passed [Linux and Windows CI](https://github.com/erennays/braincode/actions/runs/52165720790).
 
 ## Update safeguards and crash recovery
 

@@ -95,6 +95,34 @@ fn place(rest: &Path) -> Place {
     }
 }
 
+// Keeping a file during cleanup never grants an agent permission to write it.
+fn keep_file(rest: &Path) -> bool {
+    if place(rest) == Place::Note {
+        return true;
+    }
+    let extension = rest
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    if [
+        "png", "jpg", "jpeg", "webp", "gif", "avif", "heic", "heif", "bmp", "tif", "tiff", "pdf",
+    ]
+    .iter()
+    .any(|ext| extension.eq_ignore_ascii_case(ext))
+    {
+        return true;
+    }
+    rest.parent() == Some(Path::new("receipts"))
+        && rest
+            .file_name()
+            .and_then(|s| s.to_str())
+            .and_then(|s| s.strip_suffix(".json"))
+            .and_then(|s| s.rsplit_once(".md.private-"))
+            .is_some_and(|(name, index)| {
+                !name.is_empty() && !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit())
+            })
+}
+
 /// Whether nothing below a folder can be a note, so it moves as a whole.
 fn sealed(rest: &Path) -> bool {
     let name = rest.file_name().unwrap_or_default().to_string_lossy();
@@ -551,7 +579,7 @@ impl Guard {
             }
             if known.contains(rest)
                 || keep.contains(rest.as_path())
-                || kind.is_file() && place(rest) == Place::Note
+                || kind.is_file() && keep_file(rest)
             {
                 keep.insert(parent);
             } else if !kind.is_dir()
@@ -589,7 +617,7 @@ impl Guard {
         Ok(found)
     }
 
-    /// Moves entries that appeared since the snapshot and are not notes to a holding folder.
+    /// Moves new disallowed entries to a holding folder.
     /// Existing files stay where they are, even if the run changed them.
     pub fn sweep(
         &self,
@@ -1097,6 +1125,9 @@ mod tests {
         for path in [
             "Projects/new.md",
             "Projects/new.png",
+            "Projects/new.png.exe",
+            "receipts/abc.md.private-42.json",
+            "receipts/debug.json",
             "app/package.json",
             "app/README.md",
             "app/.git/HEAD",
@@ -1125,15 +1156,18 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Projects/new.png",
+                "Projects/new.png.exe",
                 "app/.git",
                 "app/node_modules",
                 "app/package.json",
+                "receipts/debug.json",
                 "topic/run.py"
             ]
         );
         for path in [
             "Projects/old.png",
+            "Projects/new.png",
+            "receipts/abc.md.private-42.json",
             "Projects/new.md",
             "topic/plan.md",
             ".claude/x.json",
@@ -1152,7 +1186,7 @@ mod tests {
         fs::rename(guard.vault.join("app/package.json"), base.join("conflict")).unwrap();
         restore(&db, &base, &vault, app.id, Some(2), Some(7)).unwrap();
         assert!(guard.vault.join("app/package.json").exists());
-        assert_eq!(moved(&db, &vault).unwrap().len(), 4);
+        assert_eq!(moved(&db, &vault).unwrap().len(), 5);
         fs::remove_dir_all(base).unwrap();
     }
 }
