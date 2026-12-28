@@ -2,7 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Daily workflows (008–010, 143–144, 159–160)
+## Phase 3 independent review and Phase 4 proposal
+
+Reviewed b027e3c through 9488fbd. A fixture that exited immediately after receiving a question answer reproduced missing history. Codex, Claude and ACP now flush the answer and attachments to the host before waiting for more output. This records local submission, without guaranteeing provider delivery. Single and bulk chat archive and move actions reject an unsaved draft in the current client. Shelf transfers prevent a competing reload on remount. Added coverage for a missing bulk source followed by retry.
+
+Linux passed 34 web, 35 Rust, 39 integration and 3 desktop tests, web and host build, Debian packaging and content inspection, formatting, Clippy and diff checks. Chrome exercised Turkish save and restore, a failed draft write blocking bulk archive and a successful retry. One signed-package test was skipped. The main bundle exceeds 500 kB. No dependency changes. Notice files were unchanged and regeneration was omitted because it scans external dependency sources. Live providers, other windows' unflushed edits, native UI and Windows remain unverified. Push and CI await owner approval.
+
+Phase 4 is a proposal only. Start with five-connection readiness and negotiated capabilities, then project-scoped accounts, usage and quota fallback, reviewed context and recovery, plan and permission boundaries, skills and parallel work. Preserve opt-in Brain transfer, default supervision and zero automatic replay. Evaluate 125 separately after searchable completion and reopening (122), with review linkage (231) before review-based rules. Await implementation approval.
+
+## Daily workflows (008–010, 143–144, 159–160)
 
 The final review widened the project selector to all active projects on this host when requested. Bulk moves skip the destination, children, parents with children, fixed schedules and running chats. The host also checks the original folder before adopting another one. In a three-project browser exercise at 320px, one unavailable source failed, the other moved and the existing destination row stayed in place. Restoring the source allowed retry of only the failed row.
 

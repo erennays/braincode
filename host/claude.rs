@@ -361,6 +361,9 @@ impl Client {
                     json!({"behavior":"allow","updatedInput":input}),
                 )?;
                 answer.record(&mut reply);
+                if !progress(&reply) {
+                    return Err("interrupted");
+                }
             }
             for (token, allow) in self.control.answers() {
                 if allow {

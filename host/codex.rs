@@ -492,6 +492,9 @@ impl Client {
                 self.io
                     .send(json!({"id":answer.token["id"],"result":{"answers":answer.answers}}))?;
                 answer.record(&mut reply);
+                if !progress(&reply) {
+                    return Err("interrupted");
+                }
             }
             for (token, allow) in self.control.answers() {
                 let decision = if allow { "accept" } else { "decline" };

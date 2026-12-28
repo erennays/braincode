@@ -124,6 +124,13 @@ test("workspace separates shared folders, detects stale writes and survives a re
   assert.ok((await stat(folder)).isDirectory());
   await apply({ ...add, name: "Other" });
   const other = current.project;
+  await rename(folder, folder + "-offline");
+  const move = { type: "moveChat", destination: other, keep: false, bulk: true };
+  assert.equal(await apply(move, original, 400), "folder");
+  await rename(folder + "-offline", folder);
+  await apply(move, original);
+  assert.equal(current.messages[0].body, "Merhaba!");
+  await apply({ type: "moveChat", destination: original.project, keep: false });
   await apply({ type: "moveChat", destination: other, keep: true }, original);
   assert.equal(current.chats.find(c => c.id === original.chat).folder, folder);
   await apply({ type: "moveChat", destination: original.project, keep: false });
@@ -1222,6 +1229,29 @@ test("opted-in ACP peers continue work while a scoped question is open", { timeo
     await settle();
     await agent("answer", { ...submission, id: form.id }, 409);
   }
+});
+
+test("an ACP disconnect immediately after an answer retains its text and file once", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, agent, settle, call } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "async-questions", "exit-after-answer"]),
+  });
+  await work();
+  await work({ type: "add", name: "Disconnect", folder: null, shared: false });
+  await work({ type: "newChat", title: "Questions" });
+  await agent("connect");
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { body: "Ask in parallel" });
+  let form;
+  while (!(form = (await agent("status")).question)) await delay(25);
+  const file = { name: "scope.txt", mime: "text/plain", data: "Only this module" };
+  await agent("answer", { id: form.id, answers: [{ selected: [], text: "Editor", files: [file] }] });
+  assert.equal((await settle()).phase, "offline");
+  const reply = (await work()).at(-1);
+  assert.equal(reply.attachments.length, 1);
+  assert.deepEqual(await call("attachment", { id: reply.attachments[0].id }), file);
+  assert.ok(reply.steps.some(step => step.detail === "Editor\nscope.txt"));
 });
 
 test("project skills stay within their checkout and expose only display metadata", async t => {

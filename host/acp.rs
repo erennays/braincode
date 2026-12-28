@@ -364,6 +364,9 @@ impl Client {
                 if !self.control.cancelled() {
                     self.io.send(json!({"jsonrpc":"2.0","id":answer.token["id"],"result":{"answers":answer.answers}}))?;
                     answer.record(&mut reply);
+                    if !progress(&reply) {
+                        return Err("interrupted");
+                    }
                 }
             }
             for (token, allow) in self.control.answers() {

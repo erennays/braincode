@@ -178,10 +178,17 @@ function Modal({ title, children, close, text, locked }: {
   </dialog>;
 }
 
+function checkDraft(action: Action, chat: number | null | undefined) {
+  if (chat && (action.type === "moveChat" || (action.type === "archiveChat" && action.value)) && !draftReady(chat)) {
+    throw new Error("unsavedDraft");
+  }
+}
+
 function failure(error: unknown, t: Text) {
   const key = error instanceof Error ? error.message : "";
   if (key === "worktree") return t.worktree;
   if (key === "linkedChat") return t.linked;
+  if (key === "unsavedDraft") return t.unsavedDraft;
   if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
@@ -275,7 +282,7 @@ export function Workspace({ language, host, languageControl }: {
     setBusy(true);
     setError(undefined);
     try {
-      if (action.type === "moveChat" && selection.chat && !draftReady(selection.chat)) throw new Error("pendingDrafts");
+      checkDraft(action, selection.chat);
       const data = await workspace(action, selection, state?.revision);
       if (action.type === "recall" && data.chat) {
         const id = data.chat;
@@ -321,7 +328,7 @@ export function Workspace({ language, host, languageControl }: {
     try {
       for (const item of items) {
         try {
-          if (action.type === "moveChat" && !draftReady(item.id)) throw new Error("pendingDrafts");
+          checkDraft(action, item.id);
           const next = await workspace(action, { project: item.project, chat: item.id }, revision);
           revision = next.revision;
         } catch (error) {

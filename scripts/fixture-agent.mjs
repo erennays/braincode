@@ -110,6 +110,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     continue;
   } else if (id === "async") {
     if (!asyncQuestions && error?.code !== -32601) process.exit(13);
+    if (args.includes("exit-after-answer")) process.exit(5);
     chunk(asyncQuestions ? "Using " + result.answers.scope.answers[0] : "Unsupported");
     send({ id: pending, result: { stopReason: "end_turn" } });
   } else if (["note", "run", "patch"].includes(id)) {

@@ -54,12 +54,16 @@ class DraftStore {
     finally { this.loading = false; }
   };
   async transfer(row?: { id: string; expired: boolean }) {
-    if (this.data.state !== "saved") throw new Error("pendingDrafts");
+    if (this.data.state !== "saved" || this.loading || this.saving) throw new Error("pendingDrafts");
+    this.loading = true;
     this.update({ state: "loading" });
     try {
       await post("shelf", { ...this.target, version: this.version, ...(row
         ? { type: "restore", id: row.id, expired: row.expired } : { type: "save" }) });
-    } finally { await this.load(); }
+    } finally {
+      this.loading = false;
+      await this.load();
+    }
   }
   edit = (change: Partial<Pick<Draft, "body" | "files">>) => {
     if (this.data.state === "loading" || this.data.state === "stale") return;
