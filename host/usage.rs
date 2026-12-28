@@ -138,7 +138,7 @@ impl Report {
                 VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?,(SELECT profile FROM agent_replies WHERE message=?))",
                 params![
                     message,
-                    provider,
+                    provider.split(':').next(),
                     model,
                     tokens.input as i64,
                     tokens.cached as i64,
@@ -162,6 +162,7 @@ pub struct Request {
 
 #[derive(Serialize)]
 pub struct Window {
+    quota: String,
     scope: Option<String>,
     provider: String,
     #[serde(flatten)]
@@ -204,7 +205,8 @@ pub fn windows(db: &Connection) -> Result<Vec<Window>> {
             WHERE resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
     )?
     .query_map([], |r| {
-        let provider: String = r.get(0)?;
+        let quota: String = r.get(0)?;
+        let provider = quota.split(':').next().unwrap_or_default().to_owned();
         let limit = Limit {
             key: r.get(1)?,
             name: r.get(2)?,
@@ -214,6 +216,7 @@ pub fn windows(db: &Connection) -> Result<Vec<Window>> {
             status: r.get(6)?,
         };
         Ok(Window {
+            quota,
             scope: limit.scope(&provider).map(str::to_owned),
             provider,
             limit,
@@ -226,12 +229,12 @@ pub fn windows(db: &Connection) -> Result<Vec<Window>> {
 
 pub fn exhausted(db: &Connection, provider: &str, model: Option<&str>) -> Result<bool> {
     Ok(windows(db)?.into_iter().any(|w| {
-        w.provider == provider
+        w.quota == provider
             && w.limit.exhausted()
             && w.scope.as_ref().is_none_or(|scope| {
                 model.is_some_and(|m| {
                     m.eq_ignore_ascii_case(scope)
-                        || (provider == "claude"
+                        || (w.provider == "claude"
                             && m.split('-').any(|part| part.eq_ignore_ascii_case(scope)))
                 })
             })

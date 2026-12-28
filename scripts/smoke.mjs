@@ -2140,3 +2140,72 @@ test("profile grants, stale edits, queues and schedules stay bound to one identi
   assert.equal(status.queue[0].body, "private");
   assert.equal(status.profiles.at(-1).id, replacement.id);
 });
+
+test("profile launcher revisions revoke stale work and cancelled connections never replace the selection", {timeout:20000}, async t => {
+  const { resolve } = await import("node:path");
+  const { agent, call, work, settle } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath,resolve("scripts/fixture-agent.mjs")])
+  });
+  await work();
+  await work({type:"add",name:"Revision",folder:null,shared:false});
+  await work({type:"newChat",title:"Config"});
+  const save = (profile,status) => call("profiles",{type:"save",profile},status);
+  const profile = (await save({id:"",name:"Test",provider:"acp",all:true,projects:[],version:0,enabled:true})).at(-1);
+  await save({...profile, executable:"relative/path"},400);
+  await agent("connect",{profile:profile.id});
+  await settle();
+  await agent("prompt",{profile:profile.id,body:"wait"});
+  await agent("enqueue",{profile:profile.id,body:"held"});
+  await agent("cancel");
+  await settle();
+  await work();
+  const changed = (await save({...profile,executable:process.execPath})).at(-1);
+  assert.equal(changed.config,2);
+  assert.notEqual(changed.quota,profile.quota);
+  await agent("connect",{profile:profile.id},403);
+  const restored = (await save({...changed,executable:null})).at(-1);
+  const key = restored.id + "@" + restored.config;
+  await agent("connect",{profile:key,previous:profile.id});
+  const state = await settle();
+  assert.equal(state.profile,key);
+  assert.equal(state.version,"1.2.3");
+  await agent("resume",{profile:key,id:state.queue[0].id},409);
+  assert.equal((await agent("status")).queue[0].body,"held");
+  await agent("disconnect");
+  const failed = (await save({id:"",name:"Offline",provider:"acp",all:true,projects:[],version:0,enabled:true})).at(-1);
+  await agent("connect",{profile:failed.id,previous:key});
+  await agent("disconnect");
+  await agent("connect",{profile:key,previous:failed.id});
+  assert.equal((await settle()).profile,key);
+});
+
+test("a custom executable stays local and a failed handshake never uses another profile", {
+  skip: process.platform === "win32", timeout: 20000,
+}, async t => {
+  const { resolve } = await import("node:path");
+  const { writeFile } = await import("node:fs/promises");
+  const { agent, settle, call, work, data } = await agentHost(t, {
+    BRAINCODE_ACP: "invalid",
+    TEST_NODE: process.execPath, TEST_PEER: resolve("scripts/fixture-agent.mjs"),
+  });
+  await work();
+  await work({ type: "add", name: "CLI", folder: null, shared: false });
+  await work({ type: "newChat", title: "Launcher" });
+  const create = async (name, command) => {
+    const executable = resolve(data,name);
+    await writeFile(executable, "#!/bin/sh\n" + command + "\n", { mode: 0o700 });
+    const profile = { id: "", name, provider: "acp", executable, enabled: true, projects: [], all: true, version: 0 };
+    return (await call("profiles", { type: "save", profile })).at(-1);
+  };
+  const peer = await create("peer", 'exec "$TEST_NODE" "$TEST_PEER"');
+  const broken = await create("broken", "exit 1");
+  await agent("connect", { profile: peer.id });
+  assert.equal((await settle()).phase, "ready");
+  await agent("disconnect");
+  await agent("connect", { profile: broken.id, previous: peer.id });
+  const status = await settle();
+  assert.equal(status.phase, "offline");
+  assert.equal(status.profile, broken.id);
+  assert.equal(status.selected, broken.id);
+  assert.deepEqual(await work(), []);
+});

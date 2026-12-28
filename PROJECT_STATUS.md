@@ -2,6 +2,16 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 4.2 — Named profiles and project eligibility
+
+The five slices cover profile management and schema 21, session binding, background work, bilingual selection and safe launcher overrides. Default presets can be disabled and scoped, never removed. A custom preset needs explicit projects or the all-projects grant including future projects. Removal keeps history and external logins. Renaming preserves identity. A new preset with a reused name gets a new ID. The host enforces grants by project ID and checks the selected profile and configuration before accepting work. Revocation pauses affected schedules and follow-up batches. Running work can finish. Switching requires confirmation and clears prepared transfers without sending or replaying prompts.
+
+Upgrade uses the existing backup and transaction. Exact legacy provider strings map pending work and usage to defaults. Ambiguous chats stay unbound. Old recovery records without a verified binding cannot reconnect. Trust must be granted again. Model preferences, launcher revisions and folder trust are scoped locally. Host chat bindings persist on connect. The optional executable must be absolute and trusted. No arbitrary arguments, secret fields, profile directory manipulation, provider installation or automatic updates were added.
+
+Codex verifies ChatGPT account type. Claude verifies first-party subscription mode. Antigravity and Copilot check their respective ACP permission settings. Generic ACP checks protocol and advertised capabilities. None proves independent account identity. The UI identifies shared launchers and unverified isolation. Numeric versions are shown only when reported during connection. Allowance reports group matching launchers. Separate paths can still share one login. External account switches and executable replacement at an unchanged path cannot be reliably detected. Independent account support needs separate authorization and adapter evidence.
+
+Linux verification passed 37 web, 38 Rust, 46 integration and 3 desktop tests. One signed-package test was skipped without signed inputs. The web and host build, Debian packaging and package inspection, formatting, workspace Clippy and diff checks passed. The main JS bundle is 540.09 kB. Chrome with a temporary profile exercised profile creation, project selection and an ACP fixture connection in English and Turkish at 360px for Turkish. No new dependencies. Notice files are unchanged. Regeneration was omitted because it traverses external crate sources. Windows, native desktop interaction, signed release checks and real provider accounts remain unverified. No push or release. Phase 4.3 requires separate approval.
+
 ## Phase 4.1 — Provider integration, readiness and capabilities
 
 Completed the five approved Phase 4.1 slices across Codex, Claude Code, Antigravity, GitHub Copilot and generic ACP without adding dependencies or changing the database schema.

@@ -93,21 +93,51 @@ fn find_in_path(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Result<P
     })
 }
 
+pub fn version(value: &Value) -> Option<String> {
+    let number = value.as_str()?.trim_start_matches('v');
+    let fields: Vec<_> = number.split('.').collect();
+    (number.len() <= 24
+        && (2..=4).contains(&fields.len())
+        && fields
+            .iter()
+            .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())))
+    .then(|| number.to_owned())
+}
+
 pub fn command(key: &str) -> Result<Vec<String>> {
     let raw = std::env::var(key).map_err(|_| "unconfigured")?;
     let argv: Vec<String> = serde_json::from_str(&raw).map_err(|_| "invalidCommand")?;
-    let executable = Path::new(argv.first().ok_or("invalidCommand")?);
+    validate(argv.first().ok_or("invalidCommand")?)?;
+    Ok(argv)
+}
+
+pub fn validate(path: &str) -> Result<()> {
+    let executable = Path::new(path);
     if !executable.is_absolute() || !executable.is_file() {
         return Err("invalidCommand");
     }
     #[cfg(windows)]
-    if !argv[0].to_ascii_lowercase().ends_with(".exe") {
+    if !path.to_ascii_lowercase().ends_with(".exe") {
         return Err("invalidCommand");
     }
     if !executable_file(executable) {
         return Err("permissionDenied");
     }
-    Ok(argv)
+    Ok(())
+}
+
+pub fn launcher(path: Option<&str>, name: &str, key: &str, args: &[&str]) -> Result<Vec<String>> {
+    if let Some(path) = path {
+        validate(path)?;
+        let mut argv = vec![path.into()];
+        argv.extend(args.iter().map(|v| v.to_string()));
+        return Ok(argv);
+    }
+    if name.is_empty() {
+        command(key)
+    } else {
+        provider_command(name, key, args)
+    }
 }
 
 pub fn provider_command(name: &str, key: &str, args: &[&str]) -> Result<Vec<String>> {

@@ -24,8 +24,9 @@ fn claude_error(packet: &Value, fallback: &'static str) -> &'static str {
     }
 }
 
-pub fn command() -> Result<Vec<String>> {
-    transport::provider_command(
+pub fn command(path: Option<&str>) -> Result<Vec<String>> {
+    transport::launcher(
+        path,
         "claude",
         "BRAINCODE_CLAUDE",
         &[
@@ -96,6 +97,7 @@ fn plain(content: &Value) -> String {
 }
 
 pub struct Client {
+    pub version: Option<String>,
     pub commands: Vec<crate::catalog::Command>,
     pub io: Transport,
     pub models: Models,
@@ -106,10 +108,16 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn connect(folder: &str, control: Control, access: Access) -> Result<Self> {
-        let mut argv = command()?;
+    pub fn connect(
+        path: Option<&str>,
+        folder: &str,
+        control: Control,
+        access: Access,
+    ) -> Result<Self> {
+        let mut argv = command(path)?;
         argv.extend(tools(access).iter().map(|arg| arg.to_string()));
         let mut client = Self {
+            version: None,
             commands: Vec::new(),
             io: Transport::launch(folder, &argv)?,
             models: Models::default(),
@@ -119,6 +127,7 @@ impl Client {
             next: 0,
         };
         let info = client.request(json!({"subtype":"initialize"}))?;
+        client.version = transport::version(&info["version"]);
         if info["current_permission_mode"]
             != if access == Access::Read {
                 "dontAsk"

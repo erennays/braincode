@@ -9,15 +9,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn command() -> Result<Vec<String>> {
-    transport::command("BRAINCODE_ACP")
+pub fn command(path: Option<&str>) -> Result<Vec<String>> {
+    transport::launcher(path, "", "BRAINCODE_ACP", &[])
 }
 
-pub fn antigravity() -> Result<Vec<String>> {
-    transport::provider_command("agy", "BRAINCODE_ANTIGRAVITY", &["acp", "--sandbox"])
+pub fn antigravity(path: Option<&str>) -> Result<Vec<String>> {
+    transport::launcher(path, "agy", "BRAINCODE_ANTIGRAVITY", &["acp", "--sandbox"])
 }
 
-pub fn copilot(access: Access) -> Result<Vec<String>> {
+pub fn copilot(path: Option<&str>, access: Access) -> Result<Vec<String>> {
     let args: &[&str] = match access {
         Access::Read => &[
             "--acp",
@@ -32,7 +32,7 @@ pub fn copilot(access: Access) -> Result<Vec<String>> {
         ],
         _ => &["--acp"],
     };
-    transport::provider_command("copilot", "BRAINCODE_COPILOT", args)
+    transport::launcher(path, "copilot", "BRAINCODE_COPILOT", args)
 }
 
 /// Reads the reviewable parts of a tool call: every path it names and its content.
@@ -223,6 +223,7 @@ fn offers_plan_mode(result: &Value) -> bool {
 }
 
 pub struct Client {
+    pub version: Option<String>,
     pub commands: Vec<crate::catalog::Command>,
     pending: Option<Result<Value>>,
     planning: bool,
@@ -252,6 +253,7 @@ impl Client {
     ) -> Result<Self> {
         let io = Transport::launch(folder, argv)?;
         let mut client = Self {
+            version: None,
             commands: Vec::new(),
             io,
             pending: None,
@@ -279,6 +281,7 @@ impl Client {
             &mut scratch,
             |_| true,
         )?;
+        client.version = transport::version(&hello["agentInfo"]["version"]);
         if hello["protocolVersion"] != 1 {
             return Err("incompatible");
         }

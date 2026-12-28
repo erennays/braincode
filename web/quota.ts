@@ -2,15 +2,16 @@ import { providers } from "./agents";
 import type { AgentStatus, Provider } from "./workspaceApi";
 
 export type Limit = {
+  quota?: string;
   provider: Provider; key: string; name: string | null; minutes: number | null;
   used: number | null; resets: number | null; status: string | null; updated: number;
   scope: string | null;
 };
 
-export function quota(limits: Limit[], provider: Provider, model: string | null, now: number) {
+export function quota(limits: Limit[], provider: Provider, model: string | null, now: number, source: string = provider) {
   const id = model?.toLowerCase();
   const active = limits.filter(limit => {
-    if (limit.provider !== provider || (limit.resets !== null && limit.resets <= now)) return false;
+    if ((limit.quota ?? limit.provider) !== source || limit.provider !== provider || (limit.resets !== null && limit.resets <= now)) return false;
     const scope = limit.scope?.toLowerCase();
     return !scope || id === scope || (provider === "claude" && id?.split("-").includes(scope));
   });

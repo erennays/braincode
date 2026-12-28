@@ -23,6 +23,7 @@ pub struct Plan {
     chat: Option<i64>,
     body: String,
     provider: Option<Provider>,
+    #[serde(default, deserialize_with = "crate::profiles::binding")]
     profile: Option<String>,
     model: Option<String>,
     access: Access,
@@ -121,7 +122,7 @@ fn plan(r: &Row) -> rusqlite::Result<Plan> {
 fn save(db: &Connection, entry: Option<(i64, i64)>, plan: &Plan) -> Result<()> {
     let provider = plan.provider.ok_or(Error::Invalid)?;
     let profile = plan.profile.as_deref().unwrap_or(provider.name());
-    crate::profiles::check(db, plan.project, provider, profile)?;
+
     let name = workspace::title(&plan.name)?;
     if plan.body.trim().is_empty()
         || plan.body.chars().count() > 120_000
@@ -130,6 +131,7 @@ fn save(db: &Connection, entry: Option<(i64, i64)>, plan: &Plan) -> Result<()> {
         return Err(Error::Invalid);
     }
     let folder = workspace::effective_folder(db, plan.project, plan.chat)?;
+    crate::profiles::check(db, plan.project, provider, profile)?;
     guard::Guard::find(db, &folders::resolve(&folder)?)?;
     if let Some(chat) = plan.chat {
         // Subagents have their own restricted flow.
@@ -246,7 +248,7 @@ fn advance(tx: &Connection, now: i64, blocked: bool) -> Result<Vec<(i64, Plan)>>
             record(tx, id, "missed")?;
         } else if plan.provider.is_none() || plan.profile.as_deref().is_none_or(str::is_empty) {
             tx.execute("UPDATE schedules SET enabled=0,next=NULL WHERE id=?", [id])?;
-            record(tx, id, "forbidden")?;
+            record(tx, id, "profileUnavailable")?;
         } else if let Some(run) = claim(tx, id)? {
             runs.push((run, plan));
         } else {
@@ -290,8 +292,13 @@ fn attempt(
     })?;
     folders::resolve(&folder).map_err(|_| "folder")?;
     let profile = plan.profile.as_deref().ok_or("forbidden")?;
-    crate::profiles::check(db, plan.project, plan.provider.ok_or("forbidden")?, profile)
-        .map_err(|_| "forbidden")?;
+    crate::profiles::check(
+        db,
+        plan.project,
+        plan.provider.ok_or("profileUnavailable")?,
+        profile,
+    )
+    .map_err(|_| "profileUnavailable")?;
     let chat = open_chat(db, run, plan).map_err(|_| "storage")?;
     let result = pool.launch(&Task {
         run,

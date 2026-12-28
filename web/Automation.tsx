@@ -69,7 +69,7 @@ export function Automation({ language, projects, chats, current, open }: Props) 
       edit(undefined);
     } catch (cause) {
       const key = cause instanceof Error ? cause.message : "";
-      setError(key === "forbidden" ? agentNotice(language, key) : t.errors[key as keyof typeof t.errors] ?? t.errors.other);
+      setError(key === "forbidden" || key === "profileUnavailable" ? agentNotice(language, key) : t.errors[key as keyof typeof t.errors] ?? t.errors.other);
       if (key === "stale") {
         edit(undefined);
         setList(await schedules({ type: "list" }).catch(() => list));
@@ -130,7 +130,7 @@ export function Automation({ language, projects, chats, current, open }: Props) 
           {run.chat && <button type="button" onClick={() => open(item.project, run.chat!)}>{t.open}</button>}
         </li>)}</ul>}
         <div className="actions">
-          <button type="button" disabled={busy} onClick={() => void act({ type: "run", entry })}>{t.run}</button>
+          <button type="button" disabled={busy || !profiles.some(p => profileKey(p) === item.profile && eligible(p,item.project))} onClick={() => void act({ type: "run", entry })}>{t.run}</button>
           {(item.enabled || !ended) && <button type="button" disabled={busy}
             onClick={() => void act({ type: "enable", entry, value: !item.enabled })}>{item.enabled ? t.pause : t.resume}</button>}
           <button type="button" disabled={busy} onClick={() => { setError(undefined); edit(item); }}>{t.edit}</button>

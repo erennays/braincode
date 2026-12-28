@@ -27,6 +27,7 @@ pub enum Error {
     GitTimeout,
     Editor,
     Unauthorized,
+    ProfileUnavailable,
     Forbidden,
     TerminalOpen,
     Invalid,
@@ -62,7 +63,7 @@ impl IntoResponse for Error {
             | Self::Running
             | Self::Agent
             | Self::Stale => StatusCode::CONFLICT,
-            Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::ProfileUnavailable | Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Git | Self::Editor => StatusCode::SERVICE_UNAVAILABLE,
             Self::GitTimeout => StatusCode::GATEWAY_TIMEOUT,

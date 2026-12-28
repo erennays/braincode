@@ -39,7 +39,7 @@ export function QuotaNotice({ project, child, agent, choice, model, language, di
     const timer = setTimeout(() => tick(n => n + 1), Math.min(2147483647, Math.max(0, next * 1000 - Date.now()) + 50));
     return () => clearTimeout(timer);
   }, [next]);
-  const current = quota(agent.limits, choice.provider, model, now);
+  const current = quota(agent.limits, choice.provider, model, now, agent.profiles?.find(p => profileKey(p) === (choice.profile ?? choice.provider))?.quota);
   const limited = agent.error === "quota" && agent.profile === (choice.profile ?? choice.provider);
   const options = alternatives(agent, choice.provider, now).filter(o => (!child || subagentSupported(agent, o.provider)) && agent.profiles?.some(p => profileKey(p) === o.provider && eligible(p,project)));
   const selected = options.find(o => o.provider === target);

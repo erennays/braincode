@@ -23,6 +23,7 @@ pub struct Request {
     project: i64,
     chat: i64,
     previous: Option<String>,
+    #[serde(default, deserialize_with = "crate::profiles::binding")]
     profile: Option<String>,
     revision: Option<i64>,
     #[serde(flatten)]
@@ -198,11 +199,11 @@ impl Discovery {
 
     fn scan() -> Self {
         Self {
-            acp: acp::command().err(),
-            codex: codex::command().err(),
-            claude: claude::command().err(),
-            antigravity: acp::antigravity().err(),
-            copilot: acp::copilot(Access::Read).err(),
+            acp: acp::command(None).err(),
+            codex: codex::command(None).err(),
+            claude: claude::command(None).err(),
+            antigravity: acp::antigravity(None).err(),
+            copilot: acp::copilot(None, Access::Read).err(),
             checked: Instant::now(),
         }
     }
@@ -475,6 +476,7 @@ impl Client {
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    version: Option<String>,
     commands: Vec<crate::catalog::Command>,
     context: Option<transport::ContextWindow>,
     turns: u64,
@@ -506,6 +508,7 @@ impl Status {
         Self {
             provider,
             profile: provider.name().into(),
+            version: None,
             commands: Vec::new(),
             context: None,
             turns: 0,
@@ -552,6 +555,7 @@ impl Status {
 }
 
 struct Session {
+    quota: String,
     project: i64,
     batch: i64,
     /// Started by a schedule, so nobody may be looking at its approvals.
@@ -631,6 +635,11 @@ fn finish(
                 Client::Claude(c) => c.commands.clone(),
                 Client::Codex(_) => Vec::new(),
             };
+            session.status.version = match &client {
+                Client::Acp(c) => c.version.clone(),
+                Client::Claude(c) => c.version.clone(),
+                Client::Codex(c) => c.version.clone(),
+            };
             session.status.images = client.images();
             session.status.models = client.models().clone();
             session.status.capabilities =
@@ -655,7 +664,7 @@ fn start(
     body: &str,
     files: &[Attachment],
     model: Option<&str>,
-    queued: Option<i64>,
+    queued: Option<(i64, i64)>,
 ) -> Result<i64> {
     attachments::check(files)?;
     if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > 120_000 {
@@ -686,10 +695,10 @@ fn start(
         )?;
     }
     // Remove the entry and insert its message in the same transaction.
-    if let Some(id) = queued
+    if let Some((id, expected_batch)) = queued
         && tx.execute(
-            "DELETE FROM followups WHERE chat=? AND id=?",
-            params![request.chat, id],
+            "DELETE FROM followups WHERE chat=? AND id=? AND batch=? AND profile=?",
+            params![request.chat, id, expected_batch, request.profile],
         )? != 1
     {
         return Err(Error::Stale);
@@ -810,6 +819,7 @@ pub(crate) fn take_recovery(db: &Connection) -> Result<Vec<Recovery>> {
     let rows = db.prepare("SELECT f.project,f.chat,s.revision,r.folder,r.session,r.command,r.profile
         FROM reconnect r JOIN messages m ON m.id=r.message JOIN agent_replies a ON a.message=m.id
         JOIN chat_folders f ON f.chat=m.chat AND f.folder=r.folder JOIN settings s ON s.id=1
+        JOIN chats c ON c.id=m.chat AND c.profile=r.profile
         WHERE r.profile IS NOT NULL AND r.profile=a.profile AND a.status='running' AND NOT EXISTS(SELECT 1 FROM messages WHERE chat=m.chat AND id>m.id)
         ORDER BY m.id DESC LIMIT 16")?.query_map([], |row| Ok(Recovery {
             project: row.get(0)?, chat: row.get(1)?, revision: row.get(2)?, folder: row.get(3)?,
@@ -901,7 +911,9 @@ fn dispatch_with_session(
         {
             s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
+            let key = s.status.profile.clone();
             s.status = Status::offline(s.status.provider, Some("disconnected"), discovery);
+            s.status.profile = key;
         }
         if let Some(Client::Acp(c)) = &mut s.client {
             c.refresh_commands();
@@ -958,7 +970,7 @@ fn dispatch_with_session(
             Action::Advance { batch }
                 if next.batch == batch && s.batch == batch && !s.control.cancelled() =>
             {
-                if usage::exhausted(&db, &next.provider, next.model.as_deref())? {
+                if usage::exhausted(&db, &s.quota, next.model.as_deref())? {
                     return Err(Error::Stale);
                 }
                 request.revision =
@@ -967,7 +979,7 @@ fn dispatch_with_session(
             Action::Resume { id: expected } if id == expected => {}
             _ => return Err(Error::Stale),
         }
-        queued = Some(id);
+        queued = Some((id, next.batch));
         batch = Some(next.batch);
         request.action = Action::Prompt {
             provider: Some(s.status.provider),
@@ -998,8 +1010,15 @@ fn dispatch_with_session(
             if !allows_images && files.iter().any(Attachment::image) {
                 return Err(Error::Invalid);
             }
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            crate::profiles::check(&tx, request.project, s.status.provider, &s.status.profile)?;
+            if selected(&tx, chat)?.as_ref() != Some(&s.status.profile)
+                || workspace::effective_folder(&tx, request.project, Some(chat))? != folder
+            {
+                return Err(Error::Stale);
+            }
             outbox::enqueue(
-                &db,
+                &tx,
                 chat,
                 &folder,
                 outbox::Pending {
@@ -1013,6 +1032,7 @@ fn dispatch_with_session(
                     files: files.clone(),
                 },
             )?;
+            tx.commit()?;
             Ok(s.view(discovery))
         }
         Action::ChangeQueue {
@@ -1072,9 +1092,11 @@ fn dispatch_with_session(
                 return Err(Error::Stale);
             }
             workspace::ensure_idle(&db, request.project, Some(chat))?;
+            let path = crate::profiles::path(&db, request.profile.as_deref().ok_or(Error::Stale)?)?;
             if let Some(row) = &recovery
                 && (row.folder != folder
-                    || command_id(&acp::command().map_err(|_| Error::Agent)?) != row.command)
+                    || command_id(&acp::command(path.as_deref()).map_err(|_| Error::Agent)?)
+                        != row.command)
             {
                 return Err(Error::Stale);
             }
@@ -1082,6 +1104,9 @@ fn dispatch_with_session(
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
             crate::profiles::check(&tx, request.project, *provider, key)?;
             workspace::ensure_idle(&tx, request.project, Some(chat))?;
+            if workspace::effective_folder(&tx, request.project, Some(chat))? != folder {
+                return Err(Error::Stale);
+            }
             let old = selected(&tx, chat)?;
             if old.as_deref() != Some(key)
                 && old.is_some()
@@ -1108,9 +1133,11 @@ fn dispatch_with_session(
             status.access = access;
             status.apply_discovery(discovery);
             let control = Control::default();
+            let quota = crate::profiles::quota_key(provider.name(), path.as_deref());
             sessions.insert(
                 chat,
                 Session {
+                    quota: quota.clone(),
                     project: request.project,
                     batch: 0,
                     unattended: false,
@@ -1144,18 +1171,24 @@ fn dispatch_with_session(
                     }
                     unreachable!()
                 };
+                let path = path.as_deref();
                 let mut result = match provider {
-                    Provider::Acp => acp(acp::command(), None),
-                    Provider::Antigravity => acp(acp::antigravity(), Some(("mode", "default"))),
-                    Provider::Copilot => acp(acp::copilot(access), Some(("allow_all", "off"))),
-                    Provider::Claude => claude::Client::connect(&folder, control.clone(), access)
-                        .map(Client::Claude),
+                    Provider::Acp => acp(acp::command(path), None),
+                    Provider::Antigravity => acp(acp::antigravity(path), Some(("mode", "default"))),
+                    Provider::Copilot => {
+                        acp(acp::copilot(path, access), Some(("allow_all", "off")))
+                    }
+                    Provider::Claude => {
+                        claude::Client::connect(path, &folder, control.clone(), access)
+                            .map(Client::Claude)
+                    }
                     Provider::Codex => {
-                        codex::Client::connect(&folder, control.clone(), access).map(Client::Codex)
+                        codex::Client::connect(path, &folder, control.clone(), access)
+                            .map(Client::Codex)
                     }
                 };
                 if let Ok(client) = &mut result {
-                    let _ = client.report().save(&db, provider.name(), None, None);
+                    let _ = client.report().save(&db, &quota, None, None);
                 }
                 finish(&pool, chat, &control, result);
             });
@@ -1303,7 +1336,7 @@ fn dispatch_with_session(
                 && queued.is_none()
                 && let Some(Client::Acp(client)) = &s.client
                 && let Some(session) = client.recovery_id()
-                && let Ok(argv) = acp::command()
+                && let Ok(path)=crate::profiles::path(&db,&s.status.profile) && let Ok(argv) = acp::command(path.as_deref())
                 && db
                     .execute_batch(
                         "CREATE TABLE IF NOT EXISTS reconnect (
@@ -1323,8 +1356,8 @@ fn dispatch_with_session(
             s.status.models.current = model.clone();
             let control = s.control.clone();
             control.clear();
+            let quota = s.quota.clone();
             let profile = s.status.profile.clone();
-            let provider = s.status.provider;
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.context = None;
             s.status.turns += 1;
@@ -1425,7 +1458,7 @@ fn dispatch_with_session(
                 if let Some(before) = before {
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 }
-                let _ = report.save(&db, provider.name(), Some(id), model.as_deref());
+                let _ = report.save(&db, &quota, Some(id), model.as_deref());
                 reply.stop();
                 let outcome = match result {
                     Ok(()) if reply.text.is_empty() && reply.steps.is_empty() => "emptyReply",
@@ -1501,6 +1534,7 @@ impl Pool {
         let reason = |error| match error {
             Error::Running | Error::Agent => "busy",
             Error::Folder => "folder",
+            Error::ProfileUnavailable => "profileUnavailable",
             Error::Forbidden => "forbidden",
             Error::Stale => "stale",
             Error::ModelUnavailable => "modelUnavailable",
@@ -1566,7 +1600,14 @@ impl Pool {
         {
             return Err("modelUnavailable");
         }
-        if usage::exhausted(&db, task.provider.name(), model).map_err(reason)? {
+        let path = crate::profiles::path(&db, task.profile).map_err(reason)?;
+        if usage::exhausted(
+            &db,
+            &crate::profiles::quota_key(task.provider.name(), path.as_deref()),
+            model,
+        )
+        .map_err(reason)?
+        {
             return Err("quotaReached");
         }
         send(&|| Action::Prompt {
@@ -1696,13 +1737,18 @@ pub async fn handle(
 ) -> Result<Json<Response>> {
     tokio::task::spawn_blocking(move || {
         let chat = request.chat;
+        let scan = matches!(request.action, Action::Rescan);
         let status = dispatch(pool.clone(), request)?;
         let db = workspace::connection(&folders::data_dir()?)?;
         let queue = outbox::list(&db, chat)?;
         let limits = usage::windows(&db).unwrap_or_default();
+        let mut profiles = crate::profiles::list(&db)?;
+        if scan {
+            crate::profiles::scan(&mut profiles);
+        }
         Ok(Json(Response {
             selected: selected(&db, chat)?,
-            profiles: crate::profiles::list(&db)?,
+            profiles,
             children: children(&db, &pool, chat)?,
             status,
             queue,

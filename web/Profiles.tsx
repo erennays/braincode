@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { post, type Project, type Provider } from "./workspaceApi";
+import { agentNotice } from "./agentCopy";
 import { providers, providerNames } from "./agents";
 import type { Language } from "./language";
 
-export type Profile = { id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
+export type Profile = { issue?: string | null; quota?: string; executable?: string | null; id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
 export const profileKey = (p: Profile) => p.config > 1 ? p.id + "@" + p.config : p.id;
 export const eligible = (p: Profile, project: number) => p.enabled && (p.all || p.projects.includes(project));
 export const listProfiles = () => post<Profile[]>("profiles", { type: "list" });
@@ -27,16 +28,23 @@ export function Profiles({ language, projects }: { language: Language; projects:
   return <details>
     <summary>{tr ? "Ajan profilleri" : "Agent profiles"}</summary>
     <fieldset disabled={busy} className="settings-form">
-      <small>{tr ? "Paylaşılan oturum · Profiller aynı CLI girişini kullanabilir. Oturum izolasyonu doğrulanamadı." : "Shared session · Profiles may share a CLI login. Session isolation is unverified."}</small>
+      <small>{tr ? "Aynı başlatıcıyı kullanan profiller CLI girişini ve kotayı paylaşabilir. Farklı bir dosya seçmek ayrı hesap açmaz." : "Profiles using the same launcher may share a CLI login and allowance. Selecting another executable does not create an account."}</small>
       {error && <p role="alert">{tr ? "İşlem başarısız. Adı kontrol et veya listeyi yenile." : "Operation failed. Check the name or refresh."}</p>}
       {!form ? <>
-        {rows.map(p => <button className="secondary" key={p.id} onClick={() => edit(p)}>{providerNames[p.provider]} · {p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</button>)}
+        {rows.map(p => <div key={p.id}><button className="secondary" onClick={() => edit(p)}>{providerNames[p.provider]} · {p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</button>
+          <small>{p.executable ? tr ? "Oturum izolasyonu doğrulanamadı" : "Session isolation unverified" : tr ? "Paylaşılan oturum" : "Shared session"}</small>
+          {p.issue && <small>{agentNotice(language,p.issue)}</small>}
+        </div>)}
         <button className="primary" onClick={() => edit({ id: "", provider: "codex", name: "", enabled: true, all: false, projects: [], version: 0, config: 1 })}>{tr ? "Profil ekle" : "Add profile"}</button>
       </> : <>
         <select aria-label={tr ? "Sağlayıcı" : "Provider"} disabled={!!form.id} value={form.provider} onChange={e => edit({...form, provider: e.target.value as Provider})}>
           {providers.map(p => <option key={p} value={p}>{providerNames[p]}</option>)}
         </select>
         <label>{tr ? "Profil adı" : "Profile name"}<input maxLength={80} value={form.name} onChange={e => edit({...form, name: e.target.value})}/></label>
+        <label>{tr ? "Güvenilir CLI dosyasının tam yolu (isteğe bağlı)" : "Absolute trusted CLI executable path (optional)"}
+          <input value={form.executable ?? ""} autoComplete="off" onChange={e => edit({...form, executable:e.target.value || null})}/>
+        </label>
+        <small>{tr ? "Boş bırakırsan mevcut başlatıcı kullanılır. Argüman veya parola girme. Değişiklik görevleri duraklatır ve yeniden güven onayı gerektirir." : "Leave blank for the existing launcher. No arguments or secrets. Changing it pauses tasks and requires fresh trust."}</small>
         <label><input type="checkbox" checked={form.enabled} onChange={() => edit({...form, enabled: !form.enabled})}/>{tr ? "Etkin" : "Enabled"}</label>
         <label><input type="checkbox" checked={form.all} onChange={() => edit({...form, all: !form.all, projects: []})}/>{tr ? "Tüm projeler (gelecekte oluşturulacaklar dahil)" : "All projects (including future projects)"}</label>
         {!form.all && projects.map(p => <label key={p.id}><input type="checkbox" checked={form.projects.includes(p.id)} onChange={e => edit({...form, projects: e.target.checked ? [...form.projects,p.id] : form.projects.filter(id => id !== p.id)})}/>{p.name}</label>)}
@@ -45,7 +53,7 @@ export function Profiles({ language, projects }: { language: Language; projects:
           if (confirm(tr ? "Profil kaldırılsın mı? Geçmiş korunur, görevler duraklatılır." : "Remove profile? History stays and tasks pause.")) void run({type:"remove", id:form.id, version:form.version});
         }}>{tr ? "Profili kaldır" : "Remove profile"}</button>}
       </>}
-      <button className="secondary" onClick={() => run({type:"list"})}>{form ? tr ? "Vazgeç" : "Cancel" : tr ? "Yenile" : "Refresh"}</button>
+      <button className="secondary" onClick={() => run({type:"list"})}>{form ? tr ? "Vazgeç" : "Cancel" : tr ? "Yeniden tara" : "Rescan"}</button>
     </fieldset>
   </details>;
 }

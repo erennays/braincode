@@ -41,7 +41,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const menu = useRef<HTMLDivElement>(null);
   const [transfer, setTransfer] = useState<Transfer>();
   const [agent, setAgent] = useState<AgentStatus>();
-  const [stored, choose] = useState(() => loadChoice(state.chat!));
+  const [stored, choose] = useState(() => loadChoice(state.chat!, false));
+  const [preference] = useState(() => loadChoice(state.chat!));
   const [held, setHeld] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -56,6 +57,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const history = useRecall(state.messages, store, language);
   const unavailable = draftState === "loading" || draftState === "stale";
   const q = queueCopy[language];
+  const pendingProfile = useRef<string | undefined>(undefined);
   const resumeId = useRef<number | undefined>(undefined);
   const [preparing, setPreparing] = useState(false);
   const [fileError, setFileError] = useState<string>();
@@ -67,14 +69,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const live = agent && agent.phase !== "offline" ? agent : undefined;
   const parent = state.chats.find(c => c.id === state.chat)?.parent;
   const bound = agent?.profiles?.find(p => profileKey(p) === agent.selected);
-  const initial: Choice = stored
+  const initial: Choice = stored ?? (!agent?.selected ? preference : undefined)
     ?? { profile: agent?.selected ?? undefined, provider: bound?.provider ?? live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
-  const choice: Choice = !parent ? initial : subagentSupported(agent, initial.provider)
+  const choice: Choice = !parent ? initial : initial.profile || subagentSupported(agent, initial.provider)
     ? { ...initial, access: "read" }
     : { provider: agent?.codex && !agent.claude ? "claude" : "codex", model: null, access: "read" };
   const key = choice.profile ?? choice.provider;
   const keyOf = (p: Provider) => p === choice.provider ? key : p;
-  const allowed = agent?.profiles?.some(p => p.provider === choice.provider && profileKey(p) === key && eligible(p,state.project!));
+  const allowed = (!parent || subagentSupported(agent, choice.provider)) && agent?.profiles?.some(p => p.provider === choice.provider && profileKey(p) === key && eligible(p,state.project!));
   const handoff = transfer?.profile === key ? transfer : undefined;
   const modelsOf = (provider: Provider) =>
     live?.profile === keyOf(provider) && live.phase !== "connecting" ? live.models.choices : knownModels(keyOf(provider));
@@ -124,18 +126,25 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           setInfoNotice("planDisabled");
         }
       }
+      if (action.type === "status" && (queued === "connect" || resumeId.current !== undefined) &&
+          (pendingProfile.current !== key || next.profile !== key || next.selected !== key)) {
+        resumeId.current = undefined;
+        setQueued(undefined);
+        setFailure("stale");
+        return next;
+      }
       if (action.type === "status" && resumeId.current !== undefined && next.phase !== "connecting") {
         const id = resumeId.current;
         resumeId.current = undefined;
         const head = next.queue[0];
         if (next.phase === "ready" && next.profile === key && head?.profile === key && head.id === id &&
-            !quota(next.limits, head.provider, head.model, Date.now() / 1000).reached) {
+            !quota(next.limits, head.provider, head.model, Date.now() / 1000, next.profiles?.find(p => profileKey(p) === key)?.quota).reached) {
           return await request({ type: "resume", profile:key, id });
         }
       }
       if (action.type === "status" && queued === "connect") {
         if (next.phase === "ready") {
-          if (quota(next.limits, next.provider, choice.model ?? next.models.current, Date.now() / 1000).reached) {
+          if (quota(next.limits, next.provider, choice.model ?? next.models.current, Date.now() / 1000, next.profiles?.find(p => profileKey(p) === key)?.quota).reached) {
             setHeld(true);
             setQueued(undefined);
             return next;
@@ -218,7 +227,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     if (parent && !subagentSupported(agent, provider)) return;
     const target = keyOf(provider);
     const row = agent?.profiles?.find(p => profileKey(p) === target && eligible(p,state.project!));
-    if (!row) return setFailure("stale");
+    if (!row) { setQueued(undefined); resumeId.current = undefined; return setFailure("stale"); }
     const switching = !!agent?.selected && agent.selected !== target;
     if (switching && !confirm(language === "tr" ? row.name + " profiline geçilsin mi? Mesaj gönderilmeyecek." : "Switch to " + row.name + "? No message will be sent.")) {
       setQueued(undefined);
@@ -236,6 +245,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       const after = await request({ type: "disconnect" });
       if (!after || after.phase !== "offline") return;
     }
+    pendingProfile.current = target;
     setQueued(send ? "connect" : undefined);
     await request({ type: "connect", profile:target, previous:agent?.selected ?? undefined, provider, access: nextAccess });
   }
@@ -275,7 +285,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     }
     if (!canWrite || !agent || !allowed) return;
     if (session && ready) void prompt(session);
-    else if (!agent[choice.provider] && isTrusted(key, folder, state.project!)) void connect(choice.provider, true);
+    else if (isTrusted(key, folder, state.project!)) void connect(choice.provider, true);
     else {
       setQueued("trust");
       menu.current?.showPopover();

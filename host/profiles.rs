@@ -7,6 +7,13 @@ use axum::Json;
 use rusqlite::{Connection, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
+// Old clients omit the field. A present but unreadable binding must never mean "default".
+pub fn binding<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+
 pub fn upgrade(db: &Connection) -> Result<()> {
     db.execute_batch(include_str!("profiles.sql"))?;
     for table in [
@@ -39,6 +46,11 @@ pub fn upgrade(db: &Connection) -> Result<()> {
 
 #[derive(Deserialize, Serialize)]
 pub struct Profile {
+    #[serde(skip_deserializing)]
+    pub issue: Option<&'static str>,
+    #[serde(skip_deserializing)]
+    quota: String,
+    executable: Option<String>,
     pub id: String,
     pub provider: Provider,
     name: String,
@@ -58,16 +70,20 @@ pub enum Request {
 }
 
 pub fn list(db: &Connection) -> Result<Vec<Profile>> {
-    let mut stmt=db.prepare("SELECT id,provider,name,enabled,all_projects,version,config FROM profiles WHERE removed=0 ORDER BY rowid")?;
+    let mut stmt = db.prepare(
+        "SELECT id,provider,name,enabled,all_projects,version,config,executable,
+ (SELECT json_group_array(project) FROM profile_projects WHERE profile=p.id)
+ FROM profiles p WHERE removed=0 ORDER BY rowid",
+    )?;
     let mut result = vec![];
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {
         let id: String = r.get(0)?;
-        let projects = db
-            .prepare("SELECT project FROM profile_projects WHERE profile=? ORDER BY project")?
-            .query_map([&id], |r| r.get(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let projects = serde_json::from_str(&r.get::<_, String>(8)?).map_err(|_| Error::Storage)?;
+        let executable: Option<String> = r.get(7)?;
         result.push(Profile {
+            issue: None,
+            quota: quota_key(&r.get::<_, String>(1)?, executable.as_deref()),
             id,
             provider: serde_json::from_value(r.get::<_, String>(1)?.into())
                 .map_err(|_| Error::Storage)?,
@@ -76,28 +92,67 @@ pub fn list(db: &Connection) -> Result<Vec<Profile>> {
             all: r.get(4)?,
             version: r.get(5)?,
             config: r.get(6)?,
+            executable,
             projects,
         });
     }
     Ok(result)
 }
+pub fn quota_key(provider: &str, path: Option<&str>) -> String {
+    use sha2::{Digest, Sha256};
+    match path {
+        None => provider.into(),
+        Some(path) => {
+            let digest = Sha256::digest(path.as_bytes());
+            let mut key = String::from(provider);
+            key.push(':');
+            for byte in digest {
+                use std::fmt::Write;
+                write!(&mut key, "{byte:02x}").unwrap();
+            }
+            key
+        }
+    }
+}
+pub fn path(db: &Connection, key: &str) -> Result<Option<String>> {
+    Ok(db.query_row("SELECT executable FROM profiles WHERE (CASE WHEN config=1 THEN id ELSE id||'@'||config END)=?",[key],|r|r.get(0))?)
+}
 pub fn check(db: &Connection, project: i64, provider: Provider, key: &str) -> Result<()> {
     if !db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM profiles p WHERE provider=? AND enabled AND NOT removed
- AND (CASE WHEN config=1 THEN id ELSE id||'@'||config END)=?
- AND (all_projects OR EXISTS(SELECT 1 FROM profile_projects WHERE profile=p.id AND project=?)))",
+        "SELECT EXISTS(SELECT 1 FROM eligible_profiles WHERE provider=? AND binding=? AND project=?)",
         params![provider.name(), key, project],
         |r| r.get::<_, bool>(0),
     )? {
-        return Err(Error::Forbidden);
+        return Err(Error::ProfileUnavailable);
     }
     Ok(())
 }
+pub fn scan(profiles: &mut [Profile]) {
+    for p in profiles {
+        let path = p.executable.as_deref();
+        p.issue = match p.provider {
+            Provider::Acp => crate::acp::command(path),
+            Provider::Copilot => crate::acp::copilot(path, crate::activity::Access::Read),
+            Provider::Antigravity => crate::acp::antigravity(path),
+            Provider::Codex => crate::codex::command(path),
+            Provider::Claude => crate::claude::command(path),
+        }
+        .err();
+    }
+}
+
 fn change(db: &Connection, request: Request) -> Result<()> {
     let id = match request {
         Request::List => return Ok(()),
         Request::Remove { id, version } => {
-            if db.execute("UPDATE profiles SET removed=1,enabled=0,version=version+1 WHERE id=? AND version=? AND id<>provider AND removed=0",params![id,version])?!=1{return Err(Error::Stale)}
+            let changed = db.execute(
+                "UPDATE profiles SET removed=1,enabled=0,version=version+1
+ WHERE id=? AND version=? AND id<>provider AND removed=0",
+                params![id, version],
+            )?;
+            if changed != 1 {
+                return Err(Error::Stale);
+            }
             id
         }
         Request::Save { profile: p } => {
@@ -106,12 +161,54 @@ fn change(db: &Connection, request: Request) -> Result<()> {
             {
                 return Err(Error::Invalid);
             }
+            if let Some(path) = &p.executable
+                && !db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM profiles WHERE id=? AND executable=?)",
+                    params![p.id, path],
+                    |r| r.get::<_, bool>(0),
+                )?
+                && (path.len() > 4096
+                    || path.chars().any(char::is_control)
+                    || crate::transport::validate(path).is_err())
+            {
+                return Err(Error::Invalid);
+            }
             let provider = p.provider.name();
-            if db.query_row("SELECT EXISTS(SELECT 1 FROM profiles WHERE provider=? AND name=? AND id<>? AND removed=0)",params![provider,name,p.id],|r|r.get::<_,bool>(0))?{return Err(Error::Duplicate)}
+            let duplicate = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM profiles
+ WHERE provider=? AND name=? AND id<>? AND removed=0)",
+                params![provider, name, p.id],
+                |r| r.get::<_, bool>(0),
+            )?;
+            if duplicate {
+                return Err(Error::Duplicate);
+            }
             let id = if p.id.is_empty() {
-                db.query_row("INSERT INTO profiles(id,provider,name,enabled,all_projects) VALUES(lower(hex(randomblob(16))),?,?,?,?) RETURNING id",params![provider,name,p.enabled,p.all],|r|r.get::<_,String>(0))?
+                db.query_row(
+                    "INSERT INTO profiles(id,provider,name,enabled,all_projects,executable)
+ VALUES(lower(hex(randomblob(16))),?,?,?,?,?) RETURNING id",
+                    params![provider, name, p.enabled, p.all, p.executable],
+                    |r| r.get::<_, String>(0),
+                )?
             } else {
-                if db.execute("UPDATE profiles SET name=?,enabled=?,all_projects=?,version=version+1 WHERE id=? AND provider=? AND version=? AND removed=0",params![name,p.enabled,p.all,p.id,provider,p.version])?!=1{return Err(Error::Stale)}
+                let changed = db.execute(
+                    "UPDATE profiles SET name=?,enabled=?,all_projects=?,
+ config=config+(executable IS NOT ?),executable=?,version=version+1
+ WHERE id=? AND provider=? AND version=? AND removed=0",
+                    params![
+                        name,
+                        p.enabled,
+                        p.all,
+                        p.executable,
+                        p.executable,
+                        p.id,
+                        provider,
+                        p.version
+                    ],
+                )?;
+                if changed != 1 {
+                    return Err(Error::Stale);
+                }
                 p.id
             };
             db.execute("DELETE FROM profile_projects WHERE profile=?", [&id])?;
@@ -124,8 +221,27 @@ fn change(db: &Connection, request: Request) -> Result<()> {
             id
         }
     };
-    db.execute("UPDATE schedules SET enabled=0,next=NULL,version=version+1 WHERE profile=?1 AND NOT EXISTS(SELECT 1 FROM profiles p WHERE id=?1 AND enabled AND (all_projects OR EXISTS(SELECT 1 FROM profile_projects x WHERE x.profile=p.id AND x.project=schedules.project)))",[&id])?;
-    db.execute("UPDATE followups SET batch=-abs(batch) WHERE profile=?1 AND NOT EXISTS(SELECT 1 FROM profiles p JOIN chats c ON c.id=followups.chat WHERE p.id=?1 AND enabled AND (all_projects OR EXISTS(SELECT 1 FROM profile_projects x WHERE x.profile=p.id AND x.project=c.project)))",[id])?;
+    db.execute(
+        "UPDATE schedule_runs SET status='profileUnavailable'
+ WHERE status='starting' AND schedule IN (
+ SELECT id FROM schedules s WHERE (profile=?1 OR profile GLOB ?1||'@*') AND NOT EXISTS(
+ SELECT 1 FROM eligible_profiles WHERE binding=s.profile AND project=s.project))",
+        [&id],
+    )?;
+    // A revoked batch cannot match the active turn again, even after re-enabling.
+    db.execute(
+        "UPDATE schedules SET enabled=0,next=NULL,version=version+1
+ WHERE (profile=?1 OR profile GLOB ?1||'@*') AND enabled AND NOT EXISTS(
+ SELECT 1 FROM eligible_profiles WHERE binding=schedules.profile AND project=schedules.project)",
+        [&id],
+    )?;
+    db.execute(
+        "UPDATE followups SET batch=-abs(batch)
+ WHERE (profile=?1 OR profile GLOB ?1||'@*') AND NOT EXISTS(
+ SELECT 1 FROM eligible_profiles e JOIN chats c ON c.project=e.project
+ WHERE c.id=followups.chat AND e.binding=followups.profile)",
+        [id],
+    )?;
     Ok(())
 }
 pub async fn handle(Json(request): Json<Request>) -> Result<Json<Vec<Profile>>> {
@@ -133,8 +249,9 @@ pub async fn handle(Json(request): Json<Request>) -> Result<Json<Vec<Profile>>> 
         let mut db = workspace::connection(&folders::data_dir()?)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         change(&tx, request)?;
-        let profiles = list(&tx)?;
+        let mut profiles = list(&tx)?;
         tx.commit()?;
+        scan(&mut profiles);
         Ok(Json(profiles))
     })
     .await

@@ -21,8 +21,8 @@ fn codex_error(info: &Value, fallback: &'static str) -> &'static str {
     }
 }
 
-pub fn command() -> Result<Vec<String>> {
-    transport::provider_command("codex", "BRAINCODE_CODEX", &["app-server"])
+pub fn command(path: Option<&str>) -> Result<Vec<String>> {
+    transport::launcher(path, "codex", "BRAINCODE_CODEX", &["app-server"])
 }
 
 /// Read-only sessions cannot ask. The others ask before leaving their sandbox.
@@ -145,6 +145,7 @@ fn record(reply: &mut Reply, item: &Value, folder: &str) {
 }
 
 pub struct Client {
+    pub version: Option<String>,
     pub io: Transport,
     pub models: Models,
     pub report: Report,
@@ -158,9 +159,15 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn connect(folder: &str, control: Control, access: Access) -> Result<Self> {
+    pub fn connect(
+        path: Option<&str>,
+        folder: &str,
+        control: Control,
+        access: Access,
+    ) -> Result<Self> {
         let mut client = Self {
-            io: Transport::launch(folder, &command()?)?,
+            version: None,
+            io: Transport::launch(folder, &command(path)?)?,
             models: Models::default(),
             report: Report::default(),
             context: None,
@@ -170,10 +177,11 @@ impl Client {
             next: 0,
             thread: String::new(),
         };
-        client.call("initialize",json!({
+        let hello=client.call("initialize",json!({
             "clientInfo":{"name":"braincode","title":"BrainCode","version":env!("CARGO_PKG_VERSION")},
             "capabilities":{"experimentalApi":false}
         }))?;
+        client.version = transport::version(&hello["serverInfo"]["version"]);
         client.io.send(json!({"method":"initialized"}))?;
         client.check_account()?;
         client.list_models()?;

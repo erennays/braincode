@@ -26,9 +26,9 @@ export function parseChoice(value: unknown): Choice | undefined {
   };
 }
 
-export function loadChoice(chat: number): Choice | undefined {
+export function loadChoice(chat: number, inherit = true): Choice | undefined {
   const saved = parseChoice(readDevice("agent." + chat));
-  if (saved) return saved;
+  if (saved || !inherit) return saved;
   const previous = parseChoice(readDevice("agent"));
   return previous && { ...previous, access: "ask" };
 }

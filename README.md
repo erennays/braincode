@@ -158,9 +158,9 @@ Press Up in an empty message box to recall a sent request and its attachments. C
 
 Open **Saved drafts** (clock icon) and choose **Save for later** after the draft finishes saving. The host holds up to 100 entries across projects, separately from the original conversations. Restore one into an empty message box to move it out of the list. Attachments expire 24 hours after saving. Confirm to restore only the text and select replacement files. Nothing is sent automatically.
 
-While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's provider, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
+While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's profile, launch revision, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
 
-Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same provider and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.
+Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same profile and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.
 
 ## Schedule a message
 
@@ -168,7 +168,7 @@ Select the clock at the bottom of the sidebar to open **Automation**. A schedule
 
 BrainCode must be open and the computer awake. A message that is more than a minute late is marked **Missed** and never sent afterwards. This applies to one-time and repeating entries, so opening the app does not use your allowance unexpectedly. Nothing is retried automatically. A run is also skipped when the previous one is still active, the agent is busy, the reported usage limit is reached, or the project, conversation or folder is unavailable.
 
-New entries start as read-only. With **Ask first**, the run waits up to 30 minutes for your answer and its conversation is marked in the sidebar. Saving an entry trusts the agent in that folder. The rules for the Brain folder apply as usual.
+New entries start as read-only. With **Ask first**, the run waits up to 30 minutes for your answer and its conversation is marked in the sidebar. Saving an entry authorizes that schedule for the selected profile. Interactive folder trust stays separate. The rules for the Brain folder apply as usual.
 
 An idle agent disconnects after 15 minutes. A later run in the same conversation then starts a fresh session without the earlier messages. If you connected that conversation with another agent or with permissions the session cannot switch to, the run is skipped and your session is kept. Deleting a conversation or project also deletes the scheduled messages that target it. Attachments, reasoning effort, webhooks and multi-step jobs are not available.
 
@@ -195,9 +195,21 @@ The reader port can change when the host restarts. To reopen a saved session in 
 
 Open **Settings** from the sidebar or the welcome screen. The dark palette is black by default, with Charcoal and Slate as alternatives. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
 
+## Manage agent profiles
+
+Open **Settings → Agent profiles** to add a named preset for Codex, Claude, Antigravity, Copilot or ACP. Check individual projects or choose **All projects** to include future projects too. Projects sharing a folder have separate grants. Rescan checks launcher availability without starting a CLI. A connection can report a numeric CLI version and available models.
+
+Leave the executable blank to use the existing host launcher. An override must be an absolute path to a trusted executable (an .exe on Windows). BrainCode supplies its own provider flags. A custom ACP executable must speak ACP without extra arguments. The profile editor accepts no additional flags, environment variables or credentials. The CLI inherits the host environment subject to BrainCode's launcher filtering. Keep secrets out of names and paths.
+
+Profiles can share a CLI login. None of the five adapters verifies independent accounts across presets. A separate process or executable does not prove a distinct login. Check the CLI identity externally before connecting. If you change an external login or replace a launcher outside BrainCode, stop pending work first. BrainCode cannot reliably detect these changes.
+
+Choose **Profile** in the model menu. Confirm a switch before connecting. Review the draft before sending again. The switch clears a prepared handoff and keeps drafts, files and queued entries. Finish or stop an active turn first. A scheduled run targeting an existing chat skips a different bound profile.
+
+Renaming keeps the profile identity. Disabling, revoking project access or changing the executable pauses affected automation and blocks new work. An accepted turn can finish. Re-enabling alone does not resume paused work. Review schedules and enable them explicitly. Queued entries require their original profile and launch revision. If a profile was removed or reconfigured, review and copy any needed text manually. Default profiles can be disabled. Removing a custom preset keeps history and external logins intact. Reusing a name creates a new identity.
+
 ## Choose an agent and model
 
-The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. Choices, favorites and trusted folders stay on this device.
+The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. The host records the connected profile. Device preferences include model choices, favorites and folder trust scoped to the profile configuration and project.
 
 Each new conversation starts with **Ask first**. Model preferences carry over, but permission changes only apply to the current conversation. The permission selector has three levels:
 
@@ -295,9 +307,9 @@ The meter button at the bottom of the sidebar shows the subscription limits repo
 
 The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
 
-Choose **Switch agent** to compare other configured launchers. The list excludes unavailable launchers and providers with exhausted general windows. It ranks known remaining percentages by the tightest active window, followed by unknown allowances. Confirm to select the new agent’s default model. Read-only stays read-only and edit access returns to **Ask first**. Review the handoff separately before sending. Drafts and attachments stay in place. Queued requests remain assigned to the original provider.
+Choose **Switch agent** to compare other configured launchers. The list excludes unavailable launchers and providers with exhausted general windows. It ranks known remaining percentages by the tightest active window, followed by unknown allowances. Confirm to select the new agent’s default model. Read-only stays read-only and edit access returns to **Ask first**. Review the handoff separately before sending. Drafts and attachments stay in place. Queued requests remain assigned to the original profile.
 
-Allowance records reflect the last local report per provider, not separate profiles. **Refresh records** rereads local data. A launcher may still require sign-in. Expired windows are ignored. Reports without a reset time remain until updated. Conversation totals cover all time. Cached input and reasoning output are subsets of the totals. Missing token reports are marked incomplete. Reported USD costs cover only the indicated replies and may differ from subscription charges.
+Allowance reports are grouped by provider and launcher (the host default or a custom executable path). Presets using the same launcher share these reports. Different launcher reports may refer to the same account. Do not add them together. **Refresh records** rereads local data. A launcher may still require sign-in. Expired windows are ignored. Reports without a reset time remain until updated. Conversation totals cover all time. Cached input and reasoning output are subsets of the totals. Missing token reports are marked incomplete. Reported USD costs cover only the indicated replies and may differ from subscription charges.
 
 ## Project terminals
 

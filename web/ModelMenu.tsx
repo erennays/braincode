@@ -90,7 +90,8 @@ export function ModelMenu(props: Props) {
   const matches = listed.filter(row => candidates.some(p => profileKey(p) === scope(row.provider)) && (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
-  const setup = provider && agent?.[provider];
+  const launcher = provider && candidates.find(p => profileKey(p) === scope(provider));
+  const setup = provider && (launcher?.executable ? launcher.issue : agent?.[provider]);
   const ask = provider && !setup && !isTrusted(scope(provider), folder, props.project);
   const staleModel = !!provider && choice.provider === provider && !!choice.model && !!known && !known.some(item => item.id === choice.model);
   const needsModel = !!provider && connected === provider && !!known?.length && !agent?.models.current && !(choice.provider === provider && choice.model);
@@ -102,7 +103,7 @@ export function ModelMenu(props: Props) {
   const blocked = locked || waiting;
 
   function pick(row: Row) {
-    if (blocked || agent?.[row.provider]) return;
+    if (blocked || setup) return;
     props.pick({ profile: scope(row.provider), provider: row.provider, access: choice.access, model: row.id || null });
     setTab(row.provider);
   }
@@ -139,7 +140,7 @@ export function ModelMenu(props: Props) {
       <div className="model-rail" role="group" aria-label={a.provider}>
         <button type="button" aria-pressed={tab === "favorites"} title={a.favorites} aria-label={a.favorites}
           onClick={() => setTab("favorites")}><Icon name="star" /></button>
-        {providers.filter(item => !props.child || subagentSupported(agent, item)).filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
+        {providers.filter(item => !props.child || subagentSupported(agent, item)).filter(item => item !== "acp" || !agent?.acp || candidates.some(p => p.provider === "acp" && p.executable) || choice.provider === "acp").map(item =>
           <button key={item} type="button" aria-pressed={tab === item} title={providerNames[item]} aria-label={providerNames[item]}
             data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
             <ProviderBadge provider={item} />
@@ -166,11 +167,12 @@ export function ModelMenu(props: Props) {
           </label>
           {provider && <h3>
             {providerNames[provider]}
+            {connected === provider && agent?.version && <small>v{agent.version}</small>}
             {connected === provider && <span className="dot online" title={a.ready} />}
             {authNote && <small>{authNote}</small>}
           </h3>}
           {setup ? <p role="status">{agentNotice(language, setup)}
-            {provider !== "acp" && <code> BRAINCODE_{provider!.toUpperCase()}</code>}</p> : <>
+            {!launcher?.executable && provider !== "acp" && <code> BRAINCODE_{provider!.toUpperCase()}</code>}</p> : <>
             {staleModel && provider && <p role="status">{a.modelStale}{" "}
               <button type="button" disabled={blocked} onClick={() => props.pick({ profile:scope(provider), provider, access: choice.access, model: null })}>
                 {a.clearModel}
@@ -182,7 +184,7 @@ export function ModelMenu(props: Props) {
               const current = choice.provider === row.provider && (model?.id ?? "") === row.id;
               const favorite = favorites.includes(favoriteKey(row.provider, row.id));
               return <div className="model-row" key={row.provider + row.id}>
-                <button type="button" className="model-pick" aria-pressed={current} disabled={blocked || !!agent?.[row.provider]} onClick={() => pick(row)}>
+                <button type="button" className="model-pick" aria-pressed={current} disabled={blocked || !!setup} onClick={() => pick(row)}>
                   <ProviderBadge provider={row.provider} />
                   <span className="truncate">{row.name}</span>
                   {current && <Icon name="check" />}
@@ -199,6 +201,7 @@ export function ModelMenu(props: Props) {
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>
+                {launcher?.executable && <code>{launcher.executable}</code>}
                 <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
               </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
