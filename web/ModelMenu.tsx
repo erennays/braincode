@@ -2,7 +2,7 @@ import { useId, useRef, useState, type RefObject } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
   accessLevels, favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite,
-  providerCapabilities, providerNames, providers, subagentSupported, type Choice, type Model,
+  providerCapabilities, providerNames, providerReadiness, providers, subagentSupported, type Choice, type Model,
 } from "./agents";
 import { ProviderBadge } from "./Badge";
 import { writeDevice } from "./device";
@@ -73,6 +73,7 @@ export function ModelMenu(props: Props) {
   }
 
   const provider = tab === "favorites" ? undefined : tab;
+  const readiness = provider && providerReadiness(agent, provider);
   const known = provider && modelsOf(provider);
   const listed: Row[] = provider
     ? (known?.length ? known : [{ id: "", name: a.defaultModel }]).map(item => ({ ...item, provider }))
@@ -85,6 +86,13 @@ export function ModelMenu(props: Props) {
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
   const setup = provider && agent?.[provider];
   const ask = provider && !setup && !isTrusted(provider, folder);
+  const staleModel = !!provider && choice.provider === provider && !!choice.model && !!known && !known.some(item => item.id === choice.model);
+  const needsModel = !!provider && connected === provider && !!known?.length && !agent?.models.current && !(choice.provider === provider && choice.model);
+  const emptyLiveModels = !!provider && connected === provider && !!known && known.length === 0;
+  const authNote = !setup && readiness
+    ? readiness.auth === "required" || readiness.auth === "unsupported" ? a.authNeeded
+      : readiness.auth === "unknown" ? a.authUnknown : undefined
+    : undefined;
   const blocked = locked || waiting;
 
   function pick(row: Row) {
@@ -104,7 +112,7 @@ export function ModelMenu(props: Props) {
     <button ref={button} type="button" className="model-button" popoverTarget={id} aria-haspopup="dialog"
       title={a.choose} aria-label={[a.choose, providerNames[choice.provider], model?.name, effort].filter(Boolean).join(" · ")}>
       <ProviderBadge provider={choice.provider} />
-      <span className="truncate">{model?.name ?? providerNames[choice.provider]}</span>
+      <span className="truncate">{model?.name ?? (choice.model || providerNames[choice.provider])}</span>
       {effort && <small>{effort}</small>}
     </button>
     <div ref={menu} id={id} popover="auto" role="dialog" aria-label={a.choose} className="model-menu"
@@ -137,9 +145,19 @@ export function ModelMenu(props: Props) {
             value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <div className="model-scroll">
-          {provider && <h3>{providerNames[provider]}{connected === provider && <span className="dot online" title={a.ready} />}</h3>}
+          {provider && <h3>
+            {providerNames[provider]}
+            {connected === provider && <span className="dot online" title={a.ready} />}
+            {authNote && <small>{authNote}</small>}
+          </h3>}
           {setup ? <p role="status">{agentNotice(language, setup)}
             {provider !== "acp" && <code> BRAINCODE_{provider!.toUpperCase()}</code>}</p> : <>
+            {staleModel && provider && <p role="status">{a.modelStale}{" "}
+              <button type="button" disabled={blocked} onClick={() => props.pick({ provider, access: choice.access, model: null })}>
+                {a.clearModel}
+              </button></p>}
+            {needsModel && <p role="status">{a.modelRequired}</p>}
+            {emptyLiveModels && <p role="status">{a.emptyModelList}</p>}
             {!rows.length && <p>{needle ? a.noModels : a.noFavorites}</p>}
             {rows.map((row, i) => {
               const current = choice.provider === row.provider && (model?.id ?? "") === row.id;
@@ -158,14 +176,14 @@ export function ModelMenu(props: Props) {
             })}
             {rows.length < matches.length && <button type="button" className="model-more" onClick={() => showAll(true)}>
               {a.showMore} · {matches.length - rows.length}</button>}
-            {provider && (ask || !known) && <div className="model-connect">
+            {provider && connected !== provider && <div className="model-connect">
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>
                 <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
               </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
-                {ask ? sending ? a.trustSend : a.trustConnect : a.fetchModels}
+                {ask ? sending ? a.trustSend : a.trustConnect : known ? a.refreshModels : a.fetchModels}
               </button>
             </div>}
           </>}

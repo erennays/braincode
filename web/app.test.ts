@@ -1,4 +1,5 @@
 import { eligible } from "./Bulk";
+import { agentCopy, agentNotice } from "./agentCopy";
 import {
   foldModels, loadChoice, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, saveChoice,
 } from "./agents";
@@ -277,4 +278,11 @@ test("switching from plan mode to an unsupported provider disables plan without 
   expect(planSupported({ ...baseCaps, plan: "unknown" })).toBe(true);
   expect(readOnlyUnverified(unsupportedPlan)).toBe(true);
   expect(readOnlyUnverified(baseCaps)).toBe(false);
+});
+
+test("provider readiness and error notices have both English and Turkish copy", () => {
+  for (const key of ["permissionDenied", "networkError", "modelRequired", "planDisabled", "readOnlyUnverified", "authUnknown", "authNeeded", "modelStale", "emptyModelList", "refreshModels", "clearModel"] as const) {
+    expect(agentNotice("en", key)).not.toBe(agentCopy.en.failed);
+    expect(agentNotice("tr", key)).not.toBe(agentCopy.tr.failed);
+  }
 });
