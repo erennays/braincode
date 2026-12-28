@@ -83,6 +83,15 @@ for await (const line of createInterface({ input: process.stdin })) {
     const text = params.prompt[0].text;
     if (copilot && mode.endsWith("#plan") !== text.startsWith("Planning only.")) process.exit(11);
     if (text === "exit") process.exit(5);
+    if (text === "chunk-then-exit") {
+      chunk("Last words before drop");
+      process.exit(5);
+    }
+    if (text === "corrupt-json") {
+      chunk("Partial before garbage");
+      process.stdout.write("{not valid json\n");
+      continue;
+    }
     send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "usage_update", used: 450, size: 2048 } } });
     send({ method: "session/update", params: { sessionId: "elsewhere", update: { sessionUpdate: "usage_update", used: 2, size: 10 } } });
     chunk("Private test content", "agent_thought_chunk");

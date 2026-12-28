@@ -173,7 +173,8 @@ impl Client {
 
     fn receive(&self) -> Result<Option<Value>> {
         match self.io.output.recv_timeout(Duration::from_millis(100)) {
-            Ok(packet) => Ok(Some(packet)),
+            Ok(Ok(packet)) => Ok(Some(packet)),
+            Ok(Err(error)) => Err(error),
             Err(RecvTimeoutError::Timeout) => Ok(None),
             Err(_) => Err("disconnected"),
         }
@@ -300,7 +301,12 @@ impl Client {
         Err("timeout")
     }
 
-    pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
+    pub fn prompt(
+        &mut self,
+        turn: &Turn,
+        reply: &mut Reply,
+        mut progress: impl FnMut(&Reply) -> bool,
+    ) -> Result<()> {
         if turn.model != self.models.current.as_deref() {
             self.request(json!({"subtype":"set_model","model":turn.model}))?;
             self.models.current = turn.model.map(str::to_owned);
@@ -326,7 +332,6 @@ impl Client {
             json!({"type":"user","session_id":"","parent_tool_use_id":null,
           "message":{"role":"user","content":content}}),
         )?;
-        let mut reply = Reply::default();
         let mut start = Instant::now();
         let mut last = start;
         let mut cancelling = None;
@@ -345,7 +350,7 @@ impl Client {
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&reply) {
+                if !progress(reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
@@ -360,8 +365,8 @@ impl Client {
                     &answer.token["id"],
                     json!({"behavior":"allow","updatedInput":input}),
                 )?;
-                answer.record(&mut reply);
-                if !progress(&reply) {
+                answer.record(reply);
+                if !progress(reply) {
                     return Err("interrupted");
                 }
             }
@@ -391,7 +396,7 @@ impl Client {
                 {
                     continue;
                 }
-                self.review(&packet, turn.access, turn.guard, &mut reply)?;
+                self.review(&packet, turn.access, turn.guard, reply)?;
                 continue;
             }
             if packet["type"] == "control_cancel_request" {
@@ -476,9 +481,6 @@ impl Client {
                         && let Some(answer) = packet["result"].as_str().filter(|s| !s.is_empty())
                     {
                         reply.append(answer)?;
-                    }
-                    if !progress(&reply) {
-                        return Err("interrupted");
                     }
                     if cancelling.is_some() {
                         return Err("cancelled");

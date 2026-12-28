@@ -206,7 +206,7 @@ fn confirmed_mode(result: &Value, mode: &str) -> bool {
 
 pub struct Client {
     pub commands: Vec<crate::catalog::Command>,
-    pending: Option<Value>,
+    pending: Option<Result<Value>>,
     planning: bool,
     pub io: Transport,
     next: u64,
@@ -249,12 +249,14 @@ impl Client {
             images: false,
             context: None,
         };
+        let mut scratch = Reply::default();
         let hello = client.call(
             "initialize",
             json!({
                 "protocolVersion": 1, "clientCapabilities": {},
                 "clientInfo": { "name":"braincode", "version":env!("CARGO_PKG_VERSION") }
             }),
+            &mut scratch,
             |_| true,
         )?;
         if hello["protocolVersion"] != 1 {
@@ -272,13 +274,16 @@ impl Client {
             client.call(
                 "session/load",
                 json!({"sessionId":id,"cwd":folder,"mcpServers":[]}),
+                &mut scratch,
                 |_| true,
             )?
         } else {
-            let session =
-                client.call("session/new", json!({"cwd":folder,"mcpServers":[]}), |_| {
-                    true
-                })?;
+            let session = client.call(
+                "session/new",
+                json!({"cwd":folder,"mcpServers":[]}),
+                &mut scratch,
+                |_| true,
+            )?;
             client.session = session["sessionId"]
                 .as_str()
                 .filter(|s| !s.is_empty())
@@ -305,18 +310,21 @@ impl Client {
         if self.pending.is_some() {
             return;
         }
-        for packet in self.io.output.try_iter().take(8) {
-            let params = &packet["params"];
-            if packet["method"] == "session/update"
-                && packet.get("id").is_none()
-                && params["sessionId"] == self.session
-                && params["update"]["sessionUpdate"] == "available_commands_update"
-            {
-                self.commands = crate::catalog::commands(&params["update"]["availableCommands"]);
-            } else {
-                self.pending = Some(packet);
-                break;
+        for frame in self.io.output.try_iter().take(8) {
+            if let Ok(packet) = &frame {
+                let params = &packet["params"];
+                if packet["method"] == "session/update"
+                    && packet.get("id").is_none()
+                    && params["sessionId"] == self.session
+                    && params["update"]["sessionUpdate"] == "available_commands_update"
+                {
+                    self.commands =
+                        crate::catalog::commands(&params["update"]["availableCommands"]);
+                    continue;
+                }
             }
+            self.pending = Some(frame);
+            break;
         }
     }
 
@@ -324,6 +332,7 @@ impl Client {
         &mut self,
         method: &str,
         params: Value,
+        reply: &mut Reply,
         mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<Value> {
         self.next += 1;
@@ -333,7 +342,6 @@ impl Client {
         let timeout = Duration::from_secs(if prompt { 1800 } else { 30 });
         let mut started = Instant::now();
         let mut last = Instant::now();
-        let mut reply = Reply::default();
         let mut cancelling = None;
         loop {
             if started.elapsed() > timeout {
@@ -352,7 +360,7 @@ impl Client {
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&reply) {
+                if !progress(reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
@@ -363,8 +371,8 @@ impl Client {
             for answer in self.control.submissions() {
                 if !self.control.cancelled() {
                     self.io.send(json!({"jsonrpc":"2.0","id":answer.token["id"],"result":{"answers":answer.answers}}))?;
-                    answer.record(&mut reply);
-                    if !progress(&reply) {
+                    answer.record(reply);
+                    if !progress(reply) {
                         return Err("interrupted");
                     }
                 }
@@ -388,7 +396,8 @@ impl Client {
                 .map(Ok)
                 .unwrap_or_else(|| self.io.output.recv_timeout(Duration::from_millis(100)))
             {
-                Ok(packet) => packet,
+                Ok(Ok(packet)) => packet,
+                Ok(Err(error)) => return Err(error),
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(_) => return Err("disconnected"),
             };
@@ -412,7 +421,7 @@ impl Client {
                             self.io.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"Invalid question"}}))?;
                         }
                     } else if name == "session/request_permission" {
-                        self.review(id, params, prompt, &mut reply)?;
+                        self.review(id, params, prompt, reply)?;
                     } else {
                         self.io.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not supported"}}))?;
                     }
@@ -432,7 +441,7 @@ impl Client {
                             Some("tool_call" | "tool_call_update")
                         )
                     {
-                        self.record(update, &mut reply);
+                        self.record(update, reply);
                     }
                     if prompt && update["sessionUpdate"] == "usage_update" {
                         self.context =
@@ -456,9 +465,6 @@ impl Client {
                 }
                 Some(_) => {}
                 None if packet["id"] == self.next => {
-                    if !progress(&reply) {
-                        return Err("interrupted");
-                    }
                     if cancelling.is_some() {
                         return Err("cancelled");
                     }
@@ -564,7 +570,12 @@ impl Client {
         }
     }
 
-    pub fn prompt(&mut self, turn: &Turn, mut progress: impl FnMut(&Reply) -> bool) -> Result<()> {
+    pub fn prompt(
+        &mut self,
+        turn: &Turn,
+        reply: &mut Reply,
+        mut progress: impl FnMut(&Reply) -> bool,
+    ) -> Result<()> {
         self.context = None;
         self.access = turn.access;
         self.guard = turn.guard.cloned();
@@ -575,6 +586,7 @@ impl Client {
             let result = self.call(
                 "session/set_config_option",
                 json!({"sessionId":self.session,"configId":key,"value":model}),
+                reply,
                 &mut progress,
             )?;
             self.models = Models::read(&result);
@@ -589,6 +601,7 @@ impl Client {
             let result = self.call(
                 "session/set_config_option",
                 json!({"sessionId":self.session,"configId":key,"value":effort}),
+                reply,
                 &mut progress,
             )?;
             self.models = Models::read(&result);
@@ -608,6 +621,7 @@ impl Client {
             let result = self.call(
                 "session/set_config_option",
                 json!({"sessionId":self.session,"configId":"mode","value":mode}),
+                reply,
                 &mut progress,
             )?;
             if !confirmed_mode(&result, mode) {
@@ -625,6 +639,7 @@ impl Client {
             "session/prompt",
             json!({"sessionId":self.session,
             "prompt":content}),
+            reply,
             &mut progress,
         )?;
         match result["stopReason"].as_str() {

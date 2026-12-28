@@ -288,12 +288,12 @@ impl Client {
     }
 
     fn receive(&self) -> Result<Option<Value>> {
-        let packet = match self.io.output.recv_timeout(Duration::from_millis(100)) {
-            Ok(packet) => packet,
-            Err(RecvTimeoutError::Timeout) => return Ok(None),
-            Err(_) => return Err("disconnected"),
-        };
-        Ok(Some(packet))
+        match self.io.output.recv_timeout(Duration::from_millis(100)) {
+            Ok(Ok(packet)) => Ok(Some(packet)),
+            Ok(Err(error)) => Err(error),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(_) => Err("disconnected"),
+        }
     }
 
     fn decline(&self, packet: &Value) -> Result<()> {
@@ -426,6 +426,7 @@ impl Client {
     pub fn prompt(
         &mut self,
         options: &Turn,
+        reply: &mut Reply,
         mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<()> {
         self.check_account()?;
@@ -455,7 +456,6 @@ impl Client {
             .ok_or("protocol")?;
         self.models.current = Some(model.into());
         let before = self.total;
-        let mut reply = Reply::default();
         let mut edits = HashMap::new();
         let mut item = String::new();
         let mut offset = 0;
@@ -480,7 +480,7 @@ impl Client {
                 }
             }
             if last.elapsed() >= Duration::from_millis(250) {
-                if !progress(&reply) {
+                if !progress(reply) {
                     return Err("interrupted");
                 }
                 last = Instant::now();
@@ -491,8 +491,8 @@ impl Client {
             for answer in self.control.submissions() {
                 self.io
                     .send(json!({"id":answer.token["id"],"result":{"answers":answer.answers}}))?;
-                answer.record(&mut reply);
-                if !progress(&reply) {
+                answer.record(reply);
+                if !progress(reply) {
                     return Err("interrupted");
                 }
             }
@@ -508,14 +508,7 @@ impl Client {
                 continue;
             };
             if packet.get("id").is_some() && packet.get("method").is_some() {
-                self.review(
-                    &packet,
-                    turn,
-                    options.access,
-                    &edits,
-                    options.guard,
-                    &mut reply,
-                )?;
+                self.review(&packet, turn, options.access, &edits, options.guard, reply)?;
                 continue;
             }
             let p = &packet["params"];
@@ -527,9 +520,6 @@ impl Client {
             }
             let (id, chunk, replace) = match packet["method"].as_str() {
                 Some("turn/completed") if p["turn"]["id"] == turn => {
-                    if !progress(&reply) {
-                        return Err("interrupted");
-                    }
                     if cancelling.is_some() {
                         return Err("cancelled");
                     }
@@ -593,7 +583,7 @@ impl Client {
                     {
                         edits.insert(id.to_owned(), change(&p["item"], &self.folder));
                     }
-                    record(&mut reply, &p["item"], &self.folder);
+                    record(reply, &p["item"], &self.folder);
                     continue;
                 }
                 Some("item/commandExecution/outputDelta") => {
@@ -608,7 +598,7 @@ impl Client {
                 }
                 Some("item/completed") => {
                     let item = &p["item"];
-                    record(&mut reply, item, &self.folder);
+                    record(reply, item, &self.folder);
                     if let Some(id) = item["id"].as_str() {
                         reply.end(
                             id,

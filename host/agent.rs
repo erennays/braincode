@@ -148,12 +148,13 @@ impl Client {
     fn prompt(
         &mut self,
         turn: &Turn,
+        reply: &mut Reply,
         progress: impl FnMut(&Reply) -> bool,
     ) -> transport::Result<()> {
         match self {
-            Self::Acp(c) => c.prompt(turn, progress),
-            Self::Codex(c) => c.prompt(turn, progress),
-            Self::Claude(c) => c.prompt(turn, progress),
+            Self::Acp(c) => c.prompt(turn, reply, progress),
+            Self::Codex(c) => c.prompt(turn, reply, progress),
+            Self::Claude(c) => c.prompt(turn, reply, progress),
         }
     }
 }
@@ -852,7 +853,8 @@ fn dispatch_with_session(
             drop(sessions);
             thread::spawn(move || {
                 let _lease = lease;
-                let mut saved = Reply::default();
+                let mut reply = Reply::default();
+                let mut saved_version = 0;
                 let mut last = Instant::now();
                 let turn = Turn {
                     planning,
@@ -886,7 +888,7 @@ fn dispatch_with_session(
                 } else if let Err(error) = &known {
                     Err(*error)
                 } else {
-                    client.prompt(&turn, |reply| {
+                    client.prompt(&turn, &mut reply, |current| {
                         let now = Instant::now();
                         if guard.is_some() && now >= scan {
                             sweep(&db, false);
@@ -894,13 +896,18 @@ fn dispatch_with_session(
                             scan =
                                 Instant::now() + (now.elapsed() * 20).max(Duration::from_secs(2));
                         }
-                        if saved.version == reply.version && last.elapsed() < Duration::from_secs(5)
+                        if saved_version == current.version
+                            && last.elapsed() < Duration::from_secs(5)
                         {
                             return true;
                         }
-                        saved.clone_from(reply);
                         last = Instant::now();
-                        store(&mut db, id, &saved, "running").is_ok()
+                        if store(&mut db, id, current, "running").is_ok() {
+                            saved_version = current.version;
+                            true
+                        } else {
+                            false
+                        }
                     })
                 };
                 let report = client.report();
@@ -911,14 +918,14 @@ fn dispatch_with_session(
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 }
                 let _ = report.save(&db, provider.name(), Some(id), model.as_deref());
-                saved.stop();
+                reply.stop();
                 let outcome = match result {
-                    Ok(()) if saved.text.is_empty() && saved.steps.is_empty() => "emptyReply",
+                    Ok(()) if reply.text.is_empty() && reply.steps.is_empty() => "emptyReply",
                     Ok(()) => "complete",
                     Err(e) => e,
                 };
-                saved.moved(moved);
-                let result = if store(&mut db, id, &saved, outcome).is_err() {
+                reply.moved(moved);
+                let result = if store(&mut db, id, &reply, outcome).is_err() {
                     Err("interrupted")
                 } else {
                     result.and_then(|_| client.ok_or("interrupted"))

@@ -1834,3 +1834,44 @@ test("a prepared update blocks connection, queue resume and manual and automatic
   assert.deepEqual((await agent("status")).queue, queue);
   assert.deepEqual(await work(), before);
 });
+
+test("partial replies survive immediate disconnect and malformed protocol frames are distinguished", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { chmod, mkdtemp, writeFile } = await import("node:fs/promises");
+  const env = { BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) };
+  const { work, agent, settle } = await agentHost(t, env);
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Partial" });
+  await agent("connect");
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { body: "chunk-then-exit" });
+  const dropped = await settle();
+  assert.equal(dropped.phase, "offline");
+  assert.equal(dropped.error, "disconnected");
+  const afterDrop = (await work()).at(-1);
+  assert.equal(afterDrop.status, "disconnected");
+  assert.equal(afterDrop.body, "Last words before drop");
+
+  await agent("connect");
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { body: "corrupt-json" });
+  const corrupt = await settle();
+  assert.equal(corrupt.phase, "offline");
+  assert.equal(corrupt.error, "protocol");
+  const afterCorrupt = (await work()).at(-1);
+  assert.equal(afterCorrupt.status, "protocol");
+  assert.equal(afterCorrupt.body, "Partial before garbage");
+
+  if (process.platform !== "win32") {
+    const dir = await mkdtemp(resolve("target/perm-test-"));
+    const script = resolve(dir, "no-exec");
+    await writeFile(script, "#!/bin/sh\necho ok\n");
+    await chmod(script, 0o644);
+    const blocked = await agentHost(t, { BRAINCODE_ACP: JSON.stringify([script]) });
+    await blocked.work();
+    await blocked.work({ type: "add", name: "Demo", folder: null, shared: false });
+    await blocked.work({ type: "newChat", title: "Perm" });
+    assert.equal((await blocked.agent("status")).acp, "permissionDenied");
+  }
+});

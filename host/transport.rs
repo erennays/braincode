@@ -4,9 +4,9 @@ use serde_json::Value;
 use std::{
     env,
     io::{BufRead, BufReader, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::mpsc::{self, Receiver, SyncSender},
+    sync::mpsc::{self, Receiver, SyncSender, TrySendError},
     thread,
 };
 
@@ -59,6 +59,38 @@ pub struct Models {
     pub effort_key: Option<String>,
 }
 
+#[cfg(unix)]
+fn executable_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn executable_file(path: &Path) -> bool {
+    path.is_file()
+}
+
+fn find_in_path(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Result<PathBuf> {
+    let mut denied = false;
+    for dir in dirs.into_iter().filter(|dir| dir.is_absolute()) {
+        let candidate = dir.join(format!("{name}{}", env::consts::EXE_SUFFIX));
+        if !candidate.is_file() {
+            continue;
+        }
+        if executable_file(&candidate) {
+            return Ok(candidate);
+        }
+        denied = true;
+    }
+    Err(if denied {
+        "permissionDenied"
+    } else {
+        "providerMissing"
+    })
+}
+
 pub fn command(key: &str) -> Result<Vec<String>> {
     let raw = std::env::var(key).map_err(|_| "unconfigured")?;
     let argv: Vec<String> = serde_json::from_str(&raw).map_err(|_| "invalidCommand")?;
@@ -70,19 +102,24 @@ pub fn command(key: &str) -> Result<Vec<String>> {
     if !argv[0].to_ascii_lowercase().ends_with(".exe") {
         return Err("invalidCommand");
     }
+    if !executable_file(executable) {
+        return Err("permissionDenied");
+    }
     Ok(argv)
 }
 
 pub fn provider_command(name: &str, key: &str, args: &[&str]) -> Result<Vec<String>> {
     let mut argv = if env::var_os(key).is_some() {
-        command(key).map_err(|_| "providerPath")?
+        command(key).map_err(|e| {
+            if e == "permissionDenied" {
+                e
+            } else {
+                "providerPath"
+            }
+        })?
     } else {
         let path = env::var_os("PATH").ok_or("providerMissing")?;
-        let executable = env::split_paths(&path)
-            .filter(|dir| dir.is_absolute())
-            .map(|dir| dir.join(format!("{name}{}", env::consts::EXE_SUFFIX)))
-            .find(|file| file.is_file())
-            .ok_or("providerMissing")?;
+        let executable = find_in_path(name, env::split_paths(&path))?;
         vec![
             executable
                 .into_os_string()
@@ -94,10 +131,24 @@ pub fn provider_command(name: &str, key: &str, args: &[&str]) -> Result<Vec<Stri
     Ok(argv)
 }
 
+fn read_frame(reader: &mut impl BufRead, max_frame: u64) -> Option<Result<Value>> {
+    let mut bytes = Vec::new();
+    match reader
+        .by_ref()
+        .take(max_frame + 1)
+        .read_until(b'\n', &mut bytes)
+    {
+        Ok(0) | Err(_) => None,
+        Ok(_) if bytes.len() as u64 > max_frame => Some(Err("tooLarge")),
+        Ok(_) if bytes.last() != Some(&b'\n') => Some(Err("protocol")),
+        Ok(_) => Some(serde_json::from_slice(&bytes).map_err(|_| "protocol")),
+    }
+}
+
 pub struct Transport {
     child: Child,
     input: SyncSender<Value>,
-    pub output: Receiver<Value>,
+    pub output: Receiver<Result<Value>>,
 }
 impl Drop for Transport {
     fn drop(&mut self) {
@@ -127,7 +178,10 @@ impl Transport {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|_| "launchFailed")?;
+            .map_err(|error| match error.kind() {
+                std::io::ErrorKind::PermissionDenied => "permissionDenied",
+                _ => "launchFailed",
+            })?;
         let mut stdin = child.stdin.take().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
         // Keep both pipes off the control thread so blocked I/O cannot prevent cancellation.
@@ -143,21 +197,9 @@ impl Transport {
             }
         });
         thread::spawn(move || {
-            loop {
-                let mut bytes = Vec::new();
-                if stdout
-                    .by_ref()
-                    .take(MAX_FRAME)
-                    .read_until(b'\n', &mut bytes)
-                    .is_err()
-                    || bytes.last() != Some(&b'\n')
-                {
-                    break;
-                }
-                let Ok(packet) = serde_json::from_slice(&bytes) else {
-                    break;
-                };
-                if reads.send(packet).is_err() {
+            while let Some(frame) = read_frame(&mut stdout, MAX_FRAME) {
+                let stop = frame.is_err();
+                if reads.send(frame).is_err() || stop {
                     break;
                 }
             }
@@ -173,6 +215,59 @@ impl Transport {
     }
 
     pub fn send(&self, packet: Value) -> Result<()> {
-        self.input.try_send(packet).map_err(|_| "protocol")
+        self.input.try_send(packet).map_err(|error| match error {
+            TrySendError::Disconnected(_) => "disconnected",
+            TrySendError::Full(_) => "protocol",
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn read_frame_separates_eof_corrupt_json_and_oversized_messages() {
+        let mut valid = Cursor::new(b"{\"ok\":true}\n".as_slice());
+        assert_eq!(read_frame(&mut valid, 64).unwrap().unwrap()["ok"], true);
+        assert!(read_frame(&mut valid, 64).is_none());
+
+        let mut corrupt = Cursor::new(b"{bad json\n".as_slice());
+        assert_eq!(read_frame(&mut corrupt, 64), Some(Err("protocol")));
+
+        let mut truncated = Cursor::new(b"{\"ok\":true}".as_slice());
+        assert_eq!(read_frame(&mut truncated, 64), Some(Err("protocol")));
+
+        let mut oversized = Cursor::new(b"{\"data\":\"0123456789\"}\n".as_slice());
+        assert_eq!(read_frame(&mut oversized, 10), Some(Err("tooLarge")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn path_discovery_skips_non_executable_files_and_reports_permission_denied() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = Path::new("target").join(format!("path-perm-{}", getrandom::u64().unwrap()));
+        let first = base.join("first");
+        let second = base.join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let blocked = first.join("tool");
+        std::fs::write(&blocked, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let abs_first = std::fs::canonicalize(&first).unwrap();
+        let abs_second = std::fs::canonicalize(&second).unwrap();
+        assert_eq!(
+            find_in_path("tool", [abs_first.clone()]),
+            Err("permissionDenied")
+        );
+        let runnable = second.join("tool");
+        std::fs::write(&runnable, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&runnable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            find_in_path("tool", [abs_first, abs_second.clone()]).unwrap(),
+            abs_second.join("tool")
+        );
+        let _ = std::fs::remove_dir_all(base);
     }
 }
