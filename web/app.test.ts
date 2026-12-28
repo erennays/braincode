@@ -168,6 +168,8 @@ test("handoffs prioritize the task and recent replies without private notes or t
   expect(text).toContain("latest");
   expect(text).not.toMatch(/private|older/);
   expect(handoffText([row("private note")])).toBe("");
+  expect(handoffText([row("password = fixture"), row("Bearer fixture", "complete")])).not.toContain("fixture");
+  expect(handoffText([row("task"), row("private reasoning", "running")])).not.toContain("private");
   const brief = handoffText(messages, true);
   expect(brief.length).toBeLessThan(2500);
   expect(brief).toContain("latest");

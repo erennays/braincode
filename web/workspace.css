@@ -355,3 +355,5 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .saved-prompts .row > div { min-width: 0; overflow-wrap: anywhere; }
 .saved-prompts .row small { display: block; }
 .saved-prompts .row button { flex: none; margin-left: auto; }
+.session-boundary { text-align: center; font-size: .8rem; opacity: .8; margin: 1rem 0; border-top: 1px solid currentColor; padding-top: .4rem; }
+.handoff select { max-width: min(100%, 14rem); font: inherit; }

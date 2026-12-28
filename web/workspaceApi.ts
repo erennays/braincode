@@ -8,7 +8,7 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { pinned?: boolean; exempt?: boolean; running?: boolean; linked?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
+export type Chat = { branch_of?: number | null; pinned?: boolean; exempt?: boolean; running?: boolean; linked?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
@@ -20,6 +20,7 @@ export type Attachment = { name: string; mime: string; data: string };
 export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null };
 export type Access = "read" | "ask" | "edit";
 export type Snapshot = Selection & {
+  boundaries?: number[];
   revision: number;
   root: string | null;
   projects: Project[];
@@ -125,6 +126,7 @@ export type Alternative = {
   source_blocked: boolean; same: boolean; preferred: boolean; verified: boolean; required: boolean; version: number;
 };
 export type AgentStatus = {
+  session?: string | null;
   selection_version: number;
   alternatives: Alternative[];
   version?: string | null; profile?: string; selected?: string | null; profiles?: import("./Profiles").Profile[];
@@ -158,11 +160,12 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
-  | { type: "resume"; id: number }
-  | { type: "status" | "rescan" | "fresh" | "disconnect" | "cancel" }
+  | { type: "resume"; id: number; handoff?: import("./Handoff").Transfer }
+  | { type: "fresh"; session?: string | null }
+  | { type: "status" | "rescan" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
-  | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
+  | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });

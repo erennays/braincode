@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Recovery } from "./Brain";
 import { planningCopy } from "./Planning";
 import { Checkpoint } from "./Checkpoint";
@@ -22,6 +23,7 @@ type Props = {
   language: Language;
   clock: string;
   chat: Chat;
+  boundaries?: number[];
   messages: Snapshot["messages"];
   highlight?: MessageHit;
   busy: boolean;
@@ -29,7 +31,7 @@ type Props = {
   act: (action: Extract<Action, { type: "recall" | "fork" }>) => void;
 };
 
-export function History({ language, clock, chat, messages, highlight, busy, revision, act }: Props) {
+export function History({ boundaries, language, clock, chat, messages, highlight, busy, revision, act }: Props) {
   const t = workspaceCopy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<{ id: number; revision: number; latest: number; rewind: boolean; count: number }>();
@@ -100,7 +102,7 @@ export function History({ language, clock, chat, messages, highlight, busy, revi
       {!messages.length && <div className="empty">
         <h1>{chat.title}</h1>
       </div>}
-      {messages.map((m, i) => <article key={m.id} id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
+      {messages.map((m, i) => <Fragment key={m.id}><article id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
         <div className="author">{m.status ? agentCopy[language].agent : t.you}
           {m.plan && <small className="plan-tag">{planningCopy[language].plan} #{m.id}</small>}
           {m.model && <small className="truncate">{m.model}</small>}
@@ -131,7 +133,9 @@ export function History({ language, clock, chat, messages, highlight, busy, revi
           </>}
           <button disabled={disabled} onClick={() => preview(i, false)}>{t.fork}</button>
         </div>
-      </article>)}
+      </article>
+        {boundaries?.includes(m.id) && <div className="session-boundary" role="separator">{language === "tr" ? "Yeni oturum" : "New session"}</div>}
+      </Fragment>)}
       <div ref={end} />
       <dialog ref={dialog} className="history-review" aria-label={review?.rewind ? t.rewind : t.fork}>
         {review && <>

@@ -108,6 +108,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     }
     try {
       const next = await agentRequest(state, action);
+      if (action.type === "resume") setTransfer(undefined);
       if (action.type === "answer") clearAnswers(action.id);
       if (action.type === "prompt" || action.type === "enqueue") {
         setHeld(false);
@@ -167,7 +168,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         if (next.phase === "offline") setQueued(undefined);
       }
       const changed = next.children?.some((child, i) => child.phase !== agent?.children?.[i]?.phase);
-      if ((agent && changed) || action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
+      if (action.type === "fresh" || action.type === "connect" || (agent && changed) || action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);
       }
@@ -299,7 +300,9 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       setFailure("planDisabled");
       return;
     }
-    if (ready && session?.access === first.access) void request({ type: "resume", profile:key, id: first.id });
+    if (handoff && (!ready || !session)) return setFailure("stale");
+    if (handoff && !confirm(language === "tr" ? "İncelenen devri sıradaki isteğe ekleyip gönder?" : "Send the next queued request with the reviewed handoff?")) return;
+    if (ready && session?.access === first.access) void request({ type: "resume", profile:key, id: first.id, handoff });
     else {
       resumeId.current = first.id;
       void connect(choice.provider, false);
@@ -398,9 +401,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
     {!waiting && !writing &&
-      <Handoff selection={{ project: state.project, chat: state.chat }} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
+      <Handoff state={state} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
         session={live?.profile === key && ready ? live : undefined}
-        fresh={() => void request({ type: "fresh", profile: liveProfile ?? key })}
+        restart={async () => {
+          if (!live) return;
+          const closed = await request({ type: "fresh", session: live?.session, profile: key });
+          if (closed?.phase === "offline") await request({ type: "connect", profile: key, provider: live.provider, access: live.access });
+        }}
+        fresh={() => void request({ type: "fresh", session: live?.session, profile: liveProfile ?? key })}
         value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
     {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
       active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}

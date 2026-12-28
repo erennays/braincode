@@ -1,25 +1,35 @@
+import { agentRequest, workspace } from "./workspaceApi";
 import { Brain } from "./Brain";
 import { useRef, useState } from "react";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
-import type { AgentStatus, Provider, Selection, Snapshot } from "./workspaceApi";
+import type { AgentStatus, Provider, Snapshot } from "./workspaceApi";
 
 const copy = {
   en: { review: "Review handoff", attached: "Handoff ready", remove: "Remove", cancel: "Cancel", use: "Include once",
     context: "Context", unavailable: "Capacity unavailable", remaining: "tokens left", turns: "Session turns",
-    estimated: "Estimate based on the last model request", fresh: "New session", next: "Next request starts a new session",
+    estimated: "Estimate based on the last model request", fresh: "New session", next: "Connect to review a handoff before sending.",
     reset: "Close the current agent session? Your draft, queue and history stay here. No message will be sent. The next session only receives prior messages if you include a handoff.",
     brief: "Short excerpt", full: "Recent history",
     hint: "Check the original task and recent messages for secrets. Add decisions, tests and remaining work. Only this text will accompany your next request. Previous attachments, local notes and tool activity are excluded." },
   tr: { review: "Görev devrini incele", attached: "Devir hazır", remove: "Kaldır", cancel: "Vazgeç", use: "Bir kez ekle",
     context: "Bağlam", unavailable: "Kapasite bilinmiyor", remaining: "token kaldı", turns: "Oturumdaki istekler",
-    estimated: "Son model isteğine dayalı tahmin", fresh: "Yeni oturum", next: "Sonraki istek yeni bir oturum başlatacak",
+    estimated: "Son model isteğine dayalı tahmin", fresh: "Yeni oturum", next: "Göndermeden önce devri incelemek için bağlan.",
     reset: "Mevcut ajan oturumu kapatılsın mı? Taslağın, kuyruğun ve geçmişin korunacak. Mesaj gönderilmeyecek. Yeni oturuma önceki mesajlardan yalnızca görev devrine eklediklerin aktarılacak.",
     brief: "Kısa alıntı", full: "Yakın geçmiş",
     hint: "İlk görev ve son mesajlardaki özel bilgileri çıkar. Kararları, testleri ve kalan işleri ekleyebilirsin. Sonraki isteğine yalnızca bu metin eklenecek. Önceki ekler, yerel notlar ve araç işlemleri dahil edilmez." },
 };
 
 const limit = 12000;
+
+function sensitive(text: string) {
+  return /bearer |-----begin |\b(?:sk-|ghp_|github_pat_|AKIA|xoxb-)/i.test(text) ||
+    /(?:password|secret|api_key|apikey|token|authorization)[:=]/i.test(text.replace(/[\s"']/g, ""));
+}
+
+function safeExcerpt(text: string) {
+  return sensitive(text) ? "[redacted]" : text;
+}
 function excerpt(text: string, first: boolean, max: number) {
   if (text.length <= max) return text;
   const part = first ? text.slice(0, max - 2).replace(/[\uD800-\uDBFF]$/, "") : text.slice(2 - max).replace(/^[\uDC00-\uDFFF]/, "");
@@ -29,16 +39,16 @@ function excerpt(text: string, first: boolean, max: number) {
 export function handoffText(messages: Snapshot["messages"], brief = false) {
   // A sent prompt and its reply are inserted together. Standalone messages are private notes.
   const rows = messages.filter((m, i) => m.body.trim() && (m.status === "complete"
-    || (m.status === null && messages[i + 1]?.status)));
+    || (m.status === null && messages[i + 1]?.status && messages[i + 1]?.status !== "contextOverflow")));
   const max = brief ? 800 : 3000;
   const task = rows.find(m => !m.status);
-  const original = task ? "Original request\n" + excerpt(task.body, true, max) : "";
+  const original = task ? "Original request\n" + excerpt(safeExcerpt(task.body), true, max) : "";
   const recent: string[] = [];
   let size = original.length;
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i];
     if (row === task) continue;
-    const part = (row.status ? "Agent" : "User") + "\n" + excerpt(row.body, false, max);
+    const part = (row.status ? "Agent" : "User") + "\n" + excerpt(safeExcerpt(row.body), false, max);
     size += part.length + 2;
     if (size > limit) break;
     recent.push(part);
@@ -47,9 +57,13 @@ export function handoffText(messages: Snapshot["messages"], brief = false) {
   return [original, ...recent.reverse()].filter(Boolean).join("\n\n");
 }
 
-export type Transfer = { profile?: string; provider: Provider; text: string };
-export function Handoff({ selection, project, messages, provider, language, value, change, disabled, session, fresh }: {
-  selection: Selection; project?: string; session?: AgentStatus; fresh: () => void;
+export type Transfer = {
+  profile?: string; provider: Provider; text: string;
+  source: number; destination: number; revision: number;
+  session: string; source_session: string | null; source_version: number;
+};
+export function Handoff({ state, project, messages, provider, language, value, change, disabled, session, fresh, restart }: {
+  state: Snapshot; restart: () => void; project?: string; session?: AgentStatus; fresh: () => void;
   messages: Snapshot["messages"]; provider: Provider; language: Language; value?: Transfer;
   change: (value?: Transfer) => void; disabled: boolean;
 }) {
@@ -60,18 +74,44 @@ export function Handoff({ selection, project, messages, provider, language, valu
   const [brief, shorten] = useState(false);
   const [custom, customize] = useState(false);
   const [text, edit] = useState("");
-  return <div className="handoff">
-    <Brain selection={selection} project={project} language={language} disabled={disabled} attached={!!value} review={note => {
-      customize(true);
-      edit(excerpt(note, true, limit));
-      dialog.current?.showModal();
-    }} />
-    {(value || messages.some(m => m.status)) && <button type="button" disabled={disabled} onClick={() => {
+  const tr = language === "tr";
+  const selection = { project: state.project, chat: state.chat };
+  const [preview, setPreview] = useState<Transfer>();
+  const [sourceRows, setRows] = useState<Snapshot["messages"]>([]);
+  const [problem, setProblem] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const branches = state.chats.filter(c => c.branch_of === state.chat && c.project === state.project && !c.archived);
+  const restartLabel = tr ? "Ajanı yeniden başlat" : "Restart agent";
+  const stale = tr ? "Bağlantıyı ve geçmişi yenileyip devri tekrar incele." : "Refresh the connection and history, then review again.";
+  async function review(source: number, note?: string, attached?: Transfer) {
+    if (!session?.session || !state.chat) return;
+    setProblem(false);
+    try {
+      const local = source === state.chat;
+      const snapshot = local ? state : await workspace({ type: "load" }, { ...selection, chat: source });
+      if (snapshot.chat !== source || snapshot.revision !== state.revision) throw Error();
+      const status = local ? session : await agentRequest(snapshot, { type: "status" });
+      if (status.phase === "running" || status.phase === "connecting") throw Error();
+      setPreview(attached ?? { source, destination: state.chat, revision: state.revision, session: session.session,
+        source_session: status.session ?? null, source_version: status.selection_version, provider, text: "" });
+      setRows(snapshot.messages);
       shorten(false);
-      customize(!!value);
-      edit(value?.text ?? handoffText(messages));
+      customize(note !== undefined || !!attached);
+      edit(attached?.text ?? (note === undefined ? handoffText(snapshot.messages) : excerpt(safeExcerpt(note), true, limit)));
       dialog.current?.showModal();
-    }}>{value ? t.attached : t.review} · {providerNames[provider]}</button>}
+    } catch { setProblem(true); }
+  }
+  return <div className="handoff">
+    <Brain selection={selection} project={project} language={language} disabled={disabled || !session} attached={!!value}
+      review={note => void review(state.chat!, note)} />
+    {(value || messages.some(m => m.status)) && <button type="button" disabled={disabled || !session}
+      onClick={() => void review(value?.source ?? state.chat!, undefined, value)}>{value ? t.attached : t.review} · {providerNames[provider]}</button>}
+    {branches.length > 0 && <select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
+      onChange={e => void review(Number(e.target.value))}>
+      <option value="" disabled>{tr ? "Daldan geri aktar" : "Return from branch"}</option>
+      {branches.map(c => <option key={c.id} value={c.id} disabled={c.running}>{c.title}</option>)}
+    </select>}
+    {problem && <small role="alert">{stale}</small>}
     {value && <button type="button" disabled={disabled} onClick={() => change()}>{t.remove}</button>}
     {session ? <>
       <small className="context-window" title={provider === "codex" ? t.estimated : undefined}>
@@ -81,31 +121,38 @@ export function Handoff({ selection, project, messages, provider, language, valu
           {(capacity.size - capacity.used).toLocaleString(language)} {t.remaining}
         </> : t.unavailable}
       </small>
-      <button type="button" className="fresh-session" disabled={disabled} onClick={() => reset.current?.showModal()}>{t.fresh}</button>
-      <dialog ref={reset} aria-label={t.fresh}>
-        <h2>{t.fresh} · {providerNames[provider]}</h2>
+      <button type="button" className="fresh-session" disabled={disabled} onClick={() => { setRestarting(false); reset.current?.showModal(); }}>{t.fresh}</button>
+      <button type="button" disabled={disabled} onClick={() => { setRestarting(true); reset.current?.showModal(); }}>{restartLabel}</button>
+      <dialog ref={reset} aria-label={restarting ? restartLabel : t.fresh}>
+        <h2>{restarting ? restartLabel : t.fresh} · {providerNames[provider]}</h2>
         <p>{t.reset}</p>
+        {restarting && <p>{tr ? "Aynı profil ve izinlerle hemen yeniden bağlanılır." : "Reconnect immediately with the same profile and permissions."}</p>}
         <footer className="row">
           <button type="button" onClick={() => reset.current?.close()}>{t.cancel}</button>
           <button type="button" className="primary" disabled={disabled} onClick={() => {
             reset.current?.close();
-            fresh();
-          }}>{t.fresh}</button>
+            change();
+            if (restarting) restart(); else fresh();
+          }}>{restarting ? restartLabel : t.fresh}</button>
         </footer>
       </dialog>
     </> : <small className="context-window">{t.next}</small>}
-    <dialog ref={dialog} aria-label={t.review}>
+    <dialog ref={dialog} aria-label={t.review} onClose={() => { setRows([]); edit(""); setPreview(undefined); }}>
       <h2>{t.review} · {providerNames[provider]}</h2>
+      <p>{state.chats.find(c => c.id === preview?.source)?.title} → {state.chats.find(c => c.id === state.chat)?.title}</p>
       <p>{t.hint}</p>
+      <small>{tr ? "Kısa alıntı yerel olarak hazırlanır. Ajanın belleğini sıkıştırmaz." : "Short excerpts are local. They do not compact agent memory."}</small>
+      {sensitive(text) && <p role="alert">{tr ? "Gizli bilgileri kaldır." : "Remove sensitive information."}</p>}
       {!custom && <button type="button" className="excerpt-length" onClick={() => {
-        edit(handoffText(messages, !brief));
+        edit(handoffText(sourceRows, !brief));
         shorten(!brief);
       }}>{brief ? t.full : t.brief}</button>}
       <textarea aria-label={t.review} value={text} maxLength={limit} onChange={e => { customize(true); edit(e.target.value); }} />
       <footer className="row"><small>{text.length} / {limit}</small>
         <button type="button" onClick={() => dialog.current?.close()}>{t.cancel}</button>
-        <button type="button" className="primary" disabled={disabled || !text.trim()} onClick={() => {
-          change({ provider, text });
+        <button type="button" className="primary" disabled={disabled || !text.trim() || sensitive(text) || !preview} onClick={() => {
+          if (!preview || preview.revision !== state.revision || preview.session !== session?.session) setProblem(true);
+          else change({ ...preview, text });
           dialog.current?.close();
         }}>{t.use}</button>
       </footer>

@@ -496,7 +496,7 @@ export function Workspace({ language, host, languageControl }: {
       id, name: owner.name + " / " + conversation.title,
       content: <>
         {!primary && !view.available && <div className="problem">{t.missing}</div>}
-        <History chat={conversation} messages={view.messages} language={language} clock={clock}
+        <History boundaries={view.boundaries} chat={conversation} messages={view.messages} language={language} clock={clock}
           busy={busy} revision={view.revision} act={action => {
             if (action.type === "recall" && !emptyDraft(id)) {
               setError(new Error("pendingDrafts"));
