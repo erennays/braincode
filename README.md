@@ -108,13 +108,17 @@ Planning stays enabled in this conversation until you turn it off or prepare imp
 
 After a reply, the composer shows the request count for the current session. ACP agents can report window usage directly. For Codex, the last model request and the reported context window give an estimate (≈). Missing or inconsistent measurements show as unavailable. Billing totals and subscription limits are separate.
 
-Choose **New session** to close an idle connection without sending a message. The next request opens a fresh session. Saved history, pending follow-ups and the draft stay in the conversation. Use **Review handoff** to prepare context for the next request. **Short excerpt** selects the original task and up to two recent entries locally. Review and edit it before choosing **Include once**. It does not run a model or compress the provider session.
+Choose **New session** to close an idle connection without sending a message. Choose **Restart agent** to reconnect immediately with the same profile and permissions. Neither action sends work. A divider in saved history marks the session change. Saved history, pending follow-ups and the draft stay in the conversation. After connecting, use **Review handoff** to prepare context for the next request. **Short excerpt** selects the original task and up to two recent entries locally. Review and edit it before choosing **Include once**. It does not run a model or compress the provider session.
 
 ## Hand off a conversation
 
-In the same conversation, select the next agent and choose **Review handoff** above the message box. Edit the first request and recent exchanges, remove sensitive details and add decisions, checks and remaining work. Choose **Include once**, type the new request and send. Switching agents clears the selection. Nothing is sent by opening the review.
+In the same conversation, select and connect the next profile, then choose **Review handoff** above the message box. Edit the first request and recent exchanges, remove sensitive details and add decisions, checks and remaining work. Choose **Include once**, type the new request and send. Switching agents clears the selection. Nothing is sent by opening the review.
 
-The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, previous attachments, tool records and unfinished replies. Visible messages can still contain sensitive information. The transfer is not stored as another message or applied to queued prompts. A new provider receives no personal notebook or native session state.
+The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, previous attachments, tool records and unfinished replies. Visible messages can still contain sensitive information. The preview masks common credential patterns. Check the text yourself before including it. The transfer is kept out of saved requests and automatic queue processing. If you manually resume with a handoff attached, confirm that you want to include it with the next queued request. Changes to history, profiles or sessions can require a new review. A new provider receives no personal notebook or native session state.
+
+When a provider reports a recognized context overflow, the failed interactive request stays paused with its original text, attachments and Plan setting. Connect a new session, review a shorter excerpt if needed and choose **Resume queue**. No request is retried automatically. Context measurements are advisory. A request can still exceed the new window.
+
+To bring work back from a branch, open its original conversation and connect the receiving agent. Choose **Return from branch**, select a direct branch in the same project, review the text and choose **Include once**. Your existing draft stays intact. Cancel to leave both conversations unchanged. This does not restore files.
 
 ## Use Brain memory
 
