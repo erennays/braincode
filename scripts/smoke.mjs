@@ -846,9 +846,13 @@ test("follow-ups drain in order once and remain paused after cancellation and ho
 });
 
 test("reviewed history goes to the chosen provider once, separately from saved requests", { timeout: 20000 }, async t => {
-  const { work, agent, settle } = await connectLocal(t, "handoff");
+  const { work, agent, settle, call } = await connectLocal(t, "handoff");
   assert.equal((await settle()).phase, "ready");
-  const handoff = { provider: "codex", text: "Reviewed decision" };
+  const view = await call("workspace", { action: { type: "load" } });
+  const handoff = transfer(view, await agent("status"));
+  await agent("prompt", { body: "Continue", handoff: { ...handoff, text: "Authorization: Bearer fixture" } }, 400);
+  await agent("prompt", { body: "Continue", handoff: { ...handoff, session: "stale" } }, 409);
+  assert.deepEqual(await work(), []);
   for (const bad of [{ ...handoff, provider: "claude" }, { ...handoff, text: "a".repeat(12001) }]) {
     await agent("prompt", { body: "Continue", handoff: bad }, 400);
   }
@@ -1637,6 +1641,10 @@ test("database upgrades require a readable snapshot and reject newer stores", as
     { body: "Legacy", profile: "codex", model: "small", access: '"ask"', plan: 0 },
   );
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v22-")));
+  db.exec("DROP TABLE session_boundaries; PRAGMA user_version=23");
+  assert.deepEqual((await call("workspace", load)).boundaries, []);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
+  assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -2651,4 +2659,74 @@ test("quota-paused plan requests preserve planning intent across restart and rev
   assert.equal((await second.agent("status")).queue.length, 1);
   assert.equal((await second.agent("status")).queue[0].plan, true);
   assert.equal((await second.work()).length, 0);
+});
+
+function transfer(view, status) {
+  return { provider: "codex", text: "Reviewed decision", source: view.chat, destination: view.chat,
+    revision: view.revision, session: status.session, source_session: status.session, source_version: status.selection_version };
+}
+
+test("overflow preserves the Plan request and only retries with explicit reviewed resume", async t => {
+  const { agent, settle, work, call, data, crash } = await connectLocal(t, "overflow");
+  await settle();
+  const body = "Keep this request intact";
+  await agent("prompt", { body, model: "small", plan: true, access: "read" });
+  const failed = await settle();
+  assert.equal(failed.error, "contextOverflow");
+  assert.equal(failed.queue[0].body, body);
+  assert.equal(failed.queue[0].plan, true);
+  const history = await work();
+  await agent("connect", { provider: "codex", access: "read" });
+  const ready = await settle();
+  const view = await call("workspace", { action: { type: "load" } });
+  assert.deepEqual(view.messages, history);
+  const handoff = { ...transfer(view, ready), text: "Reviewed task" };
+  const id = ready.queue[0].id;
+  await agent("resume", { id, handoff: { ...handoff, revision: -1 } }, 409);
+  assert.equal((await agent("status")).queue.length, 1);
+  await agent("resume", { id, handoff });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).at(-2).body, body);
+  await agent("fresh");
+  await crash();
+  const second = await agentHost(t, { BRAINCODE_DATA_DIR: data });
+  const saved = await second.call("workspace", { action: { type: "load" }, project: view.project, chat: view.chat });
+  assert.deepEqual(saved.boundaries.sort(), [history.at(-1).id, saved.messages.at(-1).id].sort());
+  assert.equal(saved.messages.length, 4);
+});
+
+test("reviewed returns require a direct branch, unchanged session and current history", async t => {
+  const { agent, settle, work, call } = await connectLocal(t, "session");
+  await settle();
+  await agent("prompt", { body: "Original", model: "small" });
+  await settle();
+  const history = await work();
+  const load = () => call("workspace", { action: { type: "load" } });
+  const parent = await load();
+  await work({ type: "fork", message: history.at(-1).id, title: "Branch" });
+  const branch = await load();
+  await work({ type: "newChat", title: "Unrelated" });
+  const unrelated = await load();
+  await work({ type: "load" }, { chat: parent.chat });
+  const view = await load();
+  const handoff = { ...transfer(view, await agent("status")), source: branch.chat, source_session: null, source_version: 0 };
+  const send = (patch, status) => agent("prompt", { body: "Continue", model: "small", handoff: { ...handoff, ...patch } }, status);
+  await send({ source: unrelated.chat }, 409);
+  await send({ destination: branch.chat }, 409);
+  await send({ source_version: 10 }, 409);
+  await agent("fresh");
+  await agent("connect", { provider: "codex" });
+  const next = await settle();
+  await send({}, 409);
+  await agent("fresh", { session: handoff.session }, 409);
+  assert.deepEqual(await work(), history);
+  await send({ session: next.session }, 200);
+  assert.equal((await settle()).phase, "ready");
+  assert.deepEqual(await work({ type: "load" }, { chat: branch.chat }), branch.messages);
+  await work({ type: "add", name: "Another project", folder: null, shared: false });
+  const other = await load();
+  await work({ type: "moveChat", destination: other.project, keep: false }, { project: parent.project, chat: branch.chat });
+  const before = await work({ type: "load" }, { project: parent.project, chat: parent.chat });
+  await send({ session: next.session, revision: (await load()).revision }, 409);
+  assert.deepEqual(await work(), before);
 });

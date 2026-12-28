@@ -32,6 +32,12 @@ pub struct Request {
 
 #[derive(Deserialize)]
 struct Handoff {
+    source: i64,
+    destination: i64,
+    revision: i64,
+    session: String,
+    source_session: Option<String>,
+    source_version: i64,
     profile: Option<String>,
     provider: Provider,
     text: String,
@@ -61,6 +67,7 @@ enum Action {
         body: Option<String>,
     },
     Resume {
+        handoff: Option<Handoff>,
         id: i64,
     },
     #[serde(skip)]
@@ -81,7 +88,9 @@ enum Action {
         id: u64,
         allow: bool,
     },
-    Fresh,
+    Fresh {
+        session: Option<String>,
+    },
     Disconnect,
     Cancel,
     Prompt {
@@ -484,6 +493,7 @@ impl Client {
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    session: Option<String>,
     version: Option<String>,
     commands: Vec<crate::catalog::Command>,
     context: Option<transport::ContextWindow>,
@@ -509,6 +519,33 @@ pub struct Status {
     models: Models,
 }
 
+fn sensitive(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let compact: String = lower
+        .chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '\''))
+        .collect();
+    lower.contains("bearer ")
+        || lower.contains("-----begin ")
+        || lower
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
+            .any(|word| {
+                ["sk-", "ghp_", "github_pat_", "akia", "xoxb-"]
+                    .iter()
+                    .any(|prefix| word.starts_with(prefix))
+            })
+        || [
+            "password",
+            "secret",
+            "api_key",
+            "apikey",
+            "token",
+            "authorization",
+        ]
+        .iter()
+        .any(|name| compact.contains(&format!("{name}=")) || compact.contains(&format!("{name}:")))
+}
+
 impl Status {
     fn offline(provider: Provider, error: Option<&'static str>, discovery: Discovery) -> Self {
         let capabilities = base_capabilities(provider);
@@ -516,6 +553,7 @@ impl Status {
         Self {
             provider,
             profile: provider.name().into(),
+            session: None,
             version: None,
             commands: Vec::new(),
             context: None,
@@ -692,6 +730,11 @@ fn finish(
     session.status.profile = profile;
 }
 
+fn mark_boundary(db: &Connection, chat: i64) -> Result<()> {
+    db.execute("INSERT OR IGNORE INTO session_boundaries SELECT id FROM messages WHERE chat=? ORDER BY id DESC LIMIT 1",[chat])?;
+    Ok(())
+}
+
 fn start(
     db: &mut Connection,
     request: &Request,
@@ -743,6 +786,24 @@ fn start(
         if usage::exhausted(&tx, &source, model)? {
             return Err(Error::Quota);
         }
+    }
+    if let Action::Prompt {
+        handoff: Some(h), ..
+    } = &request.action
+    {
+        if selection_version(&tx, h.source)? != h.source_version
+            || (h.source != request.chat
+                && !tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM branches b JOIN chats c ON c.id=b.chat
+             JOIN chats p ON p.id=b.parent WHERE c.id=? AND p.id=? AND c.project=p.project
+             AND p.project=? AND c.archived=0 AND p.archived=0)",
+                    params![h.source, request.chat, request.project],
+                    |r| r.get::<_, bool>(0),
+                )?)
+        {
+            return Err(Error::Stale);
+        }
+        workspace::ensure_idle(&tx, request.project, Some(h.source))?;
     }
     // Remove the entry and insert its message in the same transaction.
     if let Some((id, expected_batch)) = queued
@@ -931,7 +992,7 @@ fn dispatch_with_session(
     let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
     if matches!(
         request.action,
-        Action::Fresh | Action::Disconnect | Action::Cancel
+        Action::Fresh { .. } | Action::Disconnect | Action::Cancel
     ) {
         // Stopping existing work must remain possible after its profile loses eligibility.
         let bound = selected(&db, chat)?;
@@ -1038,6 +1099,22 @@ fn dispatch_with_session(
             }
         }
     }
+    if let Action::Prompt {
+        handoff: Some(h), ..
+    }
+    | Action::Resume {
+        handoff: Some(h), ..
+    } = &request.action
+    {
+        let source = sessions.get(&h.source);
+        if h.destination != chat
+            || Some(h.revision) != request.revision
+            || source.and_then(|s| s.status.session.as_ref()) != h.source_session.as_ref()
+            || source.is_some_and(|s| matches!(s.status.phase, "connecting" | "running"))
+        {
+            return Err(Error::Stale);
+        }
+    }
     let mut entry = sessions.get_mut(&chat);
     if let Some(s) = &mut entry {
         if s.client.as_mut().is_some_and(|client| !client.alive())
@@ -1115,7 +1192,7 @@ fn dispatch_with_session(
                 request.revision =
                     Some(db.query_row("SELECT revision FROM settings", [], |r| r.get(0))?);
             }
-            Action::Resume { id: expected } if id == expected => {}
+            Action::Resume { id: expected, .. } if id == expected => {}
             _ => return Err(Error::Stale),
         }
         queued = Some((id, next.batch));
@@ -1123,7 +1200,10 @@ fn dispatch_with_session(
         request.action = Action::Prompt {
             provider: Some(s.status.provider),
             plan: next.plan,
-            handoff: None,
+            handoff: match request.action {
+                Action::Resume { handoff, .. } => handoff,
+                _ => None,
+            },
             body: next.body,
             files: next.files,
             model: next.model,
@@ -1270,10 +1350,18 @@ fn dispatch_with_session(
             {
                 return Err(Error::Stale);
             }
+            // A same-profile reconnect must also invalidate reviews of an offline branch.
+            if old.as_deref() == Some(key) {
+                tx.execute("INSERT INTO selection_versions VALUES(?,1) ON CONFLICT(chat) DO UPDATE SET version=version+1",[chat])?;
+            }
+            if recovery.is_none() {
+                mark_boundary(&tx, chat)?;
+            }
             tx.commit()?;
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None, discovery);
             status.profile = key.into();
+            status.session = Some(getrandom::u64().map_err(|_| Error::Storage)?.to_string());
             status.phase = "connecting";
             status.access = access;
             status.apply_discovery(discovery);
@@ -1350,12 +1438,16 @@ fn dispatch_with_session(
             });
             Ok(status)
         }
-        Action::Fresh => {
+        Action::Fresh { session } => {
             let s = entry.ok_or(Error::Stale)?;
+            if session.is_some() && *session != s.status.session {
+                return Err(Error::Stale);
+            }
             if s.status.phase != "ready" {
                 return Err(Error::Running);
             }
-            if db.query_row("SELECT revision FROM settings", [], |r| {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            if tx.query_row("SELECT revision FROM settings", [], |r| {
                 r.get::<_, Option<i64>>(0)
             })? != request.revision
             {
@@ -1363,6 +1455,8 @@ fn dispatch_with_session(
             }
             let provider = s.status.provider;
             let profile = s.status.profile.clone();
+            mark_boundary(&tx, chat)?;
+            tx.commit()?;
             sessions.remove(&chat);
             let mut status = Status::offline(provider, None, discovery);
             status.profile = profile;
@@ -1427,10 +1521,16 @@ fn dispatch_with_session(
                     .unwrap_or(context.provider.name())
                     != s.status.profile
                     || context.provider != s.status.provider
+                    || sensitive(&context.text)
                     || context.text.trim().is_empty()
                     || context.text.encode_utf16().count() > 12000)
             {
                 return Err(Error::Invalid);
+            }
+            if let Some(h) = handoff
+                && s.status.session.as_ref() != Some(&h.session)
+            {
+                return Err(Error::Stale);
             }
             let access = access.unwrap_or(s.status.access);
             if *plan
@@ -1648,7 +1748,7 @@ fn dispatch_with_session(
                 };
                 reply.moved(moved);
                 let restore = recovery.filter(|_| {
-                    outcome == "quota"
+                    matches!(outcome, "quota" | "contextOverflow")
                         || (queued.is_some()
                             && !matches!(outcome, "complete" | "cancelled")
                             && !control.cancelled())

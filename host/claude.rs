@@ -16,6 +16,7 @@ fn claude_error(packet: &Value, fallback: &'static str) -> &'static str {
         .or_else(|| packet["code"].as_str())
         .or_else(|| packet["error"].as_str());
     match code {
+        Some("context_length_exceeded" | "prompt_too_long") => "contextOverflow",
         Some("authentication_failed" | "unauthorized" | "invalid_token") => "subscriptionRequired",
         Some("network_error" | "connection_error" | "connection_failed") => "networkError",
         Some("model_not_found" | "model_unavailable") => "modelUnavailable",

@@ -13,6 +13,7 @@ use std::{
 
 fn codex_error(info: &Value, fallback: &'static str) -> &'static str {
     match info.as_str() {
+        Some("contextWindowExceeded") => "contextOverflow",
         Some("usageLimitExceeded") => "quota",
         Some("unauthorized") => "codexLogin",
         Some("httpConnectionFailed" | "connectionFailed" | "networkError") => "networkError",

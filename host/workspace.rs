@@ -161,6 +161,7 @@ struct Project {
 }
 #[derive(Serialize)]
 struct Chat {
+    branch_of: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parent: Option<i64>,
     id: i64,
@@ -194,6 +195,7 @@ struct Message {
 }
 #[derive(Serialize)]
 pub struct Snapshot {
+    boundaries: Vec<i64>,
     revision: i64,
     root: Option<String>,
     projects: Vec<Project>,
@@ -591,7 +593,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
             "SELECT c.id,c.project,c.title,c.archived,
              MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent,
              coalesce(o.pinned,0),coalesce(o.exempt,0),coalesce(a.status='running' AND a.updated>=unixepoch()-30,0),
-             EXISTS(SELECT 1 FROM chats child WHERE child.parent=c.id) OR EXISTS(SELECT 1 FROM schedules WHERE chat=c.id)
+             EXISTS(SELECT 1 FROM chats child WHERE child.parent=c.id) OR EXISTS(SELECT 1 FROM schedules WHERE chat=c.id),
+             (SELECT parent FROM branches WHERE chat=c.id)
              FROM chats c LEFT JOIN organization o ON o.chat=c.id LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
@@ -611,6 +614,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 exempt: r.get(9)?,
                 running: r.get(10)?,
                 linked: r.get(11)?,
+                branch_of:r.get(12)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -663,7 +667,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
             }
         }
     }
+    let boundaries=db.prepare("SELECT b.message FROM session_boundaries b JOIN messages m ON m.id=b.message WHERE m.chat=?")?.query_map([chat],|r|r.get(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Snapshot {
+        boundaries,
         revision,
         root,
         projects,
@@ -700,7 +706,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 23;
+const SCHEMA: i64 = 24;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -826,7 +832,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=22 => {}
+        4..=23 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -843,7 +849,8 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         )?;
     }
     setup.execute_batch(
-        "CREATE TABLE IF NOT EXISTS branches (
+        "CREATE TABLE IF NOT EXISTS session_boundaries(message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS branches (
         chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
         parent INTEGER REFERENCES chats(id) ON DELETE SET NULL,
         inherited_through INTEGER NOT NULL

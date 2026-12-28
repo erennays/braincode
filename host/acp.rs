@@ -496,6 +496,11 @@ impl Client {
                     if let Some(result) = packet.get("result") {
                         return Ok(result.clone());
                     }
+                    if method == "session/prompt"
+                        && packet["error"]["data"]["code"] == "context_length_exceeded"
+                    {
+                        return Err("contextOverflow");
+                    }
                     return Err(match packet["error"]["code"].as_i64() {
                         Some(-32000) => "authRequired",
                         Some(-32601) => "incompatible",

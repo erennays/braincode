@@ -94,6 +94,14 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ method: "account/rateLimits/updated", params: { rateLimits: { limitId: "codex",
         primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 1800 } } } });
     }
+    if (mode === "overflow" && !params.input[0].text.includes("Reviewed task")) {
+      send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error: { codexErrorInfo: "contextWindowExceeded" } } } });
+      continue;
+    }
+    if (mode === "overflow") {
+      assert.ok(params.input[0].text.endsWith("Current request\nKeep this request intact"));
+      assert.ok(params.input[0].text.startsWith("Planning only"));
+    }
     if (mode === "quota") {
       send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error: { codexErrorInfo: "usageLimitExceeded" } } } });
       continue;
