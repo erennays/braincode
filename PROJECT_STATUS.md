@@ -2,15 +2,21 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Question responses (159–160)
+## Current milestone — Daily workflows (008–010, 143–144, 159–160)
+
+The final review widened the project selector to all active projects on this host when requested. Bulk moves skip the destination, children, parents with children, fixed schedules and running chats. The host also checks the original folder before adopting another one. In a three-project browser exercise at 320px, one unavailable source failed, the other moved and the existing destination row stayed in place. Restoring the source allowed retry of only the failed row.
+
+Final Linux checks passed 34 web, 35 Rust, 38 integration and 3 desktop tests, both builds, Debian package inspection, formatting, Clippy and diff checks. Chrome also exercised exception toggles, bulk archive, prompt recall, restored attachments, Codex questions and asynchronous ACP progress. All provider interactions used fixtures. The signed-package test was skipped. Windows, native UI interaction and live compatibility remain unverified. The web build warns about the main bundle exceeding 500 kB. No dependency changes or external notice scan. No push, publication or CI.
+
+Next, review the next milestone with the owner. The automatic completion engine belongs to item 125.
+
+## Question responses (159–160)
 
 The owner chose text file contents and an explicit asynchronous path. Free responses accept eight UTF-8 files totaling 256 KiB per form. The host validates and sends the text, keeps file names with the corresponding activity and stores the files on the reply. Choices cannot include attachments. Ordinary Codex and Claude questions keep their existing semantics.
 
 The optional BrainCode ACP extension requires an advertised capability, current session and matching prompt ID. A peer can continue streaming independent work until the answer directs the same turn. The peer must keep the prompt open. Cancellation and turn completion retire unanswered requests. No automatic new turn or crash reconnection for these peers. See the README for the contract.
 
 Linux passed 34 web, 35 Rust, 38 integration and 3 desktop tests, formatting, Clippy, both builds and Debian inspection. Chrome exercised Turkish ACP and English Codex fixtures at 320px and desktop widths, including progress before answering, removing an attachment and reopening the sent file. The integration suite also covers Claude, invalid attachments, unsupported peers, stale IDs and cancellation. No live provider, dependency change, push or CI. Signed-package verification was skipped. Notice regeneration would inspect external sources and was omitted. Windows, native UI interaction and third-party ACP implementation support are unverified.
-
-Next, verify compatibility with a real extension implementation when authorized.
 
 ## Prompt history and saved drafts (143–144)
 

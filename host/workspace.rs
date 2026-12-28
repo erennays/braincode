@@ -120,6 +120,8 @@ enum Action {
         title: String,
     },
     MoveChat {
+        #[serde(default)]
+        bulk: bool,
         destination: i64,
         keep: bool,
     },
@@ -161,6 +163,7 @@ struct Chat {
     pinned: bool,
     exempt: bool,
     running: bool,
+    linked: bool,
     activity: i64,
     latest: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -466,7 +469,11 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             request.chat = Some(id);
             1
         }
-        Action::MoveChat { destination, keep } => {
+        Action::MoveChat {
+            destination,
+            keep,
+            bulk,
+        } => {
             ensure_idle(db, project, Some(chat))?;
             let source = effective_folder(db, project, Some(chat))?;
             let target = current_folder(db, *destination)?;
@@ -481,10 +488,13 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             if folders::printable(&to)? != target {
                 return Err(Error::Folder);
             }
+            if (*bulk || *keep)
+                && source != target
+                && folders::printable(&folders::resolve(&source)?)? != source
+            {
+                return Err(Error::Folder);
+            }
             if *keep && source != target {
-                if folders::printable(&folders::resolve(&source)?)? != source {
-                    return Err(Error::Folder);
-                }
                 db.execute(
                     "INSERT OR IGNORE INTO checkouts(chat,folder,base) VALUES(?,?,'')",
                     params![chat, source],
@@ -573,7 +583,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT c.id,c.project,c.title,c.archived,
              MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent,
-             coalesce(o.pinned,0),coalesce(o.exempt,0),coalesce(a.status='running' AND a.updated>=unixepoch()-30,0)
+             coalesce(o.pinned,0),coalesce(o.exempt,0),coalesce(a.status='running' AND a.updated>=unixepoch()-30,0),
+             EXISTS(SELECT 1 FROM chats child WHERE child.parent=c.id) OR EXISTS(SELECT 1 FROM schedules WHERE chat=c.id)
              FROM chats c LEFT JOIN organization o ON o.chat=c.id LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
@@ -592,6 +603,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 pinned: r.get(8)?,
                 exempt: r.get(9)?,
                 running: r.get(10)?,
+                linked: r.get(11)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

@@ -674,7 +674,7 @@ export function Workspace({ language, host, languageControl }: {
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
         {modal === "automation" && <Automation language={language} projects={active} chats={activeChats}
           current={{ project: project?.id, chat: chat?.id }} open={(project, chat) => void select(project, chat)} />}
-        {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} chats={projectChats} current={chat?.id} {...tags} />}
+        {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
             onClick={() => markProject(project.id, color)}>

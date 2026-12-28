@@ -8,7 +8,7 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { pinned?: boolean; exempt?: boolean; running?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
+export type Chat = { pinned?: boolean; exempt?: boolean; running?: boolean; linked?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
@@ -30,7 +30,7 @@ export type Snapshot = Selection & {
   messages: { plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
-  | { type: "moveChat"; destination: number; keep: boolean }
+  | { type: "moveChat"; bulk?: boolean; destination: number; keep: boolean }
   | { type: "load" | "removeChat" | "removeProject" }
   | { type: "add"; name: string; folder: string | null; shared: boolean }
   | { type: "edit"; name: string; folder: string; shared: boolean }

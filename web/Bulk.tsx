@@ -11,10 +11,10 @@ const copy = {
 };
 export type Batch = (items: Chat[], action: Action) => Promise<Map<number, string>>;
 
-export function eligible(chats: Chat[], kind: string) {
+export function eligible(chats: Chat[], kind: string, destination?: number) {
   return chats.filter(c => {
     switch (kind) {
-      case "move": return !c.parent && !c.running;
+      case "move": return !c.parent && !c.running && !c.linked && c.project !== destination;
       case "archive": return !c.running;
       case "pin": return !c.pinned;
       case "unpin": return c.pinned;
@@ -33,13 +33,14 @@ export function Bulk({ language, items, projects, apply, select }: {
   const [destination, setDestination] = useState<number>();
   const [keep, setKeep] = useState(true);
   const [result, report] = useState<string[]>();
-  const targets = projects.filter(p => p.id !== items[0]?.project);
+  const sources = new Set(items.map(c => c.project));
+  const targets = projects.filter(p => sources.size !== 1 || !sources.has(p.id));
   const target = targets.find(p => p.id === destination) ?? targets[0];
-  const applicable = eligible(items, kind);
-  const source = projects.find(p => p.id === items[0]?.project);
-  const same = applicable.every(c => (c.folder ?? source?.folder) === target?.folder);
+  const applicable = eligible(items, kind, target?.id);
+  const folders = new Map(projects.map(p => [p.id, p.folder]));
+  const same = applicable.every(c => (c.folder ?? folders.get(c.project)) === target?.folder);
   async function submit() {
-    const action: Action = kind === "move" ? { type: "moveChat", destination: target.id, keep: !same && keep }
+    const action: Action = kind === "move" ? { type: "moveChat", destination: target.id, bulk: true, keep: !same && keep }
       : kind === "archive" ? { type: "archiveChat", value: true }
       : kind === "pin" || kind === "unpin" ? { type: "pinChat", value: kind === "pin" }
       : { type: "completionException", value: kind === "exempt" };
@@ -53,11 +54,11 @@ export function Bulk({ language, items, projects, apply, select }: {
       {Object.entries({ pin: b.pin, unpin: b.unpin, move: t.moveChat, archive: t.archive, exempt: b.exempt, include: b.include })
         .map(([id, name]) => <option key={id} value={id} disabled={id === "move" && projects.length < 2}>{name}</option>)}
     </select>
-    {kind === "move" && applicable.length > 0 && target && <div>
+    {kind === "move" && items.length > 0 && target && <div>
       <select aria-label={t.projectPicker} value={target.id} onChange={e => { setDestination(Number(e.target.value)); setKeep(true); }}>
         {targets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
-      {same ? <small>{t.same}</small> : <>
+      {!applicable.length ? null : same ? <small>{t.same}</small> : <>
         <label><input type="radio" checked={keep} onChange={() => setKeep(true)} />{t.keep}</label>
         <label><input type="radio" checked={!keep} onChange={() => setKeep(false)} />{t.useTarget}</label>
         <small>{target.folder}</small>

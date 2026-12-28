@@ -243,6 +243,7 @@ test("bulk actions count only applicable conversations", () => {
   const running = { ...chat, id: 3, running: true, exempt: true };
   const all = [chat, child, running];
   expect(eligible(all, "move")).toEqual([chat]);
+  expect(eligible([...all, { ...chat, project: 2 }, { ...chat, linked: true }], "move", 2)).toEqual([chat]);
   expect(eligible(all, "archive")).toEqual([chat, child]);
   expect(eligible(all, "unpin")).toEqual([child]);
   expect(eligible(all, "pin")).toEqual([chat, running]);

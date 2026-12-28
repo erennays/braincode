@@ -63,10 +63,13 @@ export function LabelText({ values }: { values?: string[] }) {
   return <small className="label-text truncate" title={text}>{text}</small>;
 }
 
-export function LabelEditor({ projects, apply, language, chats, current, labels, save, temporary }: ReturnType<typeof useLabels> & {
-  projects: Project[]; apply: Batch; language: Language; chats: Chat[]; current?: number;
+export function LabelEditor({ projects, apply, language, project, allChats, current, labels, save, temporary }: ReturnType<typeof useLabels> & {
+  projects: Project[]; apply: Batch; language: Language; project: number | null; allChats: Chat[]; current?: number;
 }) {
   const t = workspaceCopy[language];
+  const [all, expand] = useState(false);
+  const chats = all ? allChats : allChats.filter(c => c.project === project);
+  const names = new Map(projects.map(p => [p.id, p.name]));
   const [selected, select] = useState<number[]>(current ? [current] : []);
   const [input, edit] = useState("");
   const normalized = normalizeLabel(input, language);
@@ -78,6 +81,13 @@ export function LabelEditor({ projects, apply, language, chats, current, labels,
     if (add) edit("");
   }
   return <div className="label-editor">
+    {projects.length > 1 && <label className="sharing">
+      <input className="all-projects" type="checkbox" checked={all} onChange={event => {
+        expand(event.target.checked);
+        if (!event.target.checked) select(allChats.filter(c => c.project === project && selected.includes(c.id)).map(c => c.id));
+      }} />
+      {language === "tr" ? "Tüm projeler" : "All projects"}
+    </label>}
     <div className="row">
       <small aria-live="polite">{t.selectedChats} · {selected.length}/{chats.length}</small>
       <button className="select-all" onClick={() => select(selected.length === chats.length ? [] : chats.map(c => c.id))}>
@@ -88,7 +98,7 @@ export function LabelEditor({ projects, apply, language, chats, current, labels,
       {chats.map(chat => <label key={chat.id} title={chat.title}>
         <input type="checkbox" checked={selected.includes(chat.id)} onChange={e =>
           select(e.target.checked ? [...selected, chat.id] : selected.filter(id => id !== chat.id))} />
-        <span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
+        <span className="truncate">{all && <small>{names.get(chat.project)} / </small>}{chat.title}</span><LabelText values={labels[chat.id]} />
       </label>)}
     </div>
     <Bulk language={language} projects={projects} items={chats.filter(c => selected.includes(c.id))} apply={apply} select={select} />
