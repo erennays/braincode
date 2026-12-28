@@ -379,7 +379,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "github", "github/source", "github/create", "workspace", "agent", "draft", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -753,6 +753,34 @@ test("drafts retain attachments across restarts and reject stale or cross-folder
   assert.deepEqual(await second.call("draft", key), { body: "Two", version: 2, files });
   await second.call("draft", { ...key, body: "", version: 2, files: [] });
   assert.deepEqual(await second.call("draft", key), { body: "", files: [], version: 3 });
+  await second.call("draft", { ...key, body: "Keep", version: 3, files });
+  const save = { ...key, type: "save", version: 4 };
+  await second.call("shelf", { ...save, version: 3 }, 409);
+  await second.call("shelf", save);
+  const list = () => second.call("shelf", { type: "list" });
+  const [row] = await list();
+  assert.deepEqual(row.names, ["readme.txt"]);
+  assert.equal(row.expired, false);
+  const restore = { ...key, type: "restore", id: row.id, version: 5, expired: false };
+  await second.call("shelf", { ...restore, id: "different-host" }, 409);
+  await second.call("shelf", restore);
+  assert.deepEqual(await second.call("draft", key), { body: "Keep", files, version: 6 });
+  await second.call("shelf", restore, 409);
+  await second.call("shelf", { ...save, version: 6 });
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(resolve(env.BRAINCODE_DATA_DIR, "workspace.sqlite3"));
+  db.exec("UPDATE saved_prompts SET created=unixepoch()-86400");
+  const [expired] = await list();
+  assert.ok(expired.expired);
+  await second.call("shelf", { ...restore, version: 7, id: expired.id }, 409);
+  await second.call("shelf", { ...restore, version: 7, id: expired.id, expired: true });
+  assert.deepEqual(await second.call("draft", key), { body: "Keep", files: [], version: 8 });
+  db.exec(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100)
+    INSERT INTO saved_prompts(id,body,files,names) SELECT i,'Saved','[]','[]' FROM n`);
+  await second.call("shelf", { ...save, version: 8 }, 409);
+  assert.equal((await list()).length, 100);
+  assert.equal((await second.call("draft", key)).body, "Keep");
+  db.close();
 });
 
 test("follow-ups drain in order once and remain paused after cancellation and host restart", { timeout: 25000 }, async t => {

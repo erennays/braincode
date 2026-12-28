@@ -150,6 +150,10 @@ Capture skips symbolic links, binary files, files over 256 KiB, and names such a
 
 BrainCode saves unsent text and prepared attachments in the host's local database. Wait for **Saving draft…** to disappear before closing the app. If another window saved a newer draft, copy any text you want to keep before reloading that draft. Drafts and queued messages belong to one conversation and its working folder. Clear them before changing the project folder. Deleting a conversation removes both.
 
+Press Up in an empty message box to recall a sent request and its attachments. Continue with Up and Down until you find the request, then edit it. Down after the newest request returns to an empty box. Local notes are excluded.
+
+Open **Saved drafts** (clock icon) and choose **Save for later** after the draft finishes saving. The host holds up to 100 entries across projects, separately from the original conversations. Restore one into an empty message box to move it out of the list. Attachments expire 24 hours after saving. Confirm to restore only the text and select replacement files. Nothing is sent automatically.
+
 While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's provider, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
 
 Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same provider and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.

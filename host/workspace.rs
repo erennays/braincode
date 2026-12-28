@@ -681,7 +681,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 19;
+const SCHEMA: i64 = 20;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -807,7 +807,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=18 => {}
+        4..=19 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -871,6 +871,11 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS organization(
         chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
         pinned INTEGER NOT NULL, exempt INTEGER NOT NULL)",
+    )?;
+    setup.execute_batch(
+        "CREATE TABLE IF NOT EXISTS saved_prompts(
+        id TEXT PRIMARY KEY, body TEXT NOT NULL, files TEXT NOT NULL, names TEXT NOT NULL,
+        created INTEGER NOT NULL DEFAULT (unixepoch()))",
     )?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())

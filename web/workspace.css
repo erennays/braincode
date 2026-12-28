@@ -351,3 +351,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .updates label { color: var(--quiet); }
 .release-notice { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--selected); padding: 4px 10px; font-size: 13px; }
 .updates a, .release-notice a { color: var(--accent); overflow-wrap: anywhere; }
+.saved-prompts .row { gap: 12px; padding-block: 6px; }
+.saved-prompts .row > div { min-width: 0; overflow-wrap: anywhere; }
+.saved-prompts .row small { display: block; }
+.saved-prompts .row button { flex: none; margin-left: auto; }

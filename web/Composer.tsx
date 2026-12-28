@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
 import { HeldFiles } from "./Attachments";
+import { SavedPrompts, useRecall } from "./SavedPrompts";
 import { useDraft } from "./drafts";
 import { Followups, queueCopy } from "./Followups";
 import { maxFiles, prepare, type Held } from "./fileData";
@@ -45,6 +46,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const generation = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
   const { body: draft, files, state: draftState, store } = useDraft(state.project!, state.chat!, folder);
+  const history = useRecall(state.messages, store, language);
   const unavailable = draftState === "loading" || draftState === "stale";
   const q = queueCopy[language];
   const resumeId = useRef<number | undefined>(undefined);
@@ -310,6 +312,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       readOnly={unavailable || busy || pending || queued === "connect"} onBlur={() => { slash.input.onBlur(); store.flush(); }}
       onKeyDown={event => {
         if (slash.keyDown(event)) return;
+        if (!unavailable && !locked && !queued && !preparing) history.recall(event);
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
         if (!(event.ctrlKey || event.metaKey) && !matchMedia("(pointer: fine)").matches) return;
         event.preventDefault();
@@ -321,6 +324,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           {language === "tr" ? "Devam etmek için bağlantı seç" : "Choose a connection to continue"}
         </button>}
     </div>}
+    {history.error && <small role="alert">{history.error}</small>}
     {draftState === "saving" && <small className="draft-status" role="status">{q.saving}</small>}
     {(draftState === "failed" || draftState === "stale") && <button className="agent-notice" type="button"
       onClick={draftState === "failed" ? store.flush : store.load}>{q[draftState]}</button>}
@@ -338,6 +342,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       }} />
       <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
         onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
+      <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
       {waiting && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
         <ModelMenu child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}

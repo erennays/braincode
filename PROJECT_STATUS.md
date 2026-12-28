@@ -2,13 +2,19 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Conversation management (008–010)
+## Current milestone — Prompt history and saved drafts (143–144)
+
+Up and Down browse sent requests in the loaded conversation. The host already sends all messages. The editor loads attachment contents on demand. SQLite 20 moves a versioned draft into a host-local collection of 100 entries and restores it once into an empty draft. Random identifiers stay within one store. Expired file contents are cleared on the next collection access, with filenames retained for the replacement prompt. Saved entries survive deleting the originating chat.
+
+Linux passed 34 web, 35 Rust, 37 integration and 3 desktop tests, both builds, formatting, Clippy and Debian package inspection. Fixture tests cover stale versions, capacity, unknown identifiers, expiry and duplicate restore. Chrome exercised English recall, editing and saving and restoring attachments at desktop and 320px widths. Signed-package verification was skipped. No external notice scan, dependency changes, live providers, push or CI. Windows and native interaction are unverified.
+
+Next, support text attachments and explicitly asynchronous questions.
+
+## Conversation management (008–010)
 
 Manage conversations extends the existing per-project label selector. Moves and archives reuse host checks and revision guards per item. Only failures stay selected for retry. SQLite 19 stores pins and automatic completion exceptions. The owner deferred the policy engine to 125. Folder availability, terminal and linked-task conflicts are checked by the host on submission. Older databases keep their schedule tables during migration.
 
 Linux passed 34 web, 35 Rust, 37 integration and 3 desktop tests, formatting, Clippy, both builds and Debian package inspection. Chrome exercised Turkish labels, pinning and moves at 320px and an English simulated partial failure with a retry of only the failed row. Signed-package verification was skipped. Windows and native interaction are unverified. No dependency changes, live prompts, push or CI. Notice regeneration was omitted to stay within the checkout.
-
-Next, implement prompt history and saved drafts.
 
 ## Brain attachment protection
 

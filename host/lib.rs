@@ -315,6 +315,7 @@ async fn routes(
             "/api/draft",
             post(outbox::draft).layer(DefaultBodyLimit::max(attachments::MAX_REQUEST)),
         )
+        .route("/api/shelf", post(outbox::shelf))
         .route("/api/attachment", post(attachments::handle))
         .route(
             "/api/workspace",

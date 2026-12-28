@@ -87,6 +87,76 @@ fn access_draft(input: Draft) -> Result<Value> {
     Ok(result)
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Shelf {
+    List,
+    Save {
+        project: i64,
+        chat: i64,
+        folder: String,
+        version: i64,
+    },
+    Restore {
+        project: i64,
+        chat: i64,
+        folder: String,
+        version: i64,
+        id: String,
+        expired: bool,
+    },
+}
+
+pub async fn shelf(Json(input): Json<Shelf>) -> Result<Json<Value>> {
+    tokio::task::spawn_blocking(move || {
+        let mut db = workspace::connection(&folders::data_dir()?)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute("UPDATE saved_prompts SET files='[]' WHERE created<=unixepoch()-86400 AND files!='[]'", [])?;
+        match input {
+            Shelf::List => {
+                let mut stmt = tx.prepare("SELECT id,substr(body,1,100),names,files='[]' AND names!='[]' FROM saved_prompts ORDER BY rowid DESC")?;
+                let rows = stmt.query_map([], |r| Ok(json!({
+                    "id":r.get::<_,String>(0)?, "preview":r.get::<_,String>(1)?,
+                    "names":serde_json::from_str::<Vec<String>>(&r.get::<_,String>(2)?).unwrap_or_default(), "expired":r.get::<_,bool>(3)?
+                })))?.collect::<rusqlite::Result<Vec<_>>>()?;
+                drop(stmt);
+                tx.commit()?;
+                return Ok(Json(json!(rows)));
+            }
+            Shelf::Save {project,chat,folder,version} => {
+                if workspace::effective_folder(&tx, project, Some(chat))? != folder {
+                    return Err(Error::Stale);
+                }
+                if tx.execute("INSERT INTO saved_prompts(id,body,files,names)
+                    SELECT lower(hex(randomblob(16))),body,files,
+                    (SELECT json_group_array(json_extract(value,'$.name')) FROM json_each(d.files))
+                    FROM drafts d WHERE chat=? AND folder=? AND version=? AND (body!='' OR files!='[]')
+                    AND (SELECT count(*) FROM saved_prompts)<100",params![chat,folder,version])? != 1 {
+                    return Err(Error::Stale);
+                }
+                tx.execute("UPDATE drafts SET version=version+1,body='',files='[]' WHERE chat=?",[chat])?;
+            }
+            Shelf::Restore {project,chat,folder,version,id,expired} => {
+                if workspace::effective_folder(&tx, project, Some(chat))? != folder {
+                    return Err(Error::Stale);
+                }
+                if version == 0 {
+                    tx.execute("INSERT OR IGNORE INTO drafts(chat,folder,version,body,files) VALUES(?,?,0,'','[]')",params![chat,folder])?;
+                }
+                if tx.execute("UPDATE drafts SET version=version+1,(body,files)=(SELECT body,files FROM saved_prompts WHERE id=?1)
+                    WHERE chat=?2 AND folder=?3 AND version=?4 AND body='' AND files='[]'
+                    AND EXISTS(SELECT 1 FROM saved_prompts WHERE id=?1 AND (files='[]' AND names!='[]')=?5)",
+                    params![id,chat,folder,version,expired])? != 1 {
+                    return Err(Error::Stale);
+                }
+                tx.execute("DELETE FROM saved_prompts WHERE id=?", [id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(Json(json!(true)))
+    }).await.map_err(|_| Error::Storage)?
+}
+
 fn encode(files: &[Attachment]) -> Result<String> {
     attachments::check(files)?;
     serde_json::to_string(files).map_err(|_| Error::Invalid)
