@@ -1,7 +1,8 @@
+import { profileKey } from "./Profiles";
 import { useState } from "react";
 import type { Language } from "./language";
 import type { AgentAction, AgentStatus } from "./workspaceApi";
-import { providerNames } from "./agents";
+
 import { agentCopy } from "./agentCopy";
 import { Icon } from "./Icon";
 
@@ -30,7 +31,7 @@ export function Followups({ agent, language, busy, request, resume }: {
     request({ type: "changeQueue", id, operation, body });
   return <section className="followups" aria-label={t.title}>
     <div><b>{running ? t.title : t.paused} · {agent.queue.length}</b>
-      <span className="truncate">{providerNames[head.provider]}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}</span>
+      <span className="truncate">{agent.profiles?.find(p => profileKey(p) === head.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable")}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}</span>
       {!running && <button type="button" disabled={busy || agent.phase === "connecting"} onClick={resume}>{t.resume}</button>}
     </div>
     {agent.queue.map((entry, index) => editing?.id === entry.id

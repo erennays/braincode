@@ -9,7 +9,7 @@ import "./usage.css";
 type Tokens = { input: number; cached: number; output: number; reasoning: number | null; processed: number | null; partial: boolean };
 type Report = {
   limits: Limit[];
-  models: (Tokens & { provider: Provider; model: string | null; turns: number })[];
+  models: (Tokens & { profile?: string; name?: string; provider: Provider; model: string | null; turns: number })[];
   chat: Tokens & { turns: number; reported: number; priced: number; cost_usd: number | null };
 };
 
@@ -98,9 +98,9 @@ export function Usage({ language, chat }: { language: Language; chat?: number })
       onClick={() => setDays(value)}>{t.days[value]}</button>)}</div>
     {!report.models.length ? <p>{t.noTokens}</p> : <div className="usage-table"><table>
       <thead><tr><th>{t.model}</th><th>{t.turns}</th><th>{t.input}</th><th>{t.cached}</th><th>{t.output}</th></tr></thead>
-      <tbody>{report.models.map(item => <tr key={item.provider + "/" + item.model}>
-        <th scope="row"><small>{providerNames[item.provider]}</small>
-          {knownModels(item.provider)?.find(m => m.id === item.model)?.name ?? item.model ?? "—"}</th>
+      <tbody>{report.models.map(item => <tr key={(item.profile ?? item.provider) + "/" + item.model}>
+        <th scope="row"><small>{item.name ?? providerNames[item.provider]}</small>
+          {knownModels(item.profile ?? item.provider)?.find(m => m.id === item.model)?.name ?? item.model ?? "—"}</th>
         <td>{item.turns}{item.partial && <small> · {t.partial}</small>}</td>
         {[item.input, item.cached, item.output].map((n, i) => <td key={i} title={n.toLocaleString(language)}>{short.format(n)}</td>)}
       </tr>)}</tbody>

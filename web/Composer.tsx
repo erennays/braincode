@@ -1,3 +1,4 @@
+import { eligible, profileKey } from "./Profiles";
 import { Subagents } from "./Subagents";
 import { useSlash } from "./Slash";
 import { Questions, clearAnswers } from "./Questions";
@@ -65,16 +66,20 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const writing = state.messages.at(-1)?.status === "running";
   const live = agent && agent.phase !== "offline" ? agent : undefined;
   const parent = state.chats.find(c => c.id === state.chat)?.parent;
+  const bound = agent?.profiles?.find(p => profileKey(p) === agent.selected);
   const initial: Choice = stored
-    ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
+    ?? { profile: agent?.selected ?? undefined, provider: bound?.provider ?? live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
   const choice: Choice = !parent ? initial : subagentSupported(agent, initial.provider)
     ? { ...initial, access: "read" }
     : { provider: agent?.codex && !agent.claude ? "claude" : "codex", model: null, access: "read" };
-  const handoff = transfer?.provider === choice.provider ? transfer : undefined;
+  const key = choice.profile ?? choice.provider;
+  const keyOf = (p: Provider) => p === choice.provider ? key : p;
+  const allowed = agent?.profiles?.some(p => p.provider === choice.provider && profileKey(p) === key && eligible(p,state.project!));
+  const handoff = transfer?.profile === key ? transfer : undefined;
   const modelsOf = (provider: Provider) =>
-    live?.provider === provider && live.phase !== "connecting" ? live.models.choices : knownModels(provider);
-  const session = live?.provider === choice.provider && permits(live, choice.access) ? live : undefined;
-  const activeCapabilities = providerCapabilities(agent, choice.provider);
+    live?.profile === keyOf(provider) && live.phase !== "connecting" ? live.models.choices : knownModels(keyOf(provider));
+  const session = live?.profile === key && permits(live, choice.access) ? live : undefined;
+  const activeCapabilities = agent?.provider === choice.provider && agent.profile !== key ? undefined : providerCapabilities(agent, choice.provider);
   const models = modelsOf(choice.provider) ?? [];
   const model = models.find(item => item.id === (choice.model ?? session?.models.current))
     ?? (choice.model ? undefined : models.find(item => item.id === "default"));
@@ -87,7 +92,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const unverifiedReadOnly = choice.access === "read" && readOnlyUnverified(activeCapabilities);
   const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
-  const canQueue = !agent?.planning && !choice.plan && canSubmit && waiting === "running";
+  const canQueue = allowed && live?.profile === key && !agent?.planning && !choice.plan && canSubmit && waiting === "running";
 
   async function request(action: AgentAction): Promise<AgentStatus | undefined> {
     if (action.type === "status" && inFlight.current) return undefined;
@@ -111,8 +116,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       setAgent(next);
       setFailure(undefined);
       if (next.phase === "ready" || next.phase === "running") {
-        rememberModels(next.provider, next.models.choices);
-        if (choice.plan && next.provider === choice.provider && !planSupported(next.capabilities)) {
+        rememberModels(next.profile ?? next.provider, next.models.choices);
+        if (choice.plan && next.profile === key && !planSupported(next.capabilities)) {
           const cleared: Choice = { ...choice, plan: undefined, access: "read" };
           choose(cleared);
           saveChoice(state.chat!, cleared);
@@ -123,9 +128,9 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         const id = resumeId.current;
         resumeId.current = undefined;
         const head = next.queue[0];
-        if (next.phase === "ready" && head?.id === id &&
+        if (next.phase === "ready" && next.profile === key && head?.profile === key && head.id === id &&
             !quota(next.limits, head.provider, head.model, Date.now() / 1000).reached) {
-          return await request({ type: "resume", id });
+          return await request({ type: "resume", profile:key, id });
         }
       }
       if (action.type === "status" && queued === "connect") {
@@ -171,7 +176,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     setQueued(undefined);
     const effectiveModel = choice.model ?? status.models.current;
     const offered = status.models.choices.find(item => item.id === effectiveModel);
-    if (status.provider !== choice.provider) return setFailure("stale");
+    if (status.profile !== key || status.provider !== choice.provider) return setFailure("stale");
     if (choice.model && !offered) {
       setFailure("modelUnavailable");
       return;
@@ -188,7 +193,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
+    await request({ type: "prompt", profile:key, provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
       files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
   }
 
@@ -211,7 +216,17 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
 
   async function connect(provider: Provider, send: boolean) {
     if (parent && !subagentSupported(agent, provider)) return;
-    trust(provider, folder);
+    const target = keyOf(provider);
+    const row = agent?.profiles?.find(p => profileKey(p) === target && eligible(p,state.project!));
+    if (!row) return setFailure("stale");
+    const switching = !!agent?.selected && agent.selected !== target;
+    if (switching && !confirm(language === "tr" ? row.name + " profiline geçilsin mi? Mesaj gönderilmeyecek." : "Switch to " + row.name + "? No message will be sent.")) {
+      setQueued(undefined);
+      resumeId.current = undefined;
+      return;
+    }
+    if (switching) { send = false; resumeId.current = undefined; setTransfer(undefined); }
+    trust(target, folder, state.project!);
     const resolved = choice.provider !== provider
       ? resolveChoice(choice, { provider, access: choice.access, model: null }, providerCapabilities(agent, provider), !!parent)
       : { choice, planDisabled: false };
@@ -222,13 +237,13 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       if (!after || after.phase !== "offline") return;
     }
     setQueued(send ? "connect" : undefined);
-    await request({ type: "connect", provider, access: nextAccess });
+    await request({ type: "connect", profile:target, previous:agent?.selected ?? undefined, provider, access: nextAccess });
   }
 
   function pick(next: Choice) {
     if (parent && !subagentSupported(agent, next.provider)) return;
     const { choice: resolved, planDisabled } = resolveChoice(choice, next, providerCapabilities(agent, next.provider), !!parent);
-    if (resolved.provider !== choice.provider) setTransfer(undefined);
+    if ((resolved.profile ?? resolved.provider) !== key) { setTransfer(undefined); setQueued(undefined); resumeId.current = undefined; }
     setHeld(false);
     choose(resolved);
     setFailure(undefined);
@@ -239,12 +254,12 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   function resume() {
     const first = agent?.queue[0];
     if (!first || !agent) return;
-    if (first.provider !== choice.provider || first.access !== choice.access || !isTrusted(first.provider, folder)) {
+    if (first.profile !== key || first.provider !== choice.provider || first.access !== choice.access || !isTrusted(key, folder, state.project!)) {
       setFailure("reconnectQueue");
       menu.current?.showPopover();
       return;
     }
-    if (ready && session?.access === first.access) void request({ type: "resume", id: first.id });
+    if (ready && session?.access === first.access) void request({ type: "resume", profile:key, id: first.id });
     else {
       resumeId.current = first.id;
       void connect(choice.provider, false);
@@ -255,12 +270,12 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     if (canQueue) {
       const runningModel = agent?.models.choices.find(item => item.id === agent.models.current);
       if (!(runningModel?.images ?? agent?.images) && files.some(file => file.mime !== "text/plain")) return setFailure("noImages");
-      void request({ type: "enqueue", body: draft, files });
+      void request({ type: "enqueue", profile:key, body: draft, files });
       return;
     }
-    if (!canWrite || !agent) return;
+    if (!canWrite || !agent || !allowed) return;
     if (session && ready) void prompt(session);
-    else if (!agent[choice.provider] && isTrusted(choice.provider, folder)) void connect(choice.provider, true);
+    else if (!agent[choice.provider] && isTrusted(key, folder, state.project!)) void connect(choice.provider, true);
     else {
       setQueued("trust");
       menu.current?.showPopover();
@@ -309,7 +324,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   useEffect(() => {
     if (slash.open) refreshCommands();
   }, [slash.open]);
-  const notice = failure ?? (agent?.provider === choice.provider ? agent.error : undefined);
+  const notice = failure ?? (agent?.profile === key ? agent.error : undefined);
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
   return <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
@@ -333,7 +348,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     }}>
     <Subagents state={state} parent={parent} agent={agent} language={language} visit={visit}
       refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />
-    {agent && !waiting && !writing && <QuotaNotice child={!!parent} agent={agent} choice={choice} language={language}
+    {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
+    {agent && allowed && !waiting && !writing && <QuotaNotice project={state.project!} child={!!parent} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
       hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
@@ -342,10 +358,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
     {!waiting && !writing &&
-      <Handoff selection={{ project: state.project, chat: state.chat }} project={state.projects.find(p => p.id === state.project)?.name} key={choice.provider} messages={state.messages} provider={choice.provider} language={language}
-        session={live?.provider === choice.provider && ready ? live : undefined}
+      <Handoff selection={{ project: state.project, chat: state.chat }} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
+        session={live?.profile === key && ready ? live : undefined}
         fresh={() => void request({ type: "fresh" })}
-        value={handoff} change={setTransfer} disabled={locked || !!queued} />}
+        value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
     {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
       active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
       toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}
@@ -395,7 +411,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
       {waiting && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
-        <ModelMenu child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
+        <ModelMenu project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
           fresh={!session && state.messages.length > 0} modifier={modifier} pick={pick}
           rescan={() => { if (!waiting) void request({ type: "rescan" }); }}
@@ -408,7 +424,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         {canQueue && <button className="queue-add" type="submit" aria-label={q.add} title={q.add}><Icon name="up" />{q.add}</button>}
         {waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
           onClick={() => { resumeId.current = undefined; setQueued(undefined); void request({ type: "cancel" }); }}><Icon name="stop" /></button>
-          : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent}><Icon name="up" /></button>}
+          : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent || !allowed}><Icon name="up" /></button>}
       </div>
     </div>
   </form>;

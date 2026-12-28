@@ -1,3 +1,4 @@
+import { eligible, profileKey } from "./Profiles";
 import { useEffect, useRef, useState } from "react";
 import { ProviderBadge } from "./Badge";
 import { providerNames, subagentSupported, type Choice } from "./agents";
@@ -22,8 +23,8 @@ const copy = {
   },
 };
 
-export function QuotaNotice({ child, agent, choice, model, language, disabled, pick, hasHistory, held }: {
-  child: boolean; agent: AgentStatus; choice: Choice; model: string | null; language: Language;
+export function QuotaNotice({ project, child, agent, choice, model, language, disabled, pick, hasHistory, held }: {
+  project: number; child: boolean; agent: AgentStatus; choice: Choice; model: string | null; language: Language;
   disabled: boolean; pick: (choice: Choice) => void; hasHistory: boolean; held: boolean;
 }) {
   const t = copy[language];
@@ -39,8 +40,8 @@ export function QuotaNotice({ child, agent, choice, model, language, disabled, p
     return () => clearTimeout(timer);
   }, [next]);
   const current = quota(agent.limits, choice.provider, model, now);
-  const limited = agent.error === "quota" && agent.provider === choice.provider;
-  const options = alternatives(agent, choice.provider, now).filter(o => !child || subagentSupported(agent, o.provider));
+  const limited = agent.error === "quota" && agent.profile === (choice.profile ?? choice.provider);
+  const options = alternatives(agent, choice.provider, now).filter(o => (!child || subagentSupported(agent, o.provider)) && agent.profiles?.some(p => profileKey(p) === o.provider && eligible(p,project)));
   const selected = options.find(o => o.provider === target);
   const percent = (v: number) => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }).format(v / 100);
   if (!current.reached && !current.near && !limited) {

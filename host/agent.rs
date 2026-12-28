@@ -31,6 +31,7 @@ pub struct Request {
 
 #[derive(Deserialize)]
 struct Handoff {
+    profile: Option<String>,
     provider: Provider,
     text: String,
 }
@@ -1226,7 +1227,12 @@ fn dispatch_with_session(
                 return Err(Error::Stale);
             }
             if let Some(context) = handoff
-                && (context.provider != s.status.provider
+                && (context
+                    .profile
+                    .as_deref()
+                    .unwrap_or(context.provider.name())
+                    != s.status.profile
+                    || context.provider != s.status.provider
                     || context.text.trim().is_empty()
                     || context.text.encode_utf16().count() > 12000)
             {

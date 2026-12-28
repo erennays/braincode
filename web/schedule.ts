@@ -1,6 +1,7 @@
 import { post, type Access, type Provider } from "./workspaceApi";
 
 export type Plan = {
+  profile?: string;
   name: string; project: number; chat: number | null; body: string; provider: Provider; model: string | null;
   access: Access; days: number; time: string; enabled: boolean;
 };

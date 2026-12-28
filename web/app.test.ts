@@ -289,3 +289,24 @@ test("provider readiness and error notices have both English and Turkish copy", 
     expect(agentNotice("tr", key)).not.toBe(agentCopy.tr.failed);
   }
 });
+
+import { trust, isTrusted, rememberModels, knownModels, favoritesKey } from "./agents";
+import { profileKey } from "./Profiles";
+
+test("trust, model caches and favorites never cross profile revisions or project grants", () => {
+  const data = new Map<string,string>();
+  vi.stubGlobal("localStorage", { getItem: (key:string) => data.get(key), setItem: (key:string, value:string) => data.set(key,value) });
+  const p = {id:"one",provider:"acp",config:1,version:1,name:"A",all:false,projects:[1],enabled:true} as const;
+  const key = profileKey({...p,projects:[1]});
+  const revised = profileKey({...p,projects:[1],config:2});
+  trust(key,"folder",1);
+  expect(isTrusted(key,"folder",1)).toBe(true);
+  expect(isTrusted(key,"folder",2)).toBe(false);
+  rememberModels(key, [{id:"model",name:"Name"}]);
+  for (const other of [revised,"two"]) {
+    expect(isTrusted(other,"folder",1)).toBe(false);
+    expect(knownModels(other)).toBeUndefined();
+    expect(favoritesKey(other)).not.toBe(favoritesKey(key));
+  }
+  vi.unstubAllGlobals();
+});

@@ -48,3 +48,6 @@
   .model-efforts button { width: auto; gap: 6px; }
   .model-list { height: min(330px, 44dvh); }
 }
+
+.profile-picker { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--muted); }
+.profile-picker select { flex: 1; min-width: 0; color: var(--ink); background: var(--panel); }

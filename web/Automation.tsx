@@ -1,10 +1,11 @@
+import { eligible, listProfiles, profileKey, type Profile } from "./Profiles";
 import { useEffect, useEffectEvent, useState } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
-import { accessLevels, knownModels, loadChoice, providerNames, providers, trust } from "./agents";
+import { accessLevels, knownModels, loadChoice, providerNames } from "./agents";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { dayNames, describe, everyDay, localTime, schedules, type Plan, type Schedule, type ScheduleAction } from "./schedule";
-import type { Access, Chat, Project, Provider } from "./workspaceApi";
+import type { Access, Chat, Project } from "./workspaceApi";
 import "./automation.css";
 
 const copy = {
@@ -53,6 +54,8 @@ type Props = {
 
 export function Automation({ language, projects, chats, current, open }: Props) {
   const t = copy[language];
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  useEffect(() => { void listProfiles().then(setProfiles).catch(() => setError(t.errors.other)); }, []);
   const [list, setList] = useState<Schedule[]>();
   const [editing, edit] = useState<Schedule | Plan>();
   const [busy, setBusy] = useState(false);
@@ -92,7 +95,7 @@ export function Automation({ language, projects, chats, current, open }: Props) 
     const choice = current.chat ? loadChoice(current.chat) : undefined;
     const start = new Date();
     start.setHours(start.getHours() + 1, 0, 0, 0);
-    edit({ name: "", project: project.id, chat: null, body: "", provider: choice?.provider ?? "claude", model: choice?.model ?? null,
+    edit({ name: "", project: project.id, chat: null, body: "", profile: choice?.profile, provider: choice?.provider ?? "claude", model: choice?.model ?? null,
       access: "read", days: 0, time: localTime(start), enabled: true });
   }
   const when = (at: number) => new Date(at * 1000).toLocaleString(language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -100,10 +103,9 @@ export function Automation({ language, projects, chats, current, open }: Props) 
 
   if (editing) return <>
     {problem}
-    <PlanForm initial={editing} language={language} projects={projects} chats={chats} busy={busy} cancel={() => { setError(undefined); edit(undefined); }}
+    <PlanForm profiles={profiles} initial={editing} language={language} projects={projects} chats={chats} busy={busy} cancel={() => { setError(undefined); edit(undefined); }}
       save={plan => {
-        const folder = chats.find(c => c.id === plan.chat)?.folder ?? projects.find(p => p.id === plan.project)?.folder;
-        if (folder) trust(plan.provider, folder);
+
         void act({ type: "save", entry: "id" in editing ? [editing.id, editing.version] : null, plan });
       }} />
   </>;
@@ -121,7 +123,7 @@ export function Automation({ language, projects, chats, current, open }: Props) 
         <div className="row"><b className="truncate">{item.name}</b>
           <small>{item.next ? t.next + ": " + when(item.next) : ended ? t.ended : t.paused}</small></div>
         <small>{[describe(item.days, item.time, language, t.every), projects.find(p => p.id === item.project)?.name,
-          item.chat ? chat?.title : t.fresh, providerNames[item.provider], agentCopy[language].levels[item.access]].filter(Boolean).join(" · ")}</small>
+          item.chat ? chat?.title : t.fresh, profiles.find(p => profileKey(p) === item.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable"), agentCopy[language].levels[item.access]].filter(Boolean).join(" · ")}</small>
         {!!item.runs.length && <ul aria-label={t.recent}>{item.runs.map(run => <li key={run.id} data-status={run.status}>
           <time>{when(run.created)}</time>
           <span>{t.status[run.status as keyof typeof t.status] ?? agentNotice(language, run.status)}</span>
@@ -139,20 +141,20 @@ export function Automation({ language, projects, chats, current, open }: Props) 
   </div>;
 }
 
-function PlanForm({ initial, language, projects, chats, busy, save, cancel }: {
-  initial: Schedule | Plan; language: Language; projects: Project[]; chats: Chat[]; busy: boolean;
+function PlanForm({ profiles, initial, language, projects, chats, busy, save, cancel }: {
+  profiles: Profile[]; initial: Schedule | Plan; language: Language; projects: Project[]; chats: Chat[]; busy: boolean;
   save: (plan: Plan) => void; cancel: () => void;
 }) {
   const t = copy[language];
   const a = agentCopy[language];
   const [plan, set] = useState<Plan>(() => ({
-    name: initial.name, project: initial.project, chat: initial.chat, body: initial.body, provider: initial.provider,
+    name: initial.name, project: initial.project, chat: initial.chat, body: initial.body, provider: initial.provider, profile:initial.profile ?? initial.provider,
     model: initial.model, access: initial.access, days: initial.days, time: initial.time,
     // Editing a finished one-time entry normally means scheduling it again.
     enabled: initial.enabled || !initial.days,
   }));
   const change = (next: Partial<Plan>) => set({ ...plan, ...next });
-  const models = knownModels(plan.provider) ?? [];
+  const models = knownModels(plan.profile ?? plan.provider) ?? [];
   const known = models.some(m => m.id === plan.model);
   const targets = chats.filter(c => c.project === plan.project && !c.parent);
   const help = plan.provider === "codex" && plan.access === "edit" ? a.codexEdit : a.levelHelp[plan.access];
@@ -184,8 +186,12 @@ function PlanForm({ initial, language, projects, chats, busy, save, cancel }: {
         {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>{t.target}<select value={plan.chat ?? ""} onChange={e => change({ chat: e.target.value ? Number(e.target.value) : null })}>
         <option value="">{t.fresh}</option>{targets.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
-      <label>{a.agent}<select value={plan.provider} onChange={e => change({ provider: e.target.value as Provider, model: null })}>
-        {providers.map(p => <option key={p} value={p}>{providerNames[p]}</option>)}</select></label>
+      <label>{a.agent}<select required value={profiles.some(p => eligible(p,plan.project) && profileKey(p) === plan.profile) ? plan.profile : ""} onChange={e => {
+          const p = profiles.find(row => profileKey(row) === e.target.value);
+          if (p) change({ provider:p.provider, profile:profileKey(p), model:null, access:"read" });
+        }}>
+        <option value="" disabled>{language === "tr" ? "Profil seç" : "Choose profile"}</option>
+        {profiles.filter(p => eligible(p,plan.project)).map(p => <option key={p.id} value={profileKey(p)}>{providerNames[p.provider]} · {p.name}</option>)}</select></label>
       <label>{t.model}<select value={plan.model ?? ""} onChange={e => change({ model: e.target.value || null })}>
         <option value="">{a.defaultModel}</option>
         {plan.model && !known && <option value={plan.model}>{plan.model}</option>}

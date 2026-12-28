@@ -1,7 +1,8 @@
+import { eligible, profileKey } from "./Profiles";
 import { useId, useRef, useState, type RefObject } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
-  accessLevels, favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite,
+  accessLevels, favoriteKey, foldModels, favoritesKey, isTrusted, knownModels, loadFavorites, parseFavorite,
   providerCapabilities, providerNames, providerReadiness, providers, subagentSupported, type Choice, type Model,
 } from "./agents";
 import { ProviderBadge } from "./Badge";
@@ -16,6 +17,7 @@ type Tab = Provider | "favorites";
 type Row = Model & { provider: Provider };
 
 type Props = {
+  project: number;
   child: boolean;
   language: Language;
   menu: RefObject<HTMLDivElement | null>;
@@ -45,8 +47,12 @@ export function ModelMenu(props: Props) {
   const [tab, setTab] = useState<Tab>(choice.provider);
   const [query, setQuery] = useState("");
   const [all, showAll] = useState(false);
-  const [favorites, setFavorites] = useState(loadFavorites);
-  const connected = agent && agent.phase !== "offline" ? agent.provider : undefined;
+  const [, refreshFavorites] = useState(0);
+  const favorites = loadFavorites(choice.profile);
+  const scope = (p: Provider) => p === choice.provider ? choice.profile ?? p : p;
+  const candidates = agent?.profiles?.filter(p => eligible(p,props.project) && (!props.child || subagentSupported(agent,p.provider))) ?? [];
+  const currentProfile = candidates.find(p => profileKey(p) === scope(choice.provider));
+  const connected = agent && agent.phase !== "offline" && agent.profile === scope(agent.provider) ? agent.provider : undefined;
   const needle = query.trim().toLocaleLowerCase(language);
 
   function opened() {
@@ -68,12 +74,12 @@ export function ModelMenu(props: Props) {
   function star(row: Row) {
     const key = favoriteKey(row.provider, row.id);
     const next = favorites.includes(key) ? favorites.filter(item => item !== key) : [...favorites, key];
-    setFavorites(next);
-    writeDevice("favorites", next);
+    refreshFavorites(n => n + 1);
+    writeDevice(favoritesKey(choice.profile), next);
   }
 
   const provider = tab === "favorites" ? undefined : tab;
-  const readiness = provider && providerReadiness(agent, provider);
+  const readiness = provider && (agent?.provider !== provider || agent.profile === scope(provider)) && providerReadiness(agent, provider);
   const known = provider && modelsOf(provider);
   const listed: Row[] = provider
     ? (known?.length ? known : [{ id: "", name: a.defaultModel }]).map(item => ({ ...item, provider }))
@@ -81,11 +87,11 @@ export function ModelMenu(props: Props) {
       const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id);
       return found ? [{ ...found, provider: item.provider }] : [];
     });
-  const matches = listed.filter(row => (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
+  const matches = listed.filter(row => candidates.some(p => profileKey(p) === scope(row.provider)) && (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
   const setup = provider && agent?.[provider];
-  const ask = provider && !setup && !isTrusted(provider, folder);
+  const ask = provider && !setup && !isTrusted(scope(provider), folder, props.project);
   const staleModel = !!provider && choice.provider === provider && !!choice.model && !!known && !known.some(item => item.id === choice.model);
   const needsModel = !!provider && connected === provider && !!known?.length && !agent?.models.current && !(choice.provider === provider && choice.model);
   const emptyLiveModels = !!provider && connected === provider && !!known && known.length === 0;
@@ -97,7 +103,7 @@ export function ModelMenu(props: Props) {
 
   function pick(row: Row) {
     if (blocked || agent?.[row.provider]) return;
-    props.pick({ provider: row.provider, access: choice.access, model: row.id || null });
+    props.pick({ profile: scope(row.provider), provider: row.provider, access: choice.access, model: row.id || null });
     setTab(row.provider);
   }
 
@@ -112,7 +118,7 @@ export function ModelMenu(props: Props) {
     <button ref={button} type="button" className="model-button" popoverTarget={id} aria-haspopup="dialog"
       title={a.choose} aria-label={[a.choose, providerNames[choice.provider], model?.name, effort].filter(Boolean).join(" · ")}>
       <ProviderBadge provider={choice.provider} />
-      <span className="truncate">{model?.name ?? (choice.model || providerNames[choice.provider])}</span>
+      <span className="truncate">{[currentProfile?.name, model?.name ?? choice.model].filter(Boolean).join(" · ") || providerNames[choice.provider]}</span>
       {effort && <small>{effort}</small>}
     </button>
     <div ref={menu} id={id} popover="auto" role="dialog" aria-label={a.choose} className="model-menu"
@@ -145,6 +151,19 @@ export function ModelMenu(props: Props) {
             value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <div className="model-scroll">
+          <label className="profile-picker">{language === "tr" ? "Profil" : "Profile"}
+            <select disabled={blocked} value={currentProfile ? scope(choice.provider) : ""} onChange={event => {
+              const p = candidates.find(p => profileKey(p) === event.target.value);
+              if (p) {
+                props.pick({provider:p.provider,profile:profileKey(p),model:null,access:choice.access});
+                setTab(p.provider);
+
+              }
+            }}>
+              {!currentProfile && <option value="" disabled>{language === "tr" ? "Profil seç" : "Choose profile"}</option>}
+              {candidates.map(p => <option key={p.id} value={profileKey(p)}>{providerNames[p.provider]} · {p.name}</option>)}
+            </select>
+          </label>
           {provider && <h3>
             {providerNames[provider]}
             {connected === provider && <span className="dot online" title={a.ready} />}
@@ -153,7 +172,7 @@ export function ModelMenu(props: Props) {
           {setup ? <p role="status">{agentNotice(language, setup)}
             {provider !== "acp" && <code> BRAINCODE_{provider!.toUpperCase()}</code>}</p> : <>
             {staleModel && provider && <p role="status">{a.modelStale}{" "}
-              <button type="button" disabled={blocked} onClick={() => props.pick({ provider, access: choice.access, model: null })}>
+              <button type="button" disabled={blocked} onClick={() => props.pick({ profile:scope(provider), provider, access: choice.access, model: null })}>
                 {a.clearModel}
               </button></p>}
             {needsModel && <p role="status">{a.modelRequired}</p>}
@@ -176,7 +195,7 @@ export function ModelMenu(props: Props) {
             })}
             {rows.length < matches.length && <button type="button" className="model-more" onClick={() => showAll(true)}>
               {a.showMore} · {matches.length - rows.length}</button>}
-            {provider && connected !== provider && <div className="model-connect">
+            {provider && candidates.some(p => profileKey(p) === scope(provider)) && connected !== provider && <div className="model-connect">
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>

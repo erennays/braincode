@@ -171,6 +171,7 @@ pub struct Window {
 
 #[derive(Serialize)]
 struct Total {
+    name: Option<String>,
     profile: Option<String>,
     provider: String,
     model: Option<String>,
@@ -256,12 +257,12 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     let models = db
         .prepare(
             "SELECT provider,model,count(*),sum(input),sum(cached),sum(output),sum(reasoning),
-            sum(coalesce(processed,input+output)),max(partial),profile FROM agent_usage
+            sum(coalesce(processed,input+output)),max(partial),profile,(SELECT name FROM profiles WHERE id=substr(profile,1,instr(profile||'@','@')-1)) FROM agent_usage
             WHERE created > unixepoch()-?*86400 GROUP BY provider,model,profile
             ORDER BY sum(input)+sum(output) DESC LIMIT 100",
         )?
         .query_map([request.days], |r| {
-            Ok(Total {
+            Ok(Total {name:r.get(10)?,
                 profile: r.get(9)?,
                 provider: r.get(0)?,
                 model: r.get(1)?,

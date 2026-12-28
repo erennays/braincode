@@ -129,7 +129,7 @@ export type AgentStatus = {
   turns: number;
   planning: boolean;
   limits: Limit[];
-  queue: { id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
+  queue: { profile: string | null; id: number; body: string; files: number; provider: Provider; model: string | null; access: Access }[];
   provider: Provider;
   access: Access;
   approvals: Approval[];

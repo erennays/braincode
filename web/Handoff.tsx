@@ -47,7 +47,7 @@ export function handoffText(messages: Snapshot["messages"], brief = false) {
   return [original, ...recent.reverse()].filter(Boolean).join("\n\n");
 }
 
-export type Transfer = { provider: Provider; text: string };
+export type Transfer = { profile?: string; provider: Provider; text: string };
 export function Handoff({ selection, project, messages, provider, language, value, change, disabled, session, fresh }: {
   selection: Selection; project?: string; session?: AgentStatus; fresh: () => void;
   messages: Snapshot["messages"]; provider: Provider; language: Language; value?: Transfer;

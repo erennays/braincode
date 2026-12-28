@@ -7,7 +7,7 @@ export const providerNames: Record<Provider, string> = {
 };
 export type Model = AgentStatus["models"]["choices"][number];
 export const accessLevels = ["read", "ask", "edit"] as const;
-export type Choice = { plan?: boolean; provider: Provider; access: Access; model: string | null; effort?: string };
+export type Choice = { profile?: string; plan?: boolean; provider: Provider; access: Access; model: string | null; effort?: string };
 
 const isProvider = (value: unknown): value is Provider => providers.includes(value as Provider);
 const strings = (value: unknown) =>
@@ -18,6 +18,7 @@ export function parseChoice(value: unknown): Choice | undefined {
   if (!isProvider(data?.provider)) return undefined;
   return {
     provider: data.provider,
+    ...(data.profile !== undefined ? {profile: typeof data.profile === "string" ? data.profile : ""} : {}),
     ...(data.plan === true ? { plan: true } : {}),
     access: data.plan === true ? "read" : accessLevels.includes(data.access as Access) ? data.access! : "ask",
     model: typeof data.model === "string" ? data.model : null,
@@ -38,7 +39,7 @@ export function saveChoice(chat: number, choice: Choice) {
 }
 
 /** The last list each CLI reported, so models can be chosen before a session starts. */
-export function knownModels(provider: Provider): Model[] | undefined {
+export function knownModels(provider: string): Model[] | undefined {
   const saved = readDevice("models." + provider);
   if (!Array.isArray(saved)) return undefined;
   return saved.filter(item => typeof item?.id === "string" && typeof item.name === "string").map(item => ({
@@ -47,17 +48,18 @@ export function knownModels(provider: Provider): Model[] | undefined {
     images: typeof item.images === "boolean" ? item.images : undefined,
   }));
 }
-export const rememberModels = (provider: Provider, models: Model[]) => writeDevice("models." + provider, models);
+export const rememberModels = (provider: string, models: Model[]) => writeDevice("models." + provider, models);
 
-const trustKey = (provider: Provider, folder: string) => provider + ":" + folder;
-export const isTrusted = (provider: Provider, folder: string) =>
-  strings(readDevice("trusted")).includes(trustKey(provider, folder));
-export function trust(provider: Provider, folder: string) {
-  writeDevice("trusted", [...new Set([...strings(readDevice("trusted")), trustKey(provider, folder)])]);
+const trustKey = (profile: string, folder: string, project: number) => JSON.stringify([profile,project,folder]);
+export const isTrusted = (provider: string, folder: string, project: number) =>
+  strings(readDevice("trusted")).includes(trustKey(provider, folder, project));
+export function trust(provider: string, folder: string, project: number) {
+  writeDevice("trusted", [...new Set([...strings(readDevice("trusted")), trustKey(provider, folder, project)])]);
 }
 
 export const favoriteKey = (provider: Provider, model: string) => provider + "/" + model;
-export const loadFavorites = () => strings(readDevice("favorites"))
+export const favoritesKey = (profile?: string) => profile && !isProvider(profile) ? "favorites." + profile : "favorites";
+export const loadFavorites = (profile?: string) => strings(readDevice(favoritesKey(profile)))
   .filter(item => isProvider(item.slice(0, item.indexOf("/"))));
 export function parseFavorite(value: string) {
   const split = value.indexOf("/");
@@ -89,8 +91,8 @@ export function resolveChoice(
   capabilities: Capabilities | undefined,
   child: boolean,
 ): { choice: Choice; planDisabled: boolean } {
-  const switching = next.provider !== current.provider;
-  let adjusted: Choice = switching ? { ...next, effort: undefined } : { ...next };
+  const switching = (next.profile ?? next.provider) !== (current.profile ?? current.provider);
+  let adjusted: Choice = switching ? { ...next, access: current.access === "read" ? "read" : "ask", effort: undefined } : { ...next };
   if (child) adjusted = { ...adjusted, access: "read" };
   const wantsPlan = adjusted.plan ?? (current.plan === true);
   if (wantsPlan) {
