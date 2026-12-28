@@ -924,7 +924,14 @@ fn dispatch_with_session(
             if s.status.phase != "running" || s.status.planning || s.control.cancelled() {
                 return Err(Error::Stale);
             }
-            if !s.status.images && files.iter().any(Attachment::image) {
+            let models = &s.status.models;
+            let allows_images = models
+                .choices
+                .iter()
+                .find(|m| Some(&m.id) == models.current.as_ref())
+                .and_then(|m| m.images)
+                .unwrap_or(s.status.images);
+            if !allows_images && files.iter().any(Attachment::image) {
                 return Err(Error::Invalid);
             }
             outbox::enqueue(

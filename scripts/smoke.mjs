@@ -1962,6 +1962,14 @@ test("adapters classify auth, network and model errors without leaking secrets o
   await noDefCodex.agent("prompt", { model: "flagship", body: "Explicit" });
   assert.equal((await noDefCodex.settle()).phase, "ready");
 
+  const queued = await connectLocal(t, "no-default-model");
+  await queued.settle();
+  await queued.agent("prompt", { model: "economy", body: "wait" });
+  await queued.agent("enqueue", { body: "No queued image", files: [png] }, 400);
+  assert.equal((await queued.agent("status")).queue.length, 0);
+  await queued.agent("cancel");
+  await queued.settle();
+
   // Claude without "default" model requires explicit selection; empty list uses CLI default; auth expiry is classified.
   const claudeNoDef = await agentHost(t, {
     BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", "no-default"]),

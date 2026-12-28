@@ -74,7 +74,7 @@ export function providerCapabilities(agent: AgentStatus | undefined, provider: P
 }
 
 export const planSupported = (capabilities: Capabilities | undefined) =>
-  capabilities ? capabilities.plan !== "unsupported" : false;
+  capabilities?.plan === "supported" && capabilities.verifiedReadOnly === "supported";
 
 export const readOnlyUnverified = (capabilities: Capabilities | undefined) =>
   !!capabilities && capabilities.verifiedReadOnly !== "supported";
@@ -94,7 +94,7 @@ export function resolveChoice(
   if (child) adjusted = { ...adjusted, access: "read" };
   const wantsPlan = adjusted.plan ?? (current.plan === true);
   if (wantsPlan) {
-    if (capabilities && capabilities.plan === "unsupported") {
+    if (capabilities && !planSupported(capabilities)) {
       return { choice: { ...adjusted, plan: undefined, access: "read" }, planDisabled: true };
     }
     adjusted = { ...adjusted, plan: true, access: "read" };

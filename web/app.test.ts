@@ -275,7 +275,10 @@ test("switching from plan mode to an unsupported provider disables plan without 
     planDisabled: true,
   });
   expect(planSupported(unsupportedPlan)).toBe(false);
-  expect(planSupported({ ...baseCaps, plan: "unknown" })).toBe(true);
+  expect(planSupported({ ...baseCaps, plan: "unknown" })).toBe(false);
+  expect(planSupported({ ...baseCaps, plan: "partial" })).toBe(false);
+  expect(planSupported({ ...baseCaps, verifiedReadOnly: "unknown" })).toBe(false);
+  expect(planSupported(baseCaps)).toBe(true);
   expect(readOnlyUnverified(unsupportedPlan)).toBe(true);
   expect(readOnlyUnverified(baseCaps)).toBe(false);
 });

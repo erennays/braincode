@@ -112,7 +112,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       setFailure(undefined);
       if (next.phase === "ready" || next.phase === "running") {
         rememberModels(next.provider, next.models.choices);
-        if (choice.plan && next.provider === choice.provider && next.capabilities.plan === "unsupported") {
+        if (choice.plan && next.provider === choice.provider && !planSupported(next.capabilities)) {
           const cleared: Choice = { ...choice, plan: undefined, access: "read" };
           choose(cleared);
           saveChoice(state.chat!, cleared);
@@ -253,7 +253,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
 
   function send() {
     if (canQueue) {
-      if (!agent?.images && files.some(file => file.mime !== "text/plain")) return setFailure("noImages");
+      const runningModel = agent?.models.choices.find(item => item.id === agent.models.current);
+      if (!(runningModel?.images ?? agent?.images) && files.some(file => file.mime !== "text/plain")) return setFailure("noImages");
       void request({ type: "enqueue", body: draft, files });
       return;
     }

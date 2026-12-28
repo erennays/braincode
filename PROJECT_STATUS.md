@@ -16,7 +16,9 @@ Linux verification passed 36 web, 37 Rust, 43 integration (`scripts/smoke.mjs`) 
 
 Unverified / known limits: Windows runtime and CI checks (pending push approval), live provider CLIs and accounts, manual browser/native desktop UI walkthrough, and grandchild process cleanup when a CLI spawns detached subprocesses.
 
-Next: await push approval to verify Linux and Windows CI, then proceed to Phase 4.2 (account and profile management). Keep item 125 (automatic completion) separate until searchable completion/reopening (122) and persisted review links (231) are designed.
+Follow-up review reproduced two failures before the fix. The queue accepted an image on a text-only model, and the web client treated unknown plan support as available. Queue checks now use the running model in both the client and host. Plan selection requires explicit support for planning and verified read-only access. The updated tests passed in the full local suite above.
+
+Next, verify Linux and Windows CI for the approved push, then proceed to Phase 4.2 (account and profile management). Keep item 125 (automatic completion) separate until searchable completion/reopening (122) and persisted review links (231) are designed.
 
 ## Phase 3 independent review and Phase 4 proposal
 
