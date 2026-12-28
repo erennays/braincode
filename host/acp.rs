@@ -158,6 +158,7 @@ fn add_model(item: &Value, choices: &mut Vec<Model>) {
             efforts: vec![],
             default_effort: None,
             name: name.chars().take(100).collect(),
+            images: None,
         });
     }
 }
@@ -167,10 +168,13 @@ impl Models {
         let mut models = Self::default();
         if let Some(config) = select(result, "category", "model") {
             models.key = config["id"].as_str().map(str::to_owned);
-            models.current = config["currentValue"].as_str().map(str::to_owned);
             if let Some(values) = config["options"].as_array() {
                 options(values, &mut models.choices);
             }
+            models.current = config["currentValue"]
+                .as_str()
+                .filter(|v| models.choices.iter().any(|m| m.id == *v))
+                .map(str::to_owned);
         }
         // ACP reports levels for the selected model only. They refresh after a switch.
         if let Some(config) = select(result, "category", "thought_level")
@@ -204,15 +208,30 @@ fn confirmed_mode(result: &Value, mode: &str) -> bool {
         && select(result, "id", "allow_all").is_some_and(|o| o["currentValue"] == "off")
 }
 
+fn offers_plan_mode(result: &Value) -> bool {
+    let has_plan = select(result, "id", "mode")
+        .and_then(|o| o["options"].as_array())
+        .is_some_and(|values| {
+            values.iter().any(|entry| {
+                entry["value"] == PLAN
+                    || entry["options"]
+                        .as_array()
+                        .is_some_and(|group| group.iter().any(|sub| sub["value"] == PLAN))
+            })
+        });
+    has_plan && select(result, "id", "allow_all").is_some_and(|o| o["currentValue"] == "off")
+}
+
 pub struct Client {
     pub commands: Vec<crate::catalog::Command>,
     pending: Option<Result<Value>>,
     planning: bool,
+    pub plan_supported: bool,
     pub io: Transport,
     next: u64,
     session: String,
     pub resumable: bool,
-    async_questions: bool,
+    pub async_questions: bool,
     pub models: Models,
     control: Control,
     folder: String,
@@ -237,6 +256,7 @@ impl Client {
             io,
             pending: None,
             planning: false,
+            plan_supported: false,
             next: 0,
             session: String::new(),
             resumable: false,
@@ -297,6 +317,7 @@ impl Client {
             return Err("policyMismatch");
         }
         client.models = Models::read(&session);
+        client.plan_supported = offers_plan_mode(&session);
         Ok(client)
     }
 
@@ -461,6 +482,7 @@ impl Client {
                     }
                     if update["sessionUpdate"] == "config_option_update" {
                         self.models = Models::read(update);
+                        self.plan_supported = offers_plan_mode(update);
                     }
                 }
                 Some(_) => {}
@@ -468,10 +490,15 @@ impl Client {
                     if cancelling.is_some() {
                         return Err("cancelled");
                     }
-                    if packet["error"]["code"] == -32000 {
-                        return Err("authRequired");
+                    if let Some(result) = packet.get("result") {
+                        return Ok(result.clone());
                     }
-                    return packet.get("result").cloned().ok_or("protocol");
+                    return Err(match packet["error"]["code"].as_i64() {
+                        Some(-32000) => "authRequired",
+                        Some(-32601) => "incompatible",
+                        Some(-32602) if method == "session/set_config_option" => "modelUnavailable",
+                        _ => "protocol",
+                    });
                 }
                 None => return Err("protocol"),
             }

@@ -11,6 +11,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn codex_error(info: &Value, fallback: &'static str) -> &'static str {
+    match info.as_str() {
+        Some("usageLimitExceeded") => "quota",
+        Some("unauthorized") => "codexLogin",
+        Some("httpConnectionFailed" | "connectionFailed" | "networkError") => "networkError",
+        Some("modelNotFound" | "modelUnavailable") => "modelUnavailable",
+        _ => fallback,
+    }
+}
+
 pub fn command() -> Result<Vec<String>> {
     transport::provider_command("codex", "BRAINCODE_CODEX", &["app-server"])
 }
@@ -251,7 +261,10 @@ impl Client {
                     .as_str()
                     .filter(|v| efforts.iter().any(|s| s == v))
                     .map(str::to_owned);
-                if item["isDefault"] == true || self.models.current.is_none() {
+                let images = item["inputModalities"]
+                    .as_array()
+                    .map(|list| list.iter().any(|v| v == "image"));
+                if item["isDefault"] == true {
                     self.models.current = Some(id.into());
                 }
                 self.models.choices.push(Model {
@@ -264,6 +277,7 @@ impl Client {
                         .collect(),
                     efforts,
                     default_effort,
+                    images,
                 });
                 if self.models.choices.len() >= 256 {
                     return Ok(());
@@ -274,11 +288,11 @@ impl Client {
             };
             cursor = Value::String(next.to_owned());
         }
-        self.models
-            .current
-            .as_ref()
-            .map(|_| ())
-            .ok_or("modelUnavailable")
+        if self.models.choices.is_empty() {
+            Err("modelUnavailable")
+        } else {
+            Ok(())
+        }
     }
 
     fn send(&mut self, method: &str, params: Value) -> Result<()> {
@@ -414,10 +428,13 @@ impl Client {
                     self.decline(&packet)?;
                 }
             } else if packet["id"] == self.next {
-                if packet["error"]["data"]["codexErrorInfo"] == "usageLimitExceeded" {
-                    return Err("quota");
+                if let Some(result) = packet.get("result") {
+                    return Ok(result.clone());
                 }
-                return packet.get("result").cloned().ok_or("protocol");
+                return Err(codex_error(
+                    &packet["error"]["data"]["codexErrorInfo"],
+                    "protocol",
+                ));
             }
         }
         Err("timeout")
@@ -431,7 +448,7 @@ impl Client {
     ) -> Result<()> {
         self.check_account()?;
         self.context = None;
-        let model = options.model.ok_or("modelUnavailable")?;
+        let model = options.model.ok_or("modelRequired")?;
         // Among notes the sandbox stays read-only, so each edit is checked before it happens.
         let access = match options.access {
             Access::Edit if options.guard.is_some() => Access::Ask,
@@ -526,10 +543,10 @@ impl Client {
                     return match p["turn"]["status"].as_str() {
                         Some("completed") => Ok(()),
                         Some("interrupted") => Err("cancelled"),
-                        _ if p["turn"]["error"]["codexErrorInfo"] == "usageLimitExceeded" => {
-                            Err("quota")
-                        }
-                        _ => Err("interrupted"),
+                        _ => Err(codex_error(
+                            &p["turn"]["error"]["codexErrorInfo"],
+                            "interrupted",
+                        )),
                     };
                 }
                 Some("serverRequest/resolved") => {

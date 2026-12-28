@@ -21,10 +21,29 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (method === "account/read") {
     assert.ok(initialized);
     assert.equal(params.refreshToken, false);
+    if (mode === "auth-rpc-error") {
+      send({ id, error: { code: -32001, message: "secret token sk-12345 expired", data: { codexErrorInfo: "unauthorized" } } });
+      continue;
+    }
+    if (mode === "network-error") {
+      send({ id, error: { code: -32002, message: "dns failure", data: { codexErrorInfo: "httpConnectionFailed" } } });
+      continue;
+    }
     reply({ account: mode === "signed-out" ? null : {
       type: mode === "key" ? "apiKey" : "chatgpt", email: "private@example.invalid",
     } });
   } else if (method === "model/list") {
+    if (mode === "empty-models") {
+      reply({ data: [], nextCursor: null });
+      continue;
+    }
+    if (mode === "no-default-model") {
+      reply({ data: [
+        { model: "economy", displayName: "Economy", isDefault: false, inputModalities: ["text"] },
+        { model: "flagship", displayName: "Flagship", isDefault: false, inputModalities: ["text", "image"] },
+      ], nextCursor: null });
+      continue;
+    }
     const model = params.cursor ? "large" : "small";
     reply({ data: [
       { model: "hidden", hidden: true },
@@ -35,7 +54,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
       .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
-    reply({ thread: { id: threadId }, model: "small", modelProvider: "openai",
+    reply({ thread: { id: threadId }, model: mode === "no-default-model" ? null : "small", modelProvider: "openai",
       sandbox: { type: mode === "unsafe" ? "dangerFullAccess" : params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
       approvalPolicy: params.approvalPolicy });
   } else if (method === "account/rateLimits/read") {

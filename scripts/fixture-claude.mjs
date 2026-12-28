@@ -22,6 +22,7 @@ function call(id) {
   send({ type: "control_request", request_id: id, request: { subtype: "can_use_tool", tool_name: name, input, tool_use_id: id } });
 }
 const send = packet => console.log(JSON.stringify(packet));
+const mode = process.argv.includes("--mode") ? process.argv[process.argv.indexOf("--mode") + 1] : null;
 let model = "default";
 let effort;
 for await (const line of createInterface({ input: process.stdin })) {
@@ -52,11 +53,20 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "control_request") {
     let response = {};
     if (request.subtype === "initialize") {
+      const models = mode === "empty-models" ? []
+        : mode === "no-default" ? [{ value: "sonnet", displayName: "Sonnet" }, { value: "opus", displayName: "Opus" }]
+        : [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }];
       response = { commands: [{ name: "review", description: "Review changes" }, { name: "bad\ncommand" }, "review"],
         current_permission_mode: reads ? "dontAsk" : "default",
         account: { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
-        models: [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }] };
-    } else if (request.subtype === "set_model") model = request.model;
+        models };
+    } else if (request.subtype === "set_model") {
+      if (mode === "reject-model") {
+        send({ type: "control_response", response: { subtype: "error", request_id, error: "model secret-err" } });
+        continue;
+      }
+      model = request.model;
+    }
     else if (request.subtype === "apply_flag_settings") effort = request.settings.effortLevel;
     else if (request.subtype === "interrupt") send({ type: "result", is_error: true });
     else assert.fail("Unknown control");
@@ -70,6 +80,10 @@ for await (const line of createInterface({ input: process.stdin })) {
           { question: "Which platforms?", header: "Targets", multiSelect: true, options: [{ label: "Linux" }, { label: "Windows" }] },
         ] },
       } });
+      continue;
+    }
+    if (message.content[0].text === "AuthExpired") {
+      send({ type: "result", subtype: "error_during_execution", is_error: true, error_code: "authentication_failed", result: "Bearer sk-ant-secret" });
       continue;
     }
     if (message.content[0].text === "Exhausted") {

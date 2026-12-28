@@ -10,6 +10,20 @@ use std::{
     time::{Duration, Instant},
 };
 
+fn claude_error(packet: &Value, fallback: &'static str) -> &'static str {
+    let code = packet["error_code"]
+        .as_str()
+        .or_else(|| packet["code"].as_str())
+        .or_else(|| packet["error"].as_str());
+    match code {
+        Some("authentication_failed" | "unauthorized" | "invalid_token") => "subscriptionRequired",
+        Some("network_error" | "connection_error" | "connection_failed") => "networkError",
+        Some("model_not_found" | "model_unavailable") => "modelUnavailable",
+        Some("unsupported" | "incompatible") => "incompatible",
+        _ => fallback,
+    }
+}
+
 pub fn command() -> Result<Vec<String>> {
     transport::provider_command(
         "claude",
@@ -160,13 +174,11 @@ impl Client {
                     .collect(),
                 efforts,
                 default_effort: None,
+                images: None,
             });
             if id == "default" {
                 client.models.current = Some(id.into())
             }
-        }
-        if client.models.current.is_none() {
-            return Err("modelUnavailable");
         }
         Ok(client)
     }
@@ -294,7 +306,7 @@ impl Client {
                 return if packet["response"]["subtype"] == "success" {
                     Ok(packet["response"]["response"].clone())
                 } else {
-                    Err("protocol")
+                    Err(claude_error(&packet["response"], "protocol"))
                 };
             }
         }
@@ -308,7 +320,14 @@ impl Client {
         mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<()> {
         if turn.model != self.models.current.as_deref() {
-            self.request(json!({"subtype":"set_model","model":turn.model}))?;
+            self.request(json!({"subtype":"set_model","model":turn.model}))
+                .map_err(|error| {
+                    if error == "protocol" {
+                        "modelUnavailable"
+                    } else {
+                        error
+                    }
+                })?;
             self.models.current = turn.model.map(str::to_owned);
         }
         // Flag settings belong to this CLI process, not the user's saved preferences.
@@ -490,7 +509,7 @@ impl Client {
                     } else if self.report.rejected() {
                         Err("quota")
                     } else {
-                        Err("interrupted")
+                        Err(claude_error(&packet, "interrupted"))
                     };
                 }
                 _ => {}

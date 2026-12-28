@@ -36,6 +36,8 @@ pub struct Model {
     pub efforts: Vec<String>,
     #[serde(rename = "defaultEffort", skip_serializing_if = "Option::is_none")]
     pub default_effort: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub images: Option<bool>,
 }
 
 pub struct Turn<'a> {

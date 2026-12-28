@@ -766,15 +766,13 @@ fn dispatch_with_session(
             let access = access.unwrap_or(s.status.access);
             if *plan
                 && (access != Access::Read
-                    || !matches!(
-                        s.status.provider,
-                        Provider::Codex | Provider::Claude | Provider::Copilot
-                    ))
-            {
-                return Err(Error::Invalid);
-            }
-            if !s.status.permits(access)
-                || (!s.status.images && files.iter().any(Attachment::image))
+                    || !match s.status.provider {
+                        Provider::Codex | Provider::Claude => true,
+                        Provider::Copilot => {
+                            matches!(&s.client, Some(Client::Acp(c)) if c.plan_supported)
+                        }
+                        Provider::Antigravity | Provider::Acp => false,
+                    })
             {
                 return Err(Error::Invalid);
             }
@@ -788,15 +786,23 @@ fn dispatch_with_session(
             if let Some(id) = model
                 && !s.status.models.choices.iter().any(|m| m.id == *id)
             {
-                return Err(Error::Invalid);
+                return Err(Error::ModelUnavailable);
             }
             let model = model.clone().or_else(|| s.status.models.current.clone());
+            if model.is_none() && !s.status.models.choices.is_empty() {
+                return Err(Error::ModelRequired);
+            }
             let choice = s
                 .status
                 .models
                 .choices
                 .iter()
                 .find(|m| Some(&m.id) == model.as_ref());
+            let allows_images = choice.and_then(|m| m.images).unwrap_or(s.status.images);
+            if !s.status.permits(access) || (!allows_images && files.iter().any(Attachment::image))
+            {
+                return Err(Error::Invalid);
+            }
             if let Some(value) = effort
                 && !choice.is_some_and(|m| m.efforts.contains(value))
             {
@@ -1016,6 +1022,8 @@ impl Pool {
             Error::Folder => "folder",
             Error::Forbidden => "forbidden",
             Error::Stale => "stale",
+            Error::ModelUnavailable => "modelUnavailable",
+            Error::ModelRequired => "modelRequired",
             _ => "failed",
         };
         let db = folders::data_dir()

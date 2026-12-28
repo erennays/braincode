@@ -23,8 +23,11 @@ const modePrefix = "https://agentclientprotocol.com/protocol/session-modes#";
 let mode = modePrefix + "agent";
 const config = () => ({
   configOptions: copilot ? [
-    select("mode", "mode", mode, [modePrefix + "agent", modePrefix + "plan"]),
-    select("allow_all", "permissions", args.includes("unsafe") || (args.includes("relax") && mode.endsWith("#plan")) ? "on" : "off", ["off", "on"])] : [{
+    ...(args.includes("no-plan") ? [] : [select("mode", "mode", mode, [modePrefix + "agent", modePrefix + "plan"])]),
+    select("allow_all", "permissions", args.includes("unsafe") || (args.includes("relax") && mode.endsWith("#plan")) ? "on" : "off", ["off", "on"])] : args.includes("no-default-model") ? [{
+    category: "model", type: "select", id: "engine", name: "Model", currentValue: null,
+    options: [{ value: "small", name: "Small" }, { value: "large", name: "Large" }],
+  }] : [{
     category: "model", type: "select", id: "engine", name: "Model", currentValue: model,
     options: [{ value: "small", name: "Small" }, { value: "large", name: "Large" }],
   }, ...antigravity ? [
@@ -66,6 +69,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     send({ id, result: config() });
   } else if (method === "session/new") {
     if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
+    if (args.includes("auth-error")) {
+      send({ id, error: { code: -32000, message: "secret-token-xyz" } });
+      continue;
+    }
     send({ id, result: { sessionId, ...config() } });
     send({ method: "session/update", params: { sessionId, update: {
       sessionUpdate: "available_commands_update", availableCommands: [{ name: "inspect", description: "Inspect a change" }],

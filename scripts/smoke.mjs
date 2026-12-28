@@ -1937,3 +1937,74 @@ test("concurrent connects, switching during connect, late responses and multi-ch
   await work({ type: "load" }, { chat: chatB });
   assert.equal((await work()).length, 2);
 });
+
+test("adapters classify auth, network and model errors without leaking secrets or auto-picking unknown models", { timeout: 25000 }, async t => {
+  const { resolve } = await import("node:path");
+  for (const [mode, expected] of [["auth-rpc-error", "codexLogin"], ["network-error", "networkError"], ["empty-models", "modelUnavailable"]]) {
+    const peer = await connectLocal(t, mode);
+    const status = await peer.settle();
+    assert.equal(status.phase, "offline");
+    assert.equal(status.error, expected);
+    assert.equal(JSON.stringify(status).includes("sk-12345"), false);
+  }
+
+  // Codex with no default model must not auto-pick the first listed model.
+  const noDefCodex = await connectLocal(t, "no-default-model");
+  const codexReady = await noDefCodex.settle();
+  assert.equal(codexReady.phase, "ready");
+  assert.equal(codexReady.models.current, null);
+  assert.equal(codexReady.models.choices[0].images, false);
+  assert.equal(codexReady.models.choices[1].images, true);
+  assert.equal(await noDefCodex.agent("prompt", { body: "Need explicit model" }, 400), "modelRequired");
+  assert.equal(await noDefCodex.agent("prompt", { model: "bogus", body: "Bad model" }, 400), "modelUnavailable");
+  const png = { name: "pic.png", mime: "image/png", data: "iVBORw0KGgo=" };
+  await noDefCodex.agent("prompt", { model: "economy", body: "No img", files: [png] }, 400);
+  await noDefCodex.agent("prompt", { model: "flagship", body: "Explicit" });
+  assert.equal((await noDefCodex.settle()).phase, "ready");
+
+  // Claude without "default" model requires explicit selection; empty list uses CLI default; auth expiry is classified.
+  const claudeNoDef = await agentHost(t, {
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", "no-default"]),
+  });
+  await claudeNoDef.work();
+  await claudeNoDef.work({ type: "add", name: "Claude", folder: null, shared: false });
+  await claudeNoDef.work({ type: "newChat", title: "Models" });
+  await claudeNoDef.agent("connect", { provider: "claude", access: "read" });
+  const cReady = await claudeNoDef.settle();
+  assert.equal(cReady.phase, "ready");
+  assert.equal(cReady.models.current, null);
+  assert.equal(await claudeNoDef.agent("prompt", { body: "Pick first" }, 400), "modelRequired");
+  await claudeNoDef.agent("prompt", { model: "sonnet", body: "AuthExpired" });
+  const expired = await claudeNoDef.settle();
+  assert.equal(expired.phase, "offline");
+  assert.equal(expired.error, "subscriptionRequired");
+  assert.equal(JSON.stringify(expired).includes("sk-ant-secret"), false);
+
+  const claudeEmpty = await agentHost(t, {
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", "empty-models"]),
+  });
+  await claudeEmpty.work();
+  await claudeEmpty.work({ type: "add", name: "ClaudeEmpty", folder: null, shared: false });
+  await claudeEmpty.work({ type: "newChat", title: "Empty" });
+  await claudeEmpty.agent("connect", { provider: "claude", access: "read" });
+  assert.equal((await claudeEmpty.settle()).phase, "ready");
+  await claudeEmpty.agent("prompt", { body: "Uses CLI default" });
+  assert.equal((await claudeEmpty.settle()).phase, "ready");
+
+  // ACP auth error and no-default-model require explicit choice; Copilot without #plan refuses plan before prompt.
+  const acpAuth = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "auth-error"]),
+    BRAINCODE_COPILOT: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "no-plan"]),
+  });
+  await acpAuth.work();
+  await acpAuth.work({ type: "add", name: "AcpErr", folder: null, shared: false });
+  await acpAuth.work({ type: "newChat", title: "Auth" });
+  await acpAuth.agent("connect", { provider: "acp", access: "read" });
+  const authStatus = await acpAuth.settle();
+  assert.equal(authStatus.phase, "offline");
+  assert.equal(authStatus.error, "authRequired");
+  assert.equal(JSON.stringify(authStatus).includes("secret-token-xyz"), false);
+  await acpAuth.agent("connect", { provider: "copilot", access: "read" });
+  assert.equal((await acpAuth.settle()).phase, "ready");
+  await acpAuth.agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
+});

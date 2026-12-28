@@ -30,6 +30,8 @@ pub enum Error {
     Forbidden,
     TerminalOpen,
     Invalid,
+    ModelUnavailable,
+    ModelRequired,
     Stale,
     NewerDatabase,
     BackupFailed,
@@ -49,7 +51,9 @@ impl From<rusqlite::Error> for Error {
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
         let status = match self {
-            Self::Folder | Self::Invalid => StatusCode::BAD_REQUEST,
+            Self::Folder | Self::Invalid | Self::ModelUnavailable | Self::ModelRequired => {
+                StatusCode::BAD_REQUEST
+            }
             Self::Worktree
             | Self::TerminalOpen
             | Self::LinkedChat
