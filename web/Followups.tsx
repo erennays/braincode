@@ -6,6 +6,7 @@ import type { AgentAction, AgentStatus } from "./workspaceApi";
 
 import { agentCopy } from "./agentCopy";
 import { Icon } from "./Icon";
+import { planningCopy } from "./Planning";
 
 export const queueCopy = {
   en: {
@@ -35,7 +36,7 @@ export function Followups({ agent, language, busy, request, resume }: {
     request({ type: "changeQueue", id, operation, body });
   return <section className="followups" aria-label={t.title}>
     <div><b>{running ? t.title : t.paused} · {agent.queue.length}</b>
-      <span className="truncate">{agent.profiles?.find(p => profileKey(p) === head.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable")}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}</span>
+      <span className="truncate">{agent.profiles?.find(p => profileKey(p) === head.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable")}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}{head.plan && " · " + planningCopy[language].plan}</span>
       {!running && <button type="button" disabled={busy || blocked.reached || agent.phase === "connecting"} onClick={resume}>{t.resume}</button>}
     </div>
     {blocked.reached && <small>{language === "tr" ? "Kota doldu. Yenilenince elle sürdür." : "Limit reached. Resume manually after reset."}

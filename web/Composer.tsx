@@ -147,6 +147,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         const head = next.queue[0];
         if (next.phase === "ready" && next.profile === key && head?.profile === key && head.id === id &&
             !quota(next.limits, head.provider, head.model, Date.now() / 1000, next.profiles?.find(p => profileKey(p) === key)?.quota).reached) {
+          if (head.plan && !planSupported(next.capabilities)) {
+            setFailure("planDisabled");
+            return next;
+          }
           return await request({ type: "resume", profile:key, id });
         }
       }
@@ -291,6 +295,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       menu.current?.showPopover();
       return;
     }
+    if (first.plan && ready && !planSupported(agent.capabilities)) {
+      setFailure("planDisabled");
+      return;
+    }
     if (ready && session?.access === first.access) void request({ type: "resume", profile:key, id: first.id });
     else {
       resumeId.current = first.id;
@@ -384,7 +392,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {agent && allowed && !waiting && !writing && <QuotaNotice request={request} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
       hasHistory={state.messages.some(m => m.status)} />}
-    {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
+    {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || (!!choice.plan && !agent.queue[0].plan)} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
       send={answers => void request({ type: "answer", profile: live.profile ?? live.provider, id: live.question!.id, answers })} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}

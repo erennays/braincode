@@ -1626,6 +1626,17 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
   assert.equal(db.prepare("SELECT count(*) AS n FROM profile_fallbacks").get().n, 0);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v21-")));
+
+  db.exec(`INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,profile,position)
+    SELECT id,(SELECT folder FROM projects WHERE id=project),-1,'codex','small',NULL,'"ask"','Legacy','[]',0,'codex',1 FROM chats LIMIT 1;
+    ALTER TABLE followups DROP COLUMN plan; PRAGMA user_version=22`);
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
+  assert.deepEqual(
+    { ...db.prepare("SELECT body,profile,model,access,plan FROM followups").get() },
+    { body: "Legacy", profile: "codex", model: "small", access: '"ask"', plan: 0 },
+  );
+  assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v22-")));
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -2514,4 +2525,130 @@ test("a scheduled run blocked at connection stays skipped after quota reset", { 
   db.close();
   assert.equal((await work()).length, 0);
   assert.deepEqual((await runs()).map(r => r.status), ["quotaReached"]);
+});
+
+test("quota-paused plan requests preserve planning intent across restart and revalidate on manual resume", { timeout: 30000 }, async t => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  // Exact regression reproduction on the quota fixture.
+  const { work, agent, settle } = await connectLocal(t, "quota");
+  await settle();
+  await agent("prompt", { body: "Design", model: "small", plan: true, access: "read" });
+  const failed = await settle();
+  assert.equal(failed.error, "quota");
+  assert.equal(failed.queue.length, 1);
+  assert.equal(failed.queue[0].body, "Design");
+  assert.equal(failed.queue[0].model, "small");
+  assert.equal(failed.queue[0].access, "read");
+  await work();
+  await agent("connect", { provider: "codex", access: "read" });
+  const ready = await settle();
+  const resumed = await agent("resume", { id: ready.queue[0].id });
+  assert.equal(resumed.planning, true);
+  assert.equal(failed.queue[0].plan, true);
+  const pausedAgain = await settle();
+  assert.equal(pausedAgain.error, "quota");
+  assert.equal(pausedAgain.queue.length, 1);
+  assert.equal(pausedAgain.queue[0].plan, true);
+  const history = await work();
+  assert.deepEqual(history.filter(m => m.status).map(m => [m.status, m.plan, m.checkpoint]), [
+    ["quota", true, undefined],
+    ["quota", true, undefined],
+  ]);
+
+  // Persistence across restart, attachments, draft preservation, and read-only / provider validation.
+  const data = await mkdtemp(resolve("target/plan-resume-test-"));
+  const codex = mode => JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), mode]);
+  const copilotNoPlan = JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "no-plan"]);
+  const first = await agentHost(t, { BRAINCODE_DATA_DIR: data, BRAINCODE_CODEX: codex("quota") });
+  await first.work();
+  await first.work({ type: "add", name: "PlanQuota", folder: null, shared: false });
+  await first.work({ type: "newChat", title: "Plan" });
+  const initial = await first.call("workspace", { action: { type: "load" } });
+  const folder = initial.projects[0].folder;
+  const draftFiles = [{ name: "keep.txt", mime: "text/plain", data: "Draft note" }];
+  const planImage = { name: "shot.png", mime: "image/png", data: "iVBORw0KGgo=" };
+  await first.call("draft", { folder, body: "Unsent draft", files: draftFiles, version: 0 });
+  await first.agent("connect", { provider: "codex", access: "read" });
+  assert.equal((await first.settle()).phase, "ready");
+  await first.agent("prompt", { body: "Design a fix", model: "small", plan: true, access: "read", files: [planImage] });
+  const stopped = await first.settle();
+  assert.equal(stopped.error, "quota");
+  assert.equal(stopped.queue.length, 1);
+  assert.equal(stopped.queue[0].plan, true);
+  assert.equal(stopped.queue[0].files, 1);
+  assert.equal(stopped.queue[0].profile, "codex");
+  assert.equal(stopped.queue[0].model, "small");
+  first.stop();
+
+  const second = await agentHost(t, {
+    BRAINCODE_DATA_DIR: data,
+    BRAINCODE_CODEX: codex("planning"),
+    BRAINCODE_COPILOT: copilotNoPlan,
+  });
+  await second.work({ type: "load" }, { project: initial.project, chat: initial.chat });
+  // No automatic replay on restart; queue, draft and attachments stay intact.
+  assert.equal((await second.work()).length, 2);
+  const afterRestart = await second.agent("status");
+  assert.equal(afterRestart.queue.length, 1);
+  assert.equal(afterRestart.queue[0].plan, true);
+  assert.equal(afterRestart.queue[0].model, "small");
+  assert.equal(afterRestart.queue[0].files, 1);
+  assert.deepEqual(await second.call("draft", { folder }), { body: "Unsent draft", files: draftFiles, version: 1 });
+
+  // Broader access cannot resume a paused read-only plan request.
+  await second.agent("connect", { provider: "codex", access: "ask" });
+  assert.equal((await second.settle()).phase, "ready");
+  assert.equal(await second.agent("resume", { id: afterRestart.queue[0].id }, 409), "stale");
+  assert.equal((await second.agent("status")).queue.length, 1);
+  await second.agent("disconnect");
+
+  // Reconnecting read-only resumes in Plan mode and completes as a proposal without checkpointing.
+  await second.agent("connect", { provider: "codex", access: "read" });
+  assert.equal((await second.settle()).phase, "ready");
+  const running = await second.agent("resume", { id: afterRestart.queue[0].id });
+  assert.equal(running.planning, true);
+  const done = await second.settle();
+  assert.equal(done.phase, "ready");
+  assert.deepEqual(done.queue, []);
+  const finalMessages = await second.work();
+  assert.equal(finalMessages.at(-2).body, "Design a fix");
+  assert.deepEqual(finalMessages.at(-2).attachments.map(f => f.name), ["shot.png"]);
+  assert.equal(finalMessages.at(-1).status, "complete");
+  assert.equal(finalMessages.at(-1).plan, true);
+  assert.equal(finalMessages.at(-1).checkpoint, undefined);
+  assert.deepEqual(await second.call("draft", { folder }), { body: "Unsent draft", files: draftFiles, version: 1 });
+  await second.agent("disconnect");
+
+  // If the connected provider no longer supports Plan mode, resume refuses and preserves the queue.
+  await second.work({ type: "newChat", title: "CopilotPlan" });
+  const copilotChat = (await second.call("workspace", { action: { type: "load" } })).chat;
+  await second.agent("connect", { provider: "copilot", access: "read" });
+  assert.equal((await second.settle()).phase, "ready");
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  const copilotRow = db.prepare(
+    `INSERT INTO followups(chat,folder,batch,provider,model,effort,access,plan,body,files,file_count,profile,position)
+     VALUES(?,?,-1,'copilot',NULL,NULL,'"read"',1,'Plan on copilot','[]',0,'copilot',1)`
+  ).run(copilotChat, folder);
+  assert.equal(await second.agent("resume", { id: Number(copilotRow.lastInsertRowid) }, 400), "invalid");
+  assert.equal((await second.agent("status")).queue.length, 1);
+  assert.equal((await second.agent("status")).queue[0].plan, true);
+  assert.equal((await second.work()).length, 0);
+  await second.agent("disconnect");
+
+  // A plan entry with non-read-only access is also refused without running or consuming the queue.
+  await second.work({ type: "newChat", title: "NonReadPlan" });
+  const askChat = (await second.call("workspace", { action: { type: "load" } })).chat;
+  await second.agent("connect", { provider: "codex", access: "ask" });
+  assert.equal((await second.settle()).phase, "ready");
+  const askRow = db.prepare(
+    `INSERT INTO followups(chat,folder,batch,provider,model,effort,access,plan,body,files,file_count,profile,position)
+     VALUES(?,?,-1,'codex','small',NULL,'"ask"',1,'Unsafe plan','[]',0,'codex',1)`
+  ).run(askChat, folder);
+  assert.equal(await second.agent("resume", { id: Number(askRow.lastInsertRowid) }, 400), "invalid");
+  assert.equal((await second.agent("status")).queue.length, 1);
+  assert.equal((await second.agent("status")).queue[0].plan, true);
+  assert.equal((await second.work()).length, 0);
 });

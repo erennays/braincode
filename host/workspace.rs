@@ -700,7 +700,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 22;
+const SCHEMA: i64 = 23;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -826,7 +826,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=21 => {}
+        4..=22 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -901,6 +901,16 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     }
     if previous < 22 {
         setup.execute_batch(include_str!("fallbacks.sql"))?;
+    }
+    if previous < 23
+        && !setup
+            .prepare("SELECT * FROM followups")?
+            .column_names()
+            .any(|s| s == "plan")
+    {
+        setup.execute_batch(
+            "ALTER TABLE followups ADD COLUMN plan INTEGER NOT NULL DEFAULT 0 CHECK (plan IN (0,1))",
+        )?;
     }
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
@@ -1190,4 +1200,37 @@ fn profile_upgrade_rolls_back_and_reopens() {
         .unwrap(),
         "acpcodexlater"
     );
+}
+
+#[test]
+fn followup_plan_upgrade_preserves_existing_normal_entries() {
+    let mut db = Connection::open_in_memory().unwrap();
+    migrate(&mut db).unwrap();
+    db.execute_batch(
+        "ALTER TABLE followups DROP COLUMN plan;
+         INSERT INTO projects(name,folder,shared) VALUES('A','.',1);
+         INSERT INTO chats(project,title) VALUES(1,'old');
+         INSERT INTO followups(chat,folder,batch,provider,model,access,body,files,file_count,profile,position)
+         VALUES(1,'.',-1,'codex','small','\"ask\"','later','[]',0,'codex',1);
+         PRAGMA user_version=22;",
+    )
+    .unwrap();
+    migrate(&mut db).unwrap();
+    migrate(&mut db).unwrap();
+    assert_eq!(version(&db).unwrap(), SCHEMA);
+    let row: (String, Option<String>, String, bool) = db
+        .query_row("SELECT body,model,access,plan FROM followups", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .unwrap();
+    assert_eq!(
+        row,
+        (
+            "later".into(),
+            Some("small".into()),
+            "\"ask\"".into(),
+            false
+        )
+    );
+    assert!(db.execute("UPDATE followups SET plan=2", []).is_err());
 }

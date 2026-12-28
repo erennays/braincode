@@ -174,11 +174,12 @@ pub struct Preview {
     provider: String,
     model: Option<String>,
     access: Access,
+    plan: bool,
 }
 
 pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {
     let mut query = db.prepare(
-        "SELECT id,body,file_count,provider,model,access,profile FROM followups
+        "SELECT id,body,file_count,provider,model,access,profile,plan FROM followups
          WHERE chat=? ORDER BY position,id",
     )?;
     let rows = query.query_map([chat], |r| {
@@ -190,6 +191,7 @@ pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {
             provider: r.get(3)?,
             model: r.get(4)?,
             access: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or_default(),
+            plan: r.get(7)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -202,6 +204,7 @@ pub struct Pending {
     pub model: Option<String>,
     pub effort: Option<String>,
     pub access: Access,
+    pub plan: bool,
     pub body: String,
     pub files: Vec<Attachment>,
 }
@@ -223,11 +226,11 @@ fn insert(db: &Connection, chat: i64, folder: &str, entry: Pending, restore: boo
     let files = encode(&entry.files)?;
     let access = serde_json::to_string(&entry.access).map_err(|_| Error::Invalid)?;
     let inserted = db.execute(
-        "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,profile,position)
-         SELECT ?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? THEN COALESCE(MIN(position),0)-1 ELSE COALESCE(MAX(position),0)+1 END FROM followups
+        "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,plan,body,files,file_count,profile,position)
+         SELECT ?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? THEN COALESCE(MIN(position),0)-1 ELSE COALESCE(MAX(position),0)+1 END FROM followups
          WHERE chat=? HAVING COUNT(*)<100 OR ?",
         params![chat, folder, entry.batch, entry.provider, entry.model, entry.effort, access,
-            entry.body, files, entry.files.len() as i64,entry.profile, restore,chat,restore],
+            entry.plan, entry.body, files, entry.files.len() as i64, entry.profile, restore, chat, restore],
     )?;
     if inserted != 1 {
         return Err(Error::Invalid);
@@ -237,26 +240,27 @@ fn insert(db: &Connection, chat: i64, folder: &str, entry: Pending, restore: boo
 
 pub fn next(db: &Connection, chat: i64, folder: &str) -> Result<(i64, Pending)> {
     let mut query = db.prepare(
-        "SELECT id,batch,provider,model,effort,access,body,files,folder,profile
+        "SELECT id,batch,provider,model,effort,access,plan,body,files,folder,profile
          FROM followups WHERE chat=? ORDER BY position,id LIMIT 1",
     )?;
     let mut rows = query.query([chat])?;
     let row = rows.next()?.ok_or(Error::Stale)?;
-    let original: String = row.get(8)?;
+    let original: String = row.get(9)?;
     if original != folder {
         return Err(Error::Stale);
     }
     Ok((
         row.get(0)?,
         Pending {
-            profile: row.get::<_, Option<String>>(9)?.ok_or(Error::Forbidden)?,
+            profile: row.get::<_, Option<String>>(10)?.ok_or(Error::Forbidden)?,
             batch: row.get(1)?,
             provider: row.get(2)?,
             model: row.get(3)?,
             effort: row.get(4)?,
             access: serde_json::from_str(&row.get::<_, String>(5)?).map_err(|_| Error::Storage)?,
-            body: row.get(6)?,
-            files: decode(&row.get::<_, String>(7)?)?,
+            plan: row.get(6)?,
+            body: row.get(7)?,
+            files: decode(&row.get::<_, String>(8)?)?,
         },
     ))
 }

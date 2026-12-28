@@ -330,7 +330,7 @@ pub(crate) fn validate(db: &rusqlite::Connection) -> Result<()> {
     db.query_row("SELECT revision FROM settings WHERE id=1", [], |r| {
         r.get::<_, i64>(0)
     })?;
-    db.prepare("SELECT c.title,m.body,a.data,d.body,d.files,f.files,r.status,s.next
+    db.prepare("SELECT c.title,m.body,a.data,d.body,d.files,f.files,f.plan,r.status,s.next
         FROM chats c, messages m, attachments a, drafts d, followups f, agent_replies r, schedules s LIMIT 0")?;
     crate::schedule::skip_due(db)?;
     db.execute("UPDATE update_trial SET state='verified' WHERE id=1", [])?;

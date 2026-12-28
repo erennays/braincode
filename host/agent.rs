@@ -1104,6 +1104,7 @@ fn dispatch_with_session(
         match request.action {
             Action::Advance { batch }
                 if batch > 0
+                    && !next.plan
                     && next.batch == batch
                     && s.batch == batch
                     && !s.control.cancelled() =>
@@ -1121,7 +1122,7 @@ fn dispatch_with_session(
         batch = Some(next.batch);
         request.action = Action::Prompt {
             provider: Some(s.status.provider),
-            plan: false,
+            plan: next.plan,
             handoff: None,
             body: next.body,
             files: next.files,
@@ -1168,6 +1169,7 @@ fn dispatch_with_session(
                     model: s.status.models.current.clone(),
                     effort: s.status.effort.clone(),
                     access: s.status.access,
+                    plan: false,
                     body: body.clone(),
                     files: files.clone(),
                 },
@@ -1535,6 +1537,7 @@ fn dispatch_with_session(
                 model: model.clone(),
                 effort: effort.clone(),
                 access,
+                plan: planning,
                 body: body.clone(),
                 files: files.clone(),
             });
