@@ -1,5 +1,8 @@
 import { eligible } from "./Bulk";
-import { loadChoice, saveChoice, foldModels, parseChoice, parseFavorite } from "./agents";
+import {
+  foldModels, loadChoice, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, saveChoice,
+} from "./agents";
+import type { Capabilities } from "./workspaceApi";
 import { safeName } from "./fileData";
 import { ago } from "./ago";
 import { dayNames, describe as describePlan, localTime } from "./schedule";
@@ -248,4 +251,30 @@ test("bulk actions count only applicable conversations", () => {
   expect(eligible(all, "unpin")).toEqual([child]);
   expect(eligible(all, "pin")).toEqual([chat, running]);
   expect(eligible(all, "include")).toEqual([running]);
+});
+
+const baseCaps: Capabilities = {
+  verifiedReadOnly: "supported", plan: "supported", switchAccessLive: false, subagents: false,
+  models: "unknown", effort: "unknown", images: "unknown", commands: "unknown",
+  questions: "unsupported", asyncQuestions: "unsupported", contextWindow: "unknown",
+  usage: "unsupported", sessionResume: "unsupported",
+  textAttachments: true, localHistoryEdit: true, localFork: true,
+};
+
+test("switching from plan mode to an unsupported provider disables plan without widening access", () => {
+  const unsupportedPlan: Capabilities = { ...baseCaps, plan: "unsupported", verifiedReadOnly: "partial" };
+  const switched = resolveChoice(
+    { provider: "codex", plan: true, access: "read", model: "small", effort: "high" },
+    { provider: "antigravity", access: "edit", model: null },
+    unsupportedPlan,
+    false,
+  );
+  expect(switched).toEqual({
+    choice: { provider: "antigravity", plan: undefined, access: "read", model: null, effort: undefined },
+    planDisabled: true,
+  });
+  expect(planSupported(unsupportedPlan)).toBe(false);
+  expect(planSupported({ ...baseCaps, plan: "unknown" })).toBe(true);
+  expect(readOnlyUnverified(unsupportedPlan)).toBe(true);
+  expect(readOnlyUnverified(baseCaps)).toBe(false);
 });

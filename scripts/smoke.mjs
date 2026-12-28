@@ -2005,6 +2005,69 @@ test("adapters classify auth, network and model errors without leaking secrets o
   assert.equal(authStatus.error, "authRequired");
   assert.equal(JSON.stringify(authStatus).includes("secret-token-xyz"), false);
   await acpAuth.agent("connect", { provider: "copilot", access: "read" });
-  assert.equal((await acpAuth.settle()).phase, "ready");
+  const copilotNoPlan = await acpAuth.settle();
+  assert.equal(copilotNoPlan.phase, "ready");
+  assert.equal(copilotNoPlan.capabilities.plan, "unsupported");
+  assert.equal(copilotNoPlan.capabilities.verifiedReadOnly, "supported");
   await acpAuth.agent("prompt", { plan: true, body: "Plan", access: "read" }, 400);
+});
+
+test("readiness reports unknown vs unsupported capabilities and rescans on demand", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { chmod, mkdtemp, writeFile } = await import("node:fs/promises");
+  const peer = (...args) => JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), ...args]);
+  const { work, agent, settle } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+    BRAINCODE_ANTIGRAVITY: peer(),
+    BRAINCODE_ACP: peer("async-questions"),
+  });
+  await work();
+  await work({ type: "add", name: "Caps", folder: null, shared: false });
+  await work({ type: "newChat", title: "Readiness" });
+
+  // Offline status reports auth as unknown (no background provider spawning) and separates read-only guarantees.
+  const offline = await agent("status");
+  assert.equal(offline.providers.length, 5);
+  const byId = status => Object.fromEntries(status.providers.map(p => [p.id, p]));
+  const initial = byId(offline);
+  assert.equal(initial.codex.install, "installed");
+  assert.equal(initial.codex.auth, "unknown");
+  assert.equal(initial.codex.capabilities.verifiedReadOnly, "supported");
+  assert.equal(initial.antigravity.capabilities.verifiedReadOnly, "partial");
+  assert.equal(initial.antigravity.capabilities.plan, "unsupported");
+  assert.equal(initial.acp.capabilities.verifiedReadOnly, "unsupported");
+  assert.equal(initial.acp.capabilities.plan, "unsupported");
+  assert.equal(initial.acp.capabilities.asyncQuestions, "unknown");
+  assert.equal(initial.acp.capabilities.textAttachments, true);
+
+  // Connected Codex verifies auth; connected ACP negotiates asyncQuestions and keeps auth unknown.
+  await agent("connect", { provider: "codex", access: "read" });
+  const codex = await settle();
+  assert.equal(byId(codex).codex.auth, "authenticated");
+  assert.equal(codex.capabilities.switchAccessLive, true);
+  assert.equal(codex.capabilities.subagents, true);
+  await agent("disconnect");
+
+  await agent("connect", { provider: "acp", access: "read" });
+  const acp = await settle();
+  assert.equal(byId(acp).acp.auth, "unknown");
+  assert.equal(acp.capabilities.asyncQuestions, "supported");
+  assert.equal(acp.capabilities.images, "unsupported");
+  assert.equal(acp.capabilities.verifiedReadOnly, "unsupported");
+
+  // Discovery cache avoids re-scanning on every status call and refreshes on explicit rescan.
+  if (process.platform !== "win32") {
+    const dir = await mkdtemp(resolve("target/rescan-test-"));
+    const script = resolve(dir, "tool");
+    await writeFile(script, "#!/bin/sh\necho ok\n");
+    await chmod(script, 0o644);
+    const cached = await agentHost(t, { BRAINCODE_ACP: JSON.stringify([script]) });
+    await cached.work();
+    await cached.work({ type: "add", name: "Scan", folder: null, shared: false });
+    await cached.work({ type: "newChat", title: "Scan" });
+    assert.equal(byId(await cached.agent("status")).acp.install, "permissionDenied");
+    await chmod(script, 0o755);
+    assert.equal(byId(await cached.agent("status")).acp.install, "permissionDenied");
+    assert.equal(byId(await cached.agent("rescan")).acp.install, "installed");
+  }
 });

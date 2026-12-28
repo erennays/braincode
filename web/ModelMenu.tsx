@@ -1,6 +1,9 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
-import { accessLevels, favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite, providerNames, providers, type Choice, type Model } from "./agents";
+import {
+  accessLevels, favoriteKey, foldModels, isTrusted, knownModels, loadFavorites, parseFavorite,
+  providerCapabilities, providerNames, providers, subagentSupported, type Choice, type Model,
+} from "./agents";
 import { ProviderBadge } from "./Badge";
 import { writeDevice } from "./device";
 import { Icon } from "./Icon";
@@ -28,6 +31,7 @@ type Props = {
   fresh: boolean;
   modifier: string;
   pick: (choice: Choice) => void;
+  rescan: () => void;
   connect: (provider: Provider) => void;
   disconnect: () => void;
 };
@@ -57,6 +61,7 @@ export function ModelMenu(props: Props) {
     setTab(!sending && favorites.length ? "favorites" : choice.provider);
     setQuery("");
     showAll(false);
+    props.rescan();
     if (matchMedia("(pointer: fine)").matches) search.current?.focus();
   }
 
@@ -75,7 +80,7 @@ export function ModelMenu(props: Props) {
       const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id);
       return found ? [{ ...found, provider: item.provider }] : [];
     });
-  const matches = listed.filter(row => (!props.child || row.provider === "codex" || row.provider === "claude") && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
+  const matches = listed.filter(row => (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
   const setup = provider && agent?.[provider];
@@ -120,7 +125,7 @@ export function ModelMenu(props: Props) {
       <div className="model-rail" role="group" aria-label={a.provider}>
         <button type="button" aria-pressed={tab === "favorites"} title={a.favorites} aria-label={a.favorites}
           onClick={() => setTab("favorites")}><Icon name="star" /></button>
-        {providers.filter(item => !props.child || item === "codex" || item === "claude").filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
+        {providers.filter(item => !props.child || subagentSupported(agent, item)).filter(item => item !== "acp" || !agent?.acp || choice.provider === "acp").map(item =>
           <button key={item} type="button" aria-pressed={tab === item} title={providerNames[item]} aria-label={providerNames[item]}
             data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
             <ProviderBadge provider={item} />
@@ -157,7 +162,7 @@ export function ModelMenu(props: Props) {
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>
-                <p>{provider === "acp" || provider === "antigravity" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
+                <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
               </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
                 {ask ? sending ? a.trustSend : a.trustConnect : a.fetchModels}
@@ -180,8 +185,10 @@ export function ModelMenu(props: Props) {
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>
         {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{a.disconnect}</button>}
-        <small>{choice.provider === "codex" && choice.access === "edit" ? a.codexEdit : a.levelHelp[choice.access]}{" "}
-          {choice.provider === "antigravity" ? a.cliRules : choice.provider === "acp" ? a.limits : a.readerLimits}
+        <small>{providerCapabilities(agent, choice.provider)?.switchAccessLive && choice.access === "edit" ? a.codexEdit : a.levelHelp[choice.access]}{" "}
+          {providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "partial" ? a.cliRules
+            : providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "unsupported" ? a.limits
+              : a.readerLimits}
           {fresh && " " + a.privacy}</small>
       </div>
     </div>

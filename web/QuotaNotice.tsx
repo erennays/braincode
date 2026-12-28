@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ProviderBadge } from "./Badge";
-import { providerNames, type Choice } from "./agents";
+import { providerNames, subagentSupported, type Choice } from "./agents";
 import type { Language } from "./language";
 import { alternatives, quota } from "./quota";
 import type { AgentStatus, Provider } from "./workspaceApi";
@@ -40,7 +40,7 @@ export function QuotaNotice({ child, agent, choice, model, language, disabled, p
   }, [next]);
   const current = quota(agent.limits, choice.provider, model, now);
   const limited = agent.error === "quota" && agent.provider === choice.provider;
-  const options = alternatives(agent, choice.provider, now).filter(o => !child || o.provider === "codex" || o.provider === "claude");
+  const options = alternatives(agent, choice.provider, now).filter(o => !child || subagentSupported(agent, o.provider));
   const selected = options.find(o => o.provider === target);
   const percent = (v: number) => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }).format(v / 100);
   if (!current.reached && !current.near && !limited) {

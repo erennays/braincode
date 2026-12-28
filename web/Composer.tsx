@@ -14,7 +14,10 @@ import { useDraft } from "./drafts";
 import { Followups, queueCopy } from "./Followups";
 import { maxFiles, prepare, type Held } from "./fileData";
 import { agentCopy, agentNotice } from "./agentCopy";
-import { isTrusted, knownModels, loadChoice, permits, providers, rememberModels, saveChoice, trust, type Choice } from "./agents";
+import {
+  isTrusted, knownModels, loadChoice, permits, planSupported, providerCapabilities, providers,
+  readOnlyUnverified, rememberModels, resolveChoice, saveChoice, subagentSupported, trust, type Choice,
+} from "./agents";
 import type { Language } from "./language";
 import { ApprovalCard } from "./Steps";
 import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provider, type Snapshot } from "./workspaceApi";
@@ -41,6 +44,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const [held, setHeld] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [infoNotice, setInfoNotice] = useState<string>();
   // A message waiting for its session, first for folder trust and then for the connection.
   const [queued, setQueued] = useState<"trust" | "connect">();
   const generation = useRef(0);
@@ -63,13 +67,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const parent = state.chats.find(c => c.id === state.chat)?.parent;
   const initial: Choice = stored
     ?? { provider: live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
-  const choice: Choice = !parent ? initial : initial.provider === "codex" || initial.provider === "claude"
+  const choice: Choice = !parent ? initial : subagentSupported(agent, initial.provider)
     ? { ...initial, access: "read" }
     : { provider: agent?.codex && !agent.claude ? "claude" : "codex", model: null, access: "read" };
   const handoff = transfer?.provider === choice.provider ? transfer : undefined;
   const modelsOf = (provider: Provider) =>
     live?.provider === provider && live.phase !== "connecting" ? live.models.choices : knownModels(provider);
   const session = live?.provider === choice.provider && permits(live, choice.access) ? live : undefined;
+  const activeCapabilities = providerCapabilities(agent, choice.provider);
   const models = modelsOf(choice.provider) ?? [];
   const model = models.find(item => item.id === (choice.model ?? session?.models.current))
     ?? (choice.model ? undefined : models.find(item => item.id === "default"));
@@ -78,7 +83,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       : (model.id === session?.models.current ? session.effort : null) ?? model.defaultEffort
     : undefined;
   const locked = busy || pending || !state.available || !!state.chats.find(c => c.id === parent)?.archived;
-  const supported = choice.provider === "codex" || choice.provider === "claude" || choice.provider === "copilot";
+  const supported = planSupported(activeCapabilities);
+  const unverifiedReadOnly = choice.access === "read" && readOnlyUnverified(activeCapabilities);
   const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
   const canQueue = !agent?.planning && !choice.plan && canSubmit && waiting === "running";
@@ -104,7 +110,15 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       if (sequence !== generation.current) return undefined;
       setAgent(next);
       setFailure(undefined);
-      if (next.phase === "ready" || next.phase === "running") rememberModels(next.provider, next.models.choices);
+      if (next.phase === "ready" || next.phase === "running") {
+        rememberModels(next.provider, next.models.choices);
+        if (choice.plan && next.provider === choice.provider && next.capabilities.plan === "unsupported") {
+          const cleared: Choice = { ...choice, plan: undefined, access: "read" };
+          choose(cleared);
+          saveChoice(state.chat!, cleared);
+          setInfoNotice("planDisabled");
+        }
+      }
       if (action.type === "status" && resumeId.current !== undefined && next.phase !== "connecting") {
         const id = resumeId.current;
         resumeId.current = undefined;
@@ -155,13 +169,20 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
 
   async function prompt(status: AgentStatus) {
     setQueued(undefined);
-    const offered = status.models.choices.find(item => item.id === (choice.model ?? status.models.current));
+    const effectiveModel = choice.model ?? status.models.current;
+    const offered = status.models.choices.find(item => item.id === effectiveModel);
     if (status.provider !== choice.provider) return setFailure("stale");
     if (choice.model && !offered) {
       setFailure("modelUnavailable");
       return;
     }
-    if (!status.images && files.some(file => file.mime !== "text/plain")) {
+    if (!effectiveModel && status.models.choices.length > 0) {
+      setFailure("modelRequired");
+      menu.current?.showPopover();
+      return;
+    }
+    const allowsImages = offered?.images ?? status.images;
+    if (!allowsImages && files.some(file => file.mime !== "text/plain")) {
       setFailure("noImages");
       return;
     }
@@ -189,9 +210,12 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   }
 
   async function connect(provider: Provider, send: boolean) {
-    if (parent && provider !== "claude" && provider !== "codex") return;
+    if (parent && !subagentSupported(agent, provider)) return;
     trust(provider, folder);
-    const nextAccess = parent ? "read" : choice.access;
+    const resolved = choice.provider !== provider
+      ? resolveChoice(choice, { provider, access: choice.access, model: null }, providerCapabilities(agent, provider), !!parent)
+      : { choice, planDisabled: false };
+    const nextAccess = resolved.choice.access;
     if (choice.provider !== provider) pick({ provider, access: nextAccess, model: null });
     if (live) {
       const after = await request({ type: "disconnect" });
@@ -202,14 +226,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   }
 
   function pick(next: Choice) {
-    if (parent && next.provider !== "claude" && next.provider !== "codex") return;
-    if (parent) next = { ...next, access: "read" };
-    if (choice.plan && next.plan === undefined) next = { ...next, plan: true, access: "read" };
-    if (next.provider !== choice.provider) setTransfer(undefined);
+    if (parent && !subagentSupported(agent, next.provider)) return;
+    const { choice: resolved, planDisabled } = resolveChoice(choice, next, providerCapabilities(agent, next.provider), !!parent);
+    if (resolved.provider !== choice.provider) setTransfer(undefined);
     setHeld(false);
-    choose(next);
+    choose(resolved);
     setFailure(undefined);
-    saveChoice(state.chat!, next);
+    setInfoNotice(planDisabled ? "planDisabled" : undefined);
+    saveChoice(state.chat!, resolved);
   }
 
   function resume() {
@@ -355,6 +379,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       {notice === "reconnectQueue" ? q.reconnect : agentNotice(language, notice)}
       {failure && <button type="button" onClick={() => request({ type: "status" })}>{t.refresh}</button>}
     </div>}
+    {infoNotice && <div className="agent-notice" role="status">{agentNotice(language, infoNotice)}</div>}
+    {unverifiedReadOnly && !waiting && <div className="agent-notice" role="status">{agentNotice(language, "readOnlyUnverified")}</div>}
     {fileError && <div className="agent-notice" role="alert">{agentNotice(language, fileError)}</div>}
     <div className="composer-controls">
       <button type="button" className="square attach" title={a.attach} aria-label={a.attach} disabled={!canAttach}
@@ -371,6 +397,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         <ModelMenu child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
           fresh={!session && state.messages.length > 0} modifier={modifier} pick={pick}
+          rescan={() => { if (!waiting) void request({ type: "rescan" }); }}
           connect={provider => {
             const sending = queued === "trust" && provider === choice.provider;
             if (sending) menu.current?.hidePopover();

@@ -37,6 +37,7 @@ struct Handoff {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Status,
+    Rescan,
     Enqueue {
         body: String,
         #[serde(default)]
@@ -101,6 +102,14 @@ pub enum Provider {
 }
 
 impl Provider {
+    const ALL: [Self; 5] = [
+        Self::Codex,
+        Self::Claude,
+        Self::Antigravity,
+        Self::Copilot,
+        Self::Acp,
+    ];
+
     fn name(self) -> &'static str {
         match self {
             Self::Acp => "acp",
@@ -110,6 +119,306 @@ impl Provider {
             Self::Copilot => "copilot",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Support {
+    Supported,
+    Partial,
+    Unsupported,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AuthState {
+    Authenticated,
+    Required,
+    Unsupported,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallState {
+    Installed,
+    Missing,
+    Unconfigured,
+    InvalidPath,
+    PermissionDenied,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Capabilities {
+    pub verified_read_only: Support,
+    pub plan: Support,
+    pub switch_access_live: bool,
+    pub subagents: bool,
+    pub models: Support,
+    pub effort: Support,
+    pub images: Support,
+    pub commands: Support,
+    pub questions: Support,
+    pub async_questions: Support,
+    pub context_window: Support,
+    pub usage: Support,
+    pub session_resume: Support,
+    pub text_attachments: bool,
+    pub local_history_edit: bool,
+    pub local_fork: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderReadiness {
+    pub id: Provider,
+    pub install: InstallState,
+    pub auth: AuthState,
+    pub error: Option<&'static str>,
+    pub capabilities: Capabilities,
+}
+
+#[derive(Clone, Copy)]
+struct Discovery {
+    acp: Option<&'static str>,
+    codex: Option<&'static str>,
+    claude: Option<&'static str>,
+    antigravity: Option<&'static str>,
+    copilot: Option<&'static str>,
+    checked: Instant,
+}
+
+impl Discovery {
+    const TTL: Duration = Duration::from_secs(15);
+
+    fn scan() -> Self {
+        Self {
+            acp: acp::command().err(),
+            codex: codex::command().err(),
+            claude: claude::command().err(),
+            antigravity: acp::antigravity().err(),
+            copilot: acp::copilot(Access::Read).err(),
+            checked: Instant::now(),
+        }
+    }
+
+    fn error(self, provider: Provider) -> Option<&'static str> {
+        match provider {
+            Provider::Acp => self.acp,
+            Provider::Codex => self.codex,
+            Provider::Claude => self.claude,
+            Provider::Antigravity => self.antigravity,
+            Provider::Copilot => self.copilot,
+        }
+    }
+}
+
+fn install_state(error: Option<&'static str>) -> InstallState {
+    match error {
+        None => InstallState::Installed,
+        Some("providerMissing") => InstallState::Missing,
+        Some("unconfigured") => InstallState::Unconfigured,
+        Some("permissionDenied") => InstallState::PermissionDenied,
+        Some(_) => InstallState::InvalidPath,
+    }
+}
+
+fn auth_from_error(error: Option<&'static str>) -> AuthState {
+    match error {
+        Some("codexLogin" | "subscriptionRequired" | "authRequired") => AuthState::Required,
+        Some("accountUnsupported") => AuthState::Unsupported,
+        _ => AuthState::Unknown,
+    }
+}
+
+fn base_capabilities(provider: Provider) -> Capabilities {
+    Capabilities {
+        verified_read_only: match provider {
+            Provider::Codex | Provider::Claude | Provider::Copilot => Support::Supported,
+            Provider::Antigravity => Support::Partial,
+            Provider::Acp => Support::Unsupported,
+        },
+        plan: match provider {
+            Provider::Codex | Provider::Claude => Support::Supported,
+            Provider::Copilot => Support::Unknown,
+            Provider::Antigravity | Provider::Acp => Support::Unsupported,
+        },
+        switch_access_live: provider == Provider::Codex,
+        subagents: matches!(provider, Provider::Codex | Provider::Claude),
+        models: match provider {
+            Provider::Codex => Support::Supported,
+            _ => Support::Unknown,
+        },
+        effort: Support::Unknown,
+        images: Support::Unknown,
+        commands: match provider {
+            Provider::Codex => Support::Unsupported,
+            Provider::Claude => Support::Supported,
+            _ => Support::Unknown,
+        },
+        questions: match provider {
+            Provider::Codex => Support::Supported,
+            Provider::Claude => Support::Partial,
+            Provider::Antigravity | Provider::Copilot => Support::Unsupported,
+            Provider::Acp => Support::Unknown,
+        },
+        async_questions: match provider {
+            Provider::Acp => Support::Unknown,
+            _ => Support::Unsupported,
+        },
+        context_window: match provider {
+            Provider::Codex => Support::Partial,
+            Provider::Claude => Support::Unsupported,
+            _ => Support::Unknown,
+        },
+        usage: match provider {
+            Provider::Codex => Support::Supported,
+            Provider::Claude => Support::Partial,
+            _ => Support::Unsupported,
+        },
+        session_resume: match provider {
+            Provider::Acp => Support::Unknown,
+            _ => Support::Unsupported,
+        },
+        text_attachments: true,
+        local_history_edit: true,
+        local_fork: true,
+    }
+}
+
+fn connected_capabilities(provider: Provider, access: Access, client: &Client) -> Capabilities {
+    let mut caps = base_capabilities(provider);
+    let models = client.models();
+    let has_efforts = models.choices.iter().any(|m| !m.efforts.is_empty());
+    match client {
+        Client::Codex(_) => {
+            caps.models = Support::Supported;
+            caps.effort = if has_efforts {
+                Support::Supported
+            } else {
+                Support::Unsupported
+            };
+            caps.images = match models
+                .choices
+                .iter()
+                .find(|m| Some(&m.id) == models.current.as_ref())
+                .and_then(|m| m.images)
+            {
+                Some(true) => Support::Supported,
+                Some(false) => Support::Unsupported,
+                None => Support::Partial,
+            };
+            caps.context_window = Support::Partial;
+        }
+        Client::Claude(_) => {
+            caps.models = if models.choices.is_empty() {
+                Support::Partial
+            } else {
+                Support::Supported
+            };
+            caps.effort = if has_efforts {
+                Support::Supported
+            } else {
+                Support::Unsupported
+            };
+            caps.images = Support::Partial;
+            caps.questions = if access == Access::Read {
+                Support::Unsupported
+            } else {
+                Support::Supported
+            };
+        }
+        Client::Acp(c) => {
+            caps.models = if models.choices.is_empty() {
+                Support::Unsupported
+            } else {
+                Support::Supported
+            };
+            caps.effort = if has_efforts {
+                Support::Partial
+            } else if models.choices.is_empty() {
+                Support::Unknown
+            } else {
+                Support::Unsupported
+            };
+            caps.images = if c.images {
+                Support::Supported
+            } else {
+                Support::Unsupported
+            };
+            caps.commands = if c.commands.is_empty() {
+                Support::Unknown
+            } else {
+                Support::Supported
+            };
+            if provider == Provider::Copilot {
+                caps.plan = if c.plan_supported {
+                    Support::Supported
+                } else {
+                    Support::Unsupported
+                };
+            }
+            if provider == Provider::Acp {
+                caps.async_questions = if c.async_questions {
+                    Support::Supported
+                } else {
+                    Support::Unsupported
+                };
+                caps.questions = caps.async_questions;
+                caps.session_resume = if c.resumable && !c.async_questions {
+                    Support::Partial
+                } else {
+                    Support::Unsupported
+                };
+            }
+            caps.context_window = if c.context.is_some() {
+                Support::Supported
+            } else {
+                Support::Unknown
+            };
+        }
+    }
+    caps
+}
+
+fn readiness_list(
+    discovery: Discovery,
+    active_provider: Provider,
+    active_phase: &str,
+    active_error: Option<&'static str>,
+    active_caps: &Capabilities,
+) -> Vec<ProviderReadiness> {
+    Provider::ALL
+        .into_iter()
+        .map(|id| {
+            let setup = discovery.error(id);
+            let is_active = id == active_provider;
+            let connected = is_active && matches!(active_phase, "ready" | "running");
+            let auth = if connected {
+                match id {
+                    Provider::Codex | Provider::Claude => AuthState::Authenticated,
+                    _ => AuthState::Unknown,
+                }
+            } else if is_active {
+                auth_from_error(active_error)
+            } else {
+                AuthState::Unknown
+            };
+            ProviderReadiness {
+                id,
+                install: install_state(setup),
+                auth,
+                error: setup.or(if is_active { active_error } else { None }),
+                capabilities: if is_active {
+                    active_caps.clone()
+                } else {
+                    base_capabilities(id)
+                },
+            }
+        })
+        .collect()
 }
 
 enum Client {
@@ -179,13 +488,17 @@ pub struct Status {
     claude: Option<&'static str>,
     antigravity: Option<&'static str>,
     copilot: Option<&'static str>,
+    providers: Vec<ProviderReadiness>,
+    capabilities: Capabilities,
     phase: &'static str,
     error: Option<&'static str>,
     models: Models,
 }
 
 impl Status {
-    fn offline(provider: Provider, error: Option<&'static str>) -> Self {
+    fn offline(provider: Provider, error: Option<&'static str>, discovery: Discovery) -> Self {
+        let capabilities = base_capabilities(provider);
+        let providers = readiness_list(discovery, provider, "offline", error, &capabilities);
         Self {
             provider,
             commands: Vec::new(),
@@ -197,21 +510,38 @@ impl Status {
             question: None,
             images: false,
             effort: None,
-            acp: acp::command().err(),
-            codex: codex::command().err(),
-            claude: claude::command().err(),
-            antigravity: acp::antigravity().err(),
-            copilot: acp::copilot(Access::Read).err(),
+            acp: discovery.acp,
+            codex: discovery.codex,
+            claude: discovery.claude,
+            antigravity: discovery.antigravity,
+            copilot: discovery.copilot,
+            providers,
+            capabilities,
             phase: "offline",
             error,
             models: Models::default(),
         }
     }
 
+    fn apply_discovery(&mut self, discovery: Discovery) {
+        self.acp = discovery.acp;
+        self.codex = discovery.codex;
+        self.claude = discovery.claude;
+        self.antigravity = discovery.antigravity;
+        self.copilot = discovery.copilot;
+        self.providers = readiness_list(
+            discovery,
+            self.provider,
+            self.phase,
+            self.error,
+            &self.capabilities,
+        );
+    }
+
     /// Codex sets its sandbox per turn. The other CLIs fix their tools at launch.
     fn permits(&self, access: Access) -> bool {
         access == self.access
-            || self.provider == Provider::Codex
+            || self.capabilities.switch_access_live
             || (access != Access::Read && self.access != Access::Read)
     }
 }
@@ -228,17 +558,39 @@ struct Session {
 }
 
 impl Session {
-    fn view(&self) -> Status {
-        Status {
+    fn view(&self, discovery: Discovery) -> Status {
+        let mut status = Status {
             approvals: self.control.waiting(),
             question: self.control.form(),
             ..self.status.clone()
+        };
+        status.apply_discovery(discovery);
+        status
+    }
+}
+
+#[derive(Default)]
+struct StateData {
+    sessions: HashMap<i64, Session>,
+    discovery: Option<Discovery>,
+}
+
+impl StateData {
+    fn discovery(&mut self, force: bool) -> Discovery {
+        if !force
+            && let Some(cached) = self.discovery
+            && cached.checked.elapsed() < Discovery::TTL
+        {
+            return cached;
         }
+        let fresh = Discovery::scan();
+        self.discovery = Some(fresh);
+        fresh
     }
 }
 
 #[derive(Default, Clone)]
-pub struct Pool(Arc<Mutex<HashMap<i64, Session>>>);
+pub struct Pool(Arc<Mutex<StateData>>);
 
 fn finish(
     pool: &Pool,
@@ -246,10 +598,11 @@ fn finish(
     owner: &Control,
     result: std::result::Result<Client, &'static str>,
 ) {
-    let Ok(mut sessions) = pool.0.lock() else {
+    let Ok(mut state) = pool.0.lock() else {
         return;
     };
-    let Some(session) = sessions.get_mut(&chat) else {
+    let discovery = state.discovery(false);
+    let Some(session) = state.sessions.get_mut(&chat) else {
         return;
     };
     if !Arc::ptr_eq(&owner.cancel, &session.control.cancel) {
@@ -260,6 +613,7 @@ fn finish(
     match result {
         Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
+            session.status.error = None;
             session.status.context = match &client {
                 Client::Acp(c) => c.context,
                 Client::Codex(c) => c.context,
@@ -272,10 +626,17 @@ fn finish(
             };
             session.status.images = client.images();
             session.status.models = client.models().clone();
+            session.status.capabilities =
+                connected_capabilities(session.status.provider, session.status.access, &client);
+            session.status.apply_discovery(discovery);
             session.client = Some(client);
         }
-        Ok(_) => session.status = Status::offline(session.status.provider, Some("cancelled")),
-        Err(e) => session.status = Status::offline(session.status.provider, Some(e)),
+        Ok(_) => {
+            session.status = Status::offline(session.status.provider, Some("cancelled"), discovery);
+        }
+        Err(e) => {
+            session.status = Status::offline(session.status.provider, Some(e), discovery);
+        }
     }
 }
 
@@ -461,7 +822,10 @@ fn dispatch_with_session(
     };
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
-    let mut sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+    let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+    let force_scan = matches!(request.action, Action::Rescan | Action::Connect { .. });
+    let discovery = state.discovery(force_scan);
+    let sessions = &mut state.sessions;
     if matches!(
         request.action,
         Action::Connect { .. }
@@ -504,11 +868,14 @@ fn dispatch_with_session(
         if s.client.as_mut().is_some_and(|client| !client.alive()) || s.folder != folder {
             s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
-            s.status = Status::offline(s.status.provider, Some("disconnected"));
+            s.status = Status::offline(s.status.provider, Some("disconnected"), discovery);
         }
         if let Some(Client::Acp(c)) = &mut s.client {
             c.refresh_commands();
             s.status.commands = c.commands.clone();
+            if !c.commands.is_empty() {
+                s.status.capabilities.commands = Support::Supported;
+            }
         }
         s.touched = Instant::now();
     }
@@ -574,7 +941,7 @@ fn dispatch_with_session(
                     files: files.clone(),
                 },
             )?;
-            Ok(s.view())
+            Ok(s.view(discovery))
         }
         Action::ChangeQueue {
             id,
@@ -583,23 +950,23 @@ fn dispatch_with_session(
         } => {
             outbox::change(&db, chat, *id, operation, body.as_deref())?;
             Ok(entry
-                .map(|s| s.view())
-                .unwrap_or_else(|| Status::offline(Provider::Acp, None)))
+                .map(|s| s.view(discovery))
+                .unwrap_or_else(|| Status::offline(Provider::Acp, None, discovery)))
         }
-        Action::Status => Ok(entry
-            .map(|s| s.view())
-            .unwrap_or_else(|| Status::offline(Provider::Acp, None))),
+        Action::Status | Action::Rescan => Ok(entry
+            .map(|s| s.view(discovery))
+            .unwrap_or_else(|| Status::offline(Provider::Acp, None, discovery))),
         Action::Answer { id, answers } => {
             let s = entry.ok_or(Error::Stale)?;
             s.control.submit(*id, answers)?;
-            Ok(s.view())
+            Ok(s.view(discovery))
         }
         Action::Decide { id, allow } => {
             let s = entry.ok_or(Error::Stale)?;
             if !s.control.decide(*id, *allow) {
                 return Err(Error::Stale);
             }
-            Ok(s.view())
+            Ok(s.view(discovery))
         }
         Action::Connect { provider, access } => {
             if let Some(s) = entry
@@ -610,7 +977,7 @@ fn dispatch_with_session(
                     && s.status.access == *access
                     && !s.control.cancelled()
                 {
-                    return Ok(s.view());
+                    return Ok(s.view(discovery));
                 }
                 return Err(Error::Running);
             }
@@ -639,9 +1006,10 @@ fn dispatch_with_session(
                 return Err(Error::Stale);
             }
             let (provider, access) = (*provider, *access);
-            let mut status = Status::offline(provider, None);
+            let mut status = Status::offline(provider, None, discovery);
             status.phase = "connecting";
             status.access = access;
+            status.apply_discovery(discovery);
             let control = Control::default();
             sessions.insert(
                 chat,
@@ -655,7 +1023,7 @@ fn dispatch_with_session(
                     touched: Instant::now(),
                 },
             );
-            drop(sessions);
+            drop(state);
             thread::spawn(move || {
                 let _lease = lease;
                 let acp = |argv: transport::Result<Vec<String>>, required| {
@@ -708,7 +1076,7 @@ fn dispatch_with_session(
             }
             let provider = s.status.provider;
             sessions.remove(&chat);
-            Ok(Status::offline(provider, None))
+            Ok(Status::offline(provider, None, discovery))
         }
         Action::Disconnect | Action::Cancel => {
             if db.table_exists(None, "reconnect")? {
@@ -723,18 +1091,22 @@ fn dispatch_with_session(
                 if s.status.phase == "running" {
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
-                    return Ok(s.view());
+                    return Ok(s.view(discovery));
                 }
                 if s.status.phase == "connecting" {
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
                     sessions.remove(&chat);
-                    return Ok(Status::offline(provider, cancelling.then_some("cancelled")));
+                    return Ok(Status::offline(
+                        provider,
+                        cancelling.then_some("cancelled"),
+                        discovery,
+                    ));
                 }
                 sessions.remove(&chat);
-                return Ok(Status::offline(provider, None));
+                return Ok(Status::offline(provider, None, discovery));
             }
-            Ok(Status::offline(Provider::Acp, None))
+            Ok(Status::offline(Provider::Acp, None, discovery))
         }
         Action::Prompt {
             provider,
@@ -858,6 +1230,7 @@ fn dispatch_with_session(
             s.status.phase = "running";
             s.status.access = access;
             s.status.effort = effort.clone();
+            s.status.apply_discovery(discovery);
             let status = s.status.clone();
             let body = attachments::text(body, files);
             // Keep the transfer out of stored prompts so future handoffs never recursively include it.
@@ -881,7 +1254,7 @@ fn dispatch_with_session(
                 _ => body,
             };
             let files: Vec<_> = files.iter().filter(|f| f.image()).cloned().collect();
-            drop(sessions);
+            drop(state);
             thread::spawn(move || {
                 let _lease = lease;
                 let mut reply = Reply::default();
@@ -1007,8 +1380,9 @@ impl Pool {
 
     /// Conversations whose agent waits for an answer or an approval.
     pub fn waiting(&self) -> Result<Vec<i64>> {
-        let sessions = self.0.lock().map_err(|_| Error::Agent)?;
-        Ok(sessions
+        let state = self.0.lock().map_err(|_| Error::Agent)?;
+        Ok(state
+            .sessions
             .iter()
             .filter(|(_, s)| s.control.needs_input() || !s.control.waiting().is_empty())
             .map(|(id, _)| *id)
@@ -1092,21 +1466,22 @@ impl Pool {
     }
 
     pub fn rewind<T>(&self, chat: i64, change: impl FnOnce() -> Result<T>) -> Result<T> {
-        let mut sessions = self.0.lock().map_err(|_| Error::Agent)?;
-        if sessions
+        let mut state = self.0.lock().map_err(|_| Error::Agent)?;
+        if state
+            .sessions
             .get(&chat)
             .is_some_and(|s| matches!(s.status.phase, "running" | "connecting"))
         {
             return Err(Error::Running);
         }
         let result = change()?;
-        sessions.remove(&chat);
+        state.sessions.remove(&chat);
         Ok(result)
     }
 
     pub fn prune(&self, db: &Connection) {
-        if let Ok(mut sessions) = self.0.lock() {
-            sessions.retain(|id, s| {
+        if let Ok(mut state) = self.0.lock() {
+            state.sessions.retain(|id, s| {
                 let keep: bool = db
                     .query_row(
                         "SELECT EXISTS(SELECT 1 FROM chat_folders WHERE chat=? AND folder=?)",
@@ -1129,8 +1504,8 @@ impl Pool {
             loop {
                 thread::sleep(Duration::from_secs(60));
                 let Some(pool) = weak.upgrade() else { break };
-                if let Ok(mut sessions) = pool.lock() {
-                    sessions.retain(|_, s| {
+                if let Ok(mut state) = pool.lock() {
+                    state.sessions.retain(|_, s| {
                         s.status.phase == "running"
                             || s.touched.elapsed() < Duration::from_secs(900)
                     });
@@ -1168,9 +1543,9 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+    let state = pool.0.lock().map_err(|_| Error::Agent)?;
     for row in &mut rows {
-        if let Some(session) = sessions.get(&row.id) {
+        if let Some(session) = state.sessions.get(&row.id) {
             if matches!(session.status.phase, "running" | "connecting") {
                 row.phase = session.status.phase.into();
                 row.question = session.control.form();
@@ -1218,9 +1593,10 @@ pub async fn handle(
 
 pub async fn pending_questions(State(pool): State<Pool>) -> Result<Json<Vec<i64>>> {
     tokio::task::spawn_blocking(move || {
-        let sessions = pool.0.lock().map_err(|_| Error::Agent)?;
+        let state = pool.0.lock().map_err(|_| Error::Agent)?;
         Ok(Json(
-            sessions
+            state
+                .sessions
                 .iter()
                 .filter(|(_, s)| {
                     s.status.phase == "running"

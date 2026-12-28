@@ -87,6 +87,34 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
+export type Support = "supported" | "partial" | "unsupported" | "unknown";
+export type AuthState = "authenticated" | "required" | "unsupported" | "unknown";
+export type InstallState = "installed" | "missing" | "unconfigured" | "invalidPath" | "permissionDenied";
+export type Capabilities = {
+  verifiedReadOnly: Support;
+  plan: Support;
+  switchAccessLive: boolean;
+  subagents: boolean;
+  models: Support;
+  effort: Support;
+  images: Support;
+  commands: Support;
+  questions: Support;
+  asyncQuestions: Support;
+  contextWindow: Support;
+  usage: Support;
+  sessionResume: Support;
+  textAttachments: boolean;
+  localHistoryEdit: boolean;
+  localFork: boolean;
+};
+export type ProviderReadiness = {
+  id: Provider;
+  install: InstallState;
+  auth: AuthState;
+  error: string | null;
+  capabilities: Capabilities;
+};
 export type Answer = { files?: Attachment[]; selected: number[]; text: string };
 export type QuestionForm = { asynchronous: boolean; id: number; questions: {
   question: string; multiple: boolean; options: { label: string; description?: string | null }[];
@@ -110,17 +138,19 @@ export type AgentStatus = {
   claude: string | null;
   antigravity: string | null;
   copilot: string | null;
+  providers: ProviderReadiness[];
+  capabilities: Capabilities;
   effort: string | null;
   phase: "offline" | "connecting" | "ready" | "running";
   error: string | null;
-  models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string }[] };
+  models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string; images?: boolean }[] };
 };
 export type AgentAction =
   | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
   | { type: "resume"; id: number }
-  | { type: "status" | "fresh" | "disconnect" | "cancel" }
+  | { type: "status" | "rescan" | "fresh" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
   | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };

@@ -1,5 +1,5 @@
 import { readDevice, writeDevice } from "./device";
-import type { Access, AgentStatus, Provider } from "./workspaceApi";
+import type { Access, AgentStatus, Capabilities, Provider, ProviderReadiness } from "./workspaceApi";
 
 export const providers = ["codex", "claude", "antigravity", "copilot", "acp"] as const;
 export const providerNames: Record<Provider, string> = {
@@ -44,6 +44,7 @@ export function knownModels(provider: Provider): Model[] | undefined {
   return saved.filter(item => typeof item?.id === "string" && typeof item.name === "string").map(item => ({
     id: item.id, name: item.name, efforts: strings(item.efforts),
     defaultEffort: typeof item.defaultEffort === "string" ? item.defaultEffort : undefined,
+    images: typeof item.images === "boolean" ? item.images : undefined,
   }));
 }
 export const rememberModels = (provider: Provider, models: Model[]) => writeDevice("models." + provider, models);
@@ -63,9 +64,49 @@ export function parseFavorite(value: string) {
   return { provider: value.slice(0, split) as Provider, id: value.slice(split + 1) };
 }
 
+export function providerReadiness(agent: AgentStatus | undefined, provider: Provider): ProviderReadiness | undefined {
+  return agent?.providers?.find(item => item.id === provider);
+}
+
+export function providerCapabilities(agent: AgentStatus | undefined, provider: Provider): Capabilities | undefined {
+  if (agent && agent.phase !== "offline" && agent.provider === provider) return agent.capabilities;
+  return providerReadiness(agent, provider)?.capabilities;
+}
+
+export const planSupported = (capabilities: Capabilities | undefined) =>
+  capabilities ? capabilities.plan !== "unsupported" : false;
+
+export const readOnlyUnverified = (capabilities: Capabilities | undefined) =>
+  !!capabilities && capabilities.verifiedReadOnly !== "supported";
+
+export const subagentSupported = (agent: AgentStatus | undefined, provider: Provider) =>
+  providerCapabilities(agent, provider)?.subagents ?? (provider === "codex" || provider === "claude");
+
+/** Adjusts selection when switching providers or modes without ever widening permissions. */
+export function resolveChoice(
+  current: Choice,
+  next: Choice,
+  capabilities: Capabilities | undefined,
+  child: boolean,
+): { choice: Choice; planDisabled: boolean } {
+  const switching = next.provider !== current.provider;
+  let adjusted: Choice = switching ? { ...next, effort: undefined } : { ...next };
+  if (child) adjusted = { ...adjusted, access: "read" };
+  const wantsPlan = adjusted.plan ?? (current.plan === true);
+  if (wantsPlan) {
+    if (capabilities && capabilities.plan === "unsupported") {
+      return { choice: { ...adjusted, plan: undefined, access: "read" }, planDisabled: true };
+    }
+    adjusted = { ...adjusted, plan: true, access: "read" };
+  }
+  return { choice: adjusted, planDisabled: false };
+}
+
 /** Codex sets its sandbox per message. Other agents fix their tools at launch, so leaving or entering read-only restarts them. */
 export const permits = (session: AgentStatus, access: Access) =>
-  session.access === access || session.provider === "codex" || (session.access !== "read" && access !== "read");
+  session.access === access
+  || (session.capabilities?.switchAccessLive ?? session.provider === "codex")
+  || (session.access !== "read" && access !== "read");
 
 /** Keeps the selected model visible while a long list is folded. */
 export function foldModels<T extends { id: string }>(models: T[], selected: string | null, limit = 6) {
