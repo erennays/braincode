@@ -134,8 +134,8 @@ impl Report {
         if self.tokens.is_some() || self.cost_usd.is_some() {
             let tokens = self.tokens.unwrap_or_default();
             db.execute(
-                "INSERT INTO agent_usage(message,provider,model,input,cached,output,reasoning,processed,partial,cost_usd)
-                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO agent_usage(message,provider,model,input,cached,output,reasoning,processed,partial,cost_usd,profile)
+                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?,(SELECT profile FROM agent_replies WHERE message=?))",
                 params![
                     message,
                     provider,
@@ -146,7 +146,7 @@ impl Report {
                     tokens.reasoning.and_then(|n| i64::try_from(n).ok()),
                     tokens.processed.and_then(|n| i64::try_from(n).ok()),
                     tokens.partial || self.tokens.is_none(),
-                    self.cost_usd
+                    self.cost_usd,message
                 ],
             )?;
         }
@@ -171,6 +171,7 @@ pub struct Window {
 
 #[derive(Serialize)]
 struct Total {
+    profile: Option<String>,
     provider: String,
     model: Option<String>,
     turns: i64,
@@ -255,12 +256,13 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     let models = db
         .prepare(
             "SELECT provider,model,count(*),sum(input),sum(cached),sum(output),sum(reasoning),
-            sum(coalesce(processed,input+output)),max(partial) FROM agent_usage
-            WHERE created > unixepoch()-?*86400 GROUP BY provider,model
+            sum(coalesce(processed,input+output)),max(partial),profile FROM agent_usage
+            WHERE created > unixepoch()-?*86400 GROUP BY provider,model,profile
             ORDER BY sum(input)+sum(output) DESC LIMIT 100",
         )?
         .query_map([request.days], |r| {
             Ok(Total {
+                profile: r.get(9)?,
                 provider: r.get(0)?,
                 model: r.get(1)?,
                 turns: r.get(2)?,

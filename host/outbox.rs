@@ -167,6 +167,7 @@ fn decode(files: &str) -> Result<Vec<Attachment>> {
 
 #[derive(Serialize)]
 pub struct Preview {
+    profile: Option<String>,
     id: i64,
     body: String,
     files: i64,
@@ -177,11 +178,12 @@ pub struct Preview {
 
 pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {
     let mut query = db.prepare(
-        "SELECT id,body,file_count,provider,model,access FROM followups
+        "SELECT id,body,file_count,provider,model,access,profile FROM followups
          WHERE chat=? ORDER BY position,id",
     )?;
     let rows = query.query_map([chat], |r| {
         Ok(Preview {
+            profile: r.get(6)?,
             id: r.get(0)?,
             body: r.get(1)?,
             files: r.get(2)?,
@@ -194,6 +196,7 @@ pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {
 }
 
 pub struct Pending {
+    pub profile: String,
     pub batch: i64,
     pub provider: String,
     pub model: Option<String>,
@@ -212,11 +215,11 @@ pub fn enqueue(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Resu
     let files = encode(&entry.files)?;
     let access = serde_json::to_string(&entry.access).map_err(|_| Error::Invalid)?;
     let inserted = db.execute(
-        "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,position)
-         SELECT ?,?,?,?,?,?,?,?,?,?,COALESCE(MAX(position),0)+1 FROM followups
+        "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,profile,position)
+         SELECT ?,?,?,?,?,?,?,?,?,?,?,COALESCE(MAX(position),0)+1 FROM followups
          WHERE chat=? HAVING COUNT(*)<100",
         params![chat, folder, entry.batch, entry.provider, entry.model, entry.effort, access,
-            entry.body, files, entry.files.len() as i64, chat],
+            entry.body, files, entry.files.len() as i64,entry.profile, chat],
     )?;
     if inserted != 1 {
         return Err(Error::Invalid);
@@ -226,7 +229,7 @@ pub fn enqueue(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Resu
 
 pub fn next(db: &Connection, chat: i64, folder: &str) -> Result<(i64, Pending)> {
     let mut query = db.prepare(
-        "SELECT id,batch,provider,model,effort,access,body,files,folder
+        "SELECT id,batch,provider,model,effort,access,body,files,folder,profile
          FROM followups WHERE chat=? ORDER BY position,id LIMIT 1",
     )?;
     let mut rows = query.query([chat])?;
@@ -238,6 +241,7 @@ pub fn next(db: &Connection, chat: i64, folder: &str) -> Result<(i64, Pending)> 
     Ok((
         row.get(0)?,
         Pending {
+            profile: row.get::<_, Option<String>>(9)?.ok_or(Error::Forbidden)?,
             batch: row.get(1)?,
             provider: row.get(2)?,
             model: row.get(3)?,

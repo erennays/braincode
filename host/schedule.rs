@@ -22,7 +22,8 @@ pub struct Plan {
     /// None opens a new conversation for every run.
     chat: Option<i64>,
     body: String,
-    provider: Provider,
+    provider: Option<Provider>,
+    profile: Option<String>,
     model: Option<String>,
     access: Access,
     days: u8,
@@ -107,7 +108,8 @@ fn plan(r: &Row) -> rusqlite::Result<Plan> {
         project: r.get("project")?,
         chat: r.get("chat")?,
         body: r.get("body")?,
-        provider: serde_json::from_str(&r.get::<_, String>("provider")?).unwrap_or_default(),
+        profile: Some(r.get::<_, Option<String>>("profile")?.unwrap_or_default()),
+        provider: serde_json::from_str(&r.get::<_, String>("provider")?).ok(),
         model: r.get("model")?,
         access: serde_json::from_str(&r.get::<_, String>("access")?).unwrap_or_default(),
         days: r.get("days")?,
@@ -117,6 +119,9 @@ fn plan(r: &Row) -> rusqlite::Result<Plan> {
 }
 
 fn save(db: &Connection, entry: Option<(i64, i64)>, plan: &Plan) -> Result<()> {
+    let provider = plan.provider.ok_or(Error::Invalid)?;
+    let profile = plan.profile.as_deref().unwrap_or(provider.name());
+    crate::profiles::check(db, plan.project, provider, profile)?;
     let name = workspace::title(&plan.name)?;
     if plan.body.trim().is_empty()
         || plan.body.chars().count() > 120_000
@@ -142,23 +147,23 @@ fn save(db: &Connection, entry: Option<(i64, i64)>, plan: &Plan) -> Result<()> {
         return Err(Error::Invalid);
     }
     let next = next.filter(|_| plan.enabled);
-    let (provider, access) = (encode(plan.provider)?, encode(plan.access)?);
+    let (provider, access) = (encode(provider)?, encode(plan.access)?);
     let changed = if let Some((id, version)) = entry {
         db.execute(
             "UPDATE schedules SET version=version+1,project=?,chat=?,name=?,body=?,provider=?,model=?,
-             access=?,days=?,time=?,enabled=?,next=? WHERE id=? AND version=?",
+             access=?,days=?,time=?,enabled=?,next=?,profile=? WHERE id=? AND version=?",
             params![
                 plan.project, plan.chat, name, plan.body, provider, plan.model, access, plan.days,
-                plan.time, plan.enabled, next, id, version
+                plan.time, plan.enabled, next,profile, id, version
             ],
         )?
     } else {
         db.execute(
-            "INSERT INTO schedules(project,chat,name,body,provider,model,access,days,time,enabled,next)
-             SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM schedules)<100",
+            "INSERT INTO schedules(project,chat,name,body,provider,model,access,days,time,enabled,next,profile)
+             SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM schedules)<100",
             params![
                 plan.project, plan.chat, name, plan.body, provider, plan.model, access, plan.days,
-                plan.time, plan.enabled, next
+                plan.time, plan.enabled, next,profile
             ],
         )?
     };
@@ -239,6 +244,9 @@ fn advance(tx: &Connection, now: i64, blocked: bool) -> Result<Vec<(i64, Plan)>>
         )?;
         if blocked || now - at > GRACE {
             record(tx, id, "missed")?;
+        } else if plan.provider.is_none() || plan.profile.as_deref().is_none_or(str::is_empty) {
+            tx.execute("UPDATE schedules SET enabled=0,next=NULL WHERE id=?", [id])?;
+            record(tx, id, "forbidden")?;
         } else if let Some(run) = claim(tx, id)? {
             runs.push((run, plan));
         } else {
@@ -281,12 +289,16 @@ fn attempt(
         _ => "storage",
     })?;
     folders::resolve(&folder).map_err(|_| "folder")?;
+    let profile = plan.profile.as_deref().ok_or("forbidden")?;
+    crate::profiles::check(db, plan.project, plan.provider.ok_or("forbidden")?, profile)
+        .map_err(|_| "forbidden")?;
     let chat = open_chat(db, run, plan).map_err(|_| "storage")?;
     let result = pool.launch(&Task {
         run,
         project: plan.project,
         chat,
-        provider: plan.provider,
+        profile,
+        provider: plan.provider.ok_or("forbidden")?,
         model: plan.model.as_deref(),
         access: plan.access,
         body: &plan.body,
@@ -411,6 +423,12 @@ fn apply(db: &mut Connection, pool: &Pool, request: Request) -> Result<()> {
         Request::Enable { entry, value } => {
             let plan = load(entry)?;
             let next = if value {
+                crate::profiles::check(
+                    &tx,
+                    plan.project,
+                    plan.provider.ok_or(Error::Forbidden)?,
+                    plan.profile.as_deref().ok_or(Error::Forbidden)?,
+                )?;
                 Some(next(&tx, plan.days, &plan.time, now(&tx)?)?.ok_or(Error::Invalid)?)
             } else {
                 None
@@ -426,6 +444,12 @@ fn apply(db: &mut Connection, pool: &Pool, request: Request) -> Result<()> {
         }
         Request::Run { entry } => {
             let plan = load(entry)?;
+            crate::profiles::check(
+                &tx,
+                plan.project,
+                plan.provider.ok_or(Error::Forbidden)?,
+                plan.profile.as_deref().ok_or(Error::Forbidden)?,
+            )?;
             started = Some((
                 crate::maintenance::work(&tx)?,
                 claim(&tx, entry.0)?.ok_or(Error::Running)?,

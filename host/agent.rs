@@ -792,6 +792,7 @@ fn command_id(argv: &[String]) -> Vec<u8> {
 }
 
 pub(crate) struct Recovery {
+    profile: String,
     project: i64,
     chat: i64,
     revision: i64,
@@ -805,13 +806,13 @@ pub(crate) fn take_recovery(db: &Connection) -> Result<Vec<Recovery>> {
     if !db.table_exists(None, "reconnect")? {
         return Ok(Vec::new());
     }
-    let rows = db.prepare("SELECT f.project,f.chat,s.revision,r.folder,r.session,r.command
+    let rows = db.prepare("SELECT f.project,f.chat,s.revision,r.folder,r.session,r.command,r.profile
         FROM reconnect r JOIN messages m ON m.id=r.message JOIN agent_replies a ON a.message=m.id
         JOIN chat_folders f ON f.chat=m.chat AND f.folder=r.folder JOIN settings s ON s.id=1
-        WHERE a.status='running' AND NOT EXISTS(SELECT 1 FROM messages WHERE chat=m.chat AND id>m.id)
+        WHERE r.profile IS NOT NULL AND r.profile=a.profile AND a.status='running' AND NOT EXISTS(SELECT 1 FROM messages WHERE chat=m.chat AND id>m.id)
         ORDER BY m.id DESC LIMIT 16")?.query_map([], |row| Ok(Recovery {
             project: row.get(0)?, chat: row.get(1)?, revision: row.get(2)?, folder: row.get(3)?,
-            session: row.get(4)?, command: row.get(5)?,
+            session: row.get(4)?, command: row.get(5)?,profile:row.get(6)?,
         }))?.collect::<rusqlite::Result<Vec<_>>>()?;
     db.execute("DELETE FROM reconnect", [])?;
     Ok(rows)
@@ -823,7 +824,7 @@ pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
             project: row.project,
             chat: row.chat,
             previous: None,
-            profile: None,
+            profile: Some(row.profile.clone()),
             revision: Some(row.revision),
             action: Action::Connect {
                 provider: Provider::Acp,
@@ -839,9 +840,6 @@ fn dispatch_with_session(
     mut request: Request,
     recovery: Option<Recovery>,
 ) -> Result<Status> {
-    if request.profile.as_ref().is_some_and(|k| k.len() > 16) {
-        return Err(Error::Forbidden);
-    }
     let mut db = workspace::connection(&folders::data_dir()?)?;
     let lease = match request.action {
         Action::Connect { .. }
@@ -850,6 +848,7 @@ fn dispatch_with_session(
         | Action::Advance { .. } => Some(crate::maintenance::work(&db)?),
         _ => None,
     };
+    let explicit = request.profile.is_some();
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
@@ -948,7 +947,10 @@ fn dispatch_with_session(
     ) {
         let s = entry.as_ref().ok_or(Error::Agent)?;
         let (id, next) = outbox::next(&db, chat, &folder)?;
-        if next.provider != s.status.provider.name() || next.access != s.status.access {
+        if next.profile != s.status.profile
+            || next.provider != s.status.provider.name()
+            || next.access != s.status.access
+        {
             return Err(Error::Stale);
         }
         match request.action {
@@ -1000,6 +1002,7 @@ fn dispatch_with_session(
                 chat,
                 &folder,
                 outbox::Pending {
+                    profile: s.status.profile.clone(),
                     batch: s.batch,
                     provider: s.status.provider.name().into(),
                     model: s.status.models.current.clone(),
@@ -1082,9 +1085,10 @@ fn dispatch_with_session(
             if old.as_deref() != Some(key)
                 && old.is_some()
                 && old != request.previous
-                && (old.as_ref().is_some_and(|k| k.len() > 16)
-                    || key.len() > 16
-                    || request.previous.is_some())
+                && (explicit
+                    || !Provider::ALL
+                        .iter()
+                        .any(|p| Some(p.name()) == old.as_deref()))
             {
                 return Err(Error::Stale);
             }
@@ -1298,13 +1302,13 @@ fn dispatch_with_session(
                     .execute_batch(
                         "CREATE TABLE IF NOT EXISTS reconnect (
                     message INTEGER PRIMARY KEY REFERENCES agent_replies(message) ON DELETE CASCADE,
-                    folder TEXT NOT NULL, session TEXT NOT NULL, command BLOB NOT NULL)",
+                    folder TEXT NOT NULL, session TEXT NOT NULL, command BLOB NOT NULL,profile TEXT)",
                     )
                     .is_ok()
             {
                 let _ = db.execute(
-                    "INSERT INTO reconnect VALUES(?,?,?,?)",
-                    params![id, folder, session, command_id(&argv)],
+                    "INSERT INTO reconnect VALUES(?,?,?,?,?)",
+                    params![id, folder, session, command_id(&argv),s.status.profile],
                 );
             }
             let project = request.project;
@@ -1313,6 +1317,7 @@ fn dispatch_with_session(
             s.status.models.current = model.clone();
             let control = s.control.clone();
             control.clear();
+            let profile = s.status.profile.clone();
             let provider = s.status.provider;
             let mut client = s.client.take().ok_or(Error::Agent)?;
             s.status.context = None;
@@ -1438,7 +1443,7 @@ fn dispatch_with_session(
                             project,
                             chat,
                             previous: None,
-                            profile: None,
+                            profile: Some(profile),
                             revision: None,
                             action: Action::Advance { batch },
                         },
@@ -1455,6 +1460,7 @@ pub struct Task<'a> {
     pub run: i64,
     pub project: i64,
     pub chat: i64,
+    pub profile: &'a str,
     pub provider: Provider,
     pub model: Option<&'a str>,
     pub access: Access,
@@ -1505,7 +1511,7 @@ impl Pool {
                     project: task.project,
                     chat: task.chat,
                     previous: None,
-                    profile: None,
+                    profile: Some(task.profile.into()),
                     revision: db
                         .query_row("SELECT revision FROM settings", [], |r| r.get(0))
                         .map_err(|_| "storage")?,
@@ -1518,6 +1524,12 @@ impl Pool {
             }
             Err("stale")
         };
+        if selected(&db, task.chat)
+            .map_err(reason)?
+            .is_some_and(|p| p != task.profile)
+        {
+            return Err("session");
+        }
         let mut status = send(&|| Action::Status)?;
         if status.phase == "offline" {
             status = send(&|| Action::Connect {
@@ -1535,7 +1547,10 @@ impl Pool {
             _ => return Err("busy"),
         }
         // Replacing a session would discard the context the user built in it.
-        if status.provider != task.provider || !status.permits(task.access) {
+        if status.profile != task.profile
+            || status.provider != task.provider
+            || !status.permits(task.access)
+        {
             return Err("session");
         }
         let model = task.model.or(status.models.current.as_deref());
