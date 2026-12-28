@@ -11,3 +11,5 @@
 .questions textarea:focus { border-color: var(--accent); }
 .questions footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .questions footer button { margin-left: auto; }
+.questions .answer-attach { flex-wrap: wrap; font-size: 13px; }
+.questions .answer-attach input { max-width: 100%; font: inherit; }

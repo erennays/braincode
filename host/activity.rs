@@ -185,6 +185,7 @@ pub struct Step {
 pub struct Reply {
     pub text: String,
     pub steps: Vec<Step>,
+    pub answer_files: Vec<crate::attachments::Attachment>,
     pub version: u64,
     gap: bool,
 }

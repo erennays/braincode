@@ -1,4 +1,7 @@
-use crate::activity::Reply;
+use crate::{
+    activity::Reply,
+    attachments::{self, Attachment},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -22,6 +25,7 @@ pub struct Question {
 pub struct Form {
     pub id: u64,
     pub questions: Vec<Question>,
+    pub asynchronous: bool,
     #[serde(skip)]
     pub token: Value,
 }
@@ -30,16 +34,20 @@ pub struct Form {
 pub struct Answer {
     selected: Vec<usize>,
     text: String,
+    #[serde(default)]
+    files: Vec<Attachment>,
 }
 
 pub struct Submission {
     pub token: Value,
     pub answers: Value,
     history: Vec<(String, String)>,
+    files: Vec<Attachment>,
 }
 
 impl Submission {
     pub fn record(&self, reply: &mut Reply) {
+        reply.answer_files.extend_from_slice(&self.files);
         for (i, (title, detail)) in self.history.iter().enumerate() {
             let id = format!("question-{}-{i}", self.token["id"]);
             reply.begin(&id, "other", title, detail);
@@ -95,6 +103,7 @@ impl Form {
         }
         Some(Self {
             id: getrandom::u64().ok()? & ((1 << 53) - 1),
+            asynchronous: token["asynchronous"] == true,
             token,
             questions,
         })
@@ -106,11 +115,18 @@ impl Form {
         }
         let mut answers = json!({});
         let mut history = Vec::new();
+        let files: Vec<_> = input.iter().flat_map(|a| a.files.iter().cloned()).collect();
+        attachments::check(&files).ok()?;
+        if files.iter().any(|f| f.image() || f.data.contains('\0'))
+            || files.iter().map(|f| f.data.len()).sum::<usize>() > 256 * 1024
+        {
+            return None;
+        }
         for (q, a) in self.questions.iter().zip(input) {
             let text = a.text.trim();
             if a.text.len() > 16384
                 || (!q.multiple && a.selected.len() > 1)
-                || (!text.is_empty() && !a.selected.is_empty())
+                || ((!text.is_empty() || !a.files.is_empty()) && !a.selected.is_empty())
             {
                 return None;
             }
@@ -122,8 +138,9 @@ impl Form {
                 }
                 values.push(label);
             }
-            if !text.is_empty() {
-                values.push(text);
+            let response = attachments::text(text, &a.files);
+            if !response.is_empty() {
+                values.push(&response);
             }
             if values.is_empty() {
                 return None;
@@ -134,12 +151,22 @@ impl Form {
             } else {
                 json!({"answers":values})
             };
-            history.push((q.question.clone(), summary));
+            let detail = if a.files.is_empty() {
+                summary
+            } else {
+                std::iter::once(text)
+                    .chain(a.files.iter().map(|f| f.name.as_str()))
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            history.push((q.question.clone(), detail));
         }
         Some(Submission {
             token: self.token.clone(),
             answers,
             history,
+            files,
         })
     }
 }

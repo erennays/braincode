@@ -212,6 +212,7 @@ pub struct Client {
     next: u64,
     session: String,
     pub resumable: bool,
+    async_questions: bool,
     pub models: Models,
     control: Control,
     folder: String,
@@ -239,6 +240,7 @@ impl Client {
             next: 0,
             session: String::new(),
             resumable: false,
+            async_questions: false,
             models: Models::default(),
             control,
             folder: folder.into(),
@@ -259,6 +261,8 @@ impl Client {
             return Err("incompatible");
         }
         client.images = hello["agentCapabilities"]["promptCapabilities"]["image"] == true;
+        client.async_questions =
+            hello["agentCapabilities"]["_meta"]["braincode"]["asyncQuestions"] == true;
         client.resumable = hello["agentCapabilities"]["loadSession"] == true;
         let session = if let Some(id) = resume {
             if !client.resumable {
@@ -292,7 +296,8 @@ impl Client {
     }
 
     pub fn recovery_id(&self) -> Option<&str> {
-        (self.resumable && self.session.len() <= 1024).then_some(&self.session)
+        (self.resumable && !self.async_questions && self.session.len() <= 1024)
+            .then_some(&self.session)
     }
 
     // Command lists may arrive immediately after the session response.
@@ -351,8 +356,14 @@ impl Client {
                     return Err("interrupted");
                 }
                 last = Instant::now();
-                if !self.control.waiting().is_empty() {
+                if self.control.needs_input() || !self.control.waiting().is_empty() {
                     started = last;
+                }
+            }
+            for answer in self.control.submissions() {
+                if !self.control.cancelled() {
+                    self.io.send(json!({"jsonrpc":"2.0","id":answer.token["id"],"result":{"answers":answer.answers}}))?;
+                    answer.record(&mut reply);
                 }
             }
             for (token, allow) in self.control.answers() {
@@ -385,7 +396,19 @@ impl Client {
             match packet["method"].as_str() {
                 Some(name) if packet.get("id").is_some() => {
                     let id = &packet["id"];
-                    if name == "session/request_permission" {
+                    if name == "_braincode/askAsync" && self.async_questions {
+                        if !prompt
+                            || params["sessionId"] != self.session
+                            || params["promptId"] != self.next
+                            || !(id.is_string() || id.is_number())
+                            || !self.control.question(
+                                json!({"id":id, "asynchronous":true}),
+                                &params["questions"],
+                            )
+                        {
+                            self.io.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"Invalid question"}}))?;
+                        }
+                    } else if name == "session/request_permission" {
                         self.review(id, params, prompt, &mut reply)?;
                     } else {
                         self.io.send(json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not supported"}}))?;

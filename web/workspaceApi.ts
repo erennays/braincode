@@ -87,8 +87,8 @@ export const searchMessages = (query: string, language: string, signal: AbortSig
   post<{ hits: MessageHit[]; more: boolean }>("search", { query, language }, signal);
 
 export type Provider = "acp" | "codex" | "claude" | "antigravity" | "copilot";
-export type Answer = { selected: number[]; text: string };
-export type QuestionForm = { id: number; questions: {
+export type Answer = { files?: Attachment[]; selected: number[]; text: string };
+export type QuestionForm = { asynchronous: boolean; id: number; questions: {
   question: string; multiple: boolean; options: { label: string; description?: string | null }[];
 }[] };
 export type Command = { name: string; description: string };

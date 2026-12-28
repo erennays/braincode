@@ -2,13 +2,21 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Prompt history and saved drafts (143–144)
+## Current milestone — Question responses (159–160)
+
+The owner chose text file contents and an explicit asynchronous path. Free responses accept eight UTF-8 files totaling 256 KiB per form. The host validates and sends the text, keeps file names with the corresponding activity and stores the files on the reply. Choices cannot include attachments. Ordinary Codex and Claude questions keep their existing semantics.
+
+The optional BrainCode ACP extension requires an advertised capability, current session and matching prompt ID. A peer can continue streaming independent work until the answer directs the same turn. The peer must keep the prompt open. Cancellation and turn completion retire unanswered requests. No automatic new turn or crash reconnection for these peers. See the README for the contract.
+
+Linux passed 34 web, 35 Rust, 38 integration and 3 desktop tests, formatting, Clippy, both builds and Debian inspection. Chrome exercised Turkish ACP and English Codex fixtures at 320px and desktop widths, including progress before answering, removing an attachment and reopening the sent file. The integration suite also covers Claude, invalid attachments, unsupported peers, stale IDs and cancellation. No live provider, dependency change, push or CI. Signed-package verification was skipped. Notice regeneration would inspect external sources and was omitted. Windows, native UI interaction and third-party ACP implementation support are unverified.
+
+Next, verify compatibility with a real extension implementation when authorized.
+
+## Prompt history and saved drafts (143–144)
 
 Up and Down browse sent requests in the loaded conversation. The host already sends all messages. The editor loads attachment contents on demand. SQLite 20 moves a versioned draft into a host-local collection of 100 entries and restores it once into an empty draft. Random identifiers stay within one store. Expired file contents are cleared on the next collection access, with filenames retained for the replacement prompt. Saved entries survive deleting the originating chat.
 
 Linux passed 34 web, 35 Rust, 37 integration and 3 desktop tests, both builds, formatting, Clippy and Debian package inspection. Fixture tests cover stale versions, capacity, unknown identifiers, expiry and duplicate restore. Chrome exercised English recall, editing and saving and restoring attachments at desktop and 320px widths. Signed-package verification was skipped. No external notice scan, dependency changes, live providers, push or CI. Windows and native interaction are unverified.
-
-Next, support text attachments and explicitly asynchronous questions.
 
 ## Conversation management (008–010)
 
@@ -146,7 +154,7 @@ Use Git history and the CI run for the current commit on `main` to check subsequ
 - Start from fresh local data. Keep telemetry off and diagnostics local. Hosted services, a domain, native phone apps, remote network exposure and microphone support are deferred.
 - Default to asking before agent actions. Keep permissions scoped to the conversation. Offer a confirmed provider switch on quota exhaustion. Never replay a paid request automatically on a switch.
 - Saved history and provider memory have different lifetimes. Share only reviewed handoff text. Context measurements can be unavailable. A short excerpt is generated locally.
-- Planning is enabled for Codex, Claude and restricted Copilot sessions. General ACP and Antigravity lack verified write restrictions. Structured question handling covers Codex and supported Claude sessions. Question attachments and secret entry are unavailable.
+- Planning is enabled for Codex, Claude and restricted Copilot sessions. General ACP and Antigravity lack verified write restrictions. Structured questions cover Codex, supported Claude sessions and opt-in ACP peers. Only free responses accept text attachments. Secret entry is unavailable.
 - Project skill discovery is read-only. It does not install packages or manage shared profile links. Agent commands appear when supported sessions advertise them.
 - The local suite uses fixtures. Live provider behavior requires separate verification. Parallel subagents passed 31 web, 22 Rust, 29 integration and 1 desktop tests locally on Linux. Both builds, formatting, Clippy and notice checks passed. In a running browser, English and Turkish flows created a child, answered its fixture question from the parent and inserted its result into the draft. Check [CI](https://github.com/erennays/braincode/actions/workflows/ci.yml) for the current commit on Linux and Windows.
 

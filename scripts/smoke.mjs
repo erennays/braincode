@@ -1145,7 +1145,13 @@ test("questions are scoped, validated and answered once without approving tools"
   const { id, questions } = await ask("codex");
   assert.equal(questions.length, 2);
   assert.deepEqual(await call("questions", {}), [chat]);
-  const answers = [{ selected: [0], text: "" }, { selected: [], text: "Build" }];
+  const files = [{ name: "scope.txt", mime: "text/plain", data: "Check UI" }];
+  const answers = [{ selected: [0], text: "" }, { selected: [], text: "Build", files }];
+  await agent("answer", { id, answers: [{ ...answers[0], files }, answers[1]] }, 400);
+  for (const file of [{ ...files[0], mime: "image/png", data: "iVBORw0KGgo=" }, { ...files[0], data: "a".repeat(262145) }]) {
+    await agent("answer", { id, answers: [answers[0], { ...answers[1], files: [file] }] }, 400);
+  }
+  assert.equal((await agent("status")).question.id, id);
   await agent("decide", { id, allow: true }, 409);
   await agent("answer", { id, answers: [] }, 400);
   for (const selected of [[0, 1], [5], []]) {
@@ -1156,8 +1162,10 @@ test("questions are scoped, validated and answered once without approving tools"
   await agent("answer", { id, answers }, 409);
   assert.equal((await settle()).phase, "ready");
   const result = (await work()).at(-1);
-  assert.equal(result.body, "Continuing on Linux with Build");
-  assert.deepEqual(result.steps.map(s => s.detail), ["Linux", "Build"]);
+  assert.equal(result.body, 'Continuing on Linux with Build\n\n<attachment name="scope.txt">\nCheck UI\n</attachment>');
+  assert.equal(result.attachments.length, 1);
+  assert.deepEqual(await call("attachment", { id: result.attachments[0].id }), files[0]);
+  assert.deepEqual(result.steps.map(s => s.detail), ["Linux", "Build\nscope.txt"]);
   assert.deepEqual(await call("questions", {}), []);
   await agent("disconnect");
   const form = await ask("claude");
@@ -1166,11 +1174,54 @@ test("questions are scoped, validated and answered once without approving tools"
   assert.equal((await settle()).phase, "ready");
   assert.equal((await work()).at(-1).body, "Selected Linux, Windows");
   await agent("disconnect");
+  const free = await ask("claude");
+  await agent("answer", { id: free.id, answers: [{ selected: [], text: "", files }] });
+  assert.equal((await settle()).phase, "ready");
+  assert.match((await work()).at(-1).body, /Check UI/);
+  await agent("disconnect");
   const cancelled = await ask("codex");
   await agent("cancel");
   await settle();
   await agent("answer", { id: cancelled.id, answers }, 409);
   assert.deepEqual(await call("questions", {}), []);
+});
+
+test("opted-in ACP peers continue work while a scoped question is open", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  for (const enabled of [false, true]) {
+    const { work, agent, settle } = await agentHost(t, {
+      BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), enabled ? "async-questions" : "ordinary"]),
+    });
+    await work();
+    await work({ type: "add", name: "Parallel", folder: null, shared: false });
+    await work({ type: "newChat", title: "Questions" });
+    await agent("connect");
+    assert.equal((await settle()).phase, "ready");
+    await agent("prompt", { body: "Ask in parallel" });
+    if (!enabled) {
+      assert.equal((await settle()).phase, "ready");
+      assert.match((await work()).at(-1).body, /Unsupported/);
+      continue;
+    }
+    while (!(await work()).at(-1).body.includes("Independent work finished.")) await delay(25);
+    const status = await agent("status");
+    assert.equal(status.phase, "running");
+    assert.ok(status.question.asynchronous);
+    const submission = { id: status.question.id, answers: [{ selected: [], text: "Editor" }] };
+    await agent("answer", submission);
+    await agent("answer", submission, 409);
+    assert.equal((await settle()).phase, "ready");
+    const messages = await work();
+    assert.equal(messages.length, 2);
+    assert.match(messages[1].body, /Using Editor/);
+    await agent("prompt", { body: "Ask in parallel" });
+    let form;
+    while (!(form = (await agent("status")).question)) await delay(25);
+    await agent("cancel");
+    await settle();
+    await agent("answer", { ...submission, id: form.id }, 409);
+  }
 });
 
 test("project skills stay within their checkout and expose only display metadata", async t => {

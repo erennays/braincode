@@ -274,6 +274,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropping(false); }}
     onDrop={event => {
       setDropping(false);
+      if ((event.target as Element).closest(".questions")) { event.preventDefault(); return; }
       if (!canAttach || !event.dataTransfer.files.length) return;
       event.preventDefault();
       void attach(event.dataTransfer.files);

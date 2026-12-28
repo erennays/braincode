@@ -6,6 +6,7 @@ const send = payload => console.log(JSON.stringify({ jsonrpc: "2.0", ...payload 
 const sessionId = "fixture";
 // Provider launchers append their own arguments, which select the matching profile.
 const args = process.argv.slice(2);
+const asyncQuestions = args.includes("async-questions");
 const recovery = args.includes("recover") || args.includes("reject-load");
 const antigravity = args.includes("acp");
 const copilot = args.includes("--acp");
@@ -56,7 +57,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (recovery && method) appendFileSync("calls.log", method + "\n");
   if (method === "initialize") {
     if (Object.keys(params.clientCapabilities).length) process.exit(1);
-    send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : { loadSession: recovery } } });
+    send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : { loadSession: recovery, _meta: { braincode: { asyncQuestions } } } } });
   } else if (method === "session/load") {
     if (!recovery || params.sessionId !== sessionId || params.cwd !== process.cwd()) process.exit(11);
     if (args.includes("reject-load")) process.exit(12);
@@ -88,7 +89,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("Unrelated", "agent_message_chunk", "elsewhere");
     if (params.prompt[1]) chunk(`${params.prompt[1].mimeType} ${text} `);
     chunk(`Turn ${++count} (${antigravity ? model + "/" + level : model}) `);
-    if (text.endsWith("\n\nwatch notes")) {
+    if (text === "Ask in parallel") {
+      const params = { sessionId, promptId: id, questions: [{ id: "scope", question: "Which module?" }] };
+      send({ id: "old", method: "_braincode/askAsync", params: { ...params, promptId: id - 1 } });
+      send({ id: "async", method: "_braincode/askAsync", params });
+      chunk("Independent work finished.");
+    } else if (text.endsWith("\n\nwatch notes")) {
       writeFileSync("during.bin", "first");
     } else if (text.endsWith("\n\nnotes")) {
       writeFileSync("stray.bin", "x");
@@ -100,6 +106,12 @@ for await (const line of createInterface({ input: process.stdin })) {
         options: [{ optionId: "ok", name: "Allow", kind: "allow_once" }],
       } });
     }
+  } else if (id === "old" && error?.code === (asyncQuestions ? -32602 : -32601)) {
+    continue;
+  } else if (id === "async") {
+    if (!asyncQuestions && error?.code !== -32601) process.exit(13);
+    chunk(asyncQuestions ? "Using " + result.answers.scope.answers[0] : "Unsupported");
+    send({ id: pending, result: { stopReason: "end_turn" } });
   } else if (["note", "run", "patch"].includes(id)) {
     const allowed = result.outcome.optionId === "yes";
     if (!allowed && result.outcome.optionId !== "no" && result.outcome.outcome !== "cancelled") process.exit(9);

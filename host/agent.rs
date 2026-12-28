@@ -359,6 +359,22 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
         "UPDATE messages SET body=? WHERE id=?",
         params![reply.text, id],
     )?;
+    if !reply.answer_files.is_empty() {
+        // A streamed reply is saved repeatedly. Only append newly submitted files.
+        let saved: i64 = tx.query_row(
+            "SELECT count(*) FROM attachments WHERE message=?",
+            [id],
+            |r| r.get(0),
+        )?;
+        attachments::save(
+            &tx,
+            id,
+            reply
+                .answer_files
+                .get(saved as usize..)
+                .ok_or(Error::Stale)?,
+        )?;
+    }
     if !reply.steps.is_empty() {
         let steps = serde_json::to_string(&reply.steps).map_err(|_| Error::Storage)?;
         tx.execute(
@@ -772,7 +788,7 @@ fn dispatch_with_session(
                 model.as_deref(),
                 queued,
             )?;
-            // Read-only ACP cannot enter an approval or question wait. Never reconnect
+            // Exclude ACP peers with asynchronous questions from recovery. Never reconnect
             // a scheduled job, a queued turn or a session with write permissions.
             if s.status.provider == Provider::Acp
                 && access == Access::Read
