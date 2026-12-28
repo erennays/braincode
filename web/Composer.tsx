@@ -44,6 +44,8 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   // A message waiting for its session, first for folder trust and then for the connection.
   const [queued, setQueued] = useState<"trust" | "connect">();
   const generation = useRef(0);
+  const mutationSeq = useRef(0);
+  const inFlight = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const { body: draft, files, state: draftState, store } = useDraft(state.project!, state.chat!, folder);
   const history = useRecall(state.messages, store, language);
@@ -81,9 +83,15 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const canWrite = canSubmit && !waiting && !writing;
   const canQueue = !agent?.planning && !choice.plan && canSubmit && waiting === "running";
 
-  async function request(action: AgentAction) {
+  async function request(action: AgentAction): Promise<AgentStatus | undefined> {
+    if (action.type === "status" && inFlight.current) return undefined;
     const sequence = ++generation.current;
-    if (action.type !== "status") setPending(true);
+    const mutation = action.type !== "status";
+    if (mutation) {
+      inFlight.current = true;
+      mutationSeq.current = sequence;
+      setPending(true);
+    }
     try {
       const next = await agentRequest(state, action);
       if (action.type === "answer") clearAnswers(action.id);
@@ -93,7 +101,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         store.edit({ body: "", files: [] });
         setFileError(undefined);
       }
-      if (sequence !== generation.current) return;
+      if (sequence !== generation.current) return undefined;
       setAgent(next);
       setFailure(undefined);
       if (next.phase === "ready" || next.phase === "running") rememberModels(next.provider, next.models.choices);
@@ -111,9 +119,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           if (quota(next.limits, next.provider, choice.model ?? next.models.current, Date.now() / 1000).reached) {
             setHeld(true);
             setQueued(undefined);
-            return;
+            return next;
           }
-          return await prompt(next);
+          await prompt(next);
+          return next;
         }
         if (next.phase === "offline") setQueued(undefined);
       }
@@ -122,16 +131,25 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);
       }
+      return next;
     } catch (cause) {
       if (sequence === generation.current) {
         // A decision can arrive after the agent withdrew its request.
-        if (action.type === "decide" || (action.type === "answer" && cause instanceof Error && cause.message === "stale")) return await request({ type: "status" });
+        if (action.type === "decide" || (action.type === "answer" && cause instanceof Error && cause.message === "stale")) {
+          inFlight.current = false;
+          setPending(false);
+          return await request({ type: "status" });
+        }
         resumeId.current = undefined;
         setQueued(undefined);
         setFailure(cause instanceof Error ? cause.message : "failed");
       }
+      return undefined;
     } finally {
-      if (sequence === generation.current) setPending(false);
+      if (mutation && mutationSeq.current === sequence) {
+        inFlight.current = false;
+        setPending(false);
+      }
     }
   }
 
@@ -149,7 +167,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
+    await request({ type: "prompt", provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
       files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
   }
 
@@ -173,10 +191,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   async function connect(provider: Provider, send: boolean) {
     if (parent && provider !== "claude" && provider !== "codex") return;
     trust(provider, folder);
-    if (choice.provider !== provider) pick({ provider, access: choice.access, model: null });
-    if (live) await request({ type: "disconnect" });
+    const nextAccess = parent ? "read" : choice.access;
+    if (choice.provider !== provider) pick({ provider, access: nextAccess, model: null });
+    if (live) {
+      const after = await request({ type: "disconnect" });
+      if (!after || after.phase !== "offline") return;
+    }
     setQueued(send ? "connect" : undefined);
-    await request({ type: "connect", provider, access: choice.access });
+    await request({ type: "connect", provider, access: nextAccess });
   }
 
   function pick(next: Choice) {

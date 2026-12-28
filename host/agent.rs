@@ -73,6 +73,8 @@ enum Action {
     Cancel,
     Prompt {
         #[serde(default)]
+        provider: Option<Provider>,
+        #[serde(default)]
         plan: bool,
         handoff: Option<Handoff>,
         body: String,
@@ -537,6 +539,7 @@ fn dispatch_with_session(
         queued = Some(id);
         batch = Some(next.batch);
         request.action = Action::Prompt {
+            provider: Some(s.status.provider),
             plan: false,
             handoff: None,
             body: next.body,
@@ -602,7 +605,14 @@ fn dispatch_with_session(
             if let Some(s) = entry
                 && s.status.phase != "offline"
             {
-                return Ok(s.view());
+                if s.status.phase == "connecting"
+                    && s.status.provider == *provider
+                    && s.status.access == *access
+                    && !s.control.cancelled()
+                {
+                    return Ok(s.view());
+                }
+                return Err(Error::Running);
             }
             if sessions.len() >= 16 {
                 sessions.retain(|_, s| s.status.phase != "offline");
@@ -707,17 +717,27 @@ fn dispatch_with_session(
                     [chat],
                 )?;
             }
-            if let Some(s) = entry
-                && matches!(s.status.phase, "running" | "connecting")
-            {
-                s.control.cancel.store(true, Ordering::Relaxed);
-                s.control.refuse_all();
-                return Ok(s.view());
+            let cancelling = matches!(request.action, Action::Cancel);
+            if let Some(s) = entry {
+                let provider = s.status.provider;
+                if s.status.phase == "running" {
+                    s.control.cancel.store(true, Ordering::Relaxed);
+                    s.control.refuse_all();
+                    return Ok(s.view());
+                }
+                if s.status.phase == "connecting" {
+                    s.control.cancel.store(true, Ordering::Relaxed);
+                    s.control.refuse_all();
+                    sessions.remove(&chat);
+                    return Ok(Status::offline(provider, cancelling.then_some("cancelled")));
+                }
+                sessions.remove(&chat);
+                return Ok(Status::offline(provider, None));
             }
-            sessions.remove(&chat);
             Ok(Status::offline(Provider::Acp, None))
         }
         Action::Prompt {
+            provider,
             plan,
             handoff,
             body,
@@ -730,6 +750,11 @@ fn dispatch_with_session(
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
                 return Err(Error::Agent);
+            }
+            if let Some(expected) = provider
+                && *expected != s.status.provider
+            {
+                return Err(Error::Stale);
             }
             if let Some(context) = handoff
                 && (context.provider != s.status.provider
@@ -1045,6 +1070,7 @@ impl Pool {
             return Err("quotaReached");
         }
         send(&|| Action::Prompt {
+            provider: Some(task.provider),
             plan: false,
             handoff: None,
             body: task.body.into(),

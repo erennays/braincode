@@ -1875,3 +1875,65 @@ test("partial replies survive immediate disconnect and malformed protocol frames
     assert.equal((await blocked.agent("status")).acp, "permissionDenied");
   }
 });
+
+test("concurrent connects, switching during connect, late responses and multi-chat isolation stay safe", { timeout: 25000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const env = {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "slow-init"]),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  };
+  const { work, agent, settle, call } = await agentHost(t, env);
+  await work();
+  await work({ type: "add", name: "Race", folder: null, shared: false });
+  await work({ type: "newChat", title: "Chat A" });
+  const initial = await call("workspace", { action: { type: "load" } });
+  const folder = initial.projects[0].folder;
+  const chatA = initial.chat;
+  await call("draft", { folder, body: "Keep my draft", files: [], version: 0 });
+
+  // Start slow ACP connect, then test conflicting concurrent connect.
+  const connecting = await agent("connect", { provider: "acp", access: "read" });
+  assert.equal(connecting.phase, "connecting");
+  assert.equal(await agent("connect", { provider: "codex", access: "read" }, 409), "running");
+  // Idempotent duplicate connect for same provider+access succeeds without spawning a second session.
+  assert.equal((await agent("connect", { provider: "acp", access: "read" })).provider, "acp");
+
+  // Switch provider while slow ACP is still connecting; late ACP finish must not disturb Codex.
+  const disconnected = await agent("disconnect");
+  assert.equal(disconnected.phase, "offline");
+  assert.equal(disconnected.provider, "acp");
+  await agent("connect", { provider: "codex", access: "read" });
+  const codexReady = await settle();
+  assert.equal(codexReady.phase, "ready");
+  assert.equal(codexReady.provider, "codex");
+  await delay(450);
+  const stillCodex = await agent("status");
+  assert.equal(stillCodex.phase, "ready");
+  assert.equal(stillCodex.provider, "codex");
+
+  // Mismatched provider on prompt is rejected without sending or consuming draft.
+  assert.equal(await agent("prompt", { provider: "claude", body: "Wrong provider" }, 409), "stale");
+  assert.deepEqual(await work(), []);
+  assert.equal((await call("draft", { folder })).body, "Keep my draft");
+
+  // Second chat runs Claude independently without disturbing Chat A's Codex session.
+  await work({ type: "newChat", title: "Chat B" });
+  const chatB = (await call("workspace", { action: { type: "load" } })).chat;
+  await agent("connect", { provider: "claude", access: "read" });
+  assert.equal((await settle()).provider, "claude");
+  await agent("prompt", { provider: "claude", body: "Hello B" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).length, 2);
+
+  await work({ type: "load" }, { chat: chatA });
+  assert.equal((await agent("status")).provider, "codex");
+  assert.equal((await work()).length, 0);
+  assert.equal((await call("draft", { folder })).body, "Keep my draft");
+  await agent("prompt", { provider: "codex", body: "Hello A" });
+  assert.equal((await settle()).phase, "ready");
+  assert.equal((await work()).length, 2);
+  await work({ type: "load" }, { chat: chatB });
+  assert.equal((await work()).length, 2);
+});

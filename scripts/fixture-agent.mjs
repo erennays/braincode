@@ -57,6 +57,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (recovery && method) appendFileSync("calls.log", method + "\n");
   if (method === "initialize") {
     if (Object.keys(params.clientCapabilities).length) process.exit(1);
+    if (args.includes("slow-init")) await new Promise(resolve => setTimeout(resolve, 350));
     send({ id, result: { protocolVersion: 1, agentCapabilities: antigravity ? { promptCapabilities: { image: true } } : { loadSession: recovery, _meta: { braincode: { asyncQuestions } } } } });
   } else if (method === "session/load") {
     if (!recovery || params.sessionId !== sessionId || params.cwd !== process.cwd()) process.exit(11);
