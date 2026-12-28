@@ -330,6 +330,7 @@ fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> R
         last = db.last_insert_rowid();
         for sql in [
             "INSERT INTO agent_replies(message,model,status,updated) SELECT ?,model,CASE WHEN status='running' THEN 'interrupted' ELSE status END,updated FROM agent_replies WHERE message=?",
+            "INSERT INTO session_boundaries(message) SELECT ? FROM session_boundaries WHERE message=?",
             "INSERT INTO proposals(message) SELECT ? FROM proposals WHERE message=?",
             "INSERT INTO agent_steps(message,steps) SELECT ?,steps FROM agent_steps WHERE message=?",
             "INSERT INTO attachments(message,name,mime,data) SELECT ?,name,mime,data FROM attachments WHERE message=? ORDER BY id",

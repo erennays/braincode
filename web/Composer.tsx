@@ -17,7 +17,7 @@ import { maxFiles, prepare, type Held } from "./fileData";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
   isTrusted, knownModels, loadChoice, permits, planSupported, providerCapabilities, providers,
-  readOnlyUnverified, rememberModels, resolveChoice, saveChoice, subagentSupported, trust, type Choice,
+  readOnlyUnverified, rememberModels, resolveChoice, resumeRoute, saveChoice, subagentSupported, trust, type Choice,
 } from "./agents";
 import type { Language } from "./language";
 import { ApprovalCard } from "./Steps";
@@ -300,9 +300,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       setFailure("planDisabled");
       return;
     }
-    if (handoff && (!ready || !session)) return setFailure("stale");
+    const route = resumeRoute(ready ? session : undefined, first.access, handoff?.session);
+    if (route === "review") return setFailure("reviewQueue");
     if (handoff && !confirm(language === "tr" ? "İncelenen devri sıradaki isteğe ekleyip gönder?" : "Send the next queued request with the reviewed handoff?")) return;
-    if (ready && session?.access === first.access) void request({ type: "resume", profile:key, id: first.id, handoff });
+    if (route === "send") void request({ type: "resume", profile:key, id: first.id, handoff });
     else {
       resumeId.current = first.id;
       void connect(choice.provider, false);

@@ -2730,3 +2730,24 @@ test("reviewed returns require a direct branch, unchanged session and current hi
   await send({ session: next.session, revision: (await load()).revision }, 409);
   assert.deepEqual(await work(), before);
 });
+
+test("fork remaps only session dividers in the copied history", async t => {
+  const { agent, settle, work, call } = await connectLocal(t, "session");
+  const load = () => call("workspace", { action: { type: "load" } });
+  for (const body of ["First", "Second"]) {
+    if (body === "Second") await agent("connect", { provider: "codex" });
+    await settle();
+    await agent("prompt", { body, model: "small" });
+    await settle();
+    await work();
+    await agent("fresh");
+  }
+  const parent = await load();
+  assert.deepEqual(parent.boundaries, [parent.messages[1].id, parent.messages[3].id]);
+  await work({ type: "fork", message: parent.messages[2].id, title: "Branch" });
+  const branch = await load();
+  assert.equal(branch.messages.length, 3);
+  assert.deepEqual(branch.boundaries, [branch.messages[1].id]);
+  await work({ type: "load" }, { chat: parent.chat });
+  assert.deepEqual((await load()).boundaries, parent.boundaries);
+});

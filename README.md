@@ -71,7 +71,7 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 
 - **Prepare to resend** loads a sent request and its attachments into the composer. Review them before sending. The history stays intact.
 - **Edit message** shows how many later messages will be removed. Confirm to move the original request and attachments into the draft, permanently remove the later messages and their restore points, and disconnect the agent. Project files and external actions remain unchanged. Clear any draft and pending follow-ups first.
-- **Branch here** copies the conversation through the selected message into a named conversation in the same working folder, including a selected worktree. Attachments are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
+- **Branch here** copies the conversation through the selected message into a named conversation in the same working folder, including a selected worktree. Attachments and session dividers through the selected message are copied. The new conversation starts with an empty queue and no active agent session. Past usage and file restore points stay with the original conversation. Use **Review handoff** to choose what context to send.
 
 ## Choose commands and project skills
 
@@ -118,7 +118,7 @@ The transfer is limited to 12,000 UTF-16 units. It excludes local-only notes, pr
 
 When a provider reports a recognized context overflow, the failed interactive request stays paused with its original text, attachments and Plan setting. Connect a new session, review a shorter excerpt if needed and choose **Resume queue**. No request is retried automatically. Context measurements are advisory. A request can still exceed the new window.
 
-To bring work back from a branch, open its original conversation and connect the receiving agent. Choose **Return from branch**, select a direct branch in the same project, review the text and choose **Include once**. Your existing draft stays intact. Cancel to leave both conversations unchanged. This does not restore files.
+To bring work back from a branch, open its original conversation and connect the receiving agent. Choose **Return from branch**, select a direct branch in the same project, review the text and choose **Include once**. Your existing draft stays intact. Cancel to leave both conversations unchanged. This does not restore files. If resuming a queued request requires a different session or permissions, remove the handoff, connect with the queued permissions and review it again before resuming.
 
 ## Use Brain memory
 

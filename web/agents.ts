@@ -105,6 +105,17 @@ export function resolveChoice(
   return { choice: adjusted, planDisabled: false };
 }
 
+export function resumeRoute(
+  ready: Pick<AgentStatus, "access" | "session"> | undefined,
+  access: Access,
+  reviewedSession?: string,
+) {
+  if (reviewedSession !== undefined && (ready?.session !== reviewedSession || ready.access !== access)) {
+    return "review";
+  }
+  return ready?.access === access ? "send" : "connect";
+}
+
 /** Codex sets its sandbox per message. Other agents fix their tools at launch, so leaving or entering read-only restarts them. */
 export const permits = (session: AgentStatus, access: Access) =>
   session.access === access

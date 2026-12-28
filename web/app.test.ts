@@ -1,7 +1,7 @@
 import { eligible } from "./Bulk";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
-  foldModels, loadChoice, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, saveChoice,
+  foldModels, loadChoice, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, resumeRoute, saveChoice,
 } from "./agents";
 import type { Capabilities } from "./workspaceApi";
 import { safeName } from "./fileData";
@@ -311,4 +311,14 @@ test("trust, model caches and favorites never cross profile revisions or project
     expect(favoritesKey(other)).not.toBe(favoritesKey(key));
   }
   vi.unstubAllGlobals();
+});
+
+test("a reviewed queue resume never reconnects and sends without its handoff", () => {
+  const live = { access: "ask", session: "current" } as const;
+  expect(resumeRoute(live, "read", "current")).toBe("review");
+  expect(resumeRoute(undefined, "read", "current")).toBe("review");
+  expect(resumeRoute(live, "ask", "previous")).toBe("review");
+  expect(resumeRoute(live, "ask", "current")).toBe("send");
+  expect(resumeRoute(live, "read")).toBe("connect");
+  expect(resumeRoute(live, "ask")).toBe("send");
 });
