@@ -863,6 +863,26 @@ fn dispatch_with_session(
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+    if matches!(
+        request.action,
+        Action::Fresh | Action::Disconnect | Action::Cancel
+    ) {
+        // Stopping existing work must remain possible after its profile loses eligibility.
+        let bound = selected(&db, chat)?;
+        let key = bound.as_deref();
+        let matches_profile = match request.profile.as_deref() {
+            Some(expected) => key == Some(expected),
+            None => key.is_none_or(|id| Provider::ALL.iter().any(|p| p.name() == id)),
+        };
+        if !matches_profile
+            || state
+                .sessions
+                .get(&chat)
+                .is_some_and(|s| Some(s.status.profile.as_str()) != key)
+        {
+            return Err(Error::Stale);
+        }
+    }
     let force_scan = matches!(request.action, Action::Rescan | Action::Connect { .. });
     let discovery = state.discovery(force_scan);
     let sessions = &mut state.sessions;
@@ -1206,19 +1226,23 @@ fn dispatch_with_session(
                 return Err(Error::Stale);
             }
             let provider = s.status.provider;
+            let profile = s.status.profile.clone();
             sessions.remove(&chat);
-            Ok(Status::offline(provider, None, discovery))
+            let mut status = Status::offline(provider, None, discovery);
+            status.profile = profile;
+            Ok(status)
         }
         Action::Disconnect | Action::Cancel => {
+            let cancelling = matches!(request.action, Action::Cancel);
             if db.table_exists(None, "reconnect")? {
                 db.execute(
                     "DELETE FROM reconnect WHERE message IN (SELECT id FROM messages WHERE chat=?)",
                     [chat],
                 )?;
             }
-            let cancelling = matches!(request.action, Action::Cancel);
             if let Some(s) = entry {
                 let provider = s.status.provider;
+                let profile = s.status.profile.clone();
                 if s.status.phase == "running" {
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
@@ -1228,14 +1252,15 @@ fn dispatch_with_session(
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
                     sessions.remove(&chat);
-                    return Ok(Status::offline(
-                        provider,
-                        cancelling.then_some("cancelled"),
-                        discovery,
-                    ));
+                    let mut status =
+                        Status::offline(provider, cancelling.then_some("cancelled"), discovery);
+                    status.profile = profile;
+                    return Ok(status);
                 }
                 sessions.remove(&chat);
-                return Ok(Status::offline(provider, None, discovery));
+                let mut status = Status::offline(provider, None, discovery);
+                status.profile = profile;
+                return Ok(status);
             }
             Ok(Status::offline(Provider::Acp, None, discovery))
         }
@@ -1679,6 +1704,7 @@ impl Pool {
 struct Child {
     id: i64,
     phase: String,
+    profile: Option<String>,
     question: Option<crate::questions::Form>,
     result: Option<String>,
 }
@@ -1686,7 +1712,7 @@ struct Child {
 fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
     let mut query = db.prepare(
         "SELECT c.id, CASE WHEN a.status='running' AND a.updated < unixepoch()-30
-            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400)
+            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile
         FROM chats c LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
         LEFT JOIN agent_replies a ON a.message=m.id WHERE c.parent=? AND c.archived=0 ORDER BY c.id DESC",
     )?;
@@ -1697,6 +1723,7 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
                 phase: r
                     .get::<_, Option<String>>(1)?
                     .unwrap_or_else(|| "idle".into()),
+                profile: r.get(3)?,
                 question: None,
                 result: r.get(2)?,
             })
@@ -1707,6 +1734,7 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
         if let Some(session) = state.sessions.get(&row.id) {
             if matches!(session.status.phase, "running" | "connecting") {
                 row.phase = session.status.phase.into();
+                row.profile = Some(session.status.profile.clone());
                 row.question = session.control.form();
             } else if row.phase == "idle"
                 && let Some(error) = session.status.error

@@ -2106,7 +2106,7 @@ test("profile grants, stale edits, queues and schedules stay bound to one identi
   await agent("prompt", { profile: a.id, body: "wait" });
   await agent("connect", { profile: b.id, previous: a.id }, 409);
   const [queued] = (await agent("enqueue", { profile: a.id, body: "private" })).queue;
-  await agent("cancel");
+  await agent("cancel", { profile: a.id });
   await settle();
   await work();
   await agent("connect", { profile: b.id, previous: a.id });
@@ -2122,7 +2122,7 @@ test("profile grants, stale edits, queues and schedules stay bound to one identi
   const [task] = await call("schedules", { type: "list" });
   assert.equal(task.enabled, false);
   await call("schedules", { type: "run", entry: [task.id, task.version] }, 403);
-  await agent("disconnect");
+  await agent("disconnect", { profile: b.id });
   await agent("connect", { profile: a.id, previous: b.id }, 403);
   await call("profiles", { type: "remove", id: a.id, version: off.version });
   const replacement = (await save(input)).at(-1);
@@ -2156,7 +2156,7 @@ test("profile launcher revisions revoke stale work and cancelled connections nev
   await settle();
   await agent("prompt",{profile:profile.id,body:"wait"});
   await agent("enqueue",{profile:profile.id,body:"held"});
-  await agent("cancel");
+  await agent("cancel",{profile:profile.id});
   await settle();
   await work();
   const changed = (await save({...profile,executable:process.execPath})).at(-1);
@@ -2171,10 +2171,10 @@ test("profile launcher revisions revoke stale work and cancelled connections nev
   assert.equal(state.version,"1.2.3");
   await agent("resume",{profile:key,id:state.queue[0].id},409);
   assert.equal((await agent("status")).queue[0].body,"held");
-  await agent("disconnect");
+  await agent("disconnect",{profile:key});
   const failed = (await save({id:"",name:"Offline",provider:"acp",all:true,projects:[],version:0,enabled:true})).at(-1);
   await agent("connect",{profile:failed.id,previous:key});
-  await agent("disconnect");
+  await agent("disconnect",{profile:failed.id});
   await agent("connect",{profile:key,previous:failed.id});
   assert.equal((await settle()).profile,key);
 });
@@ -2201,11 +2201,170 @@ test("a custom executable stays local and a failed handshake never uses another 
   const broken = await create("broken", "exit 1");
   await agent("connect", { profile: peer.id });
   assert.equal((await settle()).phase, "ready");
-  await agent("disconnect");
+  await agent("disconnect", { profile: peer.id });
   await agent("connect", { profile: broken.id, previous: peer.id });
   const status = await settle();
   assert.equal(status.phase, "offline");
   assert.equal(status.profile, broken.id);
   assert.equal(status.selected, broken.id);
   assert.deepEqual(await work(), []);
+});
+
+test("stale or missing profile lifecycle actions never cancel, disconnect, reset or drop recovery for another profile", { timeout: 25000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { agent, call, work, settle, data } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "recover"]),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+  });
+  await work();
+  await work({ type: "add", name: "StaleCancel", folder: null, shared: false });
+  await work({ type: "newChat", title: "Main" });
+  const { project, chat } = await call("workspace", { action: { type: "load" } });
+  const save = (profile, status) => call("profiles", { type: "save", profile }, status);
+  const a = (await save({ id: "", provider: "acp", name: "Profile A", enabled: true, all: false, projects: [project], version: 0 })).at(-1);
+  const b = (await save({ id: "", provider: "acp", name: "Profile B", enabled: true, all: false, projects: [project], version: 0 })).at(-1);
+
+  // Switch from custom profile A to B and start a running turn on B.
+  await agent("connect", { profile: a.id });
+  assert.equal((await settle()).phase, "ready");
+  await agent("disconnect", { profile: a.id });
+  await agent("connect", { profile: b.id, previous: a.id });
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { profile: b.id, body: "wait" });
+  while (!(await work()).at(-1).body) await delay(25);
+
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec("PRAGMA busy_timeout=5000");
+  const reconnectCount = () => db.prepare("SELECT count(*) AS n FROM reconnect").get().n;
+  assert.equal(reconnectCount(), 1);
+
+  // Stale profile A and missing-profile lifecycle actions must fail with 409 stale before any side effect.
+  for (const type of ["cancel", "disconnect", "fresh"]) {
+    assert.equal(await agent(type, { profile: a.id }, 409), "stale");
+    assert.equal(await agent(type, {}, 409), "stale");
+  }
+  await delay(100);
+  const stillRunning = await agent("status");
+  assert.equal(stillRunning.phase, "running");
+  assert.equal(stillRunning.profile, b.id);
+  assert.equal(reconnectCount(), 1);
+
+  // Disabling the active profile must not prevent the controlling user from stopping it.
+  await save({ ...b, enabled: false });
+  await agent("cancel", { profile: b.id });
+  const stopped = await settle();
+  assert.equal(stopped.phase, "offline");
+  assert.equal(stopped.error, "cancelled");
+  assert.equal(stopped.profile, b.id);
+  assert.equal(reconnectCount(), 0);
+  await work();
+
+  // Config revision bump: stale revision and missing profile cannot fresh/disconnect/cancel the new revision.
+  const aV2 = (await save({ ...a, executable: process.execPath })).find(p => p.id === a.id);
+  const aV3 = (await save({ ...aV2, executable: null })).find(p => p.id === a.id);
+  const aV3Key = aV3.id + "@" + aV3.config;
+  await agent("connect", { profile: aV3Key, previous: b.id });
+  assert.equal((await settle()).phase, "ready");
+  for (const type of ["fresh", "disconnect", "cancel"]) {
+    assert.equal(await agent(type, { profile: a.id }, 409), "stale");
+    assert.equal(await agent(type, { profile: a.id + "@2" }, 409), "stale");
+    assert.equal(await agent(type, {}, 409), "stale");
+  }
+  assert.equal((await agent("status")).phase, "ready");
+  const reset = await agent("fresh", { profile: aV3Key });
+  assert.equal(reset.phase, "offline");
+  assert.equal(reset.profile, aV3Key);
+
+  // Even when offline, a bound custom profile rejects stale/missing cancel and disconnect.
+  for (const type of ["cancel", "disconnect"]) {
+    assert.equal(await agent(type, { profile: a.id }, 409), "stale");
+    assert.equal(await agent(type, {}, 409), "stale");
+  }
+  assert.equal((await agent("disconnect", { profile: aV3Key })).phase, "offline");
+
+  // Revised built-in default profile (acp@3) also rejects missing profile and old "acp" revision.
+  const builtinAcp = (await call("profiles", { type: "list" })).find(p => p.id === "acp");
+  const acpV2 = (await save({ ...builtinAcp, executable: process.execPath })).find(p => p.id === "acp");
+  const acpV3 = (await save({ ...acpV2, executable: null })).find(p => p.id === "acp");
+  const acpV3Key = acpV3.id + "@" + acpV3.config;
+  await agent("connect", { profile: acpV3Key, previous: aV3Key });
+  assert.equal((await settle()).phase, "ready");
+  for (const type of ["fresh", "disconnect", "cancel"]) {
+    assert.equal(await agent(type, { profile: "acp" }, 409), "stale");
+    assert.equal(await agent(type, {}, 409), "stale");
+  }
+  assert.equal((await agent("disconnect", { profile: acpV3Key })).phase, "offline");
+
+  // Parent and subagents: stale parent cancel never stops children; child single/bulk cancel requires each child's profile.
+  const pA = (await save({ id: "", provider: "codex", name: "Codex A", enabled: true, all: true, projects: [], version: 0 })).at(-1);
+  const pB = (await save({ id: "", provider: "codex", name: "Codex B", enabled: true, all: true, projects: [], version: 0 })).at(-1);
+  const c1 = (await save({ id: "", provider: "codex", name: "Child One", enabled: true, all: true, projects: [], version: 0 })).at(-1);
+  const c2 = (await save({ id: "", provider: "codex", name: "Child Two", enabled: true, all: true, projects: [], version: 0 })).at(-1);
+  await work({ type: "newChat", title: "Parent" });
+  const { chat: parent } = await call("workspace", { action: { type: "load" } });
+  await agent("connect", { chat: parent, provider: "codex", profile: pA.id, access: "read" });
+  assert.equal((await settle()).phase, "ready");
+  await agent("disconnect", { chat: parent, profile: pA.id });
+  await agent("connect", { chat: parent, provider: "codex", profile: pB.id, previous: pA.id, access: "read" });
+  assert.equal((await settle()).phase, "ready");
+  await agent("prompt", { chat: parent, profile: pB.id, access: "read", body: "wait" });
+  while (!(await work({ type: "load" }, { chat: parent })).at(-1).body) await delay(25);
+
+  const spawnChild = async (title, profile) => {
+    await work({ type: "load" }, { chat: parent });
+    await work({ type: "newChat", title, parent }, { chat: parent });
+    const { chat: child } = await call("workspace", { action: { type: "load" } });
+    await agent("connect", { chat: child, provider: "codex", profile: profile.id, access: "read" });
+    while ((await agent("status", { chat: child })).phase === "connecting") await delay(25);
+    await work({ type: "load" }, { chat: child });
+    await agent("prompt", { chat: child, profile: profile.id, access: "read", body: "wait" });
+    while (!(await work({ type: "load" }, { chat: child })).at(-1).body) await delay(25);
+    return child;
+  };
+  const child1 = await spawnChild("One", c1);
+  const child2 = await spawnChild("Two", c2);
+  await work({ type: "load" }, { chat: parent });
+
+  const parentStatus = await agent("status", { chat: parent });
+  const byId = Object.fromEntries(parentStatus.children.map(c => [c.id, c]));
+  assert.equal(byId[child1].profile, c1.id);
+  assert.equal(byId[child2].profile, c2.id);
+
+  // Stale/missing parent cancel must return 409 stale and leave parent and both children running.
+  assert.equal(await agent("cancel", { chat: parent, profile: pA.id }, 409), "stale");
+  assert.equal(await agent("cancel", { chat: parent }, 409), "stale");
+  await delay(100);
+  assert.equal((await agent("status", { chat: parent })).phase, "running");
+  assert.equal((await agent("status", { chat: child1 })).phase, "running");
+  assert.equal((await agent("status", { chat: child2 })).phase, "running");
+
+  // Single child cancel rejects missing/wrong profile and succeeds with the child's own profile (even if disabled).
+  assert.equal(await agent("cancel", { chat: child1 }, 409), "stale");
+  assert.equal(await agent("cancel", { chat: child1, profile: c2.id }, 409), "stale");
+  assert.equal((await agent("status", { chat: child1 })).phase, "running");
+  await save({ ...c1, enabled: false });
+  await agent("cancel", { chat: child1, profile: c1.id });
+  while ((await agent("status", { chat: child1 })).phase === "running") await delay(25);
+  assert.equal((await agent("status", { chat: child1 })).error, "cancelled");
+  assert.equal((await agent("status", { chat: child2 })).phase, "running");
+  assert.equal((await agent("status", { chat: parent })).phase, "running");
+
+  // Bulk stop using each child's reported profile works, and valid parent cancel stops parent (even if disabled).
+  await save({ ...pB, enabled: false });
+  const child3 = await spawnChild("Three", c2);
+  const activeChildren = (await agent("status", { chat: parent })).children.filter(c => c.phase === "running");
+  assert.equal(activeChildren.length, 2);
+  await Promise.all(activeChildren.map(c => agent("cancel", { chat: c.id, profile: c.profile })));
+  while ((await agent("status", { chat: child2 })).phase === "running"
+    || (await agent("status", { chat: child3 })).phase === "running") await delay(25);
+  assert.equal((await agent("status", { chat: child2 })).error, "cancelled");
+  assert.equal((await agent("status", { chat: child3 })).error, "cancelled");
+  assert.equal((await agent("status", { chat: parent })).phase, "running");
+
+  await agent("cancel", { chat: parent, profile: pB.id });
+  while ((await agent("status", { chat: parent })).phase === "running") await delay(25);
+  assert.equal((await agent("status", { chat: parent })).error, "cancelled");
 });

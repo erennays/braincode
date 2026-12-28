@@ -12,6 +12,10 @@ Codex verifies ChatGPT account type. Claude verifies first-party subscription mo
 
 Linux verification passed 37 web, 38 Rust, 46 integration and 3 desktop tests. One signed-package test was skipped without signed inputs. The web and host build, Debian packaging and package inspection, formatting, workspace Clippy and diff checks passed. The main JS bundle is 540.09 kB. Chrome with a temporary profile exercised profile creation, project selection and an ACP fixture connection in English and Turkish at 360px for Turkish. No new dependencies. Notice files are unchanged. Regeneration was omitted because it traverses external crate sources. Windows, native desktop interaction, signed release checks and real provider accounts remain unverified. No push or release. Phase 4.3 requires separate approval.
 
+The Phase 4.2 follow-up reproduced a delayed cancel from profile A returning 200 while B was running. Cancel, disconnect and fresh now reject stale profile keys or launcher revisions with 409 before touching sessions, children or recovery records. Only unbound chats and original built-in bindings accept omitted keys. Composer and Subagents send the live session key. Disabling a profile blocks new work while preserving stop controls for existing work.
+
+Linux retest passed 37 web, 38 Rust, 47 integration and 3 desktop tests using fixture providers. One signed-package test was skipped. The build (540.36 kB main bundle), formatting, workspace Clippy with warnings denied, notice diff, whitespace checks, Debian packaging and package inspection passed. The changed controls were tested through the host API. Manual UI verification and Windows CI remain pending. Keep Phase 4.3 separate.
+
 ## Phase 4.1 — Provider integration, readiness and capabilities
 
 Completed the five approved Phase 4.1 slices across Codex, Claude Code, Antigravity, GitHub Copilot and generic ACP without adding dependencies or changing the database schema.

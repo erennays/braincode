@@ -122,7 +122,7 @@ export type QuestionForm = { asynchronous: boolean; id: number; questions: {
 export type Command = { name: string; description: string };
 export type AgentStatus = {
   version?: string | null; profile?: string; selected?: string | null; profiles?: import("./Profiles").Profile[];
-  children?: { id: number; phase: string; question: QuestionForm | null; result: string | null }[];
+  children?: { id: number; phase: string; profile?: string | null; question: QuestionForm | null; result: string | null }[];
   commands: Command[];
   question: QuestionForm | null;
   context: { used: number; size: number } | null;

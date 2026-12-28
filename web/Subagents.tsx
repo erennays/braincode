@@ -18,15 +18,18 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
   const [error, setError] = useState(false);
   const t = copy[language];
   const a = agentCopy[language];
+  type Child = NonNullable<AgentStatus["children"]>[number];
   const children = agent?.children ?? [];
   const active = children.filter(c => c.phase === "running" || c.phase === "connecting");
   const title = (id: number) => state.chats.find(c => c.id === id)?.title;
   const locked = pending || disabled;
-  async function act(ids: number[], action: AgentAction) {
+  const scoped = (child: Child, action: AgentAction): AgentAction =>
+    child.profile ? { ...action, profile: child.profile } : action;
+  async function act(targets: Child[], action: AgentAction) {
     setPending(true);
     setError(false);
     try {
-      await Promise.all(ids.map(chat => agentRequest({ ...state, chat }, action)));
+      await Promise.all(targets.map(child => agentRequest({ ...state, chat: child.id }, scoped(child, action))));
       if (action.type === "answer") clearAnswers(action.id);
     } catch { setError(true); }
     finally { setPending(false); refresh(); }
@@ -39,17 +42,17 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
   return <section className="subagents">
     <strong>{t.title} ({children.length})</strong>
     {active.length > 1 && <button type="button" disabled={locked}
-      onClick={() => act(active.map(c => c.id), { type: "cancel" })}>{t.stop}</button>}
+      onClick={() => act(active, { type: "cancel" })}>{t.stop}</button>}
     {error && <span role="alert">{a.failed}</span>}
-    {children.map(({ id, phase, question, result }) => <div key={id}>
-      <button type="button" disabled={locked} onClick={() => visit(id)}>↳ {title(id) ?? id}</button>
-      <small>{phase === "idle" ? t.idle : phase === "complete" ? t.complete : agentNotice(language, phase)}</small>
-      {(phase === "running" || phase === "connecting") &&
-        <button type="button" disabled={locked} onClick={() => act([id], { type: "cancel" })}>{a.stop}</button>}
-      {question && <Questions key={question.id} form={question} language={language} busy={locked}
-        send={answers => act([id], { type: "answer", id: question.id, answers })} />}
-      {result && <details><summary>{result}</summary>
-        <button type="button" disabled={locked} onClick={() => setError(!appendDraft(state.chat!, title(id) + "\n" + result))}>{t.quote}</button>
+    {children.map(child => <div key={child.id}>
+      <button type="button" disabled={locked} onClick={() => visit(child.id)}>↳ {title(child.id) ?? child.id}</button>
+      <small>{child.phase === "idle" ? t.idle : child.phase === "complete" ? t.complete : agentNotice(language, child.phase)}</small>
+      {(child.phase === "running" || child.phase === "connecting") &&
+        <button type="button" disabled={locked} onClick={() => act([child], { type: "cancel" })}>{a.stop}</button>}
+      {child.question && <Questions key={child.question.id} form={child.question} language={language} busy={locked}
+        send={answers => act([child], { type: "answer", id: child.question!.id, answers })} />}
+      {child.result && <details><summary>{child.result}</summary>
+        <button type="button" disabled={locked} onClick={() => setError(!appendDraft(state.chat!, title(child.id) + "\n" + child.result))}>{t.quote}</button>
       </details>}
     </div>)}
   </section>;

@@ -67,6 +67,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const waiting = agent?.phase === "connecting" || agent?.phase === "running" ? agent.phase : null;
   const writing = state.messages.at(-1)?.status === "running";
   const live = agent && agent.phase !== "offline" ? agent : undefined;
+  const liveProfile = live?.profile ?? live?.provider;
   const parent = state.chats.find(c => c.id === state.chat)?.parent;
   const bound = agent?.profiles?.find(p => profileKey(p) === agent.selected);
   const initial: Choice = stored ?? (!agent?.selected ? preference : undefined)
@@ -242,7 +243,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     const nextAccess = resolved.choice.access;
     if (choice.provider !== provider) pick({ provider, access: nextAccess, model: null });
     if (live) {
-      const after = await request({ type: "disconnect" });
+      const after = await request({ type: "disconnect", profile: live.profile ?? live.provider });
       if (!after || after.phase !== "offline") return;
     }
     pendingProfile.current = target;
@@ -364,13 +365,13 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
-      send={answers => void request({ type: "answer", id: live.question!.id, answers })} />}
+      send={answers => void request({ type: "answer", profile: live.profile ?? live.provider, id: live.question!.id, answers })} />}
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
-      decide={(id, allow) => { void request({ type: "decide", id, allow }); }} />}
+      decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
     {!waiting && !writing &&
       <Handoff selection={{ project: state.project, chat: state.chat }} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
         session={live?.profile === key && ready ? live : undefined}
-        fresh={() => void request({ type: "fresh" })}
+        fresh={() => void request({ type: "fresh", profile: liveProfile ?? key })}
         value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
     {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
       active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
@@ -430,10 +431,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
             if (sending) menu.current?.hidePopover();
             void connect(provider, sending);
           }}
-          disconnect={() => request({ type: "disconnect" })} />
+          disconnect={() => request({ type: "disconnect", profile: liveProfile ?? key })} />
         {canQueue && <button className="queue-add" type="submit" aria-label={q.add} title={q.add}><Icon name="up" />{q.add}</button>}
         {waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
-          onClick={() => { resumeId.current = undefined; setQueued(undefined); void request({ type: "cancel" }); }}><Icon name="stop" /></button>
+          onClick={() => { resumeId.current = undefined; setQueued(undefined); void request({ type: "cancel", profile: liveProfile }); }}><Icon name="stop" /></button>
           : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent || !allowed}><Icon name="up" /></button>}
       </div>
     </div>
