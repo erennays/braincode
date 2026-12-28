@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Language } from "./language";
-import type { Chat } from "./workspaceApi";
+import { Bulk, type Batch } from "./Bulk";
+import type { Chat, Project } from "./workspaceApi";
 import { Icon } from "./Icon";
 import { workspaceCopy } from "./workspaceCopy";
 import "./labels.css";
@@ -62,8 +63,8 @@ export function LabelText({ values }: { values?: string[] }) {
   return <small className="label-text truncate" title={text}>{text}</small>;
 }
 
-export function LabelEditor({ language, chats, current, labels, save, temporary }: ReturnType<typeof useLabels> & {
-  language: Language; chats: Chat[]; current?: number;
+export function LabelEditor({ projects, apply, language, chats, current, labels, save, temporary }: ReturnType<typeof useLabels> & {
+  projects: Project[]; apply: Batch; language: Language; chats: Chat[]; current?: number;
 }) {
   const t = workspaceCopy[language];
   const [selected, select] = useState<number[]>(current ? [current] : []);
@@ -90,6 +91,7 @@ export function LabelEditor({ language, chats, current, labels, save, temporary 
         <span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
       </label>)}
     </div>
+    <Bulk language={language} projects={projects} items={chats.filter(c => selected.includes(c.id))} apply={apply} select={select} />
     <form onSubmit={event => { event.preventDefault(); if (canAdd(normalized)) change(normalized, true); }}>
       <label htmlFor="label-name">{t.newLabel}</label>
       <div className="path-input">

@@ -126,6 +126,12 @@ enum Action {
     Rename {
         title: String,
     },
+    PinChat {
+        value: bool,
+    },
+    CompletionException {
+        value: bool,
+    },
     ArchiveChat {
         value: bool,
     },
@@ -152,6 +158,9 @@ struct Chat {
     project: i64,
     title: String,
     archived: bool,
+    pinned: bool,
+    exempt: bool,
+    running: bool,
     activity: i64,
     latest: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -501,6 +510,18 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
              AND project IN (SELECT id FROM projects WHERE archived=0)",
             params![title(name)?, chat, project],
         )?,
+        Action::PinChat { value } | Action::CompletionException { value } => {
+            let pin = matches!(request.action, Action::PinChat { .. });
+            db.execute(
+                "INSERT INTO organization(chat,pinned,exempt)
+                 SELECT id,?3,?4 FROM chats WHERE id=?1 AND project=?2 AND archived=0
+                 AND project IN (SELECT id FROM projects WHERE archived=0)
+                 ON CONFLICT(chat) DO UPDATE SET
+                   pinned=CASE WHEN ?5 THEN excluded.pinned ELSE pinned END,
+                   exempt=CASE WHEN ?5 THEN exempt ELSE excluded.exempt END",
+                params![chat, project, pin && *value, !pin && *value, pin],
+            )?
+        }
         Action::ArchiveChat { value } => db.execute(
             "UPDATE chats SET archived=? WHERE id=? AND project=?
              AND project IN (SELECT id FROM projects WHERE archived=0)",
@@ -551,8 +572,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
     let chats = db
         .prepare(
             "SELECT c.id,c.project,c.title,c.archived,
-             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent
-             FROM chats c LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
+             MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent,
+             coalesce(o.pinned,0),coalesce(o.exempt,0),coalesce(a.status='running' AND a.updated>=unixepoch()-30,0)
+             FROM chats c LEFT JOIN organization o ON o.chat=c.id LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
              ORDER BY c.id DESC",
@@ -567,6 +589,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 latest: r.get(5)?,
                 folder: r.get(6)?,
                 parent: r.get(7)?,
+                pinned: r.get(8)?,
+                exempt: r.get(9)?,
+                running: r.get(10)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -656,7 +681,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 18;
+const SCHEMA: i64 = 19;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -782,7 +807,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=17 => {}
+        4..=18 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -838,8 +863,15 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     )",
         )?;
     }
-    setup.execute_batch(include_str!("schedule.sql"))?;
+    if previous < 17 {
+        setup.execute_batch(include_str!("schedule.sql"))?;
+    }
     setup.execute_batch(include_str!("moves.sql"))?;
+    setup.execute_batch(
+        "CREATE TABLE IF NOT EXISTS organization(
+        chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+        pinned INTEGER NOT NULL, exempt INTEGER NOT NULL)",
+    )?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }
@@ -956,6 +988,10 @@ mod tests {
              DELETE FROM chats WHERE id=2;",
         )
         .unwrap();
+        db.execute_batch("DROP TABLE organization; PRAGMA user_version=18;")
+            .unwrap();
+        migrate(&mut db).unwrap();
+        assert!(db.table_exists(None, "organization").unwrap());
         let counts: (i64, i64, i64) = db
             .query_row(
                 "SELECT (SELECT count(*) FROM moves),(SELECT count(*) FROM schedules),

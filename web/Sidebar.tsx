@@ -69,7 +69,7 @@ export function Sidebar(props: Props) {
     const all = chats.filter(chat => chat.project === p.id);
     const matching = filter && p.id === current.project ? all.filter(chat => labels[chat.id]?.includes(filter)) : all;
     const whole = expanded.has(p.id);
-    const visible = matching.filter((chat, i) => whole || i < limit || chat.id === current.chat || pending.includes(chat.id));
+    const visible = matching.filter((chat, i) => whole || chat.pinned || i < limit || chat.id === current.chat || pending.includes(chat.id));
     const open = !folded.has(p.id);
     return <div key={p.id} className="project-group">
       <div className="project-row">
@@ -90,10 +90,10 @@ export function Sidebar(props: Props) {
           <span className="truncate">#{filter}</span><Icon name="close" />
         </button>}
         {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}>
-          <span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
+          {chat.pinned && <Icon name="pin" />}<span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
           {pending.includes(chat.id) ? <QuestionBadge language={language} /> : chat.activity > 0 && <small>{ago(chat.activity, now, language)}</small>}
         </button>)}
-        {matching.length > limit && <button className="show-more" aria-expanded={whole} onClick={() => {
+        {(whole || matching.length > visible.length) && <button className="show-more" aria-expanded={whole} onClick={() => {
           const next = new Set(expanded);
           if (!next.delete(p.id)) next.add(p.id);
           setExpanded(next);

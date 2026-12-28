@@ -1,3 +1,4 @@
+import { eligible } from "./Bulk";
 import { loadChoice, saveChoice, foldModels, parseChoice, parseFavorite } from "./agents";
 import { safeName } from "./fileData";
 import { ago } from "./ago";
@@ -234,4 +235,16 @@ test("only a newer stable GitHub release offers a download", async () => {
   await expect(check(release("v2.0.0", true))).rejects.toThrow();
   await expect(check(new Response(null, { status: 404 }))).resolves.toBe("unpublished");
   await expect(check(new Response(null, { status: 403 }))).rejects.toThrow();
+});
+
+test("bulk actions count only applicable conversations", () => {
+  const chat = { id: 1, project: 1, title: "Main", activity: 0, latest: 0, archived: false };
+  const child = { ...chat, id: 2, parent: 1, pinned: true };
+  const running = { ...chat, id: 3, running: true, exempt: true };
+  const all = [chat, child, running];
+  expect(eligible(all, "move")).toEqual([chat]);
+  expect(eligible(all, "archive")).toEqual([chat, child]);
+  expect(eligible(all, "unpin")).toEqual([child]);
+  expect(eligible(all, "pin")).toEqual([chat, running]);
+  expect(eligible(all, "include")).toEqual([running]);
 });

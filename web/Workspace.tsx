@@ -313,6 +313,28 @@ export function Workspace({ language, host, languageControl }: {
       return false;
     } finally { setBusy(false); }
   };
+  async function batch(items: Chat[], action: Action) {
+    const errors = new Map<number, string>();
+    let revision = state?.revision;
+    setBusy(true);
+    setError(undefined);
+    try {
+      for (const item of items) {
+        try {
+          if (action.type === "moveChat" && !draftReady(item.id)) throw new Error("pendingDrafts");
+          const next = await workspace(action, { project: item.project, chat: item.id }, revision);
+          revision = next.revision;
+        } catch (error) {
+          errors.set(item.id, failure(error, t));
+        }
+      }
+      const next = await workspace({ type: "load" }, current);
+      update(next);
+      setSide(previous => previous && stillOpen(previous, next) ? shareMetadata(previous, next) : undefined);
+    } catch { setError(new Error("offline")); }
+    finally { setBusy(false); }
+    return errors;
+  }
   async function openSide(next: Chat) {
     setBusy(true);
     try {
@@ -435,6 +457,7 @@ export function Workspace({ language, host, languageControl }: {
   const archivedChats = state?.chats.filter(c => c.archived && activeNames.has(c.project)) ?? [];
   const activeChats = state?.chats.filter(c => !c.archived && activeNames.has(c.project)) ?? [];
   if (sidebar.settings.recent) activeChats.sort(byActivity);
+  activeChats.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
   const populated = new Set(activeChats.map(c => c.project));
   const sidebarProjects = active.filter(p => visibleProject(p.id, populated, sidebar.settings));
   const projectChats = activeChats.filter(c => c.project === project?.id);
@@ -605,7 +628,7 @@ export function Workspace({ language, host, languageControl }: {
             </div>}
             {!chats.length && <p className="no-chats">{t.blank}</p>}
             {chats.map(c => <button key={c.id} onClick={() => select(project.id, c.id)}>
-              <span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} /><Icon name="right" />
+              {c.pinned && <Icon name="pin" />}<span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} /><Icon name="right" />
             </button>)}
           </section>}
         </div>}
@@ -635,7 +658,7 @@ export function Workspace({ language, host, languageControl }: {
       </footer>}
     </div>
     {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
-      locked={updates.installing} close={() => { setModal(undefined); setError(undefined); }}>
+      locked={updates.installing || busy} close={() => { setModal(undefined); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
         {modal === "moveChat" && project && chat && <MoveChat text={t} run={run} project={project} choices={active.filter(p => p.id !== project.id)} />}
@@ -651,7 +674,7 @@ export function Workspace({ language, host, languageControl }: {
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
         {modal === "automation" && <Automation language={language} projects={active} chats={activeChats}
           current={{ project: project?.id, chat: chat?.id }} open={(project, chat) => void select(project, chat)} />}
-        {modal === "labels" && <LabelEditor language={language} chats={projectChats} current={chat?.id} {...tags} />}
+        {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} chats={projectChats} current={chat?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
             onClick={() => markProject(project.id, color)}>

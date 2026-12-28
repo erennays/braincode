@@ -2,13 +2,19 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
-## Current milestone — Brain attachment protection
+## Current milestone — Conversation management (008–010)
+
+Manage conversations extends the existing per-project label selector. Moves and archives reuse host checks and revision guards per item. Only failures stay selected for retry. SQLite 19 stores pins and automatic completion exceptions. The owner deferred the policy engine to 125. Folder availability, terminal and linked-task conflicts are checked by the host on submission. Older databases keep their schedule tables during migration.
+
+Linux passed 34 web, 35 Rust, 37 integration and 3 desktop tests, formatting, Clippy, both builds and Debian package inspection. Chrome exercised Turkish labels, pinning and moves at 320px and an English simulated partial failure with a retry of only the failed row. Signed-package verification was skipped. Windows and native interaction are unverified. No dependency changes, live prompts, push or CI. Notice regeneration was omitted to stay within the checkout.
+
+Next, implement prompt history and saved drafts.
+
+## Brain attachment protection
 
 Periodic and final scans now keep regular photo and PDF files and numbered private receipt sidecars. This does not expand agent write permissions. The guard identifies attachments by extension and cannot determine who added them. Sealed folders still move as a unit.
 
 The isolated integration test reproduced a missing receipt before the fix and verified unchanged contents during and after the run after the fix. Linux passed 33 web, 35 Rust, 37 integration and 3 desktop tests, the web and host build, formatting and Clippy. The signed-package check was skipped. No live vault was used. Packaging and Windows checks remain unverified for this fix.
-
-Next, implement conversation management, drafts and message actions in a fresh conversation.
 
 ## Brain folder protection
 

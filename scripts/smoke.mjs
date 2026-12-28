@@ -109,6 +109,8 @@ test("workspace separates shared folders, detects stale writes and survives a re
   await apply({ ...add, folder, shared: true });
   assert.notEqual(current.project, original.project);
   const group = current.project;
+  await apply({ type: "pinChat", value: true }, original);
+  await apply({ type: "completionException", value: true }, original);
   await apply({ type: "moveChat", destination: group, keep: true }, original);
   assert.equal(current.project, group);
   assert.equal(current.chat, original.chat);
@@ -135,6 +137,11 @@ test("workspace separates shared folders, detects stale writes and survives a re
   ({ host, url } = await start());
   await apply({ type: "load" }, original);
   assert.deepEqual(current.messages.map(m => m.body), ["Merhaba!"]);
+  assert.ok(current.chats[0].pinned && current.chats[0].exempt);
+  await apply({ type: "pinChat", value: false });
+  assert.ok(!current.chats[0].pinned && current.chats[0].exempt);
+  await apply({ type: "completionException", value: false });
+  assert.equal(current.chats[0].exempt, false);
   await apply({ type: "rename", title: "Saved" });
   await apply({ type: "archiveChat", value: true });
   assert.deepEqual((await search("haba")).hits, []);
