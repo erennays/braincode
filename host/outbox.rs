@@ -207,6 +207,14 @@ pub struct Pending {
 }
 
 pub fn enqueue(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Result<()> {
+    insert(db, chat, folder, entry, false)
+}
+
+pub fn restore(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Result<()> {
+    insert(db, chat, folder, entry, true)
+}
+
+fn insert(db: &Connection, chat: i64, folder: &str, entry: Pending, restore: bool) -> Result<()> {
     if entry.body.chars().count() > 120_000
         || entry.body.trim().is_empty() && entry.files.is_empty()
     {
@@ -216,10 +224,10 @@ pub fn enqueue(db: &Connection, chat: i64, folder: &str, entry: Pending) -> Resu
     let access = serde_json::to_string(&entry.access).map_err(|_| Error::Invalid)?;
     let inserted = db.execute(
         "INSERT INTO followups(chat,folder,batch,provider,model,effort,access,body,files,file_count,profile,position)
-         SELECT ?,?,?,?,?,?,?,?,?,?,?,COALESCE(MAX(position),0)+1 FROM followups
-         WHERE chat=? HAVING COUNT(*)<100",
+         SELECT ?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? THEN COALESCE(MIN(position),0)-1 ELSE COALESCE(MAX(position),0)+1 END FROM followups
+         WHERE chat=? HAVING COUNT(*)<100 OR ?",
         params![chat, folder, entry.batch, entry.provider, entry.model, entry.effort, access,
-            entry.body, files, entry.files.len() as i64,entry.profile, chat],
+            entry.body, files, entry.files.len() as i64,entry.profile, restore,chat,restore],
     )?;
     if inserted != 1 {
         return Err(Error::Invalid);

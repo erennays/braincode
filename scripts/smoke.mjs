@@ -1011,6 +1011,10 @@ test("a successful last turn pauses automatic queue advancement without consumin
   await agent("decide", { id: await approval(), allow: false });
   const ready = await settle();
   assert.deepEqual(ready.queue, queued.queue);
+  await work();
+  await agent("resume", { id: ready.queue[0].id }, 409);
+  await agent("prompt", { body: "Do not send" }, 409);
+  assert.deepEqual((await agent("status")).queue, queued.queue);
   assert.equal(ready.limits.find(w => w.key === "codex/primary").used, 100);
   assert.deepEqual((await work()).map(m => m.status), [null, "complete"]);
 });

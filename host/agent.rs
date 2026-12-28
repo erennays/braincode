@@ -42,6 +42,11 @@ struct Handoff {
 enum Action {
     Status,
     Rescan,
+    SelectFallback {
+        model: Option<String>,
+        expected: i64,
+        target: crate::profiles::Alternative,
+    },
     Inspect {
         model: Option<String>,
     },
@@ -698,6 +703,18 @@ fn start(
             request.profile.as_deref().ok_or(Error::Stale)?,
         )?;
     }
+    let binding = request.profile.as_deref().ok_or(Error::Stale)?;
+    let path = crate::profiles::path(&tx, binding)?;
+    if let Action::Prompt {
+        provider: Some(provider),
+        ..
+    } = request.action
+    {
+        let source = crate::profiles::quota_key(provider.name(), path.as_deref());
+        if usage::exhausted(&tx, &source, model)? {
+            return Err(Error::Quota);
+        }
+    }
     // Remove the entry and insert its message in the same transaction.
     if let Some((id, expected_batch)) = queued
         && tx.execute(
@@ -745,7 +762,13 @@ fn start(
     Ok(id)
 }
 
-fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()> {
+fn store(
+    db: &mut Connection,
+    id: i64,
+    reply: &Reply,
+    status: &str,
+    restore: Option<(i64, &str, outbox::Pending)>,
+) -> Result<()> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if tx.execute(
         "UPDATE agent_replies SET status=?,updated=unixepoch()
@@ -783,6 +806,9 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
             params![id, steps],
         )?;
     }
+    if let Some((chat, folder, row)) = restore {
+        outbox::restore(&tx, chat, folder, row)?;
+    }
     if status != "running" {
         if tx.table_exists(None, "reconnect")? {
             tx.execute("DELETE FROM reconnect WHERE message=?", [id])?;
@@ -793,6 +819,13 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
     Ok(())
 }
 
+fn selection_version(db: &Connection, chat: i64) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT coalesce((SELECT version FROM selection_versions WHERE chat=?),0)",
+        [chat],
+        |r| r.get(0),
+    )?)
+}
 fn selected(db: &Connection, chat: i64) -> Result<Option<String>> {
     Ok(db.query_row("SELECT profile FROM chats WHERE id=?", [chat], |r| r.get(0))?)
 }
@@ -889,6 +922,55 @@ fn dispatch_with_session(
     }
     let force_scan = matches!(request.action, Action::Rescan | Action::Connect { .. });
     let discovery = state.discovery(force_scan);
+    if let Action::SelectFallback {
+        model,
+        expected,
+        target,
+    } = &request.action
+    {
+        if state
+            .sessions
+            .get(&chat)
+            .is_some_and(|s| matches!(s.status.phase, "running" | "connecting"))
+        {
+            return Err(Error::Running);
+        }
+        let source = request.profile.as_deref().ok_or(Error::Invalid)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let old = selected(&tx, chat)?;
+        if selection_version(&tx, chat)? != *expected
+            || old != request.previous
+            || old.as_deref().is_some_and(|s| s != source)
+        {
+            return Err(Error::Stale);
+        }
+        workspace::ensure_idle(&tx, request.project, Some(chat))?;
+        let child = tx.query_row(
+            "SELECT parent IS NOT NULL FROM chats WHERE id=? AND project=? AND archived=0",
+            params![chat, request.project],
+            |r| r.get(0),
+        )?;
+        let options = crate::profiles::rank(
+            &tx,
+            request.project,
+            source,
+            model.as_deref(),
+            child,
+            &state.catalogs,
+        )?;
+        if !options.contains(target) {
+            return Err(Error::Stale);
+        }
+        tx.execute(
+            "UPDATE chats SET profile=? WHERE id=?",
+            params![target.profile, chat],
+        )?;
+        tx.commit()?;
+        state.sessions.remove(&chat);
+        let mut status = Status::offline(target.provider, None, discovery);
+        status.profile = target.profile.clone();
+        return Ok(status);
+    }
     let sessions = &mut state.sessions;
     if matches!(
         request.action,
@@ -992,7 +1074,10 @@ fn dispatch_with_session(
         }
         match request.action {
             Action::Advance { batch }
-                if next.batch == batch && s.batch == batch && !s.control.cancelled() =>
+                if batch > 0
+                    && next.batch == batch
+                    && s.batch == batch
+                    && !s.control.cancelled() =>
             {
                 if usage::exhausted(&db, &s.quota, next.model.as_deref())? {
                     return Err(Error::Stale);
@@ -1018,7 +1103,9 @@ fn dispatch_with_session(
         };
     }
     match &request.action {
-        Action::Resume { .. } | Action::Advance { .. } => unreachable!(),
+        Action::SelectFallback { .. } | Action::Resume { .. } | Action::Advance { .. } => {
+            unreachable!()
+        }
         Action::Enqueue { body, files } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "running" || s.status.planning || s.control.cancelled() {
@@ -1212,7 +1299,18 @@ fn dispatch_with_session(
                     }
                 };
                 if let Ok(client) = &mut result {
-                    let _ = client.report().save(&db, &quota, None, None);
+                    let Ok(mut state) = pool.0.lock() else { return };
+                    let Some(active) = state.sessions.get(&chat).filter(|s| {
+                        Arc::ptr_eq(&s.control.cancel, &control.cancel) && !control.cancelled()
+                    }) else {
+                        return;
+                    };
+                    let catalog_key = (active.project, active.status.profile.clone());
+                    if client.report().save(&db, &quota, None, None).is_err() {
+                        result = Err("storage");
+                    } else {
+                        state.catalogs.insert(catalog_key, client.models().clone());
+                    }
                 }
                 finish(&pool, chat, &control, result);
             });
@@ -1398,6 +1496,16 @@ fn dispatch_with_session(
             s.status.effort = effort.clone();
             s.status.apply_discovery(discovery);
             let status = s.status.clone();
+            let recovery = run.is_none().then(|| outbox::Pending {
+                batch: -id,
+                profile: profile.clone(),
+                provider: s.status.provider.name().into(),
+                model: model.clone(),
+                effort: effort.clone(),
+                access,
+                body: body.clone(),
+                files: files.clone(),
+            });
             let body = attachments::text(body, files);
             // Keep the transfer out of stored prompts so future handoffs never recursively include it.
             let body = match handoff {
@@ -1472,7 +1580,7 @@ fn dispatch_with_session(
                             return true;
                         }
                         last = Instant::now();
-                        if store(&mut db, id, current, "running").is_ok() {
+                        if store(&mut db, id, current, "running", None).is_ok() {
                             saved_version = current.version;
                             true
                         } else {
@@ -1487,7 +1595,16 @@ fn dispatch_with_session(
                 if let Some(before) = before {
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
                 }
-                let _ = report.save(&db, &quota, Some(id), model.as_deref());
+                let Ok(owner) = pool.0.lock() else { return };
+                if !owner
+                    .sessions
+                    .get(&chat)
+                    .is_some_and(|s| Arc::ptr_eq(&s.control.cancel, &control.cancel))
+                {
+                    return;
+                }
+                let saved = report.save(&db, &quota, Some(id), model.as_deref()).is_ok();
+                drop(owner);
                 reply.stop();
                 let outcome = match result {
                     Ok(()) if reply.text.is_empty() && reply.steps.is_empty() => "emptyReply",
@@ -1495,7 +1612,18 @@ fn dispatch_with_session(
                     Err(e) => e,
                 };
                 reply.moved(moved);
-                let result = if store(&mut db, id, &reply, outcome).is_err() {
+                let restore = recovery
+                    .filter(|_| outcome == "quota" || (queued.is_some() && outcome != "complete"));
+                let result = if store(
+                    &mut db,
+                    id,
+                    &reply,
+                    outcome,
+                    restore.map(|row| (chat, folder.as_str(), row)),
+                )
+                .is_err()
+                    || !saved
+                {
                     Err("interrupted")
                 } else {
                     result.and_then(|_| client.ok_or("interrupted"))
@@ -1565,6 +1693,7 @@ impl Pool {
             Error::Folder => "folder",
             Error::ProfileUnavailable => "profileUnavailable",
             Error::Forbidden => "forbidden",
+            Error::Quota => "quotaReached",
             Error::Stale => "stale",
             Error::ModelUnavailable => "modelUnavailable",
             Error::ModelRequired => "modelRequired",
@@ -1755,6 +1884,7 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
 
 #[derive(Serialize)]
 pub struct Response {
+    selection_version: i64,
     alternatives: Vec<crate::profiles::Alternative>,
     selected: Option<String>,
     profiles: Vec<crate::profiles::Profile>,
@@ -1805,6 +1935,7 @@ pub async fn handle(
             vec![]
         };
         Ok(Json(Response {
+            selection_version: selection_version(&db, chat)?,
             alternatives,
             selected: selected(&db, chat)?,
             profiles,

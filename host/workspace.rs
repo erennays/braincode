@@ -33,6 +33,7 @@ pub enum Error {
     Invalid,
     ModelUnavailable,
     ModelRequired,
+    Quota,
     Stale,
     NewerDatabase,
     BackupFailed,
@@ -62,6 +63,7 @@ impl IntoResponse for Error {
             | Self::Duplicate
             | Self::Running
             | Self::Agent
+            | Self::Quota
             | Self::Stale => StatusCode::CONFLICT,
             Self::ProfileUnavailable | Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
