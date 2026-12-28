@@ -189,12 +189,12 @@ test("the tightest active allowance wins without confusing model limits or expir
   expect(quota([{ ...sampleLimit, used: null, status: "rejected" }], "claude", null, 100).reached).toBe(true);
 });
 
-test("agent alternatives exclude the current, unavailable and exhausted agents, with unknown quotas last", () => {
-  const agent = { codex: null, claude: null, acp: "unconfigured", antigravity: null, copilot: null,
-    limits: [sampleLimit, { ...sampleLimit, used: 40 }, { ...sampleLimit, provider: "codex" as const, used: 100 }] };
-  expect(alternatives(agent, "copilot", 100)).toEqual([
-    { provider: "claude", remaining: 18 }, { provider: "antigravity", remaining: null },
-  ]);
+test("only same-family suggestions are preselected", () => {
+  const item = { profile: "backup", provider: "codex" as const, model: null, remaining: null, preferred: false,
+    same: false, verified: false, required: false, version: 1 };
+  expect(alternatives([item])).toEqual({family: [], others: [item]});
+  const local = {...item, same:true};
+  expect(alternatives([item,local]).family[0]).toBe(local);
 });
 
 test("saved planning preferences cannot restore broader access", () => {

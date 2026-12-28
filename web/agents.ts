@@ -7,7 +7,7 @@ export const providerNames: Record<Provider, string> = {
 };
 export type Model = AgentStatus["models"]["choices"][number];
 export const accessLevels = ["read", "ask", "edit"] as const;
-export type Choice = { profile?: string; plan?: boolean; provider: Provider; access: Access; model: string | null; effort?: string };
+export type Choice = { reviewModel?: boolean; profile?: string; plan?: boolean; provider: Provider; access: Access; model: string | null; effort?: string };
 
 const isProvider = (value: unknown): value is Provider => providers.includes(value as Provider);
 const strings = (value: unknown) =>
@@ -18,6 +18,7 @@ export function parseChoice(value: unknown): Choice | undefined {
   if (!isProvider(data?.provider)) return undefined;
   return {
     provider: data.provider,
+    ...(data.reviewModel === true ? {reviewModel:true} : {}),
     ...(data.profile !== undefined ? {profile: typeof data.profile === "string" ? data.profile : ""} : {}),
     ...(data.plan === true ? { plan: true } : {}),
     access: data.plan === true ? "read" : accessLevels.includes(data.access as Access) ? data.access! : "ask",

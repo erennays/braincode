@@ -39,3 +39,8 @@
 .usage-chat dl { display: flex; gap: 8px 17px; flex-wrap: wrap; margin-top: 9px; }
 .usage-chat dt { font-size: 12px; color: var(--muted); }
 .usage-chat dd { font-variant-numeric: tabular-nums; font-weight: 500; }
+.quota-notice dialog { width: min(460px, 94vw); max-height: 85dvh; overflow: auto; overflow-wrap: anywhere; }
+.quota-notice h3 { font-size: 14px; margin-block: 12px 6px; }
+.quota-option { display: flex; flex-wrap: wrap; text-align: start; white-space: normal; height: auto; gap: 6px; }
+.quota-option span { min-width: 0; flex: 1 1 145px; }
+.quota-option span small { display: block; color: var(--quiet); }

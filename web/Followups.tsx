@@ -1,3 +1,4 @@
+import { quota, useQuotaTime } from "./quota";
 import { profileKey } from "./Profiles";
 import { useState } from "react";
 import type { Language } from "./language";
@@ -26,14 +27,19 @@ export function Followups({ agent, language, busy, request, resume }: {
   const t = queueCopy[language];
   const [editing, setEditing] = useState<{ id: number; body: string }>();
   const [head] = agent.queue;
-  const running = agent.phase === "running";
+  const now = useQuotaTime(agent.limits);
+  const source = agent.profiles?.find(p => profileKey(p) === head.profile)?.quota;
+  const blocked = quota(agent.limits,head.provider,head.model,now,source);
+  const running = agent.phase === "running" && agent.profile === head.profile;
   const change = (id: number, operation: "remove" | "first" | "edit", body?: string) =>
     request({ type: "changeQueue", id, operation, body });
   return <section className="followups" aria-label={t.title}>
     <div><b>{running ? t.title : t.paused} · {agent.queue.length}</b>
       <span className="truncate">{agent.profiles?.find(p => profileKey(p) === head.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable")}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}</span>
-      {!running && <button type="button" disabled={busy || agent.phase === "connecting"} onClick={resume}>{t.resume}</button>}
+      {!running && <button type="button" disabled={busy || blocked.reached || agent.phase === "connecting"} onClick={resume}>{t.resume}</button>}
     </div>
+    {blocked.reached && <small>{language === "tr" ? "Kota doldu. Yenilenince elle sürdür." : "Limit reached. Resume manually after reset."}
+      {blocked.resets && " · " + new Date(blocked.resets*1000).toLocaleString(language)}</small>}
     {agent.queue.map((entry, index) => editing?.id === entry.id
       ? <div key={entry.id} className="queue-edit">
         <textarea value={editing.body} aria-label={t.edit} maxLength={120000} onChange={e => setEditing({ ...editing, body: e.target.value })} />

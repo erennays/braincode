@@ -120,7 +120,13 @@ export type QuestionForm = { asynchronous: boolean; id: number; questions: {
   question: string; multiple: boolean; options: { label: string; description?: string | null }[];
 }[] };
 export type Command = { name: string; description: string };
+export type Alternative = {
+  profile: string; provider: Provider; model: string | null; remaining: number | null;
+  same: boolean; preferred: boolean; verified: boolean; required: boolean; version: number;
+};
 export type AgentStatus = {
+  selection_version: number;
+  alternatives: Alternative[];
   version?: string | null; profile?: string; selected?: string | null; profiles?: import("./Profiles").Profile[];
   children?: { id: number; phase: string; profile?: string | null; question: QuestionForm | null; result: string | null }[];
   commands: Command[];
@@ -147,6 +153,8 @@ export type AgentStatus = {
   models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string; images?: boolean }[] };
 };
 export type AgentAction = {profile?: string; previous?: string} & (
+  | { type: "inspect"; model: string | null }
+  | { type: "selectFallback"; model: string | null; expected: number; target: Alternative }
   | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }

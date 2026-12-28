@@ -69,11 +69,12 @@ export function Usage({ language, chat }: { language: Language; chat?: number })
   };
   return <div className="usage">
     <div className="row"><h3>{t.limits}</h3><button type="button" onClick={() => reload(n => n + 1)}>{t.refresh}</button></div>
+    {!!report.limits.length && <p>{language === "tr" ? "Aynı başlatıcının kotası ortak gösterilir. Farklı başlatıcılar da aynı hesabı kullanabilir. Yüzdeleri toplama." : "Profiles sharing a launcher share these reports. Other launchers may use the same login. Do not add percentages."}</p>}
     {!report.limits.length && <p>{t.noLimits}</p>}
     {report.limits.map(item => {
       const state = item.status === "rejected" || (item.used ?? 0) >= 100 ? "reached"
         : item.status === "allowed_warning" || (item.used ?? 0) >= 80 ? "near" : undefined;
-      const remaining = item.used === null ? undefined : Math.max(0, Math.min(100, 100 - item.used));
+      const remaining = item.status === "rejected" ? 0 : item.used === null ? undefined : Math.max(0, Math.min(100, 100 - item.used));
       return <div className="usage-limit" key={(item.quota ?? item.provider) + item.key} data-state={state}>
         <div><b>{providerNames[item.provider]}{item.quota?.includes(":") && (language === "tr" ? " · Özel CLI" : " · Custom CLI")}</b><span className="truncate">{span(item)}</span>
           <span>{remaining === undefined ? t.unknown : percentFormat.format(remaining / 100) + " " + t.remaining}</span></div>

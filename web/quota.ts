@@ -1,5 +1,5 @@
-import { providers } from "./agents";
-import type { AgentStatus, Provider } from "./workspaceApi";
+import { useEffect, useState } from "react";
+import type { Alternative, Provider } from "./workspaceApi";
 
 export type Limit = {
   quota?: string;
@@ -25,10 +25,18 @@ export function quota(limits: Limit[], provider: Provider, model: string | null,
   return { reached: !!full.length, near: !full.length && !!warning.length, remaining, resets };
 }
 
-export function alternatives(agent: Pick<AgentStatus, Provider | "limits">, current: Provider, now: number) {
-  return providers.flatMap(provider => {
-    if (provider === current || agent[provider]) return [];
-    const { reached, remaining } = quota(agent.limits, provider, null, now);
-    return reached ? [] : [{ provider, remaining }];
-  }).sort((a, b) => (b.remaining ?? -1) - (a.remaining ?? -1));
+export function alternatives(options: Alternative[]) {
+  return { family: options.filter(o => o.same), others: options.filter(o => !o.same) };
+}
+
+export function useQuotaTime(limits: Limit[]) {
+  const [, tick] = useState(0);
+  const now = Date.now() / 1000;
+  const next = Math.min(...limits.flatMap(w => w.resets && w.resets > now ? [w.resets] : []));
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => tick(n => n + 1), Math.min(2147483647, Math.max(0, next * 1000 - Date.now()) + 50));
+    return () => clearTimeout(timer);
+  }, [next]);
+  return now;
 }

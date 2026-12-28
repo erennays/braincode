@@ -196,10 +196,20 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       menu.current?.showPopover();
       return;
     }
+    if (quota(status.limits, choice.provider, effectiveModel, Date.now()/1000,
+      status.profiles?.find(p => profileKey(p) === key)?.quota).reached) {
+      setHeld(true);
+      return;
+    }
     const allowsImages = offered?.images ?? status.images;
     if (!allowsImages && files.some(file => file.mime !== "text/plain")) {
       setFailure("noImages");
       return;
+    }
+    if (choice.reviewModel) {
+      const label = effectiveModel ?? (language === "tr" ? "Sağlayıcı varsayılanı" : "Provider default");
+      if (!confirm(language === "tr" ? label + " ile gönderilsin mi? Ücretlendirme değişebilir." : "Send using " + label + "? Billing may differ.")) return;
+      pick({...choice, reviewModel:false});
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
@@ -245,6 +255,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     if (live) {
       const after = await request({ type: "disconnect", profile: live.profile ?? live.provider });
       if (!after || after.phase !== "offline") return;
+    }
+    if (choice.reviewModel && target === key) {
+      send = false;
+      setInfoNotice("reviewModel");
     }
     pendingProfile.current = target;
     setQueued(send ? "connect" : undefined);
@@ -360,7 +374,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     <Subagents state={state} parent={parent} agent={agent} language={language} visit={visit}
       refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />
     {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
-    {agent && allowed && !waiting && !writing && <QuotaNotice project={state.project!} child={!!parent} agent={agent} choice={choice} language={language}
+    {agent && allowed && !waiting && !writing && <QuotaNotice request={request} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
       hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || !!choice.plan} />}
