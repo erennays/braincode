@@ -98,6 +98,100 @@ pub fn list(db: &Connection) -> Result<Vec<Profile>> {
     }
     Ok(result)
 }
+impl Profile {
+    pub fn binding(&self) -> String {
+        if self.config == 1 {
+            self.id.clone()
+        } else {
+            format!("{}@{}", self.id, self.config)
+        }
+    }
+    fn eligible(&self, project: i64) -> bool {
+        self.enabled && (self.all || self.projects.contains(&project)) && self.issue.is_none()
+    }
+}
+
+#[derive(Serialize, Deserialize, PartialEq, Debug)]
+pub struct Alternative {
+    pub profile: String,
+    pub provider: Provider,
+    pub model: Option<String>,
+    pub remaining: Option<f64>,
+    pub same: bool,
+    pub preferred: bool,
+    pub verified: bool,
+    pub required: bool,
+    pub version: i64,
+}
+
+pub fn rank(
+    db: &Connection,
+    project: i64,
+    source: &str,
+    model: Option<&str>,
+    child: bool,
+    catalogs: &std::collections::HashMap<(i64, String), crate::transport::Models>,
+) -> Result<Vec<Alternative>> {
+    let mut profiles = list(db)?;
+    scan(&mut profiles);
+    let current = profiles
+        .iter()
+        .find(|p| p.binding() == source && p.eligible(project))
+        .ok_or(Error::ProfileUnavailable)?;
+    let limits = crate::usage::windows(db)?;
+    let mut choices = vec![];
+    for p in &profiles {
+        if !p.eligible(project)
+            || p.quota == current.quota
+            || (child && !matches!(p.provider, Provider::Codex | Provider::Claude))
+        {
+            continue;
+        }
+        let profile = p.binding();
+        let same = p.provider == current.provider;
+        let catalog = catalogs.get(&(project, profile.clone()));
+        let requested = model.filter(|_| same);
+        let target = match catalog {
+            Some(c) => requested
+                .filter(|id| c.choices.iter().any(|m| m.id == *id))
+                .or(c.current.as_deref()),
+            None => requested,
+        };
+        let Some(remaining) = crate::usage::capacity(&limits, &p.quota, target) else {
+            continue;
+        };
+        let required = catalog.is_some_and(|c| target.is_none() && !c.choices.is_empty());
+        choices.push((
+            &p.quota,
+            Alternative {
+                profile,
+                provider: p.provider,
+                model: target.map(str::to_owned),
+                remaining,
+                same,
+                preferred: false,
+                verified: catalog.is_some(),
+                required,
+                version: p.version,
+            },
+        ));
+    }
+    choices.sort_by(|(_, a), (_, b)| {
+        (b.same, b.remaining.is_some(), b.preferred)
+            .cmp(&(a.same, a.remaining.is_some(), a.preferred))
+            .then_with(|| {
+                b.remaining
+                    .unwrap_or_default()
+                    .total_cmp(&a.remaining.unwrap_or_default())
+            })
+    });
+    let mut seen = std::collections::HashSet::new();
+    Ok(choices
+        .into_iter()
+        .filter_map(|(key, a)| seen.insert(key).then_some(a))
+        .collect())
+}
+
 pub fn quota_key(provider: &str, path: Option<&str>) -> String {
     use sha2::{Digest, Sha256};
     match path {

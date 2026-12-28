@@ -228,9 +228,15 @@ pub fn windows(db: &Connection) -> Result<Vec<Window>> {
 }
 
 pub fn exhausted(db: &Connection, provider: &str, model: Option<&str>) -> Result<bool> {
-    Ok(windows(db)?.into_iter().any(|w| {
-        w.quota == provider
-            && w.limit.exhausted()
+    Ok(capacity(&windows(db)?, provider, model).is_none())
+}
+
+// None excludes a blocked source. Some(None) keeps an unreported allowance unknown.
+pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option<Option<f64>> {
+    let mut remaining: Option<f64> = None;
+    let mut unknown = false;
+    for w in windows.iter().filter(|w| {
+        w.quota == source
             && w.scope.as_ref().is_none_or(|scope| {
                 model.is_some_and(|m| {
                     m.eq_ignore_ascii_case(scope)
@@ -238,7 +244,17 @@ pub fn exhausted(db: &Connection, provider: &str, model: Option<&str>) -> Result
                             && m.split('-').any(|part| part.eq_ignore_ascii_case(scope)))
                 })
             })
-    }))
+    }) {
+        if w.limit.exhausted() {
+            return None;
+        }
+        if let Some(used) = w.limit.used {
+            remaining = Some(remaining.unwrap_or(100.).min(100. - used));
+        } else {
+            unknown = true
+        }
+    }
+    Some(if unknown { None } else { remaining })
 }
 
 fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
@@ -331,6 +347,22 @@ mod tests {
         assert!(!exhausted(&db, "claude", Some("claude-sonnet")).unwrap());
         assert!(exhausted(&db, "claude", Some("claude-opus-1")).unwrap());
         assert_eq!(windows(&db).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn tightest_window_or_unknown() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("usage.sql")).unwrap();
+        db.execute_batch(
+            "INSERT INTO agent_limits(provider,key,used,status) VALUES
+        ('codex','codex/primary',20,NULL),('codex','codex/secondary',70,NULL),
+        ('claude','five_hour',1,'rejected');",
+        )
+        .unwrap();
+        let limits = windows(&db).unwrap();
+        assert_eq!(capacity(&limits, "codex", None), Some(Some(30.0)));
+        assert_eq!(capacity(&limits, "claude", None), None);
+        assert_eq!(capacity(&limits, "acp", None), Some(None));
     }
 
     #[test]

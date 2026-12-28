@@ -42,6 +42,9 @@ struct Handoff {
 enum Action {
     Status,
     Rescan,
+    Inspect {
+        model: Option<String>,
+    },
     Enqueue {
         body: String,
         #[serde(default)]
@@ -581,6 +584,7 @@ impl Session {
 
 #[derive(Default)]
 struct StateData {
+    catalogs: HashMap<(i64, String), Models>,
     sessions: HashMap<i64, Session>,
     discovery: Option<Discovery>,
 }
@@ -1065,7 +1069,7 @@ fn dispatch_with_session(
                 .map(|s| s.view(discovery))
                 .unwrap_or_else(|| Status::offline(Provider::Acp, None, discovery)))
         }
-        Action::Status | Action::Rescan => Ok(entry
+        Action::Status | Action::Rescan | Action::Inspect { .. } => Ok(entry
             .map(|s| s.view(discovery))
             .unwrap_or_else(|| Status::offline(Provider::Acp, None, discovery))),
         Action::Answer { id, answers } => {
@@ -1751,6 +1755,7 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
 
 #[derive(Serialize)]
 pub struct Response {
+    alternatives: Vec<crate::profiles::Alternative>,
     selected: Option<String>,
     profiles: Vec<crate::profiles::Profile>,
     children: Vec<Child>,
@@ -1765,6 +1770,14 @@ pub async fn handle(
 ) -> Result<Json<Response>> {
     tokio::task::spawn_blocking(move || {
         let chat = request.chat;
+        let inspect = match &request.action {
+            Action::Inspect { model } => Some((
+                request.project,
+                request.profile.clone().ok_or(Error::Invalid)?,
+                model.clone(),
+            )),
+            _ => None,
+        };
         let scan = matches!(request.action, Action::Rescan);
         let status = dispatch(pool.clone(), request)?;
         let db = workspace::connection(&folders::data_dir()?)?;
@@ -1774,7 +1787,25 @@ pub async fn handle(
         if scan {
             crate::profiles::scan(&mut profiles);
         }
+        let alternatives = if let Some((project, source, model)) = inspect {
+            let child = db.query_row(
+                "SELECT parent IS NOT NULL FROM chats WHERE id=? AND project=?",
+                params![chat, project],
+                |r| r.get(0),
+            )?;
+            crate::profiles::rank(
+                &db,
+                project,
+                &source,
+                model.as_deref(),
+                child,
+                &pool.0.lock().map_err(|_| Error::Agent)?.catalogs,
+            )?
+        } else {
+            vec![]
+        };
         Ok(Json(Response {
+            alternatives,
             selected: selected(&db, chat)?,
             profiles,
             children: children(&db, &pool, chat)?,
