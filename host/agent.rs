@@ -22,6 +22,7 @@ use std::{
 pub struct Request {
     project: i64,
     chat: i64,
+    previous: Option<String>,
     profile: Option<String>,
     revision: Option<i64>,
     #[serde(flatten)]
@@ -477,6 +478,7 @@ pub struct Status {
     context: Option<transport::ContextWindow>,
     turns: u64,
     planning: bool,
+    profile: String,
     provider: Provider,
     access: Access,
     approvals: Vec<Approval>,
@@ -502,6 +504,7 @@ impl Status {
         let providers = readiness_list(discovery, provider, "offline", error, &capabilities);
         Self {
             provider,
+            profile: provider.name().into(),
             commands: Vec::new(),
             context: None,
             turns: 0,
@@ -548,6 +551,7 @@ impl Status {
 }
 
 struct Session {
+    project: i64,
     batch: i64,
     /// Started by a schedule, so nobody may be looking at its approvals.
     unattended: bool,
@@ -609,6 +613,7 @@ fn finish(
     if !Arc::ptr_eq(&owner.cancel, &session.control.cancel) {
         return;
     }
+    let profile = session.status.profile.clone();
     session.control.clear();
     session.touched = Instant::now();
     match result {
@@ -639,6 +644,7 @@ fn finish(
             session.status = Status::offline(session.status.provider, Some(e), discovery);
         }
     }
+    session.status.profile = profile;
 }
 
 fn start(
@@ -663,6 +669,21 @@ fn start(
         return Err(Error::Stale);
     }
     crate::guard::Guard::find(&tx, &folders::resolve(folder)?)?;
+    if selected(&tx, request.chat)? != request.profile {
+        return Err(Error::Stale);
+    }
+    if let Action::Prompt {
+        provider: Some(provider),
+        ..
+    } = request.action
+    {
+        crate::profiles::check(
+            &tx,
+            request.project,
+            provider,
+            request.profile.as_deref().ok_or(Error::Stale)?,
+        )?;
+    }
     // Remove the entry and insert its message in the same transaction.
     if let Some(id) = queued
         && tx.execute(
@@ -689,8 +710,8 @@ fn start(
     )?;
     let id = tx.last_insert_rowid();
     tx.execute(
-        "INSERT INTO agent_replies(message,model,status) VALUES(?,?,'running')",
-        params![id, model],
+        "INSERT INTO agent_replies(message,model,status,profile) VALUES(?,?,'running',?)",
+        params![id, model, request.profile],
     )?;
     if matches!(request.action, Action::Prompt { plan: true, .. }) {
         tx.execute("INSERT INTO proposals(message) VALUES(?)", [id])?;
@@ -758,6 +779,9 @@ fn store(db: &mut Connection, id: i64, reply: &Reply, status: &str) -> Result<()
     Ok(())
 }
 
+fn selected(db: &Connection, chat: i64) -> Result<Option<String>> {
+    Ok(db.query_row("SELECT profile FROM chats WHERE id=?", [chat], |r| r.get(0))?)
+}
 fn dispatch(pool: Pool, request: Request) -> Result<Status> {
     dispatch_with_session(pool, request, None)
 }
@@ -798,6 +822,7 @@ pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
         let request = Request {
             project: row.project,
             chat: row.chat,
+            previous: None,
             profile: None,
             revision: Some(row.revision),
             action: Action::Connect {
@@ -814,7 +839,7 @@ fn dispatch_with_session(
     mut request: Request,
     recovery: Option<Recovery>,
 ) -> Result<Status> {
-    if request.profile.is_some() {
+    if request.profile.as_ref().is_some_and(|k| k.len() > 16) {
         return Err(Error::Forbidden);
     }
     let mut db = workspace::connection(&folders::data_dir()?)?;
@@ -870,7 +895,10 @@ fn dispatch_with_session(
     }
     let mut entry = sessions.get_mut(&chat);
     if let Some(s) = &mut entry {
-        if s.client.as_mut().is_some_and(|client| !client.alive()) || s.folder != folder {
+        if s.client.as_mut().is_some_and(|client| !client.alive())
+            || s.project != request.project
+            || s.folder != folder
+        {
             s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
             s.status = Status::offline(s.status.provider, Some("disconnected"), discovery);
@@ -885,7 +913,10 @@ fn dispatch_with_session(
         s.touched = Instant::now();
     }
     if let Action::Connect { provider, .. } = request.action {
-        crate::profiles::check(&db, request.project, provider, provider.name())?;
+        let key = request
+            .profile
+            .get_or_insert_with(|| provider.name().into());
+        crate::profiles::check(&db, request.project, provider, key)?;
     }
     if matches!(
         request.action,
@@ -895,12 +926,19 @@ fn dispatch_with_session(
             | Action::Enqueue { .. }
     ) && let Some(s) = &entry
     {
-        crate::profiles::check(
-            &db,
-            request.project,
-            s.status.provider,
-            s.status.provider.name(),
-        )?;
+        crate::profiles::check(&db, request.project, s.status.provider, &s.status.profile)?;
+        let key = request
+            .profile
+            .get_or_insert_with(|| s.status.provider.name().into());
+        if *key != s.status.profile || selected(&db, chat)?.as_ref() != Some(key) {
+            return Err(Error::Stale);
+        }
+    }
+    if let Action::Prompt { provider, .. } = &mut request.action
+        && provider.is_none()
+        && let Some(s) = &entry
+    {
+        *provider = Some(s.status.provider)
     }
     let mut queued = None;
     let mut batch = None;
@@ -1003,6 +1041,7 @@ fn dispatch_with_session(
                 && s.status.phase != "offline"
             {
                 if s.status.phase == "connecting"
+                    && request.profile.as_ref() == Some(&s.status.profile)
                     && s.status.provider == *provider
                     && s.status.access == *access
                     && !s.control.cancelled()
@@ -1035,8 +1074,31 @@ fn dispatch_with_session(
             {
                 return Err(Error::Stale);
             }
+            let key = request.profile.as_deref().ok_or(Error::Stale)?;
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            crate::profiles::check(&tx, request.project, *provider, key)?;
+            workspace::ensure_idle(&tx, request.project, Some(chat))?;
+            let old = selected(&tx, chat)?;
+            if old.as_deref() != Some(key)
+                && old.is_some()
+                && old != request.previous
+                && (old.as_ref().is_some_and(|k| k.len() > 16)
+                    || key.len() > 16
+                    || request.previous.is_some())
+            {
+                return Err(Error::Stale);
+            }
+            if tx.execute(
+                "UPDATE chats SET profile=? WHERE id=? AND project=? AND archived=0",
+                params![key, chat, request.project],
+            )? != 1
+            {
+                return Err(Error::Stale);
+            }
+            tx.commit()?;
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None, discovery);
+            status.profile = key.into();
             status.phase = "connecting";
             status.access = access;
             status.apply_discovery(discovery);
@@ -1044,6 +1106,7 @@ fn dispatch_with_session(
             sessions.insert(
                 chat,
                 Session {
+                    project: request.project,
                     batch: 0,
                     unattended: false,
                     folder: folder.clone(),
@@ -1374,6 +1437,7 @@ fn dispatch_with_session(
                         Request {
                             project,
                             chat,
+                            previous: None,
                             profile: None,
                             revision: None,
                             action: Action::Advance { batch },
@@ -1440,6 +1504,7 @@ impl Pool {
                 let request = Request {
                     project: task.project,
                     chat: task.chat,
+                    previous: None,
                     profile: None,
                     revision: db
                         .query_row("SELECT revision FROM settings", [], |r| r.get(0))
@@ -1596,6 +1661,8 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
 
 #[derive(Serialize)]
 pub struct Response {
+    selected: Option<String>,
+    profiles: Vec<crate::profiles::Profile>,
     children: Vec<Child>,
     #[serde(flatten)]
     status: Status,
@@ -1613,6 +1680,8 @@ pub async fn handle(
         let queue = outbox::list(&db, chat)?;
         let limits = usage::windows(&db).unwrap_or_default();
         Ok(Json(Response {
+            selected: selected(&db, chat)?,
+            profiles: crate::profiles::list(&db)?,
             children: children(&db, &pool, chat)?,
             status,
             queue,

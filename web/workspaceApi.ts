@@ -121,6 +121,7 @@ export type QuestionForm = { asynchronous: boolean; id: number; questions: {
 }[] };
 export type Command = { name: string; description: string };
 export type AgentStatus = {
+  profile?: string; selected?: string | null; profiles?: import("./Profiles").Profile[];
   children?: { id: number; phase: string; question: QuestionForm | null; result: string | null }[];
   commands: Command[];
   question: QuestionForm | null;
@@ -145,7 +146,7 @@ export type AgentStatus = {
   error: string | null;
   models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string; images?: boolean }[] };
 };
-export type AgentAction =
+export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
@@ -153,7 +154,7 @@ export type AgentAction =
   | { type: "status" | "rescan" | "fresh" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
-  | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] };
+  | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: { provider: Provider; text: string }; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });
