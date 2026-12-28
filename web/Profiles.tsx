@@ -4,7 +4,7 @@ import { agentNotice } from "./agentCopy";
 import { providers, providerNames } from "./agents";
 import type { Language } from "./language";
 
-export type Profile = { issue?: string | null; quota?: string; executable?: string | null; id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
+export type Profile = { fallbacks?: Record<number,string>; issue?: string | null; quota?: string; executable?: string | null; id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
 export const profileKey = (p: Profile) => p.config > 1 ? p.id + "@" + p.config : p.id;
 export const eligible = (p: Profile, project: number) => p.enabled && (p.all || p.projects.includes(project));
 export const listProfiles = () => post<Profile[]>("profiles", { type: "list" });
@@ -33,6 +33,18 @@ export function Profiles({ language, projects }: { language: Language; projects:
       {!form ? <>
         {rows.map(p => <div key={p.id}><button className="secondary" onClick={() => edit(p)}>{providerNames[p.provider]} · {p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</button>
           <small>{p.executable ? tr ? "Oturum izolasyonu doğrulanamadı" : "Session isolation unverified" : tr ? "Paylaşılan oturum" : "Shared session"}</small>
+          {projects.filter(j => eligible(p,j.id)).map(j => {
+            const targets = rows.filter(q => q.provider === p.provider && q.quota !== p.quota && !q.issue && eligible(q,j.id));
+            const saved = p.fallbacks?.[j.id];
+            if (!saved && (!targets.length || p.issue)) return null;
+            return <label key={j.id}>{j.name} · {tr ? "Tercih edilen yedek (onay gerekir)" : "Preferred fallback (confirmation required)"}
+              <select value={saved ?? ""} onChange={e => void run({type:"fallback", project:j.id, source:profileKey(p), target:e.target.value || null})}>
+                <option value="">{tr ? "Yok" : "None"}</option>
+                {saved && !targets.some(q => profileKey(q) === saved) && <option disabled value={saved}>{tr ? "Kullanılamıyor" : "Unavailable"}</option>}
+                {targets.map(q => <option key={q.id} value={profileKey(q)}>{q.name}</option>)}
+              </select>
+            </label>;
+          })}
           {p.issue && <small>{agentNotice(language,p.issue)}</small>}
         </div>)}
         <button className="primary" onClick={() => edit({ id: "", provider: "codex", name: "", enabled: true, all: false, projects: [], version: 0, config: 1 })}>{tr ? "Profil ekle" : "Add profile"}</button>

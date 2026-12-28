@@ -698,7 +698,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 21;
+const SCHEMA: i64 = 22;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -896,6 +896,9 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     )?;
     if previous < 21 {
         crate::profiles::upgrade(setup)?;
+    }
+    if previous < 22 {
+        setup.execute_batch(include_str!("fallbacks.sql"))?;
     }
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())

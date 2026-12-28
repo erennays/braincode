@@ -47,6 +47,8 @@ pub fn upgrade(db: &Connection) -> Result<()> {
 #[derive(Deserialize, Serialize)]
 pub struct Profile {
     #[serde(skip_deserializing)]
+    pub fallbacks: std::collections::BTreeMap<i64, String>,
+    #[serde(skip_deserializing)]
     pub issue: Option<&'static str>,
     #[serde(skip_deserializing)]
     quota: String,
@@ -65,8 +67,18 @@ pub struct Profile {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Request {
     List,
-    Save { profile: Profile },
-    Remove { id: String, version: i64 },
+    Fallback {
+        project: i64,
+        source: String,
+        target: Option<String>,
+    },
+    Save {
+        profile: Profile,
+    },
+    Remove {
+        id: String,
+        version: i64,
+    },
 }
 
 pub fn list(db: &Connection) -> Result<Vec<Profile>> {
@@ -83,6 +95,7 @@ pub fn list(db: &Connection) -> Result<Vec<Profile>> {
         let executable: Option<String> = r.get(7)?;
         result.push(Profile {
             issue: None,
+            fallbacks: Default::default(),
             quota: quota_key(&r.get::<_, String>(1)?, executable.as_deref()),
             id,
             provider: serde_json::from_value(r.get::<_, String>(1)?.into())
@@ -95,6 +108,14 @@ pub fn list(db: &Connection) -> Result<Vec<Profile>> {
             executable,
             projects,
         });
+    }
+    let mut query = db.prepare("SELECT project,source,target FROM profile_fallbacks")?;
+    let mut prefs = query.query([])?;
+    while let Some(row) = prefs.next()? {
+        let source: String = row.get(1)?;
+        if let Some(p) = result.iter_mut().find(|p| p.binding() == source) {
+            p.fallbacks.insert(row.get(0)?, row.get(2)?);
+        }
     }
     Ok(result)
 }
@@ -169,7 +190,7 @@ pub fn rank(
                 model: target.map(str::to_owned),
                 remaining,
                 same,
-                preferred: false,
+                preferred: current.fallbacks.get(&project) == Some(&p.binding()),
                 verified: catalog.is_some(),
                 required,
                 version: p.version,
@@ -238,6 +259,34 @@ pub fn scan(profiles: &mut [Profile]) {
 fn change(db: &Connection, request: Request) -> Result<()> {
     let id = match request {
         Request::List => return Ok(()),
+        Request::Fallback {
+            project,
+            source,
+            target,
+        } => {
+            db.execute(
+                "DELETE FROM profile_fallbacks WHERE project=? AND source=?",
+                params![project, source],
+            )?;
+            if let Some(target) = target {
+                let mut rows = list(db)?;
+                scan(&mut rows);
+                let get = |key: &str| {
+                    rows.iter()
+                        .find(|p| p.binding() == key && p.eligible(project))
+                        .ok_or(Error::ProfileUnavailable)
+                };
+                let (a, b) = (get(&source)?, get(&target)?);
+                if a.provider != b.provider || a.quota == b.quota {
+                    return Err(Error::Invalid);
+                }
+                db.execute(
+                    "INSERT INTO profile_fallbacks VALUES(?,?,?)",
+                    params![project, source, target],
+                )?;
+            }
+            return Ok(());
+        }
         Request::Remove { id, version } => {
             let changed = db.execute(
                 "UPDATE profiles SET removed=1,enabled=0,version=version+1
@@ -315,6 +364,7 @@ fn change(db: &Connection, request: Request) -> Result<()> {
             id
         }
     };
+    db.execute("DELETE FROM profile_fallbacks WHERE NOT EXISTS(SELECT 1 FROM eligible_profiles e WHERE e.project=profile_fallbacks.project AND e.binding=source) OR NOT EXISTS(SELECT 1 FROM eligible_profiles e WHERE e.project=profile_fallbacks.project AND e.binding=target)",[])?;
     db.execute(
         "UPDATE schedule_runs SET status='profileUnavailable'
  WHERE status='starting' AND schedule IN (
