@@ -120,7 +120,14 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       setFailure(undefined);
       if (next.phase === "ready" || next.phase === "running") {
         rememberModels(next.profile ?? next.provider, next.models.choices);
-        if (choice.plan && next.profile === key && !planSupported(next.capabilities)) {
+        if (choice.reviewModel && next.phase === "ready" && next.profile === key && choice.model &&
+            !next.models.choices.some(m => m.id === choice.model)) {
+          const replacement = { ...choice, model: next.models.current, effort: undefined,
+            plan: choice.plan && planSupported(next.capabilities) };
+          choose(replacement);
+          saveChoice(state.chat!, replacement);
+          setInfoNotice(next.models.current ? "reviewModel" : "modelRequired");
+        } else if (choice.plan && next.profile === key && !planSupported(next.capabilities)) {
           const cleared: Choice = { ...choice, plan: undefined, access: "read" };
           choose(cleared);
           saveChoice(state.chat!, cleared);
@@ -256,7 +263,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       const after = await request({ type: "disconnect", profile: live.profile ?? live.provider });
       if (!after || after.phase !== "offline") return;
     }
-    if (choice.reviewModel && target === key) {
+    if (choice.reviewModel && target === key && send) {
       send = false;
       setInfoNotice("reviewModel");
     }

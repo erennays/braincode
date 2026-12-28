@@ -191,7 +191,7 @@ test("the tightest active allowance wins without confusing model limits or expir
 
 test("only same-family suggestions are preselected", () => {
   const item = { profile: "backup", provider: "codex" as const, model: null, remaining: null, preferred: false,
-    same: false, verified: false, required: false, version: 1 };
+    source_blocked: true, same: false, verified: false, required: false, version: 1 };
   expect(alternatives([item])).toEqual({family: [], others: [item]});
   const local = {...item, same:true};
   expect(alternatives([item,local]).family[0]).toBe(local);

@@ -122,7 +122,7 @@ export type QuestionForm = { asynchronous: boolean; id: number; questions: {
 export type Command = { name: string; description: string };
 export type Alternative = {
   profile: string; provider: Provider; model: string | null; remaining: number | null;
-  same: boolean; preferred: boolean; verified: boolean; required: boolean; version: number;
+  source_blocked: boolean; same: boolean; preferred: boolean; verified: boolean; required: boolean; version: number;
 };
 export type AgentStatus = {
   selection_version: number;

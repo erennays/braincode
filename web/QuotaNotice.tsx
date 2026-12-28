@@ -81,7 +81,7 @@ export function QuotaNotice({ request, agent, choice, model, language, disabled,
           <span>{providerNames[item.provider]} · {row(item.profile)?.name}
             {item.preferred && (tr ? " · Yedek" : " · Preferred")}
             <small>{item.required ? tr ? "Model seçimi gerekli" : "Choose a model"
-              : item.model ?? (tr ? "Varsayılan" : "Default")}
+              : item.model ?? (item.verified ? tr ? "Varsayılan" : "Default" : tr ? "Model bilinmiyor" : "Model unknown")}
               {!item.verified && (tr ? " · Bağlanınca kontrol et" : " · Verify on connection")}</small>
           </span>
           <small>{item.remaining === null ? t.unknown : percent(item.remaining) + " " + t.remaining}</small>

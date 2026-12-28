@@ -140,6 +140,7 @@ pub struct Alternative {
     pub remaining: Option<f64>,
     pub same: bool,
     pub preferred: bool,
+    pub source_blocked: bool,
     pub verified: bool,
     pub required: bool,
     pub version: i64,
@@ -160,6 +161,7 @@ pub fn rank(
         .find(|p| p.binding() == source && p.eligible(project))
         .ok_or(Error::ProfileUnavailable)?;
     let limits = crate::usage::windows(db)?;
+    let source_blocked = crate::usage::capacity(&limits, &current.quota, model).is_none();
     let mut choices = vec![];
     for p in &profiles {
         if !p.eligible(project)
@@ -191,6 +193,7 @@ pub fn rank(
                 remaining,
                 same,
                 preferred: current.fallbacks.get(&project) == Some(&p.binding()),
+                source_blocked,
                 verified: catalog.is_some(),
                 required,
                 version: p.version,

@@ -595,6 +595,32 @@ struct StateData {
 }
 
 impl StateData {
+    fn save_connection(
+        &mut self,
+        db: &Connection,
+        chat: i64,
+        owner: &Control,
+        report: Report,
+        models: &Models,
+    ) -> Result<()> {
+        let active = self
+            .sessions
+            .get(&chat)
+            .filter(|s| Arc::ptr_eq(&s.control.cancel, &owner.cancel) && !owner.cancelled())
+            .ok_or(Error::Stale)?;
+        let tx = db.unchecked_transaction()?;
+        if selected(&tx, chat)?.as_ref() != Some(&active.status.profile) {
+            return Err(Error::Stale);
+        }
+        report.save(&tx, &active.quota, None, None)?;
+        tx.commit()?;
+        self.catalogs.insert(
+            (active.project, active.status.profile.clone()),
+            models.clone(),
+        );
+        Ok(())
+    }
+
     fn discovery(&mut self, force: bool) -> Discovery {
         if !force
             && let Some(cached) = self.discovery
@@ -705,6 +731,9 @@ fn start(
     }
     let binding = request.profile.as_deref().ok_or(Error::Stale)?;
     let path = crate::profiles::path(&tx, binding)?;
+    if let Some(path) = &path {
+        transport::validate(path).map_err(|_| Error::ProfileUnavailable)?;
+    }
     if let Action::Prompt {
         provider: Some(provider),
         ..
@@ -1204,6 +1233,9 @@ fn dispatch_with_session(
             }
             workspace::ensure_idle(&db, request.project, Some(chat))?;
             let path = crate::profiles::path(&db, request.profile.as_deref().ok_or(Error::Stale)?)?;
+            if let Some(path) = &path {
+                transport::validate(path).map_err(|_| Error::ProfileUnavailable)?;
+            }
             if let Some(row) = &recovery
                 && (row.folder != folder
                     || command_id(&acp::command(path.as_deref()).map_err(|_| Error::Agent)?)
@@ -1248,7 +1280,7 @@ fn dispatch_with_session(
             sessions.insert(
                 chat,
                 Session {
-                    quota: quota.clone(),
+                    quota,
                     project: request.project,
                     batch: 0,
                     unattended: false,
@@ -1300,16 +1332,16 @@ fn dispatch_with_session(
                 };
                 if let Ok(client) = &mut result {
                     let Ok(mut state) = pool.0.lock() else { return };
-                    let Some(active) = state.sessions.get(&chat).filter(|s| {
-                        Arc::ptr_eq(&s.control.cancel, &control.cancel) && !control.cancelled()
-                    }) else {
-                        return;
-                    };
-                    let catalog_key = (active.project, active.status.profile.clone());
-                    if client.report().save(&db, &quota, None, None).is_err() {
-                        result = Err("storage");
-                    } else {
-                        state.catalogs.insert(catalog_key, client.models().clone());
+                    match state.save_connection(
+                        &db,
+                        chat,
+                        &control,
+                        client.report(),
+                        client.models(),
+                    ) {
+                        Ok(()) => {}
+                        Err(Error::Stale) => return,
+                        Err(_) => result = Err("storage"),
                     }
                 }
                 finish(&pool, chat, &control, result);
@@ -1612,8 +1644,12 @@ fn dispatch_with_session(
                     Err(e) => e,
                 };
                 reply.moved(moved);
-                let restore = recovery
-                    .filter(|_| outcome == "quota" || (queued.is_some() && outcome != "complete"));
+                let restore = recovery.filter(|_| {
+                    outcome == "quota"
+                        || (queued.is_some()
+                            && !matches!(outcome, "complete" | "cancelled")
+                            && !control.cancelled())
+                });
                 let result = if store(
                     &mut db,
                     id,
@@ -1967,4 +2003,48 @@ pub async fn pending_questions(State(pool): State<Pool>) -> Result<Json<Vec<i64>
     })
     .await
     .map_err(|_| Error::Storage)?
+}
+
+#[test]
+fn late_connection_cannot_publish_limits_or_models_after_replacement() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(include_str!("usage.sql")).unwrap();
+    db.execute_batch(
+        "CREATE TABLE chats(id INTEGER,profile TEXT); INSERT INTO chats VALUES(1,'codex');",
+    )
+    .unwrap();
+    let mut state = StateData::default();
+    let old = Control::default();
+    let live = Control::default();
+    let mut status = Status::offline(Provider::Codex, None, Discovery::scan());
+    status.profile = "codex".into();
+    state.sessions.insert(
+        1,
+        Session {
+            project: 1,
+            batch: 0,
+            folder: String::new(),
+            unattended: false,
+            control: live.clone(),
+            client: None,
+            status,
+            touched: Instant::now(),
+            quota: "codex".into(),
+        },
+    );
+    let report = || {
+        let mut report = Report::default();
+        report.codex(&serde_json::json!({"primary":{"usedPercent":100}}));
+        report
+    };
+    assert_eq!(
+        state.save_connection(&db, 1, &old, report(), &Models::default()),
+        Err(Error::Stale)
+    );
+    assert!(state.catalogs.is_empty());
+    assert!(usage::windows(&db).unwrap().is_empty());
+    state
+        .save_connection(&db, 1, &live, report(), &Models::default())
+        .unwrap();
+    assert!(usage::exhausted(&db, "codex", None).unwrap());
 }

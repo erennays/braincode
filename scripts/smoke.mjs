@@ -1620,6 +1620,12 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(copy.prepare("PRAGMA user_version").get().user_version, 16);
   assert.equal(copy.prepare("SELECT title FROM chats").get().title, "Keep me");
   assert.equal(copy.prepare("SELECT name FROM sqlite_schema WHERE name='schedules'").get(), undefined);
+
+  db.exec("DROP TRIGGER profile_selection_changed; DROP TABLE selection_versions; DROP TABLE profile_fallbacks; PRAGMA user_version=21");
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM profile_fallbacks").get().n, 0);
+  assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v21-")));
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -2371,4 +2377,141 @@ test("stale or missing profile lifecycle actions never cancel, disconnect, reset
   await agent("cancel", { chat: parent, profile: pB.id });
   while ((await agent("status", { chat: parent })).phase === "running") await delay(25);
   assert.equal((await agent("status", { chat: parent })).error, "cancelled");
+});
+
+test("quota suggestions group launchers, revalidate approvals and survive restart", {
+  skip: process.platform === "win32" && "Fixture launchers use POSIX scripts", timeout: 30000,
+}, async t => {
+  const { resolve } = await import("node:path");
+  const { writeFile, chmod } = await import("node:fs/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const fixture = resolve("scripts/fixture-codex.mjs");
+  const env = { BRAINCODE_CODEX: JSON.stringify([process.execPath, fixture, "quota"]) };
+  const { data, work, agent, settle, call, crash } = await agentHost(t, env);
+  await work();
+  await work({ type: "add", name: "Quota", folder: null, shared: false });
+  await work({ type: "newChat", title: "Limits" });
+  const { project, chat, projects } = await call("workspace", { action: { type: "load" } });
+  const folder = projects[0].folder;
+  const files = [{ name: "keep.txt", mime: "text/plain", data: "Keep" }];
+  await call("draft", { folder, body: "Unsent", files, version: 0 });
+  const save = profile => call("profiles", { type: "save", profile });
+  const create = async (name, executable) => (await save({
+    id: "", provider: "codex", name, executable, enabled: true, all: true, projects: [], version: 0,
+  })).at(-1);
+  const launcher = async (name, mode) => {
+    const path = resolve(data, name);
+    await writeFile(path, '#!/bin/sh\nexec "' + process.execPath + '" "' + fixture + '" ' + mode + ' "$@"\n', { mode: 0o700 });
+    return create(name, path);
+  };
+  const shared = await create("Shared", null);
+  const a = await launcher("One", "no-default-model");
+  const b = await launcher("Two", "normal");
+  const c = await launcher("Unknown", "normal");
+  const duplicate = await create("Duplicate", b.executable);
+  const disabled = await launcher("Disabled", "normal");
+  await save({...disabled,enabled:false});
+  const removed = await launcher("Removed", "normal");
+  await call("profiles",{type:"remove", id:removed.id, version:removed.version});
+  await work({type:"add", name:"Other project",folder:null,shared:false});
+  const other = (await call("workspace",{action:{type:"load"}})).project;
+  await work({type:"load"},{project,chat});
+  const excluded = await launcher("Excluded","normal");
+  await save({...excluded,all:false,projects:[other]});
+  for (const row of [disabled,removed,excluded]) {
+    await agent("connect",{provider:"codex",profile:row.id},403);
+  }
+  const unavailable = await launcher("Missing", "normal");
+  await chmod(unavailable.executable, 0o600);
+  const prefer = (target, status) => call("profiles", { type: "fallback", source: "codex", target }, status);
+  await prefer(shared.id, 400);
+  await prefer(unavailable.id, 403);
+  await agent("connect", { provider:"codex", profile:unavailable.id }, 403);
+  for (const [profile, previous] of [[a.id, undefined], [b.id, a.id], ["codex", b.id]]) {
+    await agent("connect", { provider: "codex", profile, previous });
+    assert.equal((await settle()).phase, "ready");
+    if (profile !== "codex") await agent("disconnect", { profile });
+  }
+  await agent("prompt", { profile: "codex", body: "Original" });
+  const failed = await settle();
+  assert.equal(failed.error, "quota");
+  assert.equal(failed.queue[0].body, "Original");
+  await work();
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  const update = (source, used) => db.prepare("UPDATE agent_limits SET used=? WHERE provider=? AND key='codex/primary'").run(used, source);
+  update(a.quota, 75);
+  update(b.quota, 20);
+  const inspect = () => agent("inspect", { profile: "codex", model: "absent" });
+  const family = result => result.alternatives.filter(o => o.same);
+  const before = await inspect();
+  assert.deepEqual(family(before).map(o => [o.profile, o.remaining]), [[b.id, 60], [a.id, 25], [c.id, null]]);
+  assert.equal(family(before)[0].model, "small");
+  assert.equal(family(before)[1].required, true);
+  assert.equal(family(before)[1].model, null);
+  await prefer(a.id);
+  const proposal = await inspect();
+  assert.equal(proposal.selected, "codex");
+  assert.equal(family(proposal)[0].preferred, true);
+  const approve = (target, status = 200) => agent("selectFallback", {
+    profile: "codex", previous: "codex", expected: proposal.selection_version, model: "absent", target,
+  }, status);
+  const [first, second] = family(proposal);
+  await approve({ ...first, profile: shared.id }, 409);
+  await approve({ ...first, profile: unavailable.id }, 409);
+  await approve({ ...first, profile: duplicate.id }, 409);
+  await approve({ ...first, model: "flagship" }, 409);
+  update("codex", 20);
+  await approve(first, 409);
+  update("codex", 100);
+  update(a.quota, 100);
+  await approve(first, 409);
+  update(a.quota, 75);
+  db.prepare("UPDATE agent_limits SET status='rejected' WHERE provider=?").run(b.quota);
+  assert.ok(!family(await inspect()).some(o => o.profile === b.id));
+  db.prepare("UPDATE agent_limits SET resets=unixepoch()-1 WHERE provider=?").run(b.quota);
+  assert.equal(family(await inspect()).find(o => o.profile === b.id).remaining, null);
+  db.prepare("UPDATE agent_limits SET resets=unixepoch()+600,status=NULL WHERE provider=?").run(b.quota);
+  db.close();
+  const results = await Promise.allSettled([approve(first), approve(second)]);
+  assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+  assert.match(results.find(r => r.status === "rejected").reason.message, /409/);
+  const current = await agent("status");
+  assert.ok([a.id, b.id].includes(current.selected));
+  assert.equal(current.phase, "offline");
+  await agent("cancel", { profile: "codex" }, 409);
+  assert.deepEqual(current.queue, failed.queue);
+  assert.deepEqual((await call("draft", { folder })), { body: "Unsent", files, version: 1 });
+  assert.equal((await work()).length, 2);
+  await crash();
+  const reopened = await agentHost(t, { ...env, BRAINCODE_DATA_DIR: data });
+  await reopened.work({ type: "load" }, { project, chat });
+  const state = await reopened.agent("status");
+  assert.equal(state.selected, current.selected);
+  assert.equal(state.profiles.find(p => p.id === "codex").fallbacks[project], a.id);
+  assert.deepEqual(state.queue, failed.queue);
+});
+
+test("a scheduled run blocked at connection stays skipped after quota reset", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { data, work, call } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "full"]),
+  });
+  await work();
+  await work({ type: "add", name: "Schedule", folder: null, shared: false });
+  await work({ type: "newChat", title: "Bound" });
+  const { project, chat } = await call("workspace", { action: { type: "load" } });
+  const plan = { name: "Limited", project, chat, provider: "codex", profile: "codex", model: null,
+    body: "Skip", access: "read", days: 127, time: "09:00", enabled: false };
+  const [task] = await call("schedules", { type: "save", plan });
+  await call("schedules", { type: "run", entry: [task.id, task.version] });
+  const runs = async () => (await call("schedules", { type: "list" }))[0].runs;
+  while ((await runs())[0].status === "starting") await delay(30);
+  assert.equal((await runs())[0].status, "quotaReached");
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  db.exec("UPDATE agent_limits SET resets=unixepoch()-1");
+  db.close();
+  assert.equal((await work()).length, 0);
+  assert.deepEqual((await runs()).map(r => r.status), ["quotaReached"]);
 });

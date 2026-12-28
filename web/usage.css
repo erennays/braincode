@@ -29,7 +29,7 @@
 .quota-option { width: 100%; margin-bottom: 4px; padding: 7px 10px; border: 1px solid var(--line); }
 .quota-option[aria-pressed=true] { background: var(--selected); border-color: var(--accent); }
 .quota-option small { margin-left: auto; }
-.quota-notice .form-buttons { flex-wrap: wrap; }
+.quota-notice .form-buttons { position: sticky; bottom: -16px; background: var(--panel); padding: 10px 0; margin: 0; flex-wrap: wrap; }
 .usage > .row { flex-wrap: wrap; }
 .usage > .row button { padding: 0 6px; font-size: 12px; color: var(--quiet); }
 .usage-limit > div { flex-wrap: wrap; }
@@ -42,5 +42,5 @@
 .quota-notice dialog { width: min(460px, 94vw); max-height: 85dvh; overflow: auto; overflow-wrap: anywhere; }
 .quota-notice h3 { font-size: 14px; margin-block: 12px 6px; }
 .quota-option { display: flex; flex-wrap: wrap; text-align: start; white-space: normal; height: auto; gap: 6px; }
-.quota-option span { min-width: 0; flex: 1 1 145px; }
+.quota-option span:not(.badge) { min-width: 0; flex: 1 1 125px; }
 .quota-option span small { display: block; color: var(--quiet); }
