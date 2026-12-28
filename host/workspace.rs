@@ -697,7 +697,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 20;
+const SCHEMA: i64 = 21;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -823,7 +823,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=19 => {}
+        4..=20 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -893,6 +893,9 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         id TEXT PRIMARY KEY, body TEXT NOT NULL, files TEXT NOT NULL, names TEXT NOT NULL,
         created INTEGER NOT NULL DEFAULT (unixepoch()))",
     )?;
+    if previous < 21 {
+        crate::profiles::upgrade(setup)?;
+    }
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }
@@ -1154,4 +1157,31 @@ mod tests {
             .unwrap();
         assert_eq!(remaining, 0);
     }
+}
+
+#[test]
+fn profile_upgrade_rolls_back_and_reopens() {
+    let mut db = Connection::open_in_memory().unwrap();
+    migrate(&mut db).unwrap();
+    db.execute_batch("ALTER TABLE followups DROP COLUMN profile; ALTER TABLE schedules DROP COLUMN profile;
+ INSERT INTO projects(name,folder,shared) VALUES('A','.',1),('B','.',1);
+ INSERT INTO chats(project,title) VALUES(1,'old');
+ INSERT INTO followups(chat,folder,batch,provider,access,body,files,file_count,position) VALUES(1,'.',3,'acp','ask','later','[]',0,1);
+ INSERT INTO schedules(project,name,body,provider,access,days,time,enabled) VALUES(1,'a','body',json_quote('codex'),'ask',1,'',1);
+ CREATE TRIGGER fail BEFORE UPDATE ON schedules BEGIN SELECT RAISE(ABORT,'test'); END;
+ PRAGMA user_version=20").unwrap();
+    assert!(migrate(&mut db).is_err());
+    assert_eq!(version(&db).unwrap(), 20);
+    db.execute_batch("DROP TRIGGER fail").unwrap();
+    migrate(&mut db).unwrap();
+    migrate(&mut db).unwrap();
+    assert_eq!(
+        db.query_row(
+            "SELECT f.profile||s.profile||f.body FROM followups f,schedules s",
+            [],
+            |r| r.get::<_, String>(0)
+        )
+        .unwrap(),
+        "acpcodexlater"
+    );
 }

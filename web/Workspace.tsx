@@ -17,6 +17,7 @@ import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { Icon } from "./Icon";
 import { Usage } from "./Usage";
+import { Profiles } from "./Profiles";
 import { Automation } from "./Automation";
 import { InfoCard } from "./InfoCard";
 import { ProjectBadge } from "./Badge";
@@ -694,6 +695,7 @@ export function Workspace({ language, host, languageControl }: {
         {modal === "settings" && <div className="settings-form">
           {languageControl}
           {updates.settings}
+          <Profiles language={language} projects={active} />
           {project && <SkillInventory key={project.id + project.folder} project={project} language={language} />}
           <AppearanceForm language={language} {...appearance} />
           <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>

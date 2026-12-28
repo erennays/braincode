@@ -17,6 +17,7 @@ mod local;
 pub mod maintenance;
 mod outbox;
 mod pairing;
+mod profiles;
 mod questions;
 mod reader;
 mod relocate;
@@ -303,6 +304,7 @@ async fn routes(
             "/api/schedules",
             post(schedule::handle).with_state(agents.clone()),
         )
+        .route("/api/profiles", post(profiles::handle))
         .route("/api/skills", post(catalog::handle))
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(

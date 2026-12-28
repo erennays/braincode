@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { post, type Project, type Provider } from "./workspaceApi";
+import { providers, providerNames } from "./agents";
+import type { Language } from "./language";
+
+export type Profile = { id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
+export const profileKey = (p: Profile) => p.config > 1 ? p.id + "@" + p.config : p.id;
+export const eligible = (p: Profile, project: number) => p.enabled && (p.all || p.projects.includes(project));
+export const listProfiles = () => post<Profile[]>("profiles", { type: "list" });
+
+export function Profiles({ language, projects }: { language: Language; projects: Project[] }) {
+  const tr = language === "tr";
+  const [rows, set] = useState<Profile[]>([]);
+  const [form, edit] = useState<Profile>();
+  const [error, fail] = useState(false);
+  const [busy, lock] = useState(false);
+  async function run(input: object) {
+    lock(true);
+    fail(false);
+    try {
+      set(await post<Profile[]>("profiles", input));
+      edit(undefined);
+    } catch { fail(true); }
+    finally { lock(false); }
+  }
+  useEffect(() => { void run({ type: "list" }); }, []);
+  return <details>
+    <summary>{tr ? "Ajan profilleri" : "Agent profiles"}</summary>
+    <fieldset disabled={busy} className="settings-form">
+      <small>{tr ? "Paylaşılan oturum · Profiller aynı CLI girişini kullanabilir. Oturum izolasyonu doğrulanamadı." : "Shared session · Profiles may share a CLI login. Session isolation is unverified."}</small>
+      {error && <p role="alert">{tr ? "İşlem başarısız. Adı kontrol et veya listeyi yenile." : "Operation failed. Check the name or refresh."}</p>}
+      {!form ? <>
+        {rows.map(p => <button className="secondary" key={p.id} onClick={() => edit(p)}>{providerNames[p.provider]} · {p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</button>)}
+        <button className="primary" onClick={() => edit({ id: "", provider: "codex", name: "", enabled: true, all: false, projects: [], version: 0, config: 1 })}>{tr ? "Profil ekle" : "Add profile"}</button>
+      </> : <>
+        <select aria-label={tr ? "Sağlayıcı" : "Provider"} disabled={!!form.id} value={form.provider} onChange={e => edit({...form, provider: e.target.value as Provider})}>
+          {providers.map(p => <option key={p} value={p}>{providerNames[p]}</option>)}
+        </select>
+        <label>{tr ? "Profil adı" : "Profile name"}<input maxLength={80} value={form.name} onChange={e => edit({...form, name: e.target.value})}/></label>
+        <label><input type="checkbox" checked={form.enabled} onChange={() => edit({...form, enabled: !form.enabled})}/>{tr ? "Etkin" : "Enabled"}</label>
+        <label><input type="checkbox" checked={form.all} onChange={() => edit({...form, all: !form.all, projects: []})}/>{tr ? "Tüm projeler (gelecekte oluşturulacaklar dahil)" : "All projects (including future projects)"}</label>
+        {!form.all && projects.map(p => <label key={p.id}><input type="checkbox" checked={form.projects.includes(p.id)} onChange={e => edit({...form, projects: e.target.checked ? [...form.projects,p.id] : form.projects.filter(id => id !== p.id)})}/>{p.name}</label>)}
+        <button className="primary" disabled={!form.name.trim() || (!form.id && !form.all && !form.projects.length)} onClick={() => run({type:"save",profile:form})}>{tr ? "Kaydet" : "Save"}</button>
+        {form.id && form.id !== form.provider && <button onClick={() => {
+          if (confirm(tr ? "Profil kaldırılsın mı? Geçmiş korunur, görevler duraklatılır." : "Remove profile? History stays and tasks pause.")) void run({type:"remove", id:form.id, version:form.version});
+        }}>{tr ? "Profili kaldır" : "Remove profile"}</button>}
+      </>}
+      <button className="secondary" onClick={() => run({type:"list"})}>{form ? tr ? "Vazgeç" : "Cancel" : tr ? "Yenile" : "Refresh"}</button>
+    </fieldset>
+  </details>;
+}

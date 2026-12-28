@@ -22,6 +22,7 @@ use std::{
 pub struct Request {
     project: i64,
     chat: i64,
+    profile: Option<String>,
     revision: Option<i64>,
     #[serde(flatten)]
     action: Action,
@@ -110,7 +111,7 @@ impl Provider {
         Self::Acp,
     ];
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Acp => "acp",
             Self::Codex => "codex",
@@ -797,6 +798,7 @@ pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
         let request = Request {
             project: row.project,
             chat: row.chat,
+            profile: None,
             revision: Some(row.revision),
             action: Action::Connect {
                 provider: Provider::Acp,
@@ -812,6 +814,9 @@ fn dispatch_with_session(
     mut request: Request,
     recovery: Option<Recovery>,
 ) -> Result<Status> {
+    if request.profile.is_some() {
+        return Err(Error::Forbidden);
+    }
     let mut db = workspace::connection(&folders::data_dir()?)?;
     let lease = match request.action {
         Action::Connect { .. }
@@ -878,6 +883,24 @@ fn dispatch_with_session(
             }
         }
         s.touched = Instant::now();
+    }
+    if let Action::Connect { provider, .. } = request.action {
+        crate::profiles::check(&db, request.project, provider, provider.name())?;
+    }
+    if matches!(
+        request.action,
+        Action::Prompt { .. }
+            | Action::Resume { .. }
+            | Action::Advance { .. }
+            | Action::Enqueue { .. }
+    ) && let Some(s) = &entry
+    {
+        crate::profiles::check(
+            &db,
+            request.project,
+            s.status.provider,
+            s.status.provider.name(),
+        )?;
     }
     let mut queued = None;
     let mut batch = None;
@@ -1351,6 +1374,7 @@ fn dispatch_with_session(
                         Request {
                             project,
                             chat,
+                            profile: None,
                             revision: None,
                             action: Action::Advance { batch },
                         },
@@ -1416,6 +1440,7 @@ impl Pool {
                 let request = Request {
                     project: task.project,
                     chat: task.chat,
+                    profile: None,
                     revision: db
                         .query_row("SELECT revision FROM settings", [], |r| r.get(0))
                         .map_err(|_| "storage")?,
