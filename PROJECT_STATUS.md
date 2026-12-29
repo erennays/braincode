@@ -10,6 +10,8 @@ A live prompt inherits the session settings. Browser trust is local, so the host
 
 Linux passed 38 web, 41 Rust, 68 integration and 3 desktop tests. Fixtures covered the verified schema 28 backup, read-only isolation, requests in flight during revocation, concurrent and restarted retries, child and Brain restrictions, stale decisions, queue order and stop. Browser checks covered English and Turkish at 360×780 and 820×1180, including the owner switch, a long command, two questions and polling while typing. Formatting, build, Clippy, Debian package inspection, notices and diff checks passed. Vite warned about the 577.34 kB main bundle. The signed-package test lacked signed inputs.
 
+An independent check used a real tailnet and Claude in a phone-sized browser: send, approve, queue, stop, reconnect and switching management off. Stopping Claude during an approval ended its session, so the phone offered **Reconnect agent**. A failed reconnect now shows a reason. Physical phones, on-screen keyboards and Windows remain unchecked.
+
 Next, review and verify on a real tailnet before pushing. Real providers, physical phones and tablets, software keyboards, native desktop interaction and Windows remain unverified for this slice. Push notifications are deferred to 5.3.
 
 ## Phase 5.1 — Watch from a phone

@@ -8,7 +8,7 @@ import { post, type Access, type Approval, type QuestionForm } from "./workspace
 export type Control = {
   session: string; phase: "connecting" | "ready" | "running"; stopping: boolean;
   access: Access; approval: Approval | null; question: QuestionForm | null;
-};
+} | { phase: "offline" };
 
 const copy = {
   en: {
@@ -16,6 +16,7 @@ const copy = {
     reconnect: "Reconnect agent", connecting: "Connecting…", queue: "Add to queue",
     stale: "This request changed or ended. Check the latest state.",
     computer: "Check the agent and folder on the computer before continuing.",
+    lost: "The agent connection failed. Reconnect, or check the agent on the computer.",
     quota: "Agent usage limit reached.", invalid: "Check your message or answers and try again.",
     failed: "Could not confirm the result. Check the connection and retry.",
     long: "Shorten the message to 120,000 characters.", storage: "Storage is unavailable. This draft will be lost on refresh.",
@@ -27,6 +28,7 @@ const copy = {
     reconnect: "Ajana yeniden bağlan", connecting: "Bağlanıyor…", queue: "Sıraya ekle",
     stale: "İstek değişti veya sona erdi. Son durumu kontrol et.",
     computer: "Devam etmek için bilgisayarda ajanı ve klasörü kontrol et.",
+    lost: "Ajan bağlantısı kurulamadı veya koptu. Yeniden bağlan ya da bilgisayarda ajanı kontrol et.",
     quota: "Ajanın kullanım sınırına ulaşıldı.", invalid: "Mesajını veya yanıtlarını kontrol edip tekrar dene.",
     failed: "Sonuç doğrulanamadı. Bağlantıyı kontrol edip tekrar dene.",
     long: "Mesajı 120.000 karaktere kısalt.", storage: "Depolama kullanılamıyor. Sayfayı yenilersen taslak kaybolacak.",
@@ -56,10 +58,11 @@ function load(key: string) {
   return { body: "", nonce: "" };
 }
 
-export function PhoneControls({ language, device, project, chat, control, refresh }: {
+export function PhoneControls({ language, device, project, chat, control: state, refresh }: {
   language: Language; device: string; project: number; chat: number; control?: Control; refresh: () => void;
 }) {
   const t = copy[language];
+  const control = state?.phase === "offline" ? undefined : state;
   const key = "braincode.reader.draft." + project + "." + chat;
   const [draft, setDraft] = useState(() => load(key));
   const [volatile, warn] = useState(false);
@@ -137,6 +140,7 @@ export function PhoneControls({ language, device, project, chat, control, refres
         : !connecting && <button className="primary" disabled={busy || !draft.body.trim() || tooLong}
           onClick={() => act("send", draft)}>{pending === "send" ? t.sending : running ? t.queue : t.send}</button>}
     </div>
+    {state?.phase === "offline" && !failure && !busy && <p role="alert">{t.lost}</p>}
     {notice && <p role="status">{notice}</p>}
     {failure && <p role="alert">{failure}</p>}
   </div>;

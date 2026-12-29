@@ -3427,9 +3427,9 @@ test("phone commands bind sessions, permissions, decisions and durable queue rec
   const data = await mkdtemp(resolve("target/manage-"));
   const file = resolve(data, "mode");
   await writeFile(file, "free");
-  const start = () => agentHost(t, {
+  const start = (codex = [resolve("scripts/fixture-codex.mjs"), "phone"]) => agentHost(t, {
     BRAINCODE_DATA_DIR: data,
-    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "phone"]),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, ...codex]),
     BRAINCODE_TAILSCALE: JSON.stringify([process.execPath, resolve("scripts/fixture-phone.mjs"), file]),
   });
   let host = await start();
@@ -3548,12 +3548,14 @@ test("phone commands bind sessions, permissions, decisions and durable queue rec
   await race(send(ask.session, "late"), () => phone("close"), 403);
   await control(send(ask.session, "late"), 403);
   await host.crash();
-  host = await start();
+  host = await start(["-e", ""]);
   headers.origin = origin = "http://127.0.0.1:" + (await admin("list")).port;
   await phone("open");
   assert.deepEqual(await control(first), { queued: false });
   assert.deepEqual(await control(queued), { queued: true });
   assert.equal(db.prepare("SELECT count(*) AS n FROM messages WHERE body='wait'").get().n, 1);
+  await control(reconnect);
+  while ((await view()).control?.phase !== "offline") await delay(20);
   // Simulate a previously isolated child now sharing its parent's folder.
   db.exec(`INSERT INTO chats(project,title) VALUES(${project},'Parent');
     UPDATE chats SET parent=last_insert_rowid() WHERE id=${chat}`);

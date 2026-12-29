@@ -123,7 +123,14 @@ impl Pool {
     pub(crate) fn device_view(&self, chat: i64) -> Option<serde_json::Value> {
         let state = self.0.lock().ok()?;
         let s = state.sessions.get(&chat)?;
-        let session = s.status.session.as_ref()?;
+        let Some(session) = &s.status.session else {
+            // The person reconnecting must learn that it failed. A chosen stop stays silent.
+            return s
+                .status
+                .error
+                .filter(|e| *e != "cancelled")
+                .map(|_| serde_json::json!({"phase":"offline"}));
+        };
         Some(
             serde_json::json!({"session":session,"phase":s.status.phase,"stopping":s.control.cancelled(),
             "access":s.status.access,"approval":s.control.waiting().first(),"question":s.control.form()}),
