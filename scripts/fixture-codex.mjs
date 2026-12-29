@@ -99,6 +99,18 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (turn === 0) assert.ok(text.endsWith("Reviewed decision\n\nCurrent request\nContinue"));
       else assert.equal(text, "Next");
     }
+    const short = params.input[0].text;
+    if (/^(Name the conversation|Write a Git commit)/.test(short)) {
+      assert.equal(params.sandboxPolicy.type, "readOnly");
+      assert.ok(process.cwd().endsWith("brief"));
+      const text = short.startsWith("Name") ? '"Short name"' : "Describe " + (/diff --git a\/(\S+)/.exec(short)?.[1] ?? "nothing") + (short.includes("hidden-value") ? " LEAK" : "");
+      if (short.startsWith("Name")) assert.match(short, /<conversation>\nHello[\s\S]*Turn 1/);
+      const briefId = String(++turn);
+      reply({ turn: { id: briefId, status: "inProgress" } });
+      send({ method: "item/completed", params: { threadId, turnId: briefId, item: { id: "a", type: "agentMessage", text } } });
+      send({ method: "turn/completed", params: { threadId, turn: { id: briefId, status: "completed" } } });
+      continue;
+    }
     const image = params.input[1];
     if (image) assert.ok(image.type === "image" && /^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j)/.test(image.url));
     const turnId = String(++turn);

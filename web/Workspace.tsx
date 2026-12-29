@@ -22,6 +22,7 @@ import { openEditor, post, type ProjectAction, type MessageHit, type Chat, lastS
 import { workspaceCopy } from "./workspaceCopy";
 import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
+import { briefFailure, shorten, wantsTitle } from "./brief";
 import { Welcome } from "./Welcome";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
@@ -137,6 +138,9 @@ export function Workspace({ language, host, languageControl }: {
   const [firstSend, setFirstSend] = useState<number>();
   const starting = useRef<Choice>(undefined);
   const [ticks, tick] = useState(0);
+  const [naming, setNaming] = useState<"quiet" | "shown">();
+  const [nameProblem, nameFailed] = useState<string>();
+  const named = useRef(new Set<number>());
   const [highlight, setHighlight] = useState<MessageHit>();
   const [showAll, setShowAll] = useState(false);
   const drawer = useRef<HTMLElement>(null);
@@ -488,8 +492,25 @@ export function Workspace({ language, host, languageControl }: {
   const subjectProject = subjectRoot && subject?.folder ? { ...subjectRoot, folder: subject.folder, chat: subject.id } : subjectRoot;
   /** Dialogs opened from the sidebar menu may describe a conversation that is not open. */
   const apply: Run = action => !subject || subject.id === chat?.id ? run(action) : elsewhere({ project: subject.project, chat: subject.id }, action);
+  async function rename(item: Chat, quiet = false) {
+    const folder = item.folder ?? state?.projects.find(owner => owner.id === item.project)?.folder;
+    if (!folder || naming) return;
+    setNaming(quiet ? "quiet" : "shown");
+    nameFailed(undefined);
+    try { receive(await shorten(item, folder), item.id); }
+    catch (cause) { if (!quiet) nameFailed(briefFailure(cause, language)); }
+    finally { setNaming(undefined); }
+  }
+  const nameNew = useEffectEvent(() => {
+    if (!state || !chat || !appearance.settings.titles || naming || named.current.has(chat.id) || !wantsTitle(state, chat)) return;
+    named.current.add(chat.id);
+    void rename(chat, true);
+  });
+  // The finished answer arrives from the host, so there is no event here to react to.
+  useEffect(() => nameNew(), [state]);
   function command(item: Chat, name: ChatCommand) {
     hideMenu();
+    if (name === "shorten") return void rename(item);
     const own = item.id === chat?.id;
     if (name === "pin" || name === "archive" || name === "unread" || name === "settle") {
       const action: Action = name === "pin" ? { type: "pinChat", value: !item.pinned }
@@ -612,7 +633,7 @@ export function Workspace({ language, host, languageControl }: {
       case "terminal": return <TerminalPanel project={project} language={language} visible={visible} stamp={launched} attach={attach} />;
       case "files": return <Files project={project} language={language} visible={visible} attach={attach} saved={() => tick(n => n + 1)} editor={editor} target={fileTarget} />;
       case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
-        committing={committing} committed={() => setCommitting(false)} />;
+        committing={committing} committed={() => setCommitting(false)} chat={chat?.id} />;
       case "pull": return <PullPanel project={project} language={language} />;
       case "brain": return <BrainPanel selection={current} project={project.name} language={language} stamp={settled}
         reviewer={reviewer} openSettings={() => openSettings("brain")} />;
@@ -703,6 +724,8 @@ export function Workspace({ language, host, languageControl }: {
       <div className="stage" ref={stage} data-roomy={roomy}>
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
+        {naming === "shown" && <small className="naming" role="status">{t.shortening}</small>}
+        {nameProblem && <div className="problem" role="alert">{nameProblem} <button onClick={() => nameFailed(undefined)}>{t.close}</button></div>}
         {!state && !error && <div className="loading">{t.loading}</div>}
         {firstRun && <section className="setup" aria-label={t.add}>
           <Welcome language={language} />

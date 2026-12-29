@@ -32,8 +32,8 @@ const copy = {
   },
 };
 
-export function GitPanel({ project, language, changed, visible, committing, committed }: {
-  project: Project; language: Language; changed: () => void; visible: boolean;
+export function GitPanel({ project, chat, language, changed, visible, committing, committed }: {
+  project: Project; chat?: number; language: Language; changed: () => void; visible: boolean;
   /** The information card asked to write a commit message. */
   committing: boolean; committed: () => void;
 }) {
@@ -137,7 +137,7 @@ export function GitPanel({ project, language, changed, visible, committing, comm
         {lines.slice(start, start + limit).map((line, i) => <div key={i} data-kind={untracked ? "new" : line[0]}>{line || " "}</div>)}
       </div>}
     </div>
-    {!log && !file && !commit && overview && <CommitBox {...git} language={language} folder={project.folder} focus={committing} focused={committed}
+    {!log && !file && !commit && overview && <CommitBox {...git} language={language} project={project.id} chat={chat} folder={project.folder} focus={committing} focused={committed}
       staged={new Set(overview.changes.filter(c => c.staged).map(c => c.path)).size}
       paths={[...new Set(overview.changes.map(c => c.path))]}
       conflicts={overview.changes.some(c => c.status === "U")}

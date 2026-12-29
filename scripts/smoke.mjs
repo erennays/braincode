@@ -3868,3 +3868,30 @@ test("the computer stays awake only while an agent works on its own", { timeout:
   stop();
   await reaches("on\noff\non\noff\n");
 });
+
+test("the conversation's agent suggests a name and a commit message without touching the conversation", { timeout: 30000 }, async t => {
+  const { execFileSync } = await import("node:child_process");
+  const { writeFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { work, agent, call, settle } = await connectLocal(t, "session");
+  const { projects } = await call("workspace", { action: { type: "load" } });
+  const { folder } = projects[0];
+  assert.equal(await call("brief", { kind: "title", folder }, 400), "invalid");
+  await settle();
+  await agent("prompt", { body: "Hello", model: "small" });
+  await settle();
+  const before = await work();
+  assert.deepEqual(await call("brief", { kind: "title", folder }), { text: "Short name" });
+  await call("brief", { kind: "title", folder: folder + "x" }, 409);
+  const git = (...args) => execFileSync("git", args, { cwd: folder });
+  git("init", "-q");
+  for (const file of ["a.txt", ".env"]) await writeFile(resolve(folder, file), "one\n");
+  git("add", ".");
+  git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "Start");
+  await call("brief", { kind: "commit", folder }, 400);
+  await writeFile(resolve(folder, ".env"), "KEY=hidden-value\n");
+  await writeFile(resolve(folder, "a.txt"), "two\n");
+  assert.deepEqual(await call("brief", { kind: "commit", folder }), { text: "Describe a.txt" });
+  assert.deepEqual(await work(), before);
+  assert.equal((await agent("status")).turns, 1);
+});

@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import type { Chat } from "./workspaceApi";
 import type { workspaceCopy } from "./workspaceCopy";
 
-export type ChatCommand = "rename" | "moveChat" | "child" | "split" | "labels" | "delete" | "pin" | "archive" | "unread" | "settle" | "snooze";
+export type ChatCommand = "rename" | "shorten" | "moveChat" | "child" | "split" | "labels" | "delete" | "pin" | "archive" | "unread" | "settle" | "snooze";
 
 /** The same actions back the header menu and a right-click in the sidebar. */
 export function ChatActions({ chat, text: t, act, movable, splittable }: {
@@ -12,6 +12,7 @@ export function ChatActions({ chat, text: t, act, movable, splittable }: {
 }) {
   return <>
     <button onClick={() => act("rename")}><Icon name="edit" />{t.rename}</button>
+    {!!chat.activity && <button title={t.shortenHint} onClick={() => act("shorten")}><Icon name="robot" />{t.shorten}</button>}
     <button onClick={() => act("pin")}><Icon name="pin" />{chat.pinned ? t.unpinChat : t.pinChat}</button>
     {chat.shelf !== "unread" && <button onClick={() => act("unread")}><Icon name="unread" />{t.unread}</button>}
     <button onClick={() => act("settle")}><Icon name={chat.shelf === "settled" || chat.shelf === "snoozed" ? "refresh" : "check"} />

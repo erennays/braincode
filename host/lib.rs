@@ -443,6 +443,7 @@ async fn routes(
         .route("/api/worktrees", post(worktree::handle))
         .route("/api/git/write", post(git::write))
         .route("/api/editor", post(editor::handle))
+        .route("/api/brief", post(agent::brief::handle))
         .route("/api/preferences", post(awake::handle))
         .route("/api/usage", post(usage::handle))
         .route("/api/search", post(search::messages))

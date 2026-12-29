@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Short texts from the agent — part 3, last slice
+
+`host/agent/brief.rs` asks for one name or commit message in a separate, short-lived session. It uses only the profile already selected for the conversation, read-only access, an empty folder under the data directory and the smallest known model (Haiku, Luna, mini or Flash, else the current one). One request runs at a time, for at most a minute after connecting. The conversation, its session and its queue are not touched. Commit suggestions send the patch without `.env*`, `*.pem` and `*.key` files, clipped to 24,000 characters. Names are shortened on request; doing it for every new long name is a device setting that is off by default because it uses allowance. No real provider was used for this yet.
+
 ## Session approvals, file names, alerts and the welcome screen — part 3, fifth slice
 
 **Allow for this session** is decided by the host, not by the agent's own permission memory, so it means the same for every provider: exactly the same command in the same folder, until the agent session ends. `Approval.repeats` marks the requests that offer it. Edits, network requests and ACP commands that name paths never do. The guard still runs before it.

@@ -184,6 +184,8 @@ Open **+ → Saved drafts** and choose **Save for later** after the draft finish
 
 With Codex and Claude a message you send during a turn joins the running work. It appears inside the reply. **Ctrl+Enter** queues it instead, and **Settings → Conversation** swaps the two. A message stays in the queue if the agent finishes first or does not accept it. Commands, attachments, very long messages and other agents always use the queue. **Send now** on a waiting message sends it to the running turn.
 
+Choose **Shorten the name** in the conversation menu to let its agent write a short name. **Settings > Conversation > Shorten conversation names** does this after the first answer. In Changes, **Suggest a message** drafts a commit message from the staged changes, or from all changes if none are staged. Both send text to the agent of the conversation and use a little allowance. Nothing is committed until you confirm.
+
 Type `@` and part of a name in the message box to insert the path of a project file.
 
 When an agent asks to run a command, **Allow for this session** also allows exactly that command later, until the agent session ends. File edits are always asked separately.

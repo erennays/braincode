@@ -105,7 +105,7 @@ export function Settings(props: SettingsProps) {
       </select>
     </Row>;
   }
-  function toggle(name: "reduce" | "compact" | "wrap" | "alerts" | "recent" | "hideEmpty") {
+  function toggle(name: "reduce" | "compact" | "wrap" | "alerts" | "titles" | "recent" | "hideEmpty") {
     const own = name === "recent" || name === "hideEmpty";
     return <Row id={name} language={language}>
       <input id={"input-" + name} name={name} type="checkbox" checked={own ? sidebar.settings[name] : appearance.settings[name]}
@@ -163,7 +163,7 @@ export function Settings(props: SettingsProps) {
         {select("size", ["13", "14", "15", "16", "18"].map(value => [value, value + " px" + (value === defaults.size ? " · " + t.usual : "")]))}
         {select("measure", [["normal", t.normal], ["wide", t.wide], ["full", t.full]])}
         {select("follow", [["steer", t.steer], ["queue", t.queue]])}
-        {toggle("wrap")}{toggle("alerts")}
+        {toggle("wrap")}{toggle("alerts")}{toggle("titles")}
       </div>;
       case "shortcuts": return <Block id="shortcuts" language={language}><div className="set-group shortcut-list">
         {[...shortcutList, "jump" as const].map(name => <div className="set-row" key={name}>

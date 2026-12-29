@@ -495,3 +495,4 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .welcome li[data-found=false] { color: var(--quiet); }
 .welcome li[data-found=true] small { color: var(--ink); }
 @media (max-width: 1200px) { .alerts { top: calc(env(safe-area-inset-top) + 56px); bottom: auto; right: 12px; } }
+.naming { width: min(92%, 640px); margin: 8px auto; color: var(--quiet); }
