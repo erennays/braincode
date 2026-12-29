@@ -1,3 +1,4 @@
+import { CompareResults, activeRun, type Child } from "./CompareResults";
 import { ApprovalCard } from "./Steps";
 import { useState } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -19,9 +20,8 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
   const [error, setError] = useState(false);
   const t = copy[language];
   const a = agentCopy[language];
-  type Child = NonNullable<AgentStatus["children"]>[number];
   const children = agent?.children ?? [];
-  const active = children.filter(c => c.phase === "running" || c.phase === "connecting");
+  const active = children.filter(activeRun);
   const title = (id: number) => state.chats.find(c => c.id === id)?.title;
   const locked = pending || disabled;
   const scoped = (child: Child, action: AgentAction): AgentAction =>
@@ -40,14 +40,10 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
     <button type="button" disabled={locked} onClick={() => visit(parent)}>↑ {t.parent} · {title(parent)}</button>
   </div>;
   if (!children.length) return null;
-  return <section className="subagents">
-    <strong>{t.title} ({children.length})</strong>
-    {active.length > 1 && <button type="button" disabled={locked}
-      onClick={() => act(active, { type: "cancel" })}>{t.stop}</button>}
-    {error && <span role="alert">{a.failed}</span>}
-    {children.map(child => <div key={child.id}>
+  function card(child: Child) {
+    return <div key={child.id}>
       <button type="button" disabled={locked} onClick={() => visit(child.id)}>↳ {title(child.id) ?? child.id}</button>
-      <small>{child.phase === "idle" ? t.idle : child.phase === "complete" ? t.complete : agentNotice(language, child.phase)}</small>
+      <small>{child.phase === "paused" ? (language === "tr" ? "Duraklatıldı · Taslak hazır" : "Paused · Draft ready") : child.phase === "idle" ? t.idle : child.phase === "complete" ? t.complete : agentNotice(language, child.phase)}</small>
       {(child.phase === "running" || child.phase === "connecting") &&
         <button type="button" disabled={locked} onClick={() => act([child], { type: "cancel" })}>{a.stop}</button>}
       {!!child.approvals.length && <>
@@ -60,6 +56,23 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
       {child.result && <details><summary>{child.result}</summary>
         <button type="button" disabled={locked} onClick={() => setError(!appendDraft(state.chat!, title(child.id) + "\n" + child.result))}>{t.quote}</button>
       </details>}
-    </div>)}
+    </div>;
+  }
+  const groups = new Map<string, Child[]>();
+  for (const child of children) {
+    if (!child.comparison) continue;
+    const key = child.comparison.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.unshift(child);
+  }
+  return <section className="subagents">
+    <strong>{t.title} ({children.length})</strong>
+    {active.length > 1 && (groups.size !== 1 || children.some(c => !c.comparison)) && <button type="button" disabled={locked}
+      onClick={() => act(active, { type: "cancel" })}>{t.stop}</button>}
+    {error && <span role="alert">{a.failed}</span>}
+    {Array.from(groups, ([id, runs]) => <CompareResults key={id} runs={runs} state={state} language={language}
+      disabled={locked} render={card} stop={targets => act(targets, { type: "cancel" })} />)}
+    {children.filter(child => !child.comparison).map(card)}
+
   </section>;
 }

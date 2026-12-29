@@ -374,3 +374,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
   .compare fieldset { grid-template-columns: 3fr 2fr; }
   .compare fieldset label:first-of-type { grid-column: 1 / -1; }
 }
+.compare-results { width: min(96vw, 1600px); }
+.compare-results header { position: sticky; top: -16px; z-index: 1; padding: 10px 0; background: var(--panel); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.compare-results header strong { flex: 1; min-width: 40%; }
+.compare-grid { display: grid; gap: 8px; margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
+.compare-grid article { min-width: 0; overflow-wrap: anywhere; padding: 8px; background: var(--field); border-radius: 8px; }
+.compare-grid article > small { display: block; color: var(--quiet); margin: 6px 0; }
+.compare-grid article button:not(.primary,.danger) { color: var(--accent); padding: 4px; }
+.compare-results .compare-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); font-size: 1rem; }

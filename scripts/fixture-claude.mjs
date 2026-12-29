@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 // Offline stream-json peer for the local subscription adapter.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
@@ -77,6 +78,15 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
     if (process.env.COMPARE_LOG) appendFileSync(process.env.COMPARE_LOG, JSON.stringify([process.cwd(), message.content[0].text]) + "\n");
+    if (message.content[0].text === "compare-stop") {
+      // Each Claude shell command starts in a new session.
+      spawn(process.execPath, ["-e", `
+        setInterval(() => require("node:fs").appendFileSync(process.argv[1], "."), 30);
+        setTimeout(() => process.exit(), 10000);
+      `, process.env.COMPARE_LOG + ".beats"], { stdio: "ignore", detached: true });
+      call("run");
+      continue;
+    }
     if (message.content[0].text === "Questions" && !reads) {
       send({ type: "control_request", request_id: "questions", request: {
         subtype: "can_use_tool", tool_name: "AskUserQuestion", input: { questions: [

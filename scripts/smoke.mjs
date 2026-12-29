@@ -3011,6 +3011,12 @@ test("comparison pins three worktrees, sends once, rejects stale and ineligible 
   const rows = await wait(c => c.phase === "complete");
   assert.equal(rows.length, 3);
   assert.equal(new Set(rows.map(r => r.folder)).size, 3);
+  const large = rows.find(c => c.comparison.model === "large");
+  assert.equal(large.result, null);
+  assert.ok(large.comparison.tokens > 0);
+  const result = await call("compare", { type: "result", child: large.id, message: large.comparison.message });
+  assert.equal(result.body, "Turn 1 (large/high) " + "Long reply ".repeat(60) + "✓");
+  assert.equal(result.changed, null);
   assert.equal(git(folder, "worktree", "list").split("\n").length, 4);
   for (const row of rows) {
     assert.equal(git(row.folder, "rev-parse", "HEAD"), git(folder, "rev-parse", "HEAD"));
@@ -3044,4 +3050,42 @@ test("comparison restart never sends pending prompts", { timeout: 20000 }, async
   assert.deepEqual(children.map(c => c.phase), ["paused", "paused", "paused"]);
   for (const row of children) assert.equal((await host.call("draft", { chat: row.id, folder: row.folder })).body, "Compare this");
   assert.deepEqual(await requests(), []);
+});
+
+test("comparison keeps approvals separate and stops all runs including detached commands", { timeout: 20000 }, async t => {
+  const { readFile, writeFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { agent, call, wait, env, launch } = await comparison(t, "compare", "compare-stop");
+  await call("compare", { ...launch, access: "ask" });
+  const rows = await wait(c => c.approvals.length);
+  const [one, two] = rows.filter(c => c.profile === "codex");
+  const answer = { chat: one.id, profile: one.profile, id: one.approvals[0].id, allow: false };
+  await agent("decide", { ...answer, chat: two.id }, 409);
+  await agent("decide", answer);
+  const next = await wait(c => c.id !== one.id || c.approvals[0]?.kind === "edit");
+  assert.deepEqual(next.find(c => c.id === two.id).approvals, two.approvals);
+  const beats = () => readFile(env.COMPARE_LOG + ".beats", "utf8").catch(() => "");
+  while ((await beats()).length < 3) await delay(30);
+  await Promise.all(rows.map(c => agent("cancel", { chat: c.id, profile: c.profile })));
+  const ended = await wait(c => c.phase === "cancelled");
+  const last = await beats();
+  await delay(350);
+  assert.equal(await beats(), last);
+  const child = ended[0];
+  await writeFile(resolve(child.folder, "tracked"), "changed");
+  await writeFile(resolve(child.folder, "new"), "untracked");
+  const result = await call("compare", { type: "result", child: child.id, message: child.comparison.message });
+  assert.equal(result.changed, 2);
+});
+
+test("comparison pauses an unavailable live model without a fallback send", { timeout: 15000 }, async t => {
+  const { call, wait, launch, requests } = await comparison(t);
+  launch.rows[0].model = "retired";
+  await call("compare", launch);
+  const rows = await wait(c => !["connecting", "running"].includes(c.phase));
+  const unavailable = rows.find(c => c.comparison.model === "retired");
+  assert.equal(unavailable.phase, "modelUnavailable");
+  assert.equal((await call("draft", { chat: unavailable.id, folder: unavailable.folder })).body, "Compare this");
+  assert.equal((await requests()).length, 2);
 });

@@ -24,6 +24,10 @@ pub(crate) struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Options,
+    Result {
+        child: i64,
+        message: i64,
+    },
     Launch {
         revision: i64,
         version: i64,
@@ -61,6 +65,17 @@ fn run(pool: Pool, request: Request) -> Result<Value> {
         action,
     } = request;
     let mut db = workspace::connection(&folders::data_dir()?)?;
+    if let Action::Result { child, message } = action {
+        let (body,ask,path,oid):(String,bool,String,String)=db.query_row(
+            "SELECT m.body,g.ask,w.folder,w.base FROM comparison_runs r
+             JOIN comparisons g ON g.id=r.comparison JOIN chats c ON c.id=r.chat
+             JOIN checkouts w ON w.chat=c.id JOIN messages m ON m.id=r.message AND m.chat=c.id
+             JOIN agent_replies a ON a.message=m.id
+             WHERE c.project=? AND g.parent=? AND c.parent=g.parent AND r.chat=? AND r.message=? AND a.status!='running'",
+            params![project,chat,child,message],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
+        let changed = ask.then(|| changed_files(&path, &oid).ok()).flatten();
+        return Ok(json!({"body":body,"changed":changed}));
+    }
     let Action::Launch {
         revision,
         version,
@@ -230,7 +245,7 @@ fn run(pool: Pool, request: Request) -> Result<Value> {
                         "cancelled"
                     };
                     let _ = db.execute(
-                        "UPDATE comparison_runs SET error=? WHERE chat=? AND message IS NULL",
+                        "UPDATE comparison_runs SET error=?,ended=unixepoch() WHERE chat=? AND message IS NULL",
                         params![reason, child],
                     );
                 }
@@ -248,4 +263,15 @@ pub(crate) async fn handle(
     tokio::task::spawn_blocking(move || run(pool, request).map(Json))
         .await
         .map_err(|_| Error::Agent)?
+}
+
+fn changed_files(path: &str, oid: &str) -> Result<usize> {
+    let root = folders::resolve(path)?;
+    let tracked = git::run(&root, &["diff", "--name-only", "-z", oid, "--"])?;
+    let new = git::run(&root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    Ok(tracked
+        .split_terminator('\0')
+        .chain(new.split_terminator('\0'))
+        .collect::<std::collections::HashSet<_>>()
+        .len())
 }

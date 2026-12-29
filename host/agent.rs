@@ -2081,7 +2081,22 @@ impl Pool {
 }
 
 #[derive(Serialize)]
+struct Comparison {
+    id: String,
+    title: String,
+    model: String,
+    effort: Option<String>,
+    elapsed: i64,
+    tokens: Option<i64>,
+    message: Option<i64>,
+    ask: bool,
+    cleaned: bool,
+}
+
+#[derive(Serialize)]
 struct Child {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    comparison: Option<Comparison>,
     folder: String,
     approvals: Vec<Approval>,
     id: i64,
@@ -2094,13 +2109,36 @@ struct Child {
 fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
     let mut query = db.prepare(
         "SELECT c.id, CASE WHEN a.status='running' AND a.updated < unixepoch()-30
-            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile, f.folder, cr.error
-        FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN comparison_runs cr ON cr.chat=c.id LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
+            THEN 'interrupted' ELSE a.status END, CASE WHEN cr.chat IS NULL THEN substr(m.body,1,400) END, c.profile, f.folder, cr.error,
+        g.id,g.title,cr.model,cr.effort,
+        max(0,CASE WHEN original.status='running' AND original.updated>=unixepoch()-30 THEN unixepoch()
+          ELSE coalesce(original.updated,cr.ended,g.started) END - g.started),
+        (SELECT sum(coalesce(processed,input+output)) FROM agent_usage WHERE message=cr.message AND (processed IS NOT NULL OR input+output>0)),
+        CASE WHEN original.status!='running' THEN cr.message END,g.ask,cr.cleaned
+        FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN comparison_runs cr ON cr.chat=c.id
+        LEFT JOIN comparisons g ON g.id=cr.comparison
+        LEFT JOIN agent_replies original ON original.message=cr.message
+        LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
         LEFT JOIN agent_replies a ON a.message=m.id WHERE c.parent=? AND c.archived=0 ORDER BY c.id DESC",
     )?;
     let mut rows = query
         .query_map([parent], |r| {
             Ok(Child {
+                comparison: if let Some(id) = r.get(6)? {
+                    Some(Comparison {
+                        id,
+                        title: r.get(7)?,
+                        model: r.get(8)?,
+                        effort: r.get(9)?,
+                        elapsed: r.get(10)?,
+                        tokens: r.get(11)?,
+                        message: r.get(12)?,
+                        ask: r.get(13)?,
+                        cleaned: r.get(14)?,
+                    })
+                } else {
+                    None
+                },
                 id: r.get(0)?,
                 phase: r
                     .get::<_, Option<String>>(1)?

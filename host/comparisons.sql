@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS comparison_runs(
     model TEXT NOT NULL,
     effort TEXT,
     message INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+    ended INTEGER,
     error TEXT DEFAULT 'paused',
     cleaned INTEGER NOT NULL DEFAULT 0
 );
