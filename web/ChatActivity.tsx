@@ -8,6 +8,8 @@ const labels = {
   approval: { en: "Approval", tr: "Onay", icon: "lock" },
   question: { en: "Question", tr: "Soru", icon: "chat" },
   finished: { en: "Finished", tr: "Bitti", icon: "check" },
+  unread: { en: "Unread", tr: "Okunmadı", icon: "unread" },
+  due: { en: "Reminder", tr: "Hatırlatma", icon: "clock" },
   failed: { en: "Failed", tr: "Hata", icon: "close" },
 } as const;
 type Status = keyof typeof labels;

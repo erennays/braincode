@@ -164,6 +164,20 @@ enum Action {
         value: bool,
     },
     RemoveChat,
+    /// Without a kind the conversation returns to the active list.
+    Shelve {
+        kind: Option<String>,
+        until: Option<i64>,
+    },
+    SaveCommand {
+        id: Option<i64>,
+        name: String,
+        icon: String,
+        command: String,
+    },
+    RemoveCommand {
+        id: i64,
+    },
     Message {
         body: String,
     },
@@ -195,6 +209,17 @@ struct Chat {
     latest: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     folder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shelf: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    until: Option<i64>,
+}
+#[derive(Serialize)]
+struct Command {
+    id: i64,
+    name: String,
+    icon: String,
+    command: String,
 }
 #[derive(Serialize)]
 struct Message {
@@ -236,6 +261,7 @@ pub(crate) fn active_objective(db: &Connection, chat: i64) -> Result<Option<Stri
 
 #[derive(Serialize)]
 pub struct Snapshot {
+    actions: Vec<Command>,
     objective: Option<Objective>,
     boundaries: Vec<i64>,
     revision: i64,
@@ -637,6 +663,72 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             "DELETE FROM chats WHERE id=? AND project=?",
             params![chat, project],
         )?,
+        Action::Shelve { kind, until } => {
+            let (latest, running): (i64, bool) = db.query_row(
+                "SELECT coalesce(max(m.id),0),coalesce(max(a.status='running' AND a.updated>=unixepoch()-30),0)
+                 FROM chats c JOIN projects p ON p.id=c.project LEFT JOIN messages m ON m.chat=c.id
+                 LEFT JOIN agent_replies a ON a.message=m.id
+                 WHERE c.id=? AND c.project=? AND c.archived=0 AND p.archived=0 HAVING count(c.id)>0",
+                params![chat, project],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            ).optional()?.ok_or(Error::Stale)?;
+            db.execute("DELETE FROM shelf WHERE chat=?", [chat])?;
+            let Some(kind) = kind else { return Ok(()) };
+            let snoozed = kind == "snoozed";
+            if !matches!(kind.as_str(), "settled" | "snoozed" | "unread")
+                || snoozed != until.is_some()
+                || until.is_some_and(|at| at < 0)
+            {
+                return Err(Error::Invalid);
+            }
+            if running {
+                return Err(Error::Running);
+            }
+            if kind != "unread" {
+                db.execute(
+                    "INSERT INTO chat_activity(chat,seen) VALUES(?1,?2)
+                     ON CONFLICT(chat) DO UPDATE SET seen=max(seen,?2)",
+                    params![chat, latest],
+                )?;
+            }
+            db.execute(
+                "INSERT INTO shelf VALUES(?,?,?,?)",
+                params![chat, kind, latest, until],
+            )?
+        }
+        Action::SaveCommand {
+            id,
+            name,
+            icon,
+            command,
+        } => {
+            let command = command.trim();
+            // A line break would run a second command that the button does not show.
+            if command.is_empty() || command.len() > 2000 || command.contains(char::is_control) {
+                return Err(Error::Invalid);
+            }
+            if icon.is_empty() || icon.len() > 20 || !icon.chars().all(|c| c.is_ascii_alphabetic())
+            {
+                return Err(Error::Invalid);
+            }
+            current_folder(db, project)?;
+            let name = title(name)?;
+            match id {
+                Some(id) => db.execute(
+                    "UPDATE actions SET name=?,icon=?,command=? WHERE id=? AND project=?",
+                    params![name, icon, command, id, project],
+                )?,
+                None => db.execute(
+                    "INSERT INTO actions(project,name,icon,command) SELECT ?1,?2,?3,?4
+                     WHERE (SELECT count(*) FROM actions WHERE project=?1)<20",
+                    params![project, name, icon, command],
+                )?,
+            }
+        }
+        Action::RemoveCommand { id } => db.execute(
+            "DELETE FROM actions WHERE id=? AND project=?",
+            params![id, project],
+        )?,
         Action::Objective { text, paused } => {
             if !db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM chats c JOIN chat_folders f ON f.chat=c.id
@@ -706,10 +798,11 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
              MAX(COALESCE(m.created,0),COALESCE(a.updated,0)),COALESCE(m.id,0),w.folder,c.parent,
              coalesce(o.pinned,0),coalesce(o.exempt,0),coalesce(a.status='running' AND a.updated>=unixepoch()-30,0),
              EXISTS(SELECT 1 FROM chats child WHERE child.parent=c.id) OR EXISTS(SELECT 1 FROM schedules WHERE chat=c.id),
-             (SELECT parent FROM branches WHERE chat=c.id)
+             (SELECT parent FROM branches WHERE chat=c.id),h.kind,h.until
              FROM chats c LEFT JOIN organization o ON o.chat=c.id LEFT JOIN checkouts w ON w.chat=c.id LEFT JOIN messages m ON m.id=(
                SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1
              ) LEFT JOIN agent_replies a ON a.message=m.id
+             LEFT JOIN shelf h ON h.chat=c.id AND h.latest=COALESCE(m.id,0) AND (h.until IS NULL OR h.until>unixepoch())
              ORDER BY c.id DESC",
         )?
         .query_map([], |r| {
@@ -727,6 +820,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 running: r.get(10)?,
                 linked: r.get(11)?,
                 branch_of:r.get(12)?,
+                shelf: r.get(13)?,
+                until: r.get(14)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -797,7 +892,19 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
             },
         )
         .optional()?;
+    let actions = db
+        .prepare("SELECT id,name,icon,command FROM actions WHERE project=? ORDER BY id")?
+        .query_map([project], |r| {
+            Ok(Command {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                icon: r.get(2)?,
+                command: r.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Snapshot {
+        actions,
         objective,
         boundaries,
         revision,
@@ -852,7 +959,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 30;
+const SCHEMA: i64 = 31;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -977,7 +1084,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("agent.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=29 => {}
+        4..=30 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1114,6 +1221,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         INSERT OR IGNORE INTO chat_activity(chat,seen)
         SELECT chat,max(id) FROM messages GROUP BY chat",
     )?;
+    setup.execute_batch(include_str!("desk.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

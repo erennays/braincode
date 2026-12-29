@@ -8,7 +8,9 @@ export type Project = {
   shared: boolean;
   archived: boolean;
 };
-export type Chat = { branch_of?: number | null; pinned?: boolean; exempt?: boolean; running?: boolean; linked?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number };
+export type Chat = { branch_of?: number | null; pinned?: boolean; exempt?: boolean; running?: boolean; linked?: boolean; parent?: number; folder?: string; id: number; title: string; project: number; archived: boolean; activity: number; latest: number;
+  shelf?: "settled" | "snoozed" | "unread"; until?: number };
+export type ProjectAction = { id: number; name: string; icon: string; command: string };
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
@@ -28,6 +30,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
+  actions: ProjectAction[];
   editors: string[];
   messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; seconds?: number; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
@@ -42,6 +45,9 @@ export type Action =
   | { type: "newChat" | "rename"; first?: import("./firstDraft").FirstDraft; parent?: number; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
   | { type: "recall"; message: number; latest: number; rewind: boolean }
   | { type: "fork"; message: number; title: string }
+  | { type: "shelve"; kind: "settled" | "snoozed" | "unread" | null; until?: number }
+  | { type: "saveCommand"; id: number | null; name: string; icon: string; command: string }
+  | { type: "removeCommand"; id: number }
   | { type: "message"; body: string };
 
 export async function post<T>(endpoint: string, data: unknown, signal?: AbortSignal, limit = 12000): Promise<T> {

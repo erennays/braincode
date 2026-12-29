@@ -33,8 +33,31 @@ pub async fn poll(
                  ON CONFLICT(chat) DO UPDATE SET seen=excluded.seen WHERE seen<excluded.seen",
                 params![chat, message],
             )?;
+            db.execute(
+                "DELETE FROM shelf WHERE chat=? AND latest<=? AND kind!='settled'
+                 AND (until IS NULL OR until<=unixepoch())",
+                params![chat, message],
+            )?;
         }
         let mut result = HashMap::new();
+        let mut query = db.prepare(
+            "SELECT h.chat,h.latest,h.kind FROM shelf h JOIN chats c ON c.id=h.chat
+             JOIN projects p ON p.id=c.project WHERE c.archived=0 AND p.archived=0
+             AND h.kind!='settled' AND (h.until IS NULL OR h.until<=unixepoch())
+             AND h.latest=coalesce((SELECT max(id) FROM messages WHERE chat=c.id),0)",
+        )?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let status = if row.get::<_, String>(2)? == "unread" {
+                "unread"
+            } else {
+                "due"
+            };
+            let message = row.get(1)?;
+            result.insert(row.get(0)?, Activity { message, status });
+        }
+        drop(rows);
+        drop(query);
         let mut query = db.prepare(
             "SELECT c.id,a.message,a.status,a.updated>=unixepoch()-30
              FROM chats c JOIN projects p ON p.id=c.project

@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Project commands, split terminal and a shorter list — part 3, third slice
+
+Schema 31 adds `shelf` and `actions` (`host/desk.sql`). A shelf row stores the newest message ID of its conversation, so any later message ends the state without cleanup code. A conversation with activity (working, approval, question, unread reply) always stays in the list. Opening a conversation clears the unread mark and a snooze that has ended.
+
+A project command is one line, stored in the database and sent to the host by ID. The host types it into a shell. It waits for the first prompt and the size of the view, because a shell that is resized after the command redraws its prompt over the output. Windows cannot report whether a shell is idle, so each run opens a new terminal there.
+
 ## Steering a running turn — part 3, second slice
 
 A message meant for the running turn is always queued first. `Control` carries its row ID to the adapter, and the row is deleted only after the agent accepts it and the reply that shows it is stored. A refusal, a late arrival or a crash therefore leaves it in the queue. Codex uses `turn/steer` with the expected turn ID. Claude gets another stream-json user message with a UUID and confirms it through `--replay-user-messages`. If a result arrives before that confirmation, the CLI starts another turn, so the adapter keeps reading. After 20 silent seconds it cancels the message. Joined messages are reply steps of kind `message`: handoffs include them, search and the phone reader do not.

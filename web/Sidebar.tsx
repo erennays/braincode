@@ -12,11 +12,13 @@ import { LabelText } from "./Labels";
 import type { Language } from "./language";
 import type { Color } from "./projectColors";
 import type { Section } from "./settingsIndex";
+import { whenText } from "./Snooze";
 import { WindowControls } from "./WindowControls";
 import type { Chat, Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
 const limit = 6;
+export const put = (chat: Chat) => chat.shelf === "settled" || chat.shelf === "snoozed";
 
 function storedFolds() {
   const saved = readDevice("folded");
@@ -62,6 +64,7 @@ export function Sidebar(props: Props) {
   useEffect(() => discover(), [activity]);
   const [folded, setFolded] = useState(storedFolds);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const [shelves, setShelves] = useState<ReadonlySet<number>>(new Set());
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now() / 1000), 60_000);
@@ -75,8 +78,22 @@ export function Sidebar(props: Props) {
     writeDevice("folded", [...next]);
   }
 
+  const row = (p: Project, chat: Chat) => <button key={chat.id} data-chat={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}
+    onContextMenu={e => {
+      e.preventDefault();
+      const box = e.currentTarget.getBoundingClientRect();
+      props.menu({ chat, x: e.clientX || box.left + 36, y: e.clientY || box.bottom });
+    }}>
+    {chat.pinned && <Icon name="pin" />}<span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
+    <ChatActivity language={language} status={activity[chat.id]?.status} time={chat.shelf === "snoozed" && chat.until ? whenText(new Date(chat.until * 1000), language)
+      : chat.activity ? ago(chat.activity, now, language) : ""} />
+  </button>;
+
   function group(p: Project) {
-    const all = chats.filter(chat => chat.project === p.id);
+    const owned = chats.filter(chat => chat.project === p.id);
+    // Anything that needs attention stays in the list, whatever was chosen before.
+    const all = owned.filter(chat => activity[chat.id] || !put(chat));
+    const aside = owned.filter(chat => !all.includes(chat));
     const matching = filter && p.id === current.project ? all.filter(chat => labels[chat.id]?.includes(filter)) : all;
     const whole = expanded.has(p.id);
     const visible = matching.filter((chat, i) => whole || chat.pinned || i < limit || chat.id === current.chat || pending.includes(chat.id));
@@ -95,24 +112,24 @@ export function Sidebar(props: Props) {
         <button className="square add-chat" title={t.newChat} aria-label={t.newChat + " · " + p.name} disabled={busy}
           onClick={() => props.newChat(p.id)}><Icon name="compose" /></button>
       </div>
-      {open && !!matching.length && <div className="chat-list">
+      {open && !!(matching.length || aside.length) && <div className="chat-list">
         {filter && p.id === current.project && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={props.clearFilter}>
           <span className="truncate">#{filter}</span><Icon name="close" />
         </button>}
-        {visible.map(chat => <button key={chat.id} data-chat={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}
-          onContextMenu={e => {
-            e.preventDefault();
-            const box = e.currentTarget.getBoundingClientRect();
-            props.menu({ chat, x: e.clientX || box.left + 36, y: e.clientY || box.bottom });
-          }}>
-          {chat.pinned && <Icon name="pin" />}<span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
-          <ChatActivity language={language} status={activity[chat.id]?.status} time={chat.activity ? ago(chat.activity, now, language) : ""} />
-        </button>)}
+        {visible.map(chat => row(p, chat))}
         {(whole || matching.length > visible.length) && <button className="show-more" aria-expanded={whole} onClick={() => {
           const next = new Set(expanded);
           if (!next.delete(p.id)) next.add(p.id);
           setExpanded(next);
         }}>{whole ? t.showLess : t.moreChats.replace("#", String(matching.length - visible.length))}</button>}
+        {!!aside.length && <button className="show-more" aria-expanded={shelves.has(p.id)} onClick={() => {
+          const next = new Set(shelves);
+          if (!next.delete(p.id)) next.add(p.id);
+          setShelves(next);
+        }}><Icon name="right" />{([["settled", t.aside], ["snoozed", t.asleep]] as const)
+          .map(([kind, name]) => [name, aside.filter(chat => chat.shelf === kind).length] as const)
+          .filter(([, count]) => count).map(([name, count]) => name + " " + count).join(" · ")}</button>}
+        {shelves.has(p.id) && <div className="aside">{aside.map(chat => row(p, chat))}</div>}
       </div>}
     </div>;
   }

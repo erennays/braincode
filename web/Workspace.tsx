@@ -1,3 +1,5 @@
+import { ActionForm } from "./ProjectActions";
+import { Snooze } from "./Snooze";
 import { NewConversation } from "./NewConversation";
 import { saveChoice, type Choice } from "./agents";
 import { menuKeys, PanelBridge } from "./ActionMenu";
@@ -16,7 +18,7 @@ import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { openEditor, type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
+import { openEditor, post, type ProjectAction, type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
@@ -32,7 +34,7 @@ import { Usage } from "./Usage";
 import { InfoCard } from "./InfoCard";
 import { chosenEditor, editorName, openIn } from "./editors";
 import { ProjectBadge } from "./Badge";
-import { Sidebar } from "./Sidebar";
+import { put, Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
 import { isDesktop, WindowControls } from "./WindowControls";
 import "./workspace.css";
@@ -45,7 +47,7 @@ const Settings = lazy(async () => ({ default: (await import("./lazy")).Settings 
 const BrainPanel = lazy(async () => ({ default: (await import("./lazy")).BrainPanel }));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "sideChat" | "moveChat" | "group" | "child" | "split" | "usage" | "labels" | "projectColor" | "settings" | "add" | "edit" | "rename" | "remove" | "delete" | "createProject";
+type Dialog = "sideChat" | "moveChat" | "group" | "child" | "split" | "usage" | "labels" | "projectColor" | "settings" | "add" | "edit" | "rename" | "remove" | "delete" | "createProject" | "action" | "snooze";
 function checkDraft(action: Action, chat: number | null | undefined) {
   if (chat && (action.type === "moveChat" || (action.type === "archiveChat" && action.value)) && !draftReady(chat)) {
     throw new Error("unsavedDraft");
@@ -126,6 +128,8 @@ export function Workspace({ language, host, languageControl }: {
   const [committing, setCommitting] = useState(false);
   /** Counts closed dialogs, because Settings can change what an open panel shows. */
   const [settled, settle] = useState(0);
+  const [editing, editAction] = useState<ProjectAction>();
+  const [launched, launch] = useState(0);
   const [editorChoice, setEditorChoice] = useState(() => readDevice("editor"));
   const [trail, setTrail] = useState<Trail>({ items: [], at: -1 });
   const [creating, setCreating] = useState<number>();
@@ -443,6 +447,7 @@ export function Workspace({ language, host, languageControl }: {
   const alert = error && <div className="problem" role="alert">
     {failure(error, t, editor && editorName(editor, language))} <button onClick={() => run({ type: "load" })}>{t.refresh}</button>
   </div>;
+  const listed = activeChats.filter(c => !put(c));
   const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
   const addChat = <button className="primary" disabled={!state?.available || busy} onClick={() => newChat()}>
     <Icon name="add" />{t.newChat}
@@ -485,8 +490,10 @@ export function Workspace({ language, host, languageControl }: {
   function command(item: Chat, name: ChatCommand) {
     hideMenu();
     const own = item.id === chat?.id;
-    if (name === "pin" || name === "archive") {
-      const action: Action = name === "pin" ? { type: "pinChat", value: !item.pinned } : { type: "archiveChat", value: true };
+    if (name === "pin" || name === "archive" || name === "unread" || name === "settle") {
+      const action: Action = name === "pin" ? { type: "pinChat", value: !item.pinned }
+        : name === "archive" ? { type: "archiveChat", value: true }
+        : { type: "shelve", kind: name === "unread" ? "unread" : put(item) ? null : "settled" };
       void (own ? run(action) : elsewhere({ project: item.project, chat: item.id }, action));
       return;
     }
@@ -537,6 +544,21 @@ export function Workspace({ language, host, languageControl }: {
     if (panel.tabs.includes("terminal")) panel.release("terminal");
     setTerminal(drawerOpen ? undefined : project.id);
   }
+  async function start(action: ProjectAction) {
+    if (!project) return;
+    try {
+      const tab = await post<{ id: number }>("terminal", { project: project.id, chat: project.chat, action: { type: "run", id: action.id, folder: project.folder } });
+      try { sessionStorage.setItem("braincode.terminal." + project.id, JSON.stringify([tab.id])); }
+      catch { /* The terminal list still shows it. */ }
+      launch(n => n + 1);
+      if (panel.tabs.includes("terminal")) panel.show("terminal");
+      else setTerminal(project.id);
+    } catch (cause) { setError(cause instanceof Error ? cause : new Error()); }
+  }
+  function openAction(action?: ProjectAction) {
+    editAction(action);
+    setModal("action");
+  }
   function paletteCommands(): Command[] {
     const label = shortcutNames[language];
     const turkish = language === "tr";
@@ -547,6 +569,9 @@ export function Workspace({ language, host, languageControl }: {
         { id: "file", name: label.file, words: "find file dosya ara", keys: "file" as const, run: commands.file },
         { id: "terminal", name: drawerOpen ? (turkish ? "Terminali kapat" : "Close terminal") : turkish ? "Terminali aç" : "Open terminal", words: "shell console komut", keys: "terminal" as const, run: commands.terminal },
         { id: "panel", name: panel.open ? (turkish ? "Yan paneli kapat" : "Close side panel") : turkish ? "Yan paneli aç" : "Open side panel", words: "sağ right", keys: "panel" as const, run: commands.panel },
+        ...(state?.actions ?? []).map(action => ({ id: "action-" + action.id, name: t.runAction + ": " + action.name, words: action.command + " run command komut",
+          run: () => void start(action) })),
+        { id: "add-action", name: t.addAction, words: "run test build script eylem action", run: () => openAction() },
         ...(["files", "changes", "pull", "brain", "agents", "side"] as const).filter(name => !reasons[name])
           .map(name => ({ id: name, name: names[name], words: name + " panel git diff", run: () => choose(name) })),
         ...(state?.repository ? [{ id: "commit", name: t.commit, words: "git kaydet", run: () => openGit(true) }] : []),
@@ -558,6 +583,9 @@ export function Workspace({ language, host, languageControl }: {
         { id: "find", name: label.find, words: "search ara", keys: "find" as const, run: commands.find },
         { id: "rename", name: t.rename, words: "title başlık sohbet", run: () => command(chat, "rename") },
         { id: "pin", name: chat.pinned ? t.unpinChat : t.pinChat, words: "pin", run: () => command(chat, "pin") },
+        { id: "settle", name: put(chat) ? t.unsettle : t.settle, words: "settle done bitti tamam", run: () => command(chat, "settle") },
+        { id: "snooze", name: t.snooze, words: "later sonra hatırlat remind", run: () => command(chat, "snooze") },
+        { id: "unread", name: t.unread, run: () => command(chat, "unread") },
         { id: "archive", name: turkish ? "Sohbeti arşivle" : "Archive conversation", run: () => command(chat, "archive") },
         ...(!chat.parent ? [{ id: "child", name: t.child, words: "agent", run: () => command(chat, "child") }] : []),
       ] : []),
@@ -580,7 +608,7 @@ export function Workspace({ language, host, languageControl }: {
   function surface(tab: Tab, visible: boolean) {
     if (!project || !state) return null;
     switch (surfaceOf(tab)) {
-      case "terminal": return <TerminalPanel project={project} language={language} visible={visible} attach={attach} />;
+      case "terminal": return <TerminalPanel project={project} language={language} visible={visible} stamp={launched} attach={attach} />;
       case "files": return <Files project={project} language={language} visible={visible} attach={attach} saved={() => tick(n => n + 1)} editor={editor} target={fileTarget} />;
       case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
         committing={committing} committed={() => setCommitting(false)} />;
@@ -614,7 +642,7 @@ export function Workspace({ language, host, languageControl }: {
     {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
-        return view?.chat && last?.status && last.status !== "running" ? [[view.chat, last.id]] : [];
+        return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
       }))}
       modifier={modifier} projects={sidebarProjects} hidden={active.length - sidebarProjects.length} chats={activeChats}
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
@@ -692,14 +720,14 @@ export function Workspace({ language, host, languageControl }: {
               <small className="truncate folder-path"><bdi dir="ltr">{p.folder}</bdi></small>
             </button>)}
           </section>
-          {!!activeChats.length && <section className="recent">
+          {!!listed.length && <section className="recent">
             <div className="row list-heading">
               <h2>{t.chats}</h2>
-              {activeChats.length > 6 && <button aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {listed.length > 6 && <button aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
                 {showAll ? t.showLess : t.showAll}<Icon name="down" />
               </button>}
             </div>
-            {(showAll ? activeChats : activeChats.slice(0, 6)).map(c => <button key={c.id} onClick={() => select(c.project, c.id)}>
+            {(showAll ? listed : listed.slice(0, 6)).map(c => <button key={c.id} onClick={() => select(c.project, c.id)}>
               <Icon name="chat" /><span className="truncate">{c.title}</span>
               <small className="truncate">{activeNames.get(c.project)}</small>
             </button>)}
@@ -736,17 +764,17 @@ export function Workspace({ language, host, languageControl }: {
             </div>}
             {!chats.length && <p className="no-chats">{t.blank}</p>}
             {chats.map(c => <button key={c.id} onClick={() => select(project.id, c.id)}>
-              {c.pinned && <Icon name="pin" />}<span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} /><Icon name="right" />
+              {c.pinned && <Icon name="pin" />}<span className="truncate">{c.title}</span><LabelText values={tags.labels[c.id]} />{put(c) && <small>{c.shelf === "settled" ? t.aside : t.asleep}</small>}<Icon name="right" />
             </button>)}
           </section>}
         </div>}
       </main>
       {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} project={project}
         repository={state.repository} editors={state.editors} editor={editor} chooseEditor={chooseEditor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
-        openGit={openGit} changed={() => void refreshIdle()} />}
+        openGit={openGit} changed={() => void refreshIdle()} commands={state.actions} start={action => void start(action)} edit={openAction} />}
       </div>
       {project && drawerOpen && <Suspense fallback={<small>{t.loading}</small>}>
-        <TerminalPanel key={project.id + project.folder} project={project} language={language} hide={() => setTerminal(undefined)}
+        <TerminalPanel key={project.id + project.folder} project={project} language={language} stamp={launched} hide={() => setTerminal(undefined)}
           attach={attach} />
       </Suspense>}
       {firstRun && <footer className="setup-footer">
@@ -785,6 +813,8 @@ export function Workspace({ language, host, languageControl }: {
               <small className="truncate">{activeNames.get(c.project)}</small>
             </button>)}
         </div>}
+        {modal === "action" && <ActionForm key={editing?.id} language={language} action={editing} run={run} busy={busy} />}
+        {modal === "snooze" && <Snooze language={language} choose={until => void apply({ type: "shelve", kind: "snoozed", until })} />}
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
         {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={subject?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">

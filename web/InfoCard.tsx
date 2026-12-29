@@ -4,14 +4,16 @@ import { editorName, openIn } from "./editors";
 import { useGitActions } from "./gitActions";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
-import { openEditor, post, type Project } from "./workspaceApi";
+import { actionIcon } from "./ProjectActions";
+import { openEditor, post, type Project, type ProjectAction } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
 type Summary = { branch: string; upstream: string | null; divergence: string | null; changes: { path: string; status: string }[]; lines?: [number, number] };
 
-export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed }: {
+export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed, commands, start, edit }: {
   language: Language; host: ReactNode; project?: Project; repository: boolean; stamp: string; openGit: (commit: boolean) => void;
   editors: string[]; editor?: string; chooseEditor: (id: string) => void; changed: () => void;
+  commands: ProjectAction[]; start: (action: ProjectAction) => void; edit: (action?: ProjectAction) => void;
 }) {
   const t = workspaceCopy[language];
   const [git, setGit] = useState<Summary | null>();
@@ -56,6 +58,11 @@ export function InfoCard({ language, host, project, repository, editors, editor,
       {editors.filter(name => name !== editor).map(name => <button key={name} onClick={() => { chooseEditor(name); launch(name); }}>
         <span className="truncate">{editorName(name, language)}</span></button>)}
     </div></div>}
+    {project && commands.map(item => <div key={item.id} className="card-split action-row">
+      <button title={item.command} onClick={() => start(item)}><Icon name={actionIcon(item.icon)} /><span className="truncate">{item.name}</span></button>
+      <button className="square" title={t.edit + " · " + item.name} aria-label={t.edit + " · " + item.name} onClick={() => edit(item)}><Icon name="edit" /></button>
+    </div>)}
+    {project && commands.length < 20 && <button className="add-action" onClick={() => edit()}><Icon name="add" /><span className="truncate">{t.addAction}</span></button>}
     {id && project && git && <>
       <div className="card-split">
         <button title={git.branch} aria-expanded={menu === "branches"} onClick={() => open(menu === "branches" ? undefined : "branches")}>

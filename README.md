@@ -252,6 +252,10 @@ Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the d
 
 ## Read and answer a conversation
 
+Save the commands you use often with **Add a command** in the information card, for example `npm test`. One click runs the command in a terminal in the working folder with your system permissions, and the command palette lists it too. On Linux an idle terminal from the last run is used again. **Split terminal** shows two terminals side by side.
+
+Right-click a conversation to keep the list short. **Mark as done** moves it under **Done** at the end of its project, **Snooze** hides it until the time you choose, and **Mark as unread** leaves a reminder. A new message brings a conversation back at once.
+
 Select text in a reply and choose **Quote** to add it to your message. In a wide window, short lines at the left edge stand for the messages you sent. Hover to read one and select it to jump there. Text size and conversation width are in **Settings → Conversation**.
 
 ## Settings

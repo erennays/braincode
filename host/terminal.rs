@@ -4,13 +4,18 @@ use crate::{
 };
 use axum::{Json, extract::State};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     io::{Read, Write},
     path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
 };
 
@@ -57,12 +62,34 @@ impl History {
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum Action {
     List,
-    Open { shell: String, folder: String },
-    Read { id: i64, cursor: u64 },
-    Write { id: i64, data: String },
-    Resize { id: i64, cols: u16, rows: u16 },
-    Clear { id: i64 },
-    Close { id: i64 },
+    Open {
+        shell: String,
+        folder: String,
+    },
+    /// Types a saved project command into a shell. An idle shell from its last run is used again.
+    Run {
+        id: i64,
+        folder: String,
+    },
+    Read {
+        id: i64,
+        cursor: u64,
+    },
+    Write {
+        id: i64,
+        data: String,
+    },
+    Resize {
+        id: i64,
+        cols: u16,
+        rows: u16,
+    },
+    Clear {
+        id: i64,
+    },
+    Close {
+        id: i64,
+    },
 }
 
 #[derive(Deserialize)]
@@ -73,6 +100,9 @@ pub struct Request {
 }
 
 struct Session {
+    /// Set once a view reports its size.
+    sized: Arc<AtomicBool>,
+    action: Option<(i64, String)>,
     number: u64,
     project: i64,
     folder: String,
@@ -81,6 +111,23 @@ struct Session {
     master: Box<dyn MasterPty + Send>,
     input: mpsc::SyncSender<String>,
     history: Arc<Mutex<History>>,
+}
+
+impl Session {
+    /// True when the shell itself waits for input. Windows cannot tell, so it counts as busy.
+    fn idle(&mut self) -> bool {
+        if !matches!(self.child.try_wait(), Ok(None)) {
+            return false;
+        }
+        #[cfg(unix)]
+        return self.master.process_group_leader() == self.child.process_id().map(|id| id as i32);
+        #[cfg(not(unix))]
+        false
+    }
+
+    fn tab(&self, id: i64) -> Value {
+        json!({"id":id,"shell":self.shell,"number":self.number,"name":self.action.as_ref().map(|a| &a.1)})
+    }
 }
 
 impl Drop for Session {
@@ -215,6 +262,8 @@ fn open(
         }
     });
     Ok(Session {
+        action: None,
+        sized: Arc::default(),
         number,
         project,
         folder,
@@ -224,6 +273,35 @@ fn open(
         input,
         history,
     })
+}
+
+fn add(
+    db: &Connection,
+    registry: &mut Registry,
+    project: i64,
+    folder: String,
+    shell: &str,
+) -> Result<Value> {
+    if folders::printable(&folders::resolve(&folder)?)? != folder {
+        return Err(Error::Folder);
+    }
+    if registry.sessions.len() >= 16 {
+        return Err(Error::Terminal);
+    }
+    let (_, path) = shells()
+        .into_iter()
+        .find(|(name, p)| *name == shell && p.is_absolute() && p.is_file())
+        .ok_or(Error::Invalid)?;
+    registry.next += 1;
+    let session = open(registry.next, project, folder, shell.into(), path)?;
+    // A stale viewer must not type into a replacement shell after a host restart.
+    let id: i64 = db.query_row("SELECT (random() & 4503599627370495) + 1", [], |r| r.get(0))?;
+    if registry.sessions.contains_key(&id) {
+        return Err(Error::Terminal);
+    }
+    let tab = session.tab(id);
+    registry.sessions.insert(id, session);
+    Ok(tab)
 }
 
 fn run(pool: Pool, req: Request) -> Result<Value> {
@@ -243,36 +321,76 @@ fn run(pool: Pool, req: Request) -> Result<Value> {
                 .filter(|(_, s)| s.project == req.project && s.folder == folder)
                 .collect();
             sessions.sort_by_key(|(_, s)| s.number);
-            let tabs: Vec<_> = sessions
-                .into_iter()
-                .map(|(id, s)| json!({"id":id,"shell":s.shell, "number":s.number}))
-                .collect();
+            let tabs: Vec<_> = sessions.into_iter().map(|(id, s)| s.tab(*id)).collect();
             return Ok(json!({"shells":available,"tabs":tabs}));
         }
         Action::Open {
             shell,
             folder: expected,
         } => {
-            if expected != &folder || folders::printable(&folders::resolve(&folder)?)? != folder {
+            if expected != &folder {
                 return Err(Error::Folder);
             }
-            if registry.sessions.len() >= 16 {
-                return Err(Error::Terminal);
+            return add(&db, &mut registry, req.project, folder, shell);
+        }
+        Action::Run {
+            id: action,
+            folder: expected,
+        } => {
+            if expected != &folder {
+                return Err(Error::Folder);
             }
-            let (_, path) = shells()
-                .into_iter()
-                .find(|(name, p)| name == shell && p.is_absolute() && p.is_file())
-                .ok_or(Error::Invalid)?;
-            registry.next += 1;
-            let session = open(registry.next, req.project, folder, shell.clone(), path)?;
-            // A stale viewer must not type into a replacement shell after a host restart.
-            let id: i64 =
-                db.query_row("SELECT (random() & 4503599627370495) + 1", [], |r| r.get(0))?;
-            if registry.sessions.contains_key(&id) {
-                return Err(Error::Terminal);
-            }
-            registry.sessions.insert(id, session);
-            return Ok(json!({"id":id,"shell":shell,"number":registry.next}));
+            let (name, command): (String, String) = db
+                .query_row(
+                    "SELECT name,command FROM actions WHERE id=? AND project=?",
+                    [action, &req.project],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+                .ok_or(Error::Stale)?;
+            let idle = registry.sessions.iter_mut().find_map(|(id, s)| {
+                (s.project == req.project
+                    && s.folder == folder
+                    && s.action.as_ref().is_some_and(|a| a.0 == *action)
+                    && s.idle())
+                .then_some(*id)
+            });
+            let reused = idle;
+            let idle = reused.is_some();
+            let id = match reused {
+                Some(id) => id,
+                None => {
+                    let (shell, _) = shells()
+                        .into_iter()
+                        .find(|(_, p)| p.is_absolute() && p.is_file())
+                        .ok_or(Error::Terminal)?;
+                    add(&db, &mut registry, req.project, folder, shell)?["id"]
+                        .as_i64()
+                        .ok_or(Error::Terminal)?
+                }
+            };
+            let session = registry.sessions.get_mut(&id).ok_or(Error::Terminal)?;
+            session.action = Some((*action, name));
+            let input = session.input.clone();
+            let history = session.history.clone();
+            let sized = session.sized.clone();
+            thread::spawn(move || {
+                // A new shell first needs its prompt and the size of the view. Otherwise it
+                // redraws the prompt at the new width over the output of the command.
+                for _ in 0..40 {
+                    if sized.load(Ordering::Relaxed)
+                        && history.lock().is_ok_and(|log| !log.bytes.is_empty())
+                    {
+                        break;
+                    }
+                    thread::sleep(std::time::Duration::from_millis(50));
+                }
+                if !idle {
+                    thread::sleep(std::time::Duration::from_millis(150));
+                }
+                let _ = input.try_send(command + "\r");
+            });
+            return Ok(session.tab(id));
         }
         Action::Read { id, .. }
         | Action::Resize { id, .. }
@@ -310,6 +428,7 @@ fn run(pool: Pool, req: Request) -> Result<Value> {
             if !(2..=512).contains(&cols) || !(1..=256).contains(&rows) {
                 return Err(Error::Invalid);
             }
+            session.sized.store(true, Ordering::Relaxed);
             session
                 .master
                 .resize(PtySize {

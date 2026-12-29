@@ -454,3 +454,18 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 @media (max-width: 1100px) {
   .tools > div { position: fixed; inset: calc(52px + env(safe-area-inset-top)) 10px auto auto; }
 }
+.chat-list .aside { display: grid; gap: 1px; }
+.chat-list .aside button:not(:hover) { color: var(--muted); }
+.chat-list .show-more .icon { width: 11px; margin-right: -2px; }
+.chat-list .show-more[aria-expanded=true] > .icon { transform: rotate(90deg); }
+.info-card .add-action:not(:hover) { color: var(--muted); }
+.action-row:not(:hover, :focus-within) > .square { opacity: 0; }
+@media (hover: none) { .action-row > .square { opacity: 1; } }
+.command-line { font-family: var(--mono); }
+.action-icons { display: flex; gap: 4px; margin: 12px 0 4px; }
+.action-icons [aria-pressed=true] { background: var(--selected); color: var(--ink); }
+.snooze { display: grid; gap: 2px; }
+.snooze > button { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px; text-align: left; }
+.snooze > button > small { margin-left: auto; color: var(--muted); }
+.snooze > .row { margin: 8px 0; gap: 8px; }
+.snooze input { flex: 1; min-width: 0; color-scheme: light dark; }
