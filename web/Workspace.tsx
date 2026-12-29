@@ -1,3 +1,4 @@
+import { useInbox } from "./useInbox";
 import { useWorkspaceState, standalone, stillOpen, shareMetadata } from "./standalone";
 import { ActionForm } from "./ProjectActions";
 import { Snooze } from "./Snooze";
@@ -106,6 +107,7 @@ export function Workspace({ language, host, languageControl }: {
   const [asks, ask] = useState(0);
   const [fileTarget, openFile] = useState<{ path: string }>();
   const [open, setOpen] = useState(false);
+  const inbox = useInbox(language, () => setOpen(false));
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
@@ -407,12 +409,11 @@ export function Workspace({ language, host, languageControl }: {
     wasOpen.current = panel.open;
   }, [panel.open]);
   const select = (project: number | null, chat: number | null = null) => {
-    sessionStorage.removeItem("braincode.composing");
-    setCreating(undefined);
+    inbox.close(); sessionStorage.removeItem("braincode.composing"); setCreating(undefined);
     return run({ type: "load" }, { project, chat });
   };
   function travel(step: number) {
-    const next = trail.items[trail.at + step];
+    inbox.close(); const next = trail.items[trail.at + step];
     if (next && !busy) void run({ type: "load" }, next, undefined, step);
   }
   const refresh = () => { tick(ticks + 1); void run({ type: "load" }); };
@@ -579,7 +580,7 @@ export function Workspace({ language, host, languageControl }: {
     const turkish = language === "tr";
     const light = document.documentElement.dataset.theme === "paper" || document.documentElement.dataset.theme === "linen";
     return [
-      { id: "standalone", name: t.standalone, words: "new conversation sohbet", run: () => newChat(standalone) },
+      ...inbox.commands, { id: "standalone", name: t.standalone, words: "new conversation sohbet", run: () => newChat(standalone) },
       ...(sidebarProjects.length ? [{ id: "new", name: label.newChat, words: "new conversation", keys: "newChat" as const, run: commands.newChat }] : []),
       ...(project && hasFolder ? [
         { id: "file", name: label.file, words: "find file dosya ara", keys: "file" as const, run: commands.file },
@@ -656,7 +657,7 @@ export function Workspace({ language, host, languageControl }: {
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+    {state && !firstRun && <Sidebar inbox={inbox.buttons} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
@@ -673,7 +674,7 @@ export function Workspace({ language, host, languageControl }: {
         openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}
         openFile={path => { openFile({ path }); panel.show("files"); }} />}
     <div className="surface" inert={open}>
-      <div className="workspace-content" data-max={panel.maximized}>
+      {inbox.render(active, leadControls) || <div className="workspace-content" data-max={panel.maximized}>
       <div className="stage-column">
       <header className="bar" data-tauri-drag-region="deep">
         {state && !firstRun ? leadControls : <WindowControls language={language} />}
@@ -808,7 +809,7 @@ export function Workspace({ language, host, languageControl }: {
         lead={leadControls} tools={panelTools}>
         {(tab, visible) => <Suspense fallback={<small className="loading">{t.loading}</small>}>{surface(tab, visible)}</Suspense>}
       </SidePanel>}
-      </div>
+      </div>}
     </div>
     {menuPoint && <ContextMenu key={JSON.stringify([menuPoint.chat.id, menuPoint.x, menuPoint.y])} point={menuPoint} close={() => setMenuPoint(undefined)}>
       <ChatActions chat={menuPoint.chat} text={t} act={name => command(menuPoint.chat, name)} movable={active.length > 1}

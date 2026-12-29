@@ -378,6 +378,8 @@ The change list omits submodules and displays renames as separate deletions and 
 
 ### GitHub pull requests
 
+Open **Pull requests** or **Issues** from the sidebar or command palette to browse active projects together. Projects sharing a GitHub origin share one list. Search the loaded pages by title, number, @author or `label:"good first issue"`. Save named views on this device. Refresh checks all repositories again. **Show more** loads up to 50 more items per repository.
+
 With GitHub CLI (`gh`) installed and signed in on the host, open **Git → GitHub**. The host reads up to 30 open pull requests from the project's GitHub.com `origin` over the GitHub API. Use a standard HTTPS or SSH remote without embedded credentials. Git push credentials alone may not grant API access.
 
 Select a pull request to see its description, branches, head revision and reported CI checks. **Refresh** reloads the current list or detail. Return to the list to pick another request. Only the owner interface has GitHub access. Each CLI request has a 15-second timeout and a 1 MiB output limit.

@@ -433,7 +433,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "github", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "github/origin", "github/list", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -4042,4 +4042,45 @@ test("without a project the first message gets a private folder that survives re
   await host.work({ type: "removeChat" }, { ...group, chat: empty.id });
   await assert.rejects(readdir(empty.folder), { code: "ENOENT" });
   assert.deepEqual((await load()).projects.map(p => p.id), [target.project]);
+});
+
+test("GitHub inbox validates shared origins, pages and isolates repository errors", {
+  skip: process.platform === "win32" && "Uses a POSIX fixture executable",
+}, async t => {
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const root = await mkdtemp(resolve("target/inbox-test-"));
+  await writeFile(resolve(root,"gh"), `#!/usr/bin/env node
+    import fs from "node:fs";
+    const { variables:v, query } = JSON.parse(fs.readFileSync(0,"utf8"));
+    if (v.name === "private") process.exit(4);
+    if (v.name === "limited") { console.error("rate limit exceeded secret"); process.exit(1); }
+    if (v.name === "bad") process.exit(1);
+    if (!query.includes("first:50")) process.exit(2);
+    const items = { nodes:[{number:v.cursor ? 51 : 1,title:"<script>evil()</script>"}],
+      pageInfo:{hasNextPage:!v.cursor,endCursor:"next"} };
+    console.log(JSON.stringify({data:{viewer:{login:"me"},repository:{items}}}));
+  `, { mode:0o755 });
+  const { work, call } = await agentHost(t,{PATH:root + ":" + process.env.PATH});
+  await work();
+  const repos = [];
+  for (const name of ["bad","private","limited","ok","ok"]) {
+    const folder = resolve(root,"project" + repos.length);
+    execFileSync("git",["init","-q",folder]);
+    execFileSync("git",["-C",folder,"remote","add","origin","git@github.com:demo/" + name + ".git"]);
+    await work({type:"add",name:"Test " + repos.length,folder,shared:false});
+    const repo = await call("github/origin",{folder});
+    repos.push(repo);
+    const input = {folder,repo,issues:false,state:"OPEN"};
+    if (name !== "ok") {
+      assert.equal(await call("github/list",input,503),{bad:"git",private:"ghLogin",limited:"ghRate"}[name]);
+      continue;
+    }
+    const page = (await call("github/list",input)).repository.items;
+    assert.equal(page.nodes[0].title,"<script>evil()</script>");
+    assert.equal((await call("github/list",{...input,cursor:page.pageInfo.endCursor})).repository.items.nodes[0].number,51);
+    await call("github/list",{...input,repo:"demo/other"},409);
+  }
+  assert.equal(new Set(repos).size,4);
 });

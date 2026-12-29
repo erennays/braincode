@@ -29,6 +29,9 @@ pub enum Error {
     Worktree,
     DirtyWorktree,
     ChangedBranch,
+    GhMissing,
+    GhLogin,
+    GhRate,
     GitLimit,
     GitTimeout,
     Editor,
@@ -75,7 +78,9 @@ impl IntoResponse for Error {
             | Self::Stale => StatusCode::CONFLICT,
             Self::ProfileUnavailable | Self::Forbidden => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::Git | Self::Editor => StatusCode::SERVICE_UNAVAILABLE,
+            Self::GhMissing | Self::GhLogin | Self::GhRate | Self::Git | Self::Editor => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             Self::GitTimeout => StatusCode::GATEWAY_TIMEOUT,
             Self::GitLimit => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Terminal

@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Cross-project GitHub inbox — D2 A
+
+The owner page groups active project origins, loads four at a time and caches results in memory. Filters and ordering apply to loaded pages. GitHub supplies state filtering and updated-first pagination. Named views stay on the device. No database change. Fixture coverage includes errors, paging, shared projects and phone exclusion.
+
 ## Conversations without a project — part D1, slice B
 
 Schema 32 already supports per-chat folders. Project ID -1 is reserved for the group. Its empty root cannot serve a folder request. Selecting it before the first send only adds a virtual choice to the snapshot. The first message creates a private checkout under the data directory and the last move or deletion removes the empty group. Moves use the destination folder. Deletion uses nonrecursive directory removal after commit. The folder trust question is asked once per agent profile for the whole group.

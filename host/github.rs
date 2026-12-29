@@ -1,3 +1,4 @@
+pub mod inbox;
 use crate::{
     git,
     workspace::{Error, Result},
@@ -171,7 +172,7 @@ pub struct Proposal {
 
 fn api(endpoint: &str, payload: serde_json::Value) -> Result<serde_json::Value> {
     let mut cmd = cli();
-    cmd.args([
+    cmd.stderr(Stdio::piped()).args([
         "api",
         "--hostname",
         "github.com",

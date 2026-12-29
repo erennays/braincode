@@ -121,7 +121,21 @@ pub(super) fn capture_with_input(
     if input.is_some() {
         cmd.stdin(Stdio::piped());
     }
-    let mut child = cmd.spawn().map_err(|_| Error::Git)?;
+    let gh = cmd.get_program() == "gh";
+    let mut child = cmd.spawn().map_err(|e| {
+        if gh && e.kind() == std::io::ErrorKind::NotFound {
+            Error::GhMissing
+        } else {
+            Error::Git
+        }
+    })?;
+    let diagnostic = child.stderr.take().map(|stderr| {
+        thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr.take(8192).read_to_string(&mut text);
+            text.to_ascii_lowercase()
+        })
+    });
     if let Some(bytes) = input {
         let mut stdin = child.stdin.take().ok_or(Error::Git)?;
         thread::spawn(move || {
@@ -144,6 +158,24 @@ pub(super) fn capture_with_input(
             match child.try_wait() {
                 Ok(Some(status)) if status.success() => {
                     return Ok(String::from_utf8_lossy(&bytes).into_owned());
+                }
+                Ok(Some(status)) if gh => {
+                    let message = diagnostic.and_then(|d| d.join().ok()).unwrap_or_default();
+                    return Err(
+                        if status.code() == Some(4)
+                            || message.contains("auth login")
+                            || message.contains("401")
+                        {
+                            Error::GhLogin
+                        } else if message.contains("rate limit")
+                            || message.contains("429")
+                            || bytes.windows(12).any(|w| w == b"RATE_LIMITED")
+                        {
+                            Error::GhRate
+                        } else {
+                            Error::Git
+                        },
+                    );
                 }
                 Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(5)),
                 _ => break Err(Error::Git),

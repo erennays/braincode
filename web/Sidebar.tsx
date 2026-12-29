@@ -47,6 +47,7 @@ type Props = {
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
   show: (dialog: "group" | "search" | "add" | "usage") => void;
+  inbox: React.ReactNode;
   settings: (section?: Section) => void;
   refresh: () => void;
   /** Loads conversations that a scheduled message opened. */
@@ -164,6 +165,7 @@ export function Sidebar(props: Props) {
       {projects.map(group)}
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}
     </nav>
+    {props.inbox}
     <div className="side-bottom">
       <button className="square settings" title={withKeys(t.settings, "settings")} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
