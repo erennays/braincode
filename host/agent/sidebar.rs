@@ -1,0 +1,81 @@
+use super::{Error, Json, Pool, Result, State, folders, workspace};
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Deserialize)]
+pub struct Read {
+    #[serde(default)]
+    seen: Vec<(i64, i64)>,
+}
+
+#[derive(Serialize)]
+pub struct Activity {
+    message: i64,
+    status: &'static str,
+}
+
+pub async fn poll(
+    State(pool): State<Pool>,
+    Json(input): Json<Read>,
+) -> Result<Json<HashMap<i64, Activity>>> {
+    tokio::task::spawn_blocking(move || {
+        if input.seen.len() > 2 {
+            return Err(Error::Invalid);
+        }
+        let db = workspace::connection(&folders::data_dir()?)?;
+        // Acknowledge only a terminal reply the owner actually rendered, even across a racing send.
+        for (chat, message) in input.seen {
+            db.execute(
+                "INSERT INTO chat_activity(chat,seen)
+                 SELECT m.chat,m.id FROM messages m JOIN agent_replies a ON a.message=m.id
+                 WHERE m.chat=? AND m.id=? AND (a.status!='running' OR a.updated<unixepoch()-30)
+                 ON CONFLICT(chat) DO UPDATE SET seen=excluded.seen WHERE seen<excluded.seen",
+                params![chat, message],
+            )?;
+        }
+        let mut result = HashMap::new();
+        let mut query = db.prepare(
+            "SELECT c.id,a.message,a.status,a.updated>=unixepoch()-30
+             FROM chats c JOIN projects p ON p.id=c.project
+             LEFT JOIN chat_activity s ON s.chat=c.id
+             JOIN agent_replies a ON a.message=(SELECT max(id) FROM messages WHERE chat=c.id)
+             WHERE c.archived=0 AND p.archived=0 AND a.message>coalesce(s.seen,0)
+               AND a.status!='cancelled'",
+        )?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let status = match row.get::<_, String>(2)?.as_str() {
+                "running" if row.get(3)? => "working",
+                "complete" => "finished",
+                _ => "failed",
+            };
+            result.insert(
+                row.get(0)?,
+                Activity {
+                    message: row.get(1)?,
+                    status,
+                },
+            );
+        }
+        drop(rows);
+        drop(query);
+        let state = pool.0.lock().map_err(|_| Error::Agent)?;
+        for (&chat, session) in &state.sessions {
+            let status = match session.status.phase {
+                "connecting" => "working",
+                "running" if session.control.needs_input() => "question",
+                "running" if session.control.needs_approval() => "approval",
+                "running" => "working",
+                _ => continue,
+            };
+            result
+                .entry(chat)
+                .or_insert(Activity { message: 0, status })
+                .status = status;
+        }
+        Ok(Json(result))
+    })
+    .await
+    .map_err(|_| Error::Storage)?
+}

@@ -546,6 +546,10 @@ export function Workspace({ language, host, languageControl }: {
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
     {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+      rendered={JSON.stringify([state, secondary].flatMap(view => {
+        const last = view?.messages.at(-1);
+        return view?.chat && last?.status && last.status !== "running" ? [[view.chat, last.id]] : [];
+      }))}
       modifier={modifier} projects={sidebarProjects} hidden={active.length - sidebarProjects.length} chats={activeChats}
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}

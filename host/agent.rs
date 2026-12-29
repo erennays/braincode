@@ -1,5 +1,6 @@
 pub(crate) mod compare;
 pub(crate) mod device;
+pub(crate) mod sidebar;
 use crate::{
     acp,
     activity::{Access, Approval, Control, Reply},

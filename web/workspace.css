@@ -425,3 +425,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .first-options > input:not([type=checkbox]) { margin: 0; max-width: 240px; }
 .first-options small.checkout-path { flex-basis: 100%; }
 .new-conversation .composer-menu > .action-list { max-height: min(38dvh, 300px); }
+.chat-list .chat-activity { display: flex; gap: 4px; width: 76px; align-items: center; justify-content: end; white-space: nowrap; }
+.chat-list .chat-activity .icon { width: 13px; height: 13px; }
+.chat-activity[data-status=working] { color: var(--accent); }
+.chat-activity[data-status=approval] { color: light-dark(#804000, #f0b45a); }
+.chat-activity[data-status=question] { color: light-dark(#51329b, #c5b9ff); }
+.chat-activity[data-status=finished] { color: light-dark(#12603d, #48d99b); }
+.chat-activity[data-status=failed] { color: var(--error); }
+.chat-list .label-text { max-width: 22%; min-width: 0; }

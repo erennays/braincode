@@ -378,6 +378,10 @@ async fn routes(
         .route("/api/phone", post(phone::handle).with_state(owner_access))
         .route("/api/host", get(info))
         .route(
+            "/api/activity",
+            post(agent::sidebar::poll).with_state(agents.clone()),
+        )
+        .route(
             "/api/questions",
             post(agent::pending_questions).with_state(agents.clone()),
         )

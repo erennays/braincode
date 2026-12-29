@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Language } from "./language";
 import { prepare, type Held } from "./fileData";
 import { HeldFiles } from "./Attachments";
 import { reveal } from "./Steps";
-import { post, type Answer, type QuestionForm } from "./workspaceApi";
+import { type Answer, type QuestionForm } from "./workspaceApi";
 import "./questions.css";
 
 const copy = {
@@ -19,27 +19,6 @@ const copy = {
 
 type Draft = Omit<Answer, "files"> & { files?: Held[] };
 const drafts = new Map<number, Draft[]>();
-
-export function usePendingQuestions() {
-  const [pending, setPending] = useState<number[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: number;
-    async function check() {
-      if (controller.signal.aborted) return;
-      if (!document.hidden) {
-        try {
-          const ids = await post<number[]>("questions", {}, controller.signal);
-          setPending(prev => prev.length === ids.length && prev.every(id => ids.includes(id)) ? prev : ids);
-        } catch { /* Keep the last known state until the host responds. */ }
-      }
-      if (!controller.signal.aborted) timer = window.setTimeout(check, 2000);
-    }
-    void check();
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, []);
-  return pending;
-}
 
 export function Questions({ form, language, busy, send, attachments = true }: {
   attachments?: boolean;

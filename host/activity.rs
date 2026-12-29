@@ -151,6 +151,10 @@ impl Control {
         std::mem::take(&mut self.desk().submissions)
     }
 
+    pub fn needs_approval(&self) -> bool {
+        !self.desk().waiting.is_empty()
+    }
+
     pub fn waiting(&self) -> Vec<Approval> {
         self.desk().waiting.clone()
     }

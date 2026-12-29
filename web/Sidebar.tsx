@@ -1,4 +1,5 @@
-import { QuestionBadge, usePendingQuestions } from "./Questions";
+import { QuestionBadge } from "./Questions";
+import { ChatActivity, useActivity } from "./ChatActivity";
 import { useEffect, useEffectEvent, useState, type Ref } from "react";
 import { ago } from "./ago";
 import { ProjectBadge } from "./Badge";
@@ -28,6 +29,7 @@ type Props = {
   projects: Project[];
   hidden: number;
   chats: Chat[];
+  rendered: string;
   current: { project?: number; chat?: number };
   filter: string;
   clearFilter: () => void;
@@ -47,9 +49,10 @@ type Props = {
 export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
   const t = workspaceCopy[language];
-  const pending = usePendingQuestions();
+  const activity = useActivity(props.rendered);
+  const pending = Object.keys(activity).map(Number);
   const discover = useEffectEvent(() => { if (pending.some(id => !chats.some(c => c.id === id))) props.sync(); });
-  useEffect(() => discover(), [pending]);
+  useEffect(() => discover(), [activity]);
   const [folded, setFolded] = useState(storedFolds);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -77,7 +80,7 @@ export function Sidebar(props: Props) {
         <button className="project-name" title={p.folder} aria-current={p.id === current.project && !current.chat} onClick={() => select(p.id)}>
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
-          {all.some(c => pending.includes(c.id)) && <QuestionBadge language={language} />}
+          {all.some(c => ["approval", "question"].includes(activity[c.id]?.status)) && <QuestionBadge language={language} />}
           {p.shared && <span title={t.badge} aria-label={t.badge} role="img"><Icon name="folder" /></span>}
           {p.pinned && <Icon name="pin" />}
           {!!all.length && <small>{all.length}</small>}
@@ -91,7 +94,7 @@ export function Sidebar(props: Props) {
         </button>}
         {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}>
           {chat.pinned && <Icon name="pin" />}<span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
-          {pending.includes(chat.id) ? <QuestionBadge language={language} /> : chat.activity > 0 && <small>{ago(chat.activity, now, language)}</small>}
+          <ChatActivity language={language} status={activity[chat.id]?.status} time={chat.activity ? ago(chat.activity, now, language) : ""} />
         </button>)}
         {(whole || matching.length > visible.length) && <button className="show-more" aria-expanded={whole} onClick={() => {
           const next = new Set(expanded);
