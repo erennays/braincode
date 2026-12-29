@@ -1,3 +1,4 @@
+import { Action } from "./ActionMenu";
 import { useRef, useState } from "react";
 import type { Language } from "./language";
 import { workspace, type Snapshot } from "./workspaceApi";
@@ -36,14 +37,14 @@ export function Objective({ state, language, disabled, refresh }: {
     finally { setPending(false); }
   }
   return <div className="planning objective">
-    <button type="button" disabled={locked} className="truncate" title={current?.text}
+    <Action><button type="button" disabled={locked} title={current?.text}
       onClick={() => { setError(false); setDraft(current?.text ?? ""); dialog.current?.showModal(); }}>
-      {t.title}{current && " · " + (current.paused ? t.paused + " · " : "") + current.text}
+      {t.title}{current?.paused && " · " + t.paused}
     </button>
     {current && <>
       <button type="button" disabled={locked} onClick={() => change(current.text, !current.paused)}>{current.paused ? t.resume : t.pause}</button>
       <button type="button" disabled={locked} onClick={() => change(null, false)}>{t.clear}</button>
-    </>}
+    </>}</Action>
     {error && !dialog.current?.open && <small role="alert">{t.failed}</small>}
     <dialog ref={dialog} aria-label={t.title}>
       <h2>{t.title}</h2>

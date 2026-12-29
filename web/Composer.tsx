@@ -1,3 +1,4 @@
+import { Action, ActionMenu, ActionSlots } from "./ActionMenu";
 import { Compare } from "./Compare";
 import { Objective } from "./Objective";
 import { eligible, profileKey } from "./Profiles";
@@ -7,7 +8,7 @@ import { Questions, clearAnswers } from "./Questions";
 import { Planning } from "./Planning";
 import { QuotaNotice } from "./QuotaNotice";
 import { quota } from "./quota";
-import { Handoff, type Transfer } from "./Handoff";
+import { ContextUse, Handoff, type Transfer } from "./Handoff";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
@@ -27,6 +28,7 @@ import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provi
 import { workspaceCopy } from "./workspaceCopy";
 
 type Props = {
+  actions?: HTMLElement | null;
   visit: (chat: number) => void;
   state: Snapshot;
   folder: string;
@@ -37,7 +39,9 @@ type Props = {
   refresh: (state: Snapshot) => void;
 };
 
-export function Composer({ visit, state, folder, language, busy, modifier, save, refresh }: Props) {
+export function Composer({ actions, visit, state, folder, language, busy, modifier, save, refresh }: Props) {
+  const [plus, setPlus] = useState<HTMLDivElement | null>(null);
+  const [more, setMore] = useState<HTMLDivElement | null>(null);
   const t = workspaceCopy[language];
   const a = agentCopy[language];
   const menu = useRef<HTMLDivElement>(null);
@@ -398,6 +402,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
+    <ActionSlots value={{ plus, more: actions === undefined ? more : actions }}>
     <Subagents state={state} parent={parent} agent={agent} language={language} visit={visit}
       refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />
     {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
@@ -407,8 +412,21 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || (!!choice.plan && !agent.queue[0].plan)} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
       send={answers => void request({ type: "answer", profile: live.profile ?? live.provider, id: live.question!.id, answers })} />}
-    {!waiting && !writing &&
-      <Handoff state={state} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
+      <Action><button type="button" className="attach" title={a.attach} aria-label={a.attach} disabled={!canAttach}
+        onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button></Action>
+    <div className="planning">
+    <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
+      active={!!choice.plan} supported={supported} disabled={!!waiting || writing || locked || !!queued || unavailable || preparing}
+      toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}
+      prepare={(body, revise) => {
+        pick({ ...choice, plan: revise, access: revise ? "read" : "ask" });
+        store.edit({ body });
+      }} />
+    {!parent && <Objective state={state} language={language} disabled={locked || !!queued} refresh={refresh} />}
+    {!parent && <Compare state={state} language={language} profiles={agent?.profiles ?? []}
+      store={store} disabled={locked || !!queued || preparing || !!waiting || writing || !!handoff}
+      refresh={() => void request({ type: "status" })} />}
+    <Handoff state={state} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
         session={live?.profile === key && ready ? live : undefined}
         restart={async () => {
           if (!live) return;
@@ -416,19 +434,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           if (closed?.phase === "offline") await request({ type: "connect", profile: key, provider: live.provider, access: live.access });
         }}
         fresh={() => void request({ type: "fresh", session: live?.session, profile: liveProfile ?? key })}
-        value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
-    {!parent && <Objective state={state} language={language} disabled={locked || !!queued} refresh={refresh} />}
-    <div className="planning">
-    {!parent && state.repository && <Compare state={state} language={language} profiles={agent?.profiles ?? []}
-      store={store} disabled={locked || !!queued || preparing || !!waiting || writing || !!handoff}
-      refresh={() => void request({ type: "status" })} />}
-    {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
-      active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
-      toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}
-      prepare={(body, revise) => {
-        pick({ ...choice, plan: revise, access: revise ? "read" : "ask" });
-        store.edit({ body });
-      }} />}
+        value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued || !!waiting || writing} />
     </div>
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
@@ -461,14 +467,24 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {unverifiedReadOnly && !waiting && <div className="agent-notice" role="status">{agentNotice(language, "readOnlyUnverified")}</div>}
     {fileError && <div className="agent-notice" role="alert">{agentNotice(language, fileError)}</div>}
     <div className="composer-controls">
-      <button type="button" className="square attach" title={a.attach} aria-label={a.attach} disabled={!canAttach}
-        onClick={() => picker.current?.click()}><Icon name="clip" /></button>
+      <ActionMenu label={language === "tr" ? "Ekle" : "Add"} slot={setPlus} />
+      {actions === undefined && <ActionMenu more label={t.more} slot={setMore} />}
+      {choice.plan && <button type="button" className="mode-chip" disabled={locked || !!waiting || writing || !!queued}
+        onClick={() => pick({ ...choice, plan: false, access: "read" })}>Plan <Icon name="close" /></button>}
+      {state.objective && !state.objective.paused && <button className="mode-chip" type="button" title={state.objective.text}
+        disabled={locked || !!queued} onClick={async () => {
+          try { refresh(await workspace({ type: "objective", text: null, paused: false }, { project: state.project, chat: state.chat }, state.revision)); }
+          catch { setFailure("stale"); }
+        }}>{language === "tr" ? "Hedef" : "Goal"} <Icon name="close" /></button>}
+      {handoff && <button className="mode-chip" type="button" onClick={() => setTransfer(undefined)}>
+        {language === "tr" ? "Devir" : "Handoff"} <Icon name="close" /></button>}
+      {live && <ContextUse session={live} language={language} />}
       <input ref={picker} type="file" multiple hidden onChange={event => {
         void attach(event.target.files ?? []);
         event.target.value = "";
       }} />
-      <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
-        onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
+      <Action more><button type="button" className="local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
+        onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" />{a.local}</button></Action>
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
       {waiting && !agent?.stopping && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
@@ -490,5 +506,6 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent || !allowed}><Icon name="up" /></button>}
       </div>
     </div>
+    </ActionSlots>
   </form></>;
 }

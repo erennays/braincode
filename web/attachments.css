@@ -13,5 +13,4 @@
 .sent-file[data-open=true] > button:has(img) { max-width: 100%; }
 .sent-file[data-open=true] img { max-width: 100%; max-height: 70dvh; }
 .composer[data-drop=true] { border-color: var(--accent); }
-.attach { display: grid; place-items: center; }
 .composer input[hidden] { display: none; }

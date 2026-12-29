@@ -1,3 +1,4 @@
+import { Action } from "./ActionMenu";
 import { useRef, useState } from "react";
 import { Markdown } from "./Reply";
 import type { Language } from "./language";
@@ -40,13 +41,13 @@ export function Planning({ child, language, messages, active, supported, disable
     dialog.current?.close();
   }
   return <div className="planning">
-    <button type="button" aria-pressed={active} disabled={disabled || (!active && !supported)}
+    <Action><button type="button" aria-pressed={active} disabled={disabled || (!active && !supported)}
       title={supported ? t.active : t.unsupported} onClick={toggle}>
-      {active ? t.active : t.plan}
-    </button>
+      {active ? t.active : t.plan}{!active && !supported && <small>{t.unsupported}</small>}
+    </button></Action>
     {active && !supported && <small role="alert">{t.unsupported}</small>}
     {plan && <>
-      <button type="button" disabled={disabled} onClick={() => { show(true); dialog.current?.showModal(); }}>{t.review}</button>
+      <Action><button type="button" disabled={disabled} onClick={() => { show(true); dialog.current?.showModal(); }}>{t.review}</button></Action>
       <dialog ref={dialog} onClose={() => show(false)} aria-label={t.review}>
         <h2>{t.review}</h2>
         <select value={plan.id} aria-label={t.plan} onChange={event => select(Number(event.target.value))}>

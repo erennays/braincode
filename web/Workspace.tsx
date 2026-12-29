@@ -1,3 +1,4 @@
+import { menuKeys } from "./ActionMenu";
 import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { SkillInventory } from "./Slash";
@@ -251,6 +252,7 @@ export function Workspace({ language, host, languageControl }: {
   const drawer = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const restoreToggle = useRef(false);
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   const firstRun = state?.projects.length === 0;
   const visible = !!state && !firstRun && (compact ? open : !collapsed);
@@ -505,7 +507,7 @@ export function Workspace({ language, host, languageControl }: {
             void run(action, { project: owner.id, chat: id });
           }}
           highlight={primary ? highlight : undefined} />
-        <Composer key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
+        <Composer actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
           visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
@@ -540,9 +542,11 @@ export function Workspace({ language, host, languageControl }: {
             </button>
             <Icon name="right" /><span className="truncate" title={chat?.title}>{chat?.title ?? t.chats}</span>
             {chat?.folder && <span className="truncate" title={chat.folder}><Icon name="branch" /> {chat.folder.split(/[\\/]/).at(-1)}</span>}
-            <details ref={menu} className="tools">
+            <details onKeyDown={menuKeys} ref={menu} className="tools">
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
-              <div onClick={hideMenu}>
+              <div>
+                <div ref={setActions} className="action-list" />
+                <div onClick={hideMenu}>
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
                 {chat && !chat.parent && active.length > 1 && <button onClick={() => setModal("moveChat")}><Icon name="folder" />{t.moveChat}</button>}
                 {chat && !chat.parent && <button onClick={() => setModal("child")}><Icon name="add" />{t.child}</button>}
@@ -559,6 +563,7 @@ export function Workspace({ language, host, languageControl }: {
                 <button className="destructive" onClick={() => setModal(chat ? "delete" : "remove")}>
                   <Icon name="trash" />{chat ? t.delete : t.remove}
                 </button>
+                </div>
               </div>
             </details>
           </>}

@@ -1,3 +1,4 @@
+import { Action } from "./ActionMenu";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
@@ -42,7 +43,7 @@ export function SavedPrompts({ language, store, disabled }: { language: Language
     finally { lock(false); }
   }
   return <>
-    <button type="button" className="square shelf" title={t.title} aria-label={t.title} disabled={disabled} onClick={open}><Icon name="clock" /></button>
+    <Action><button type="button" className="shelf" title={t.title} aria-label={t.title} disabled={disabled} onClick={open}><Icon name="clock" />{t.title}</button></Action>
     <dialog ref={dialog} className="saved-prompts" aria-label={t.title} onCancel={e => { if (busy) e.preventDefault(); }}>
       <div className="row"><h2>{t.title} · {rows?.length ?? "…"}/100</h2>
         <button type="button" className="square" aria-label={w.close} disabled={busy} onClick={() => dialog.current?.close()}><Icon name="close" /></button>

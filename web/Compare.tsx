@@ -1,3 +1,4 @@
+import { Action } from "./ActionMenu";
 import { useEffect, useRef, useState } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { knownModels, providerNames } from "./agents";
@@ -35,7 +36,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
       .then(setAvailable).catch(() => { if (!controller.signal.aborted) setAvailable(false); });
     return () => controller.abort();
   }, [project, chat]);
-  if (!available) return null;
+  if (!available) return <Action><button type="button" disabled>{label} · {tr ? "Git çalışma ağacı gerekli" : "Requires Git worktrees"}</button></Action>;
   async function open() {
     fail("");
     setOptions(undefined);
@@ -79,7 +80,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
     finally { setBusy(false); }
   }
   return <>
-    <button type="button" disabled={disabled || !profiles.length} onClick={open}>{label}</button>
+    <Action><button type="button" disabled={disabled || !profiles.length} onClick={open}>{label}</button></Action>
     <dialog className="compare" ref={dialog} aria-label={label} onCancel={e => { if (busy) e.preventDefault(); }}
       onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); e.stopPropagation(); }}>
       <h2>{label}</h2>

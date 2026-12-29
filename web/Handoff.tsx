@@ -1,3 +1,4 @@
+import { Action } from "./ActionMenu";
 import { agentRequest, workspace } from "./workspaceApi";
 import { Brain } from "./Brain";
 import { useRef, useState } from "react";
@@ -70,7 +71,7 @@ export function Handoff({ state, project, messages, provider, language, value, c
   const t = copy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const reset = useRef<HTMLDialogElement>(null);
-  const capacity = session?.context;
+
   const [brief, shorten] = useState(false);
   const [custom, customize] = useState(false);
   const [text, edit] = useState("");
@@ -104,25 +105,20 @@ export function Handoff({ state, project, messages, provider, language, value, c
   return <div className="handoff">
     <Brain selection={selection} project={project} language={language} disabled={disabled || !session} attached={!!value}
       review={note => void review(state.chat!, note)} />
-    {(value || messages.some(m => m.status)) && <button type="button" disabled={disabled || !session}
-      onClick={() => void review(value?.source ?? state.chat!, undefined, value)}>{value ? t.attached : t.review} · {providerNames[provider]}</button>}
-    {branches.length > 0 && <select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
+    <Action more><button type="button" disabled={disabled || !session || (!value && !messages.some(m => m.status))}
+      onClick={() => void review(value?.source ?? state.chat!, undefined, value)}>{value ? t.attached : t.review} · {providerNames[provider]}</button></Action>
+    {branches.length > 0 && <Action more><select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
       onChange={e => void review(Number(e.target.value))}>
       <option value="" disabled>{tr ? "Daldan geri aktar" : "Return from branch"}</option>
       {branches.map(c => <option key={c.id} value={c.id} disabled={c.running}>{c.title}</option>)}
-    </select>}
+    </select></Action>}
     {problem && <small role="alert">{stale}</small>}
-    {value && <button type="button" disabled={disabled} onClick={() => change()}>{t.remove}</button>}
-    {session ? <>
-      <small className="context-window" title={provider === "codex" ? t.estimated : undefined}>
-        {t.turns} · {session.turns} · {capacity ? <>
-          {t.context} {provider === "codex" && "≈"}{Math.round(100 * capacity.used / capacity.size)}%
-          <meter max={capacity.size} value={capacity.used} aria-label={t.context} />
-          {(capacity.size - capacity.used).toLocaleString(language)} {t.remaining}
-        </> : t.unavailable}
-      </small>
-      <button type="button" className="fresh-session" disabled={disabled} onClick={() => { setRestarting(false); reset.current?.showModal(); }}>{t.fresh}</button>
-      <button type="button" disabled={disabled} onClick={() => { setRestarting(true); reset.current?.showModal(); }}>{restartLabel}</button>
+    {value && <Action more><button type="button" disabled={disabled} onClick={() => change()}>{t.remove}</button></Action>}
+    <Action more>
+      <button type="button" className="fresh-session" disabled={disabled || !session} onClick={() => { setRestarting(false); reset.current?.showModal(); }}>{t.fresh}</button>
+      <button type="button" disabled={disabled || !session} onClick={() => { setRestarting(true); reset.current?.showModal(); }}>{restartLabel}</button>
+      {!session && <small>{t.next}</small>}
+    </Action>
       <dialog ref={reset} aria-label={restarting ? restartLabel : t.fresh}>
         <h2>{restarting ? restartLabel : t.fresh} · {providerNames[provider]}</h2>
         <p>{t.reset}</p>
@@ -136,7 +132,7 @@ export function Handoff({ state, project, messages, provider, language, value, c
           }}>{restarting ? restartLabel : t.fresh}</button>
         </footer>
       </dialog>
-    </> : <small className="context-window">{t.next}</small>}
+
     <dialog ref={dialog} aria-label={t.review} onClose={() => { setRows([]); edit(""); setPreview(undefined); }}>
       <h2>{t.review} · {providerNames[provider]}</h2>
       <p>{state.chats.find(c => c.id === preview?.source)?.title} → {state.chats.find(c => c.id === state.chat)?.title}</p>
@@ -158,4 +154,16 @@ export function Handoff({ state, project, messages, provider, language, value, c
       </footer>
     </dialog>
   </div>;
+}
+
+
+export function ContextUse({ session, language }: { session: AgentStatus; language: Language }) {
+  const t = copy[language];
+  const c = session.context;
+  const estimate = session.provider === "codex";
+  const title = [t.turns + " · " + session.turns, c ? (c.size - c.used).toLocaleString(language) + " " + t.remaining : t.unavailable,
+    c && estimate ? t.estimated : ""].filter(Boolean).join(" · ");
+  return <small className="context-window" title={title} aria-label={title}>
+    {c ? <>{estimate && "≈"}{Math.round(100 * c.used / c.size)}%<meter max={c.size} value={c.used} aria-label={t.context} /></> : "↻ " + session.turns}
+  </small>;
 }

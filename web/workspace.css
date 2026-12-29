@@ -292,13 +292,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .followups .queue-edit { flex-wrap: wrap; justify-content: flex-end; }
 .followups .queue-edit textarea { flex-basis: 100%; max-height: 85px; font-size: 13px; }
 .queue-add { white-space: nowrap; background: var(--selected); color: var(--ink); padding: 0 8px; font-size: 12px; border-radius: 12px; }
-.composer:has(.queue-add) :is(.composer-controls, .submit-actions) { flex-wrap: wrap; }
+.composer-controls, .submit-actions { flex-wrap: wrap; }
 .composer { position: relative; }
 .draft-status { position: absolute; right: 10px; top: -22px; color: var(--muted); background: var(--panel); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
 
 .handoff { display: flex; flex-wrap: wrap; gap: 6px; }
-.handoff > button { color: var(--quiet); min-height: 26px; padding: 2px 5px; font-size: 12px; }
-.handoff > button:first-child:not(:only-of-type) { color: var(--ink); background: var(--hover); }
 .handoff dialog { width: min(94vw, 640px); }
 .handoff textarea { height: 38dvh; padding: 9px; background: var(--hover); border-radius: 6px; }
 .handoff textarea:focus-visible { outline: 1px solid var(--accent); }
@@ -316,13 +314,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
   .history article:not(:hover, :focus-within) :is(.history-actions, .reply-actions) { opacity: 0; }
 }
 .context-window { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--quiet); font-size: 12px; }
-.context-window meter { width: 52px; }
-.handoff .fresh-session { margin-left: auto; }
+.context-window meter { width: 36px; }
 .handoff .excerpt-length { font-size: 13px; color: var(--accent); margin-bottom: 6px; }
 .handoff footer { flex-wrap: wrap; justify-content: flex-end; }
 .planning { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.planning > button { font-size: 12px; padding: 3px 7px; color: var(--quiet); }
-.planning > button[aria-pressed=true], .plan-tag { color: var(--accent); background: var(--hover); border-radius: 5px; }
+.action-list button[aria-pressed=true], .plan-tag { color: var(--accent); background: var(--hover); border-radius: 5px; }
 .plan-tag { padding: 2px 6px; }
 .author:has(.plan-tag) { flex-wrap: wrap; }
 .planning dialog { width: min(92vw, 660px); }
@@ -364,9 +360,8 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .saved-prompts .row small { display: block; }
 .saved-prompts .row button { flex: none; margin-left: auto; }
 .session-boundary { text-align: center; font-size: .8rem; opacity: .8; margin: 1rem 0; border-top: 1px solid currentColor; padding-top: .4rem; }
-.handoff select { max-width: min(100%, 14rem); font: inherit; }
+.action-list select { max-width: min(100%, 14rem); font: inherit; }
 
-.objective > button:first-child { max-width: 100%; color: var(--accent); }
 .objective textarea { min-height: 7lh; border: 1px solid var(--edge); padding: 8px; }
 .objective-block { white-space: pre-wrap; overflow-wrap: anywhere; border-inline-start: 2px solid var(--accent); padding-inline: 10px; margin-block: 8px; font-size: .9rem; }
 .followups details { min-width: 0; max-width: 45%; }
@@ -403,4 +398,21 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 @media (max-width: 800px), (pointer: coarse) {
   .chat-list button, .send, .history-actions button, .reply-actions button { min-height: 44px; }
   .send, .history-actions button, .reply-actions button { min-width: 44px; }
+}
+.composer-menu { position: relative; flex: none; }
+.composer-menu > .action-list {
+  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 3; background: var(--panel);
+  width: min(256px, 75vw); max-height: 55dvh; overflow: auto; border: 1px solid var(--edge);
+  border-radius: 14px; padding: 8px; box-shadow: 0 10px 30px #0005;
+}
+.action-list button, .action-list select { display: flex; align-items: center; text-align: left; gap: 10px; width: 100%; padding: 6px 10px; }
+.action-list small { display: block; padding: 4px 10px; }
+.action-list button:has(small) { flex-wrap: wrap; gap: 0; }
+.action-list button small { padding: 0; }
+.tools > div { width: min(270px, 90vw); }
+.mode-chip { padding-inline: 8px; color: var(--accent); background: var(--hover); font-size: 12px; gap: 4px; }
+.mode-chip .icon { width: 13px; }
+.composer > textarea { min-height: 42px; font-size: 14px; }
+@media (max-width: 800px), (pointer: coarse) {
+  .composer > textarea { font-size: 16px; }
 }
