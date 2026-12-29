@@ -17,6 +17,7 @@ mod local;
 pub mod maintenance;
 mod outbox;
 mod pairing;
+mod phone;
 mod profiles;
 mod questions;
 mod reader;
@@ -76,21 +77,33 @@ async fn info() -> Json<HostInfo> {
     })
 }
 
-async fn local_only(port: u16, request: Request, next: Next) -> Result<Response, StatusCode> {
+async fn check_origin(
+    port: u16,
+    phone: Option<&phone::Access>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
     let host = request
         .headers()
         .get(header::HOST)
         .and_then(|v| v.to_str().ok());
-    if !host.is_some_and(|host| local::accepts_host(host, port)) {
+    let host = host.ok_or(StatusCode::FORBIDDEN)?;
+    let scheme = if local::accepts_host(host, port) {
+        "http"
+    } else if phone.is_some_and(|access| access.accepts(host)) {
+        "https"
+    } else {
         return Err(StatusCode::FORBIDDEN);
-    }
-    if request.method() == axum::http::Method::POST {
+    };
+    let post = request.method() == axum::http::Method::POST;
+    if post || request.headers().contains_key(header::ORIGIN) {
         let origin = request
             .headers()
             .get(header::ORIGIN)
             .and_then(|v| v.to_str().ok());
-        if origin != Some(format!("http://{}", host.unwrap_or_default()).as_str())
-            || !request.headers().contains_key("x-braincode-client")
+        if origin != Some(format!("{scheme}://{host}").as_str())
+            || request.headers().get_all(header::ORIGIN).iter().count() != 1
+            || post && !request.headers().contains_key("x-braincode-client")
         {
             return Err(StatusCode::FORBIDDEN);
         }
@@ -229,6 +242,8 @@ async fn routes(
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let terminals = terminal::Pool::default();
 
+    let access = phone::Access::new(address.port(), waiting.clone());
+    let owner_access = access.clone();
     let assets = Router::new()
         .route(
             "/braincode.png",
@@ -274,7 +289,8 @@ async fn routes(
         )
         .merge(pairing::client_routes())
         .layer(middleware::from_fn(move |request, next| {
-            local_only(address.port(), request, next)
+            let access = access.clone();
+            async move { check_origin(address.port(), Some(&access), request, next).await }
         }));
     let app = assets
         .route("/", get(async || Html(include_str!("../dist/index.html"))))
@@ -295,6 +311,7 @@ async fn routes(
             "/api/devices",
             post(pairing::admin).with_state(address.port()),
         )
+        .route("/api/phone", post(phone::handle).with_state(owner_access))
         .route("/api/host", get(info))
         .route(
             "/api/questions",
@@ -345,7 +362,7 @@ async fn routes(
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))
         .layer(middleware::from_fn(move |request, next| {
-            local_only(bound.port(), request, next)
+            check_origin(bound.port(), None, request, next)
         }));
     let app = guarded(app, waiting.clone(), "/");
     let guest = guarded(guest, waiting, "/pair");

@@ -776,7 +776,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 27;
+const SCHEMA: i64 = 28;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -902,7 +902,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=26 => {}
+        4..=27 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1007,7 +1007,13 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     }
     setup.execute_batch(include_str!("comparisons.sql"))?;
     setup.execute_batch(
-        "CREATE TABLE IF NOT EXISTS disabled_skills(name TEXT PRIMARY KEY);
+        "CREATE TABLE IF NOT EXISTS phone_access(
+             id INTEGER PRIMARY KEY CHECK(id=1),
+             enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+             port INTEGER NOT NULL CHECK(port BETWEEN 8443 AND 8445)
+         );
+         INSERT OR IGNORE INTO phone_access VALUES(1,0,8443);
+         CREATE TABLE IF NOT EXISTS disabled_skills(name TEXT PRIMARY KEY);
          CREATE TABLE IF NOT EXISTS project_skills(
              project INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
              name TEXT NOT NULL,

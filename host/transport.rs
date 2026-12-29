@@ -74,7 +74,7 @@ fn executable_file(path: &Path) -> bool {
     path.is_file()
 }
 
-fn find_in_path(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Result<PathBuf> {
+pub(crate) fn find_in_path(name: &str, dirs: impl IntoIterator<Item = PathBuf>) -> Result<PathBuf> {
     let mut denied = false;
     for dir in dirs.into_iter().filter(|dir| dir.is_absolute()) {
         let candidate = dir.join(format!("{name}{}", env::consts::EXE_SUFFIX));
@@ -330,7 +330,7 @@ impl Transport {
 }
 
 #[cfg(windows)]
-mod windows {
+pub(crate) mod windows {
     use std::{
         os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
         process::Child,
@@ -340,12 +340,32 @@ mod windows {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn CreateJobObjectW(attributes: *const (), name: *const u16) -> RawHandle;
+        fn SetInformationJobObject(
+            job: RawHandle,
+            class: u32,
+            info: *const Limits,
+            size: u32,
+        ) -> i32;
         fn AssignProcessToJobObject(job: RawHandle, process: RawHandle) -> i32;
         fn TerminateJobObject(job: RawHandle, code: u32) -> i32;
     }
     #[link(name = "ntdll")]
     unsafe extern "system" {
         fn NtResumeProcess(process: RawHandle) -> i32;
+    }
+
+    // JOBOBJECT_EXTENDED_LIMIT_INFORMATION on 64-bit Windows.
+    #[repr(C)]
+    #[derive(Default)]
+    struct Limits {
+        time: [i64; 2],
+        flags: u32,
+        working_set: [usize; 2],
+        processes: u32,
+        affinity: usize,
+        priority: [u32; 2],
+        io: [u64; 6],
+        memory: [usize; 4],
     }
 
     pub struct Job(OwnedHandle);
@@ -359,7 +379,12 @@ mod windows {
                     return None;
                 }
                 let job = Self(OwnedHandle::from_raw_handle(handle));
-                (AssignProcessToJobObject(handle, child.as_raw_handle()) != 0
+                let limits = Limits {
+                    flags: 0x2000,
+                    ..Limits::default()
+                }; // KILL_ON_JOB_CLOSE
+                (SetInformationJobObject(handle, 9, &limits, size_of::<Limits>() as u32) != 0
+                    && AssignProcessToJobObject(handle, child.as_raw_handle()) != 0
                     && NtResumeProcess(child.as_raw_handle()) >= 0)
                     .then_some(job)
             }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { get } from "node:http";
+import { get, request as httpRequest } from "node:http";
 import { createInterface } from "node:readline";
 import test from "node:test";
 
@@ -240,7 +240,7 @@ async function agentHost(t, env) {
       await delay(25);
     }
   };
-  return { data, work, agent, settle, approval, call, stop: () => host.kill(), crash: async () => {
+  return { origin, data, work, agent, settle, approval, call, stop: () => host.kill(), crash: async () => {
     const exited = once(host, "exit");
     host.kill("SIGKILL");
     await exited;
@@ -1735,7 +1735,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1745,7 +1745,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1754,7 +1754,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1762,6 +1762,17 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("PRAGMA quick_check").get().quick_check, "ok");
   assert.equal(snapshot.prepare("PRAGMA user_version").get().user_version, 26);
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
+  db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
+  const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
+  const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
+  t.after(() => saved.close());
+  assert.equal(saved.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+  assert.equal(saved.prepare("PRAGMA user_version").get().user_version, 27);
+  assert.equal(saved.prepare("SELECT body FROM followups").get().body, "Legacy");
+  assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -3227,4 +3238,100 @@ test("comparison cleanup rechecks ownership, terminal, files and commits and kee
   assert.ok((await call("compare", { type: "result", child: third.id, message: third.comparison.message })).body);
   await call("compare", clean(third), 409);
   assert.ok((await stat(first.folder)).isDirectory() && (await stat(second.folder)).isDirectory());
+});
+
+test("phone access owns only the foreground reader and restores the selected port", { timeout: 30000 }, async t => {
+  const { mkdtemp, readFile, writeFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const file = resolve(await mkdtemp(resolve("target/phone-")), "mode");
+  const env = { BRAINCODE_TAILSCALE: JSON.stringify([process.execPath, resolve("scripts/fixture-phone.mjs"), file]) };
+  let host = await agentHost(t, env);
+  const phone = type => host.call("phone", { type });
+  const reader = (await fetch(host.origin + "/pair")).url.slice(0, -5);
+  const authority = "computer.example.invalid:8444";
+  const address = "https://" + authority;
+  async function probe(url, path, origin = address, client = true, name = authority, method = "POST") {
+    const headers = { Host: name, Origin: origin, "content-type": "application/json" };
+    if (client) headers["x-braincode-client"] = "web";
+    const request = httpRequest(url + path, { method, headers });
+    request.end(method === "POST" ? JSON.stringify({ invitation: "0".repeat(64) }) : undefined);
+    const [response] = await once(request, "response");
+    response.resume();
+    return response.statusCode;
+  }
+  const pair = (...args) => probe(reader, "/api/pair", ...args);
+  const service = async () => JSON.parse(await readFile(file + ".json"));
+  async function gone(pid) {
+    for (let i = 0; i < 100; i++) {
+      try { process.kill(pid, 0); } catch (e) { assert.equal(e.code, "ESRCH"); return; }
+      await delay(20);
+    }
+    assert.fail("Fixture still alive");
+  }
+  assert.equal((await phone("status")).enabled, false);
+  assert.equal(await pair(), 403);
+  assert.equal(await probe(host.origin, "/api/phone"), 403);
+  assert.equal(await probe(host.origin, "/api/phone", host.origin, false, new URL(host.origin).host), 403);
+  await writeFile(file, "occupied");
+  assert.equal((await phone("open")).address, address);
+  const first = await service();
+  assert.equal(first.target, reader);
+  assert.equal(await probe(reader, "/pair", address, true, authority, "GET"), 200);
+  assert.equal(await pair(), 401);
+  assert.equal(await pair("http://" + authority), 403);
+  assert.equal(await pair(address, false), 403);
+  assert.equal(await pair(address, true, "computer.example.invalid:8443"), 403);
+  assert.equal(await pair("https://computer.example.invalid:8443"), 403);
+  assert.equal(await probe(host.origin, "/api/phone"), 403);
+  const source = await readFile("host/lib.rs", "utf8");
+  const owner = source.split("let app = assets")[1].split(".layer(middleware::")[0];
+  assert.ok(!owner.includes(".merge(") && !owner.includes(".nest("));
+  const routes = [...owner.matchAll(/\.route\(\s*"([^"]+)",\s*(get|post)\(/g)];
+  assert.equal(routes.length, owner.match(/\.route\(/g).length);
+  for (const [, path, method] of routes) {
+    if (path === "/pair") continue; // Shared path, separate handlers.
+    assert.ok([403, 404].includes(await probe(reader, path, address, true, authority, method.toUpperCase())), path);
+  }
+  assert.equal((await phone("close")).enabled, false);
+  await gone(first.pid);
+  assert.equal(await pair(), 403);
+  assert.equal(await probe(host.origin, "/api/phone"), 403);
+  await phone("open");
+  const second = await service();
+  const data = host.data;
+  const restart = () => agentHost(t, { ...env, BRAINCODE_DATA_DIR: data });
+  await writeFile(file, "free");
+  host.stop();
+  await gone(second.pid);
+  host = await restart();
+  assert.equal((await phone("status")).address, address);
+  const third = await service();
+  await host.crash();
+  await gone(third.pid);
+  await writeFile(file, "timeout");
+  host = await restart();
+  assert.equal((await fetch(host.origin + "/api/host", { signal: AbortSignal.timeout(2500) })).status, 200);
+  assert.equal((await phone("status")).error, "notRunning");
+  await phone("close");
+});
+
+test("phone failures stay local and require explicit retry", { timeout: 15000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { writeFile, mkdtemp } = await import("node:fs/promises");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const file = resolve(await mkdtemp(resolve("target/phone-errors-")), "mode");
+  const missing = await agentHost(t, { BRAINCODE_TAILSCALE: JSON.stringify([file]) });
+  assert.equal((await missing.call("phone", { type: "open" })).error, "notInstalled");
+  const host = await agentHost(t, { BRAINCODE_TAILSCALE: JSON.stringify([process.execPath, resolve("scripts/fixture-phone.mjs"), file]) });
+  for (const [mode, error] of Object.entries({ offline: "notRunning", cert: "noCertificates", denied: "notPermitted", busy: "portBusy", large: "unexpectedExit" })) {
+    await writeFile(file, mode);
+    assert.equal((await host.call("phone", { type: "open" })).error, error);
+  }
+  await writeFile(file, "free");
+  assert.ok((await host.call("phone", { type: "open" })).address);
+  await writeFile(file, "exit");
+  while ((await host.call("phone", { type: "status" })).address) await delay(25);
+  await writeFile(file, "free");
+  assert.equal((await host.call("phone", { type: "status" })).error, "unexpectedExit");
 });
