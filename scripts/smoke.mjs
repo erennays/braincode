@@ -232,7 +232,15 @@ async function agentHost(t, env) {
       await delay(25);
     }
   }
-  return { data, work, agent, settle, call, stop: () => host.kill(), crash: async () => {
+  const approval = async () => {
+    for (;;) {
+      const { approvals, phase } = await agent("status");
+      assert.equal(phase, "running");
+      if (approvals.length) return approvals[0];
+      await delay(25);
+    }
+  };
+  return { data, work, agent, settle, approval, call, stop: () => host.kill(), crash: async () => {
     const exited = once(host, "exit");
     host.kill("SIGKILL");
     await exited;
@@ -539,23 +547,14 @@ test("known ACP launchers restrict tools, select effort and refuse relaxed permi
 
 test("supervised sessions wait for each answer and record what happened", { timeout: 30000 }, async t => {
   const { resolve } = await import("node:path");
-  const { setTimeout: delay } = await import("node:timers/promises");
   const peer = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
-  const { work, agent, settle } = await agentHost(t, {
+  const { work, agent, settle, approval } = await agentHost(t, {
     BRAINCODE_CODEX: peer("codex"), BRAINCODE_CLAUDE: peer("claude"),
     BRAINCODE_ANTIGRAVITY: peer("agent"), BRAINCODE_COPILOT: peer("agent"),
   });
   await work();
   await work({ type: "add", name: "Demo", folder: null, shared: false });
   await work({ type: "newChat", title: "Supervised" });
-  const approval = async () => {
-    for (;;) {
-      const { approvals, phase } = await agent("status");
-      assert.equal(phase, "running");
-      if (approvals.length) return approvals[0];
-      await delay(25);
-    }
-  };
   let previous;
   for (const provider of ["codex", "claude", "antigravity", "copilot"]) {
     await agent("connect", { provider, access: "ask" });
@@ -1277,9 +1276,85 @@ test("project skills stay within their checkout and expose only display metadata
   }
   if (process.platform !== "win32") await symlink(join(dir, "inspect"), join(dir, "linked"));
   await call("skills", { folder: folder + "-stale" }, 409);
-  assert.deepEqual(await call("skills", { folder }), [
-    { name: "inspect", description: "Check changes", provider: null, path: ".agents/skills/inspect/SKILL.md" },
-  ]);
+  assert.deepEqual(await call("skills", { folder }), { hasOverrides: false, items: [
+    { name: "inspect", description: "Check changes", provider: null, path: ".agents/skills/inspect/SKILL.md",
+      everywhere: true, project: null, enabled: true },
+  ] });
+  await call("skills", { folder, project: -1 }, 409);
+  for (const name of ["../inspect", "unknown", "hidden"]) {
+    await call("skills", { folder, action: { type: "everywhere", name, enabled: false } }, 400);
+  }
+});
+
+test("skill overrides follow projects and only affect Codex on connect", { timeout: 20000 }, async t => {
+  const { mkdtemp, mkdir, writeFile, readFile, readdir } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = await mkdtemp(resolve("target/skills-"));
+  const expectation = resolve(dir, "expect");
+  await writeFile(expectation, "none");
+  const { work, call, agent, settle, data, approval } = await agentHost(t, {
+    SKILL_EXPECTATION: expectation, CODEX_HOME: dir,
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs")]),
+  });
+  await work();
+  const add = async name => {
+    await work({ type: "add", name, folder: null, shared: false });
+    await work({ type: "newChat", title: name });
+    const { project, chat, projects } = await call("workspace", { action: { type: "load" } });
+    const folder = projects.find(p => p.id === project).folder;
+    for (const root of [".agents", ".claude"]) {
+      const path = resolve(folder, root, "skills/inspect");
+      await mkdir(path, { recursive: true });
+      await writeFile(resolve(path, "SKILL.md"), "Keep");
+    }
+    return { project, chat, folder };
+  };
+  const b = await add("B");
+  const a = await add("A");
+  const skills = (target, action) => call("skills", { ...target, action });
+  const globalOff = { type: "everywhere", name: "inspect", enabled: false };
+  const local = value => ({ type: "project", name: "inspect", value });
+  await skills(a, globalOff);
+  assert.deepEqual((await skills(a, local("on"))).items.map(s => s.enabled), [true, true]);
+  assert.deepEqual((await skills(b)).items.map(s => s.enabled), [false, false]);
+  const connect = async () => {
+    await work();
+    await agent("connect", { provider: "codex", access: "ask" });
+    return settle();
+  };
+  const running = await connect();
+  assert.equal(running.phase, "ready");
+  await agent("prompt", { body: "Review" });
+  const reset = await skills(a, { type: "reset" });
+  assert.equal(reset.hasOverrides, false);
+  assert.equal(reset.items[0].enabled, false);
+  for (let i = 0; i < 2; i++) {
+    const { id } = await approval();
+    assert.equal((await agent("status")).session, running.session);
+    await agent("decide", { id, allow: false });
+  }
+  assert.equal((await settle()).session, running.session);
+  await agent("disconnect");
+  await writeFile(expectation, "off");
+  assert.equal((await connect()).phase, "ready");
+  await agent("disconnect");
+  await writeFile(expectation, "fail");
+  assert.equal((await connect()).error, "skillListFailed");
+  await skills(a, { ...globalOff, enabled: true });
+  await writeFile(expectation, "none");
+  assert.equal((await connect()).phase, "ready");
+  await agent("disconnect");
+  assert.equal((await skills(a, local("off"))).items[0].enabled, false);
+  assert.equal((await skills(a, local("default"))).hasOverrides, false);
+  assert.equal(await readFile(resolve(a.folder, ".agents/skills/inspect/SKILL.md"), "utf8"), "Keep");
+  assert.deepEqual(await readdir(dir), ["expect"]);
+  await skills(a, local("on"));
+  await work();
+  await work({ type: "removeProject" });
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"), { readOnly: true });
+  t.after(() => db.close());
+  for (const table of ["disabled_skills", "project_skills"]) assert.deepEqual(db.prepare("SELECT * FROM " + table).all(), []);
 });
 
 test("worktree conversations retain their checkout and leave the source untouched", { timeout: 30000 }, async t => {
@@ -1302,7 +1377,12 @@ test("worktree conversations retain their checkout and leave the source untouche
   await writeFile(resolve(source, "sample"), "latest");
   git("commit", "-qam", "latest");
   await writeFile(resolve(source, "sample"), "unsaved");
+  await mkdir(resolve(source, ".agents/skills/inspect"), { recursive: true });
+  await writeFile(resolve(source, ".agents/skills/inspect/SKILL.md"), "Keep");
+  await writeFile(resolve(dir, "expected"), "off");
   const env = { BRAINCODE_DATA_DIR: resolve(dir, "data"),
+    SKILL_EXPECTATION: resolve(dir, "expected"),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs")]),
     BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) };
   const first = await agentHost(t, env);
   await first.work();
@@ -1310,6 +1390,7 @@ test("worktree conversations retain their checkout and leave the source untouche
   await first.work({ type: "newChat", title: "Shared" });
   const load = { type: "load" };
   const original = await first.call("workspace", { action: load });
+  await first.call("skills", { folder: source, action: { type: "project", name: "inspect", value: "off" } });
   const options = await first.call("worktrees", { folder: source });
   assert.equal(options.current, "main");
   assert.deepEqual(options.branches, ["main", "stable"]);
@@ -1343,6 +1424,9 @@ test("worktree conversations retain their checkout and leave the source untouche
   first.stop();
   const second = await agentHost(t, env);
   await second.work(load, { project: saved.project, chat: saved.chat });
+  await second.agent("connect", { provider: "codex", access: "read" });
+  assert.equal((await second.settle()).phase, "ready");
+  await second.agent("disconnect");
   assert.equal((await second.call("draft", { folder })).body, "Local");
   assert.equal((await second.call("git", { folder, revision: undefined })).branch, "feature/one");
   assert.deepEqual((await second.call("worktrees", { folder: source })).folders, [folder]);
@@ -1651,7 +1735,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 26);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1661,13 +1745,23 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 26);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
   assert.equal(before.prepare("PRAGMA quick_check").get().quick_check, "ok");
   assert.equal(before.prepare("PRAGMA user_version").get().user_version, 25);
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
+  db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 27);
+  assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
+  const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
+  const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
+  t.after(() => snapshot.close());
+  assert.equal(snapshot.prepare("PRAGMA quick_check").get().quick_check, "ok");
+  assert.equal(snapshot.prepare("PRAGMA user_version").get().user_version, 26);
+  assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {

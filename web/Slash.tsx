@@ -25,8 +25,8 @@ function useSkills(project: number, folder: string, open: boolean, chat?: number
     set(undefined);
     if (!open) return;
     const controller = new AbortController();
-    post<Skill[]>("skills", { project, folder, chat }, controller.signal).then(data => {
-      if (!controller.signal.aborted) set(data);
+    post<{ items: Skill[] }>("skills", { project, folder, chat }, controller.signal).then(data => {
+      if (!controller.signal.aborted) set(data.items);
     }).catch(() => { if (!controller.signal.aborted) set(null); });
     return () => controller.abort();
   }, [project, folder, open, version, chat]);

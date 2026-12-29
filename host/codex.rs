@@ -6,7 +6,8 @@ use crate::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
+    path::Path,
     sync::mpsc::RecvTimeoutError,
     time::{Duration, Instant},
 };
@@ -173,6 +174,7 @@ impl Client {
         folder: &str,
         control: Control,
         access: Access,
+        disabled: &HashSet<String>,
     ) -> Result<Self> {
         let mut client = Self {
             version: None,
@@ -195,13 +197,49 @@ impl Client {
         client.check_account()?;
         client.list_models()?;
         let (sandbox, approval, expected) = policy(access, folder);
-        let result = client.call(
-            "thread/start",
-            json!({
-                "cwd":folder,"approvalPolicy":approval,"sandbox":sandbox,"ephemeral":true,
-                "modelProvider":"openai","developerInstructions":ASKING
-            }),
-        )?;
+        let mut params = json!({
+            "cwd":folder,"approvalPolicy":approval,"sandbox":sandbox,"ephemeral":true,
+            "modelProvider":"openai","developerInstructions":ASKING
+        });
+        if !disabled.is_empty() {
+            let list = client
+                .call("skills/list", json!({"cwds":[folder]}))
+                .map_err(|e| {
+                    if e == "cancelled" {
+                        e
+                    } else {
+                        "skillListFailed"
+                    }
+                })?;
+            let data = list["data"]
+                .as_array()
+                .filter(|rows| !rows.is_empty())
+                .ok_or("skillListFailed")?;
+            let mut config = Vec::new();
+            for row in data {
+                for skill in row["skills"].as_array().ok_or("skillListFailed")? {
+                    if skill["scope"].as_str().ok_or("skillListFailed")? == "system" {
+                        continue;
+                    }
+                    let path = Path::new(skill["path"].as_str().ok_or("skillListFailed")?);
+                    if !path.is_absolute() {
+                        return Err("skillListFailed");
+                    }
+                    let name = path
+                        .parent()
+                        .and_then(Path::file_name)
+                        .and_then(|n| n.to_str())
+                        .ok_or("skillListFailed")?;
+                    if disabled.contains(name) {
+                        config.push(json!({"path":path,"enabled":false}));
+                    }
+                }
+            }
+            if !config.is_empty() {
+                params["config"] = json!({"skills":{"config":config}});
+            }
+        }
+        let result = client.call("thread/start", params)?;
         if result["sandbox"]["type"] != expected["type"]
             || result["sandbox"]
                 .get("networkAccess")

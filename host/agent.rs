@@ -1438,6 +1438,11 @@ fn dispatch_with_session(
             if recovery.is_none() {
                 mark_boundary(&tx, chat)?;
             }
+            let disabled = if matches!(provider, Provider::Codex) {
+                crate::catalog::disabled(&tx, request.project)?
+            } else {
+                Default::default()
+            };
             tx.commit()?;
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None, discovery);
@@ -1497,7 +1502,7 @@ fn dispatch_with_session(
                             .map(Client::Claude)
                     }
                     Provider::Codex => {
-                        codex::Client::connect(path, &folder, control.clone(), access)
+                        codex::Client::connect(path, &folder, control.clone(), access, &disabled)
                             .map(Client::Codex)
                     }
                 };

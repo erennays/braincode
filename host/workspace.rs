@@ -776,7 +776,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 26;
+const SCHEMA: i64 = 27;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -902,7 +902,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=25 => {}
+        4..=26 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1006,6 +1006,15 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         setup.execute_batch("ALTER TABLE followups ADD COLUMN objective TEXT")?;
     }
     setup.execute_batch(include_str!("comparisons.sql"))?;
+    setup.execute_batch(
+        "CREATE TABLE IF NOT EXISTS disabled_skills(name TEXT PRIMARY KEY);
+         CREATE TABLE IF NOT EXISTS project_skills(
+             project INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+             name TEXT NOT NULL,
+             enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+             PRIMARY KEY(project,name)
+         );",
+    )?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

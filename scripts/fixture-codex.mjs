@@ -1,11 +1,15 @@
 // Offline app-server protocol peer. Only test inputs go through these pipes.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 assert.equal(process.argv.at(-1), "app-server");
 const send = packet => console.log(JSON.stringify(packet));
 const threadId = "test-thread";
+const expected = process.env.SKILL_EXPECTATION ? readFileSync(process.env.SKILL_EXPECTATION, "utf8") : "none";
+const paths = ["repo", "user", "system", "other"].map(scope => resolve("catalog", scope, scope === "other" ? "keep" : "inspect", "SKILL.md"));
+let listed = false;
 let turn = 0;
 let initialized = false;
 let pending;
@@ -51,7 +55,22 @@ for await (const line of createInterface({ input: process.stdin })) {
       { model, displayName: model, isDefault: model === "small", defaultReasoningEffort: "low",
         supportedReasoningEfforts: (model === "large" ? ["low", "high"] : ["low"]).map(reasoningEffort => ({ reasoningEffort })) },
     ], nextCursor: params.cursor ? null : "second" });
+  } else if (method === "skills/list") {
+    assert.notEqual(expected, "none");
+    assert.equal(listed, false);
+    listed = true;
+    assert.deepEqual(params.cwds, [process.cwd()]);
+    if (expected === "fail") {
+      send({ id, error: { code: -32000, message: "private details" } });
+      continue;
+    }
+    reply({ data: [{ cwd: process.cwd(), skills: paths.map((path, i) => ({
+      name: i === 3 ? "inspect" : "alias", path, scope: ["repo", "user", "system", "repo"][i], enabled: true,
+    })) }] });
   } else if (method === "thread/start") {
+    assert.notEqual(expected, "fail");
+    assert.equal(listed, expected === "off");
+    assert.deepEqual(params.config, listed ? { skills: { config: paths.slice(0, 2).map(path => ({ path, enabled: false })) } } : undefined);
     assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
       .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
