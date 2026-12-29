@@ -67,7 +67,7 @@ A completed reply shows its first 400 characters. Choose **Add excerpt to draft*
 
 ## Compare models on one prompt
 
-In a top-level conversation for a trusted Git project, write a text draft without attachments and choose **Compare** beside **Plan**. Choose a local base branch and two or three Codex or Claude profiles and models. You can reuse a profile with another model. Enter a model ID or pick one from the last list saved on this device. Leave effort empty to use the model default. Opening this dialog does not connect an agent.
+In a top-level conversation for a trusted Git project, write a text draft without attachments and choose **Compare** beside **Plan**. Choose a local base branch and two or three Codex or Claude profiles and models. You can reuse a profile with another model. Pick a model from the last list saved on this device. If no list is saved yet, enter a model ID. Leave effort empty to use the model default. Opening this dialog does not connect an agent.
 
 All runs use **Read-only** unless you select **Ask first** for the group. Check the run count before choosing **Start**. Each run uses its own allowance, and profiles may share a subscription. Each child gets the same prompt and a separate worktree at the same commit. Uncommitted files, parent history and the parent objective stay behind. This feature is unavailable inside the connected Brain folder.
 

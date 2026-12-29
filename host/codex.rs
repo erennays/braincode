@@ -26,8 +26,10 @@ pub fn command(path: Option<&str>) -> Result<Vec<String>> {
     transport::launcher(path, "codex", "BRAINCODE_CODEX", &["app-server"])
 }
 
-/// Smaller models otherwise stop at the read-only sandbox without asking.
-const ASKING: &str = "Permission rules can change between messages. \
+/// Smaller models otherwise give up without reading files or asking to leave the sandbox.
+const ASKING: &str = "You can run commands that read files in the current folder. \
+    Look there before saying a file is missing or unreadable. \
+    Permission rules can change between messages. \
     When the current rules let you request approval and a task needs to write files or leave the sandbox, \
     request approval for that action instead of reporting that the folder is read-only. \
     If the user declines, stop and say so.";

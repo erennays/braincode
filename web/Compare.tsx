@@ -105,12 +105,15 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
               {choices.map(p => <option key={p.id} value={profileKey(p)}>{providerNames[p.provider]} · {p.name}</option>)}
             </select>
           </label>
-          <label>Model<input list={`models-${chat}-${i}`} value={row.model} maxLength={256}
-            placeholder={tr ? "Model kimliği" : "Model ID"} onChange={e => change(i, { ...row, model: e.target.value, effort: "" })} /></label>
-          <datalist id={`models-${chat}-${i}`}>{models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>
-          <label>{tr ? "Çaba" : "Effort"}<input list={`effort-${chat}-${i}`} value={row.effort}
-            placeholder={tr ? "Varsayılan" : "Default"} onChange={e => change(i, { ...row, effort: e.target.value })} /></label>
-          <datalist id={`effort-${chat}-${i}`}>{efforts.map(e => <option key={e}>{e}</option>)}</datalist>
+          <label>Model{models.length ? <select value={row.model} onChange={e => change(i, { ...row, model: e.target.value, effort: "" })}>
+            <option value="" disabled>{tr ? "Model seç" : "Choose a model"}</option>
+            {models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select> : <input value={row.model} maxLength={256} placeholder={tr ? "Model kimliği" : "Model ID"}
+            onChange={e => change(i, { ...row, model: e.target.value })} />}</label>
+          {!!efforts.length && <label>{a.effort}<select value={row.effort} onChange={e => change(i, { ...row, effort: e.target.value })}>
+            <option value="">{tr ? "Varsayılan" : "Default"}</option>
+            {efforts.map(e => <option key={e}>{e}</option>)}
+          </select></label>}
         </fieldset>;
       })}
       {!rows.length ? <p>{a.profileUnavailable}</p> : <button type="button" disabled={busy}
