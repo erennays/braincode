@@ -1,3 +1,4 @@
+import { useAppearance } from "./Appearance";
 import { PhoneControls, type Control } from "./PhoneControls";
 import { Reply } from "./Reply";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
@@ -238,6 +239,7 @@ function invitationCode(value: string) {
 }
 
 export function PairingPage({ language }: { language: Language }) {
+  const { settings: { clock } } = useAppearance();
   const t = copy[language];
   const [input, setInput] = useState(() => location.hash.startsWith("#invite=") ? location.href : "");
   const [notice, notify] = useState("");
@@ -412,10 +414,10 @@ export function PairingPage({ language }: { language: Language }) {
         </button>)}
         {view.older && <button className="secondary reader-older" onClick={() =>
           request("status", { ...page, cursors: [...cursors, messages[0].id] })}>{t.older}</button>}
-        {messages.map(message => <article key={message.id}>
+        {messages.map(message => <article className={message.agent ? undefined : "mine"} key={message.id}>
           <div className="author">{message.agent ? t.agent : t.you}
             <time title={new Date(message.created * 1000).toLocaleString(language)} dateTime={new Date(message.created * 1000).toISOString()}>
-              {new Date(message.created * 1000).toLocaleString(language, { timeStyle: "short" })}
+              {new Date(message.created * 1000).toLocaleString(language, { timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
             </time>
           </div>
           {message.agent ? <Reply body={message.body} language={language} live={message === messages.at(-1) && !cursors.length && ["working", "approval", "question"].includes(view.activity ?? "")} />

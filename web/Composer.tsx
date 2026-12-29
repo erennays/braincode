@@ -425,7 +425,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || (!!choice.plan && !agent.queue[0].plan)} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
       send={answers => void request({ type: "answer", profile: live.profile ?? live.provider, id: live.question!.id, answers })} />}
-      <Action><button type="button" className="attach" title={a.attach} aria-label={a.attach} disabled={!canAttach}
+    <Action><button type="button" className="attach" title={a.attach} aria-label={a.attach} disabled={!canAttach}
         onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button></Action>
     <div className="planning">
     <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
@@ -498,8 +498,11 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
       }} />
       <Action more><button type="button" className="local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
         onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" />{a.local}</button></Action>
+      {(!canWrite || !!files.length || !!handoff) && <Action more><small>
+        {language === "tr" ? "Not için yalnızca metin yaz ve ajanın durmasını bekle." : "Notes require text only and an idle agent."}
+      </small></Action>}
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
-      {waiting && !agent?.stopping && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
+      {waiting === "connecting" && <small role="status">{a.connecting}</small>}
       <div className="submit-actions">
         <ModelMenu ownTree={ownTree} project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}

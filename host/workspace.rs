@@ -87,6 +87,8 @@ impl IntoResponse for Error {
 #[derive(Deserialize)]
 struct FirstDraft {
     id: String,
+    #[serde(default)]
+    note: bool,
     body: String,
     files: Vec<crate::attachments::Attachment>,
     objective: Option<String>,
@@ -512,6 +514,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                 .map(|draft| {
                     if parent.is_some()
                         || draft.id.len() != 36
+                        || (draft.note && !draft.files.is_empty())
                         || draft.body.chars().count() > 120_000
                         || (draft.body.trim().is_empty() && draft.files.is_empty())
                         || draft.objective.as_ref().is_some_and(|text| {
@@ -539,10 +542,17 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                     "INSERT INTO chat_activity(chat, first_request) VALUES (?,?)",
                     params![id, draft.id],
                 )?;
-                db.execute(
-                    "INSERT INTO drafts(chat,folder,version,body,files) VALUES(?,?,1,?,?)",
-                    params![id, folder, draft.body, files],
-                )?;
+                if draft.note {
+                    db.execute(
+                        "INSERT INTO messages(chat,body) VALUES(?,?)",
+                        params![id, draft.body],
+                    )?;
+                } else {
+                    db.execute(
+                        "INSERT INTO drafts(chat,folder,version,body,files) VALUES(?,?,1,?,?)",
+                        params![id, folder, draft.body, files],
+                    )?;
+                }
                 if let Some(text) = &draft.objective {
                     db.execute(
                         "INSERT INTO objectives(chat,text,paused) VALUES(?,?,0)",

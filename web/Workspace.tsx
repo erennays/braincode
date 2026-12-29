@@ -299,7 +299,7 @@ export function Workspace({ language, host, languageControl }: {
       if (action.type === "newChat" && action.first && data.chat && starting.current) {
         saveChoice(data.chat, starting.current);
         if (!data.messages.length) setFirstSend(data.chat);
-      }
+      } else if (action.type === "load" && data.chat !== firstSend) setFirstSend(undefined);
       setCreating(previous => !data.chat && data.project === previous ? previous : undefined);
       update(data);
       if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
@@ -472,7 +472,7 @@ export function Workspace({ language, host, languageControl }: {
   }
   const refresh = () => { tick(ticks + 1); void run({ type: "load" }); };
   function newChat(id?: number) {
-    const destination = id ?? project?.id ?? sidebarProjects[0]?.id;
+    const destination = id ?? project?.id ?? sidebarProjects[0]?.id ?? active[0]?.id;
     if (!destination) return;
     void select(destination).then(ok => {
       if (ok) {
@@ -571,7 +571,7 @@ export function Workspace({ language, host, languageControl }: {
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div>
                 <div ref={setActions} className="action-list" />
-                <div onClick={hideMenu}>
+                {creating !== project.id && <div onClick={hideMenu}>
                 <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
                 {chat && !chat.parent && active.length > 1 && <button onClick={() => setModal("moveChat")}><Icon name="folder" />{t.moveChat}</button>}
                 {chat && !chat.parent && <button onClick={() => setModal("child")}><Icon name="add" />{t.child}</button>}
@@ -588,7 +588,7 @@ export function Workspace({ language, host, languageControl }: {
                 <button className="destructive" onClick={() => setModal(chat ? "delete" : "remove")}>
                   <Icon name="trash" />{chat ? t.delete : t.remove}
                 </button>
-                </div>
+                </div>}
               </div>
             </details>
           </>}
@@ -648,7 +648,7 @@ export function Workspace({ language, host, languageControl }: {
           {!state.available && <div className="problem">{t.missing} {!chat?.folder && <button onClick={() => setModal("edit")}>{t.edit}</button>}</div>}
           {chat ? <Split language={language} main={pane(state, true)} second={secondary && pane(secondary, false)}
             active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); focus(undefined); }} /> : creating === project.id ?
-            <NewConversation key={project.id} project={project} language={language} modifier={modifier} busy={busy || !state.available}
+            <NewConversation key={project.id} actions={actions} projects={active} select={newChat} project={project} language={language} modifier={modifier} busy={busy || !state.available}
               start={async (action, choice) => {
                 starting.current = choice;
                 try {

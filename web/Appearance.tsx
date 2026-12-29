@@ -75,7 +75,7 @@ export function AppearanceForm({ language, settings, change }: ReturnType<typeof
     mode: { dark: t.dark, light: t.light, system: t.system },
     dark: { black: t.black, charcoal: t.charcoal, slate: t.slate },
     light: { paper: t.paper, linen: t.linen },
-    font: { system: t.system, mono: t.mono },
+    font: { system: "Inter", mono: t.mono },
     clock: { auto: t.auto, "12": language === "tr" ? "12 saat" : "12 hours", "24": language === "tr" ? "24 saat" : "24 hours" },
   };
   return <div className="appearance-form">

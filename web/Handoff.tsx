@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Action } from "./ActionMenu";
 import { agentRequest, workspace } from "./workspaceApi";
 import { Brain } from "./Brain";
@@ -106,7 +107,7 @@ export function Handoff({ state, project, messages, provider, language, value, c
     <Brain selection={selection} project={project} language={language} disabled={disabled || !session} attached={!!value}
       review={note => void review(state.chat!, note)} />
     <Action more><button type="button" disabled={disabled || !session || (!value && !messages.some(m => m.status))}
-      onClick={() => void review(value?.source ?? state.chat!, undefined, value)}>{value ? t.attached : t.review} · {providerNames[provider]}</button></Action>
+      onClick={() => void review(value?.source ?? state.chat!, undefined, value)}><Icon name="swap" />{value ? t.attached : t.review} · {providerNames[provider]}</button></Action>
     {branches.length > 0 && <Action more><select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
       onChange={e => void review(Number(e.target.value))}>
       <option value="" disabled>{tr ? "Daldan geri aktar" : "Return from branch"}</option>
@@ -115,8 +116,8 @@ export function Handoff({ state, project, messages, provider, language, value, c
     {problem && <small role="alert">{stale}</small>}
     {value && <Action more><button type="button" disabled={disabled} onClick={() => change()}>{t.remove}</button></Action>}
     <Action more>
-      <button type="button" className="fresh-session" disabled={disabled || !session} onClick={() => { setRestarting(false); reset.current?.showModal(); }}>{t.fresh}</button>
-      <button type="button" disabled={disabled || !session} onClick={() => { setRestarting(true); reset.current?.showModal(); }}>{restartLabel}</button>
+      <button type="button" className="fresh-session" disabled={disabled || !session} onClick={() => { setRestarting(false); reset.current?.showModal(); }}><Icon name="add" />{t.fresh}</button>
+      <button type="button" disabled={disabled || !session} onClick={() => { setRestarting(true); reset.current?.showModal(); }}><Icon name="refresh" />{restartLabel}</button>
       {!session && <small>{t.next}</small>}
     </Action>
       <dialog ref={reset} aria-label={restarting ? restartLabel : t.fresh}>

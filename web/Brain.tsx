@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Action } from "./ActionMenu";
 import { useRef, useState } from "react";
 import type { Language } from "./language";
@@ -157,7 +158,7 @@ export function Brain({ selection, project, language, disabled, review, attached
     });
   }
   return <>
-    <Action><button type="button" onClick={() => { dialog.current?.showModal(); void request("status"); }}>{t.button}</button></Action>
+    <Action><button type="button" onClick={() => { dialog.current?.showModal(); void request("status"); }}><Icon name="files" />{t.button}</button></Action>
     <dialog className="brain" ref={dialog} aria-label={t.title} onCancel={e => {
       if (busy || !discard()) e.preventDefault(); else setNote(undefined);
     }} onKeyDown={e => {

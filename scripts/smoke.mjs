@@ -3620,3 +3620,17 @@ test("first send retries keep one conversation, its manual title and its draft u
   await agent("prompt", prompt, 409);
   assert.equal((await work()).length, 2);
 });
+
+test("saving a local first note creates no session and retries do not append another note", async t => {
+  const { work, call } = await agentHost(t);
+  await work();
+  await work({ type: "add", name: "Notes", folder: null, shared: false });
+  const first = { id: crypto.randomUUID(), note: true, body: "Local note", files: [] };
+  const action = { type: "newChat", title: first.body, first };
+  const one = await work(action);
+  const retry = await call("workspace", { action, chat: null });
+  assert.equal(retry.chats.length, 1);
+  assert.deepEqual(retry.messages, one);
+  assert.deepEqual(one.map(m => m.body), [first.body]);
+  assert.deepEqual(await call("activity", {}), {});
+});

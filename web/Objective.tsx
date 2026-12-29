@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Action } from "./ActionMenu";
 import { useRef, useState } from "react";
 import type { Language } from "./language";
@@ -39,7 +40,7 @@ export function Objective({ state, language, disabled, refresh }: {
   return <div className="planning objective">
     <Action><button type="button" disabled={locked} title={current?.text}
       onClick={() => { setError(false); setDraft(current?.text ?? ""); dialog.current?.showModal(); }}>
-      {t.title}{current?.paused && " · " + t.paused}
+      <Icon name="pin" />{t.title}{current?.paused && " · " + t.paused}
     </button>
     {current && <>
       <button type="button" disabled={locked} onClick={() => change(current.text, !current.paused)}>{current.paused ? t.resume : t.pause}</button>

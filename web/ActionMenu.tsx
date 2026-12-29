@@ -6,7 +6,10 @@ export const ActionSlots = createContext<{ plus: HTMLElement | null; more: HTMLE
 
 export function Action({ children, more = false }: { children: ReactNode; more?: boolean }) {
   const slot = useContext(ActionSlots)[more ? "more" : "plus"];
-  return slot && createPortal(<div className="menu-item" onKeyDown={menuKeys} onClickCapture={e => {
+  return slot && createPortal(<div className="menu-item" onKeyDown={menuKeys} onBlur={e => {
+    const menu = slot.closest("details");
+    if (menu && !menu.contains(e.relatedTarget)) menu.open = false;
+  }} onClickCapture={e => {
     if ((e.target as Element).closest("button")) close(slot);
   }} onChange={() => close(slot)}>{children}</div>, slot);
 }
@@ -19,6 +22,7 @@ function close(node: HTMLElement) {
 }
 
 export function menuKeys(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented) return;
   const menu = event.currentTarget.closest("details");
   if (!menu) return;
   if (event.target instanceof HTMLSelectElement && event.key !== "Escape") return;

@@ -8,7 +8,7 @@ export function firstTitle(body: string, file?: string) {
   return prefix.slice(0, prefix.lastIndexOf(" ") > 0 ? prefix.lastIndexOf(" ") : prefix.length);
 }
 
-export type FirstDraft = { id: string; body: string; files: Held[]; objective?: string };
+export type FirstDraft = { id: string; note?: boolean; body: string; files: Held[]; objective?: string };
 
 export function projectDrafts() {
   return new Promise<IDBDatabase>((resolve, reject) => {

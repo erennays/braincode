@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Action } from "./ActionMenu";
 import { useEffect, useRef, useState } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -80,7 +81,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
     finally { setBusy(false); }
   }
   return <>
-    <Action><button type="button" disabled={disabled || !profiles.length} onClick={open}>{label}</button></Action>
+    <Action><button type="button" disabled={disabled || !profiles.length} onClick={open}><Icon name="split" />{label}</button></Action>
     <dialog className="compare" ref={dialog} aria-label={label} onCancel={e => { if (busy) e.preventDefault(); }}
       onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); e.stopPropagation(); }}>
       <h2>{label}</h2>

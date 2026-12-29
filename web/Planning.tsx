@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { Action } from "./ActionMenu";
 import { useRef, useState } from "react";
 import { Markdown } from "./Reply";
@@ -43,7 +44,7 @@ export function Planning({ child, language, messages, active, supported, disable
   return <div className="planning">
     <Action><button type="button" aria-pressed={active} disabled={disabled || (!active && !supported)}
       title={supported ? t.active : t.unsupported} onClick={toggle}>
-      {active ? t.active : t.plan}{!active && !supported && <small>{t.unsupported}</small>}
+      <Icon name="note" />{active ? t.active : t.plan}{!active && !supported && <small>{t.unsupported}</small>}
     </button></Action>
     {active && !supported && <small role="alert">{t.unsupported}</small>}
     {plan && <>

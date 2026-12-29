@@ -1,4 +1,4 @@
-.model-button { min-width: 0; max-width: min(340px, 62vw); padding: 0 11px 0 6px; gap: 8px; border-radius: 17px; min-height: 34px; font-size: 13px; color: var(--quiet); }
+.model-button { min-width: 0; max-width: min(340px, 62vw); padding: 0 11px 0 6px; gap: 8px; border-radius: 17px; min-height: 32px; font-size: 13px; color: var(--quiet); }
 .model-button small { flex: none; text-transform: capitalize; }
 .model-menu {
   position: fixed; inset: auto; margin: 0; padding: 0; overflow: hidden; color: var(--ink); font-size: 13px;

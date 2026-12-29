@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActionMenu, menuKeys } from "./ActionMenu";
+import { Action as MenuAction, ActionMenu, ActionSlots } from "./ActionMenu";
 import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
 import { accessLevels, knownModels, loadChoice, planSupported, providerCapabilities, resolveChoice, type Choice } from "./agents";
 import { HeldFiles } from "./Attachments";
@@ -12,9 +12,10 @@ import { eligible, profileKey } from "./Profiles";
 import { checkout, Worktree } from "./Worktree";
 import { post, type Action, type AgentStatus, type Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
-import { createPortal } from "react-dom";
 
-export function NewConversation({ project, language, modifier, busy, start }: {
+
+export function NewConversation({ actions, projects, select, project, language, modifier, busy, start }: {
+  actions: HTMLElement | null; projects: Project[]; select: (id: number) => void;
   project: Project; language: Language; modifier: string; busy: boolean;
   start: (action: Extract<Action, { title: string }>, choice: Choice) => Promise<boolean>;
 }) {
@@ -28,6 +29,8 @@ export function NewConversation({ project, language, modifier, busy, start }: {
   const [reading, setReading] = useState(false);
   const submitting = useRef(false);
   const db = useRef<IDBDatabase>(undefined);
+  const form = useRef<HTMLFormElement>(null);
+  const local = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -42,7 +45,8 @@ export function NewConversation({ project, language, modifier, busy, start }: {
 
   function scan() {
     post<AgentStatus>("agent", { type: "rescan", project: project.id, chat: 0 })
-      .then(status => { setAgent(status); fail(""); }).catch(() => fail(t.refresh));
+      .then(status => { setAgent(status); fail(""); })
+      .catch(() => fail(tr ? "Ajanlar yüklenemedi. Tekrar dene." : "Could not load agents. Retry."));
   }
   useEffect(() => {
     scan();
@@ -80,12 +84,13 @@ export function NewConversation({ project, language, modifier, busy, start }: {
   const title = firstTitle(draft?.body ?? "", draft?.files[0]?.name);
   return <section className="new-conversation">
     <h1>{tr ? project.name + " projesinde ne yapalım?" : "What shall we do in " + project.name + "?"}</h1>
-    <form onSubmit={async event => {
+    <form ref={form} onSubmit={async event => {
       event.preventDefault();
-      if (!draft || !title || locked || !allowed || submitting.current) return;
+      const note = (event.nativeEvent as SubmitEvent).submitter === local.current;
+      if (!draft || !title || locked || (note ? draft.files.length : !allowed) || submitting.current) return;
       submitting.current = true;
       const database = db.current!;
-      const action = { type: "newChat" as const, title, first: draft, checkout: checkout(new FormData(event.currentTarget)) };
+      const action = { type: "newChat" as const, title, first: { ...draft, note }, checkout: checkout(new FormData(event.currentTarget)) };
       try {
         if (await start(action, choice)) database.transaction("projects", "readwrite").objectStore("projects").delete(project.id);
       } finally { submitting.current = false; }
@@ -107,22 +112,26 @@ export function NewConversation({ project, language, modifier, busy, start }: {
         {agent && !allowed && <small role="alert">{a.profileUnavailable}</small>}
         <div className="composer-controls">
           <ActionMenu label={tr ? "Ekle" : "Add"} slot={setPlus} />
-          {plus && createPortal(<div onKeyDown={menuKeys} onClickCapture={e => {
-            if ((e.target as Element).closest("button")) {
-              const menu = plus.closest("details")!;
-              menu.open = false;
-              menu.querySelector("summary")?.focus();
-            }
-          }}>
+          <ActionSlots value={{ plus, more: actions }}>
+          <MenuAction>
             <button type="button" disabled={locked} onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button>
             <button type="button" disabled={locked || !supported} onClick={() => choose({ ...choice, plan: !choice.plan, access: "read" })}>
-              Plan {!supported && <small>Codex · Claude · Copilot</small>}</button>
-            <button type="button" disabled={locked} onClick={() => goal.current?.showModal()}>{tr ? "Hedef" : "Goal"}</button>
+              <Icon name="note" />Plan {!supported && <small>Codex · Claude · Copilot</small>}</button>
+            <button type="button" disabled={locked} onClick={() => {
+              goal.current!.querySelector("textarea")!.value = draft?.objective ?? "";
+              goal.current?.showModal();
+            }}><Icon name="pin" />{tr ? "Hedef" : "Goal"}</button>
             <small>{tr ? "İlk mesajdan sonra" : "After the first message"}</small>
             <button type="button" disabled>{tr ? "Karşılaştır" : "Compare"}</button>
             <button type="button" disabled>Brain</button>
             <button type="button" disabled>{tr ? "Kayıtlı taslaklar" : "Saved drafts"}</button>
-          </div>, plus)}
+          </MenuAction>
+          <MenuAction more>
+            <button type="button" disabled={locked || !title || !!draft?.files.length}
+              onClick={() => form.current?.requestSubmit(local.current!)}><Icon name="note" />{a.local}</button>
+            {(!title || !!draft?.files.length) && <small>{tr ? "Ek olmadan metin yaz." : "Enter text without attachments."}</small>}
+          </MenuAction>
+          </ActionSlots>
           {choice.plan && <button className="mode-chip" type="button" onClick={() => choose({ ...choice, plan: false })}>Plan ×</button>}
           {draft?.objective && <button className="mode-chip" type="button" title={draft.objective}
             onClick={() => edit({ objective: undefined })}>{tr ? "Hedef" : "Goal"} ×</button>}
@@ -136,7 +145,12 @@ export function NewConversation({ project, language, modifier, busy, start }: {
           </div>
         </div>
       </div>
+      <button hidden type="submit" ref={local} />
       <div className="first-options">
+        {projects.length > 1 && <select value={project.id} aria-label={t.projectPicker} disabled={locked}
+          onChange={event => select(Number(event.target.value))}>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>}
         <Worktree project={project} language={language} showFolder />
         <select aria-label={a.access} value={choice.access} title={accessHelp(language, choice.provider, choice.access)}
           disabled={locked || choice.plan} onChange={e => choose({ ...choice, access: e.target.value as Choice["access"] })}>
