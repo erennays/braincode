@@ -2,7 +2,7 @@ export const copy = {
   en: {
     language: "Language",
     automatic: "System",
-    host: "Local host",
+    host: "Local host", devices: "Phone and tablet",
     online: "Connected",
     offline: "Disconnected",
     checking: "Checking connection",
@@ -23,7 +23,7 @@ export const copy = {
   tr: {
     language: "Dil",
     automatic: "Sistem",
-    host: "Yerel sunucu",
+    host: "Yerel sunucu", devices: "Telefon ve tablet",
     online: "Bağlı",
     offline: "Bağlantı kesildi",
     checking: "Bağlantı kontrol ediliyor",

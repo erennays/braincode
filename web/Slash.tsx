@@ -73,8 +73,8 @@ export function SkillInventory({ project, language }: { project: Project; langua
       busy(false);
     }
   }
-  return <details className="skill-inventory">
-    <summary>{t.skills} · {project.name}</summary>
+  return <div className="skill-inventory">
+    <h4>{project.name}</h4>
     <p>{t.timing}</p><p>{t.effect}</p>
     <button type="button" disabled={saving} onClick={() => { failure(null); retry(); }}>{t.refresh}</button>
     {inventory?.hasOverrides && <button type="button" disabled={saving} onClick={() => save({ type: "reset" })}>{t.reset}</button>}
@@ -106,7 +106,7 @@ export function SkillInventory({ project, language }: { project: Project; langua
         </div>)}
       </div>;
     })}
-  </details>;
+  </div>;
 }
 
 export function slashEntries(provider: Provider, commands: Command[], skills: Skill[], query: string,

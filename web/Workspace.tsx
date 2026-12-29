@@ -3,30 +3,28 @@ import { saveChoice, type Choice } from "./agents";
 import { menuKeys, PanelBridge } from "./ActionMenu";
 import type { Reviewer } from "./Brain";
 import { ChatActions, ContextMenu, type ChatCommand, type MenuPoint } from "./ChatMenu";
+import type { Section } from "./settingsIndex";
 import { MessageMatches, Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
 import { sideChat, surfaceOf, type Surface, type Tab } from "./panels";
 import { SidePanel, surfaceNames, type Reasons } from "./SidePanel";
 import { usePanel } from "./usePanel";
 import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
-import { SkillInventory } from "./Slash";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { type MessageHit, type Chat, lastSelection, workspace, type Action, type Snapshot } from "./workspaceApi";
+import { type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
-import { AppearanceForm, useAppearance } from "./Appearance";
+import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
-import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
+import { byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
 import { Split } from "./Split";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { Usage } from "./Usage";
-import { Profiles } from "./Profiles";
-import { Automation } from "./Automation";
 import { InfoCard } from "./InfoCard";
 import { ProjectBadge } from "./Badge";
 import { Sidebar } from "./Sidebar";
@@ -38,10 +36,11 @@ const TerminalPanel = lazy(() => import("./TerminalPanel"));
 const Files = lazy(async () => ({ default: (await import("./lazy")).Files }));
 const GitPanel = lazy(async () => ({ default: (await import("./lazy")).GitPanel }));
 const PullPanel = lazy(async () => ({ default: (await import("./lazy")).PullPanel }));
+const Settings = lazy(async () => ({ default: (await import("./lazy")).Settings }));
 const BrainPanel = lazy(async () => ({ default: (await import("./lazy")).BrainPanel }));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "sideChat" | "moveChat" | "group" | "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "sideChat" | "moveChat" | "group" | "child" | "split" | "usage" | "labels" | "projectColor" | "settings" | "add" | "edit" | "rename" | "remove" | "delete" | "search" | "createProject";
 function checkDraft(action: Action, chat: number | null | undefined) {
   if (chat && (action.type === "moveChat" || (action.type === "archiveChat" && action.value)) && !draftReady(chat)) {
     throw new Error("unsavedDraft");
@@ -73,7 +72,7 @@ function shareMetadata(view: Snapshot | undefined, data: Snapshot) {
 }
 
 export function Workspace({ language, host, languageControl }: {
-  language: Language; host: ReactNode; languageControl: ReactNode;
+  language: Language; host: (devices: () => void) => ReactNode; languageControl: ReactNode;
 }) {
   const t = workspaceCopy[language];
   const updates = useUpdates(language);
@@ -99,6 +98,7 @@ export function Workspace({ language, host, languageControl }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
   const [modal, setModal] = useState<Dialog>();
+  const [section, aimSettings] = useState<Section>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [terminal, setTerminal] = useState<number>();
@@ -132,6 +132,8 @@ export function Workspace({ language, host, languageControl }: {
   const visible = !!state && !firstRun && (compact ? open : !collapsed);
   const hideMenu = () => { if (menu.current) menu.current.open = false; };
   const closeModal = () => { if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
+  const openSettings = (at?: Section) => { aimSettings(at); setModal("settings"); };
+  const hostMenu = host(() => openSettings("phone"));
   const showSearch = () => { setQuery(""); setModal("search"); };
   const toggleSidebar = () => {
     restoreToggle.current = true;
@@ -195,7 +197,7 @@ export function Workspace({ language, host, languageControl }: {
       setHighlight(target);
       setTrail(previous => visit(previous, data, step));
       setOpen(false);
-      closeModal();
+      if (modal !== "settings" || action.type === "load") closeModal();
       try { localStorage.setItem("braincode.selection", JSON.stringify({ project: data.project, chat: data.chat })); }
       catch { /* Selection remains available for this session. */ }
       return true;
@@ -212,19 +214,19 @@ export function Workspace({ language, host, languageControl }: {
     tags.save(Object.fromEntries(Object.entries(tags.labels).filter(([id]) => remaining.has(Number(id)))));
   }
   /** Changes another conversation without leaving the open one. */
-  async function elsewhere(item: Chat, action: Action) {
+  async function elsewhere(target: Selection, action: Action) {
     if (busy) return false;
     setBusy(true);
     setError(undefined);
     try {
-      checkDraft(action, item.id);
-      await workspace(action, { project: item.project, chat: item.id }, state?.revision);
+      if (target.chat) checkDraft(action, target.chat);
+      await workspace(action, target, state?.revision);
       const next = await workspace({ type: "load" }, current);
       update(next);
       setSide(previous => previous && stillOpen(previous, next) ? shareMetadata(previous, next) : undefined);
       forget(next);
       if (action.type === "removeChat") forgetLabels(next);
-      closeModal();
+      if (modal !== "settings") closeModal();
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error());
@@ -472,13 +474,13 @@ export function Workspace({ language, host, languageControl }: {
   const subjectRoot = subject ? state?.projects.find(item => item.id === subject.project) : root;
   const subjectProject = subjectRoot && subject?.folder ? { ...subjectRoot, folder: subject.folder, chat: subject.id } : subjectRoot;
   /** Dialogs opened from the sidebar menu may describe a conversation that is not open. */
-  const apply: Run = action => !subject || subject.id === chat?.id ? run(action) : elsewhere(subject, action);
+  const apply: Run = action => !subject || subject.id === chat?.id ? run(action) : elsewhere({ project: subject.project, chat: subject.id }, action);
   function command(item: Chat, name: ChatCommand) {
     hideMenu();
     const own = item.id === chat?.id;
     if (name === "pin" || name === "archive") {
       const action: Action = name === "pin" ? { type: "pinChat", value: !item.pinned } : { type: "archiveChat", value: true };
-      void (own ? run(action) : elsewhere(item, action));
+      void (own ? run(action) : elsewhere({ project: item.project, chat: item.id }, action));
       return;
     }
     aim(own ? undefined : item.id);
@@ -518,7 +520,7 @@ export function Workspace({ language, host, languageControl }: {
         committing={committing} committed={() => setCommitting(false)} />;
       case "pull": return <PullPanel project={project} language={language} />;
       case "brain": return <BrainPanel selection={current} project={project.name} language={language} stamp={settled}
-        reviewer={reviewer} openSettings={() => setModal("settings")} />;
+        reviewer={reviewer} openSettings={() => openSettings("brain")} />;
       case "agents": return <div className="panel-agents" ref={visible ? setAgentSlot : undefined} />;
       case "side": return visible && side?.chat && side.chat === beside ? <div className="chat-pane">{pane(side, false).content}</div> : null;
     }
@@ -552,7 +554,7 @@ export function Workspace({ language, host, languageControl }: {
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
-      menu={setMenuPoint} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
+      menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     <div className="surface" inert={open}>
       <div className="workspace-content" data-max={panel.maximized}>
       <div className="stage-column">
@@ -588,7 +590,7 @@ export function Workspace({ language, host, languageControl }: {
           </>}
         </div>
         <div className="bar-tools">
-          {!state || firstRun ? host : <>
+          {!state || firstRun ? hostMenu : <>
             <button className="square info-toggle" title={t.info} aria-label={t.info} aria-expanded={infoShown}
               onClick={() => showInfo(!infoShown)}><Icon name="info" /></button>
             {project && !panel.open && panelTools}
@@ -612,7 +614,7 @@ export function Workspace({ language, host, languageControl }: {
                 <button className="primary" disabled={busy} onClick={() => setModal("createProject")}><Icon name="add" />{t.createProject}</button>
               </div>
             </div>
-            {!active.length && <button onClick={() => setModal("archive")}><Icon name="archive" />{t.archives}</button>}
+            {!active.length && <button onClick={() => openSettings("archive")}><Icon name="archive" />{t.archives}</button>}
             {active.map(p => <button key={p.id} title={p.folder} onClick={() => select(p.id)}>
               <Icon name={p.pinned ? "pin" : "folder"} /><b className="truncate">{p.name}</b>
               <small className="truncate folder-path"><bdi dir="ltr">{p.folder}</bdi></small>
@@ -667,7 +669,7 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={host} project={project}
+      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} project={project}
         repository={state.repository} editor={state.editor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
         openGit={openGit} />}
       </div>
@@ -676,7 +678,7 @@ export function Workspace({ language, host, languageControl }: {
           attach={attach} />
       </Suspense>}
       {firstRun && <footer className="setup-footer">
-        <button onClick={() => setModal("settings")}><Icon name="gear" />{t.settings}</button>
+        <button onClick={() => openSettings()}><Icon name="gear" />{t.settings}</button>
         {languageControl}
       </footer>}
       </div>
@@ -691,7 +693,14 @@ export function Workspace({ language, host, languageControl }: {
       <ChatActions chat={menuPoint.chat} text={t} act={name => command(menuPoint.chat, name)} movable={active.length > 1}
         splittable={wide && !!chat && menuPoint.chat.id !== chat.id} />
     </ContextMenu>}
-    {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
+    {modal === "settings" && state && <Suspense>
+      <Settings language={language} initial={section} close={() => { closeModal(); setError(undefined); }} locked={updates.installing || busy} alert={alert}
+        languageControl={languageControl} updates={updates.settings} appearance={appearance} sidebar={sidebar}
+        state={state} project={project} projects={active} chats={activeChats} emptyProjects={active.filter(p => !populated.has(p.id))}
+        archived={archived} archivedChats={archivedChats} run={run} restore={(target, action) => void elsewhere(target, action)}
+        open={(owner, id) => void select(owner, id)} />
+    </Suspense>}
+    {modal && modal !== "settings" && state && <Modal key={modal} text={t} title={t[modal]}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
@@ -703,11 +712,7 @@ export function Workspace({ language, host, languageControl }: {
               <small className="truncate">{activeNames.get(c.project)}</small>
             </button>)}
         </div>}
-        {modal === "sidebarSettings" && <SidebarSettings {...sidebar} language={language}
-          empty={active.filter(p => !populated.has(p.id))} />}
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
-        {modal === "automation" && <Automation language={language} projects={active} chats={activeChats}
-          current={{ project: project?.id, chat: chat?.id }} open={(project, chat) => void select(project, chat)} />}
         {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={subject?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
@@ -717,15 +722,6 @@ export function Workspace({ language, host, languageControl }: {
           <button aria-pressed={!accents[project.id]} onClick={() => markProject(project.id)}>
             <Icon name="folder" />{t.reset}{!accents[project.id] && <Icon name="check" />}
           </button>
-        </div>}
-        {modal === "settings" && <div className="settings-form">
-          {languageControl}
-          {updates.settings}
-          <Profiles language={language} projects={active} />
-          {project && <SkillInventory key={project.id + project.folder} project={project} language={language} />}
-          <AppearanceForm language={language} {...appearance} />
-          <button className="secondary" onClick={() => setModal("root")}><Icon name="folder" />{t.root}</button>
-          {!firstRun && <button className="secondary" onClick={() => setModal("sidebarSettings")}><Icon name="sliders" />{t.sidebarSettings}</button>}
         </div>}
         {modal === "search" && <>
           <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
@@ -744,7 +740,7 @@ export function Workspace({ language, host, languageControl }: {
               } />}
           </div>
         </>}
-        {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit" || modal === "root") &&
+        {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit") &&
           <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
         {(modal === "child" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
@@ -761,17 +757,6 @@ export function Workspace({ language, host, languageControl }: {
           {modal === "child" && subjectRoot && <><small>{t.childHint}</small><Worktree project={subjectRoot} language={language} /></>}
           <div className="form-buttons"><button type="button" onClick={() => closeModal()}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : t.child}</button></div>
         </form>}
-        {modal === "archive" && <>
-          {!archived.length && !archivedChats.length && <small>{t.noArchive}</small>}
-          {archived.map(p => <div key={p.id} className="row archived">
-            <span>{p.name}</span>
-            <button onClick={() => run({ type: "archiveProject", value: false }, { project: p.id, chat: null })}>{t.restore}</button>
-          </div>)}
-          {archivedChats.map(c => <div key={c.id} className="row archived">
-            <span>{activeNames.get(c.project)} · {c.title}</span>
-            <button onClick={() => run({ type: "archiveChat", value: false }, { project: c.project, chat: c.id })}>{t.restore}</button>
-          </div>)}
-        </>}
         {(modal === "remove" || modal === "delete") && <>
           <b>{modal === "remove" ? project?.name : subject?.title}</b>
           <p>{modal === "remove" ? t.removeWarning : t.deleteWarning}</p>

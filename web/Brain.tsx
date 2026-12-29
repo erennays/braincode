@@ -96,7 +96,8 @@ function Connection({ selection, language, brain }: { selection: Selection; lang
   const [edited, setCode] = useState<string>();
   const code = edited ?? destination ?? "";
   const held = moved.filter(m => m.project === selection.project && !m.forwarded);
-  return <>
+  const draft = (vault === null && (folder !== "~/Brain" || !!source)) || (edited !== undefined && edited !== destination);
+  return <div className="brain-connection" data-draft={draft}>
     {vault === null && <>
       <p>{t.trust}</p>
       <div className="row"><input aria-label={t.folder} value={folder} onChange={e => setFolder(e.target.value)} />
@@ -143,7 +144,7 @@ function Connection({ selection, language, brain }: { selection: Selection; lang
         <div className="row" key={m.id}><span>{m.path}<small>{m.target}</small></span>
           <button type="button" onClick={() => void request("restore", { id: m.id, owner: m.chat, reply: m.reply })}>{t.back}</button></div>)}</details>}
     </>}
-  </>;
+  </div>;
 }
 
 export function BrainSettings({ selection, language }: { selection: Selection; language: Language }) {

@@ -1,8 +1,7 @@
 import { useLayoutEffect, useState } from "react";
-import type { Language } from "./language";
 
 const key = "braincode.appearance";
-const defaults = {
+export const defaults = {
   mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system",
   wrap: false, compact: false, reduce: false,
 };
@@ -52,43 +51,4 @@ export function useAppearance() {
     catch { /* Keep the selection in memory if storage is unavailable. */ }
   }
   return { settings, change };
-}
-
-const copy = {
-  en: {
-    mode: "Mode", light: "Light", dark: "Dark", system: "System", paper: "Paper", linen: "Linen",
-    black: "Black", charcoal: "Charcoal", slate: "Slate", font: "Message font", mono: "Monospace", clock: "Time format",
-    auto: "Automatic", wrap: "Wrap long lines in files", compact: "Compact sidebar", reduce: "Reduce motion",
-    reset: "Restore defaults", local: "Changes apply to this device.",
-  },
-  tr: {
-    mode: "Mod", light: "Açık", dark: "Koyu", system: "Sistem", paper: "Kâğıt", linen: "Keten",
-    black: "Siyah", charcoal: "Kömür", slate: "Arduvaz", font: "Mesaj yazı tipi", mono: "Eş aralıklı", clock: "Saat biçimi",
-    auto: "Otomatik", wrap: "Uzun kod satırlarını böl", compact: "Kenar çubuğunu sıklaştır", reduce: "Hareketi azalt",
-    reset: "Varsayılanlara dön", local: "Değişiklikler bu cihazda geçerli.",
-  },
-};
-
-export function AppearanceForm({ language, settings, change }: ReturnType<typeof useAppearance> & { language: Language }) {
-  const t = copy[language];
-  const fields = {
-    mode: { dark: t.dark, light: t.light, system: t.system },
-    dark: { black: t.black, charcoal: t.charcoal, slate: t.slate },
-    light: { paper: t.paper, linen: t.linen },
-    font: { system: "Inter", mono: t.mono },
-    clock: { auto: t.auto, "12": language === "tr" ? "12 saat" : "12 hours", "24": language === "tr" ? "24 saat" : "24 hours" },
-  };
-  return <div className="appearance-form">
-    {(Object.keys(fields) as (keyof typeof fields)[]).map(name =>
-      <label key={name}>{t[name]}
-        <select name={name} value={settings[name]} onChange={event => change({ [name]: event.target.value })}>
-          {Object.entries(fields[name]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>)}
-    {(["wrap", "compact", "reduce"] as const).map(name =>
-      <label key={name}>{t[name]}
-        <input name={name} type="checkbox" checked={settings[name]} onChange={event => change({ [name]: event.target.checked })} />
-      </label>)}
-    <div className="row"><small>{t.local}</small><button onClick={() => change(defaults)}>{t.reset}</button></div>
-  </div>;
 }

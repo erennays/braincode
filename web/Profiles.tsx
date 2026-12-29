@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { post, type Project, type Provider } from "./workspaceApi";
 import { agentNotice } from "./agentCopy";
 import { providers, providerNames } from "./agents";
+import { ProviderLogo } from "./Logo";
 import type { Language } from "./language";
 
 export type Profile = { fallbacks?: Record<number,string>; issue?: string | null; quota?: string; executable?: string | null; id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
@@ -25,14 +26,17 @@ export function Profiles({ language, projects }: { language: Language; projects:
     finally { lock(false); }
   }
   useEffect(() => { void run({ type: "list" }); }, []);
-  return <details>
-    <summary>{tr ? "Ajan profilleri" : "Agent profiles"}</summary>
+  const draft = !!form && !rows.includes(form) && !!(form.name || form.executable);
+  return <div data-draft={draft}>
     <fieldset disabled={busy} className="settings-form">
       <small>{tr ? "Aynı başlatıcıyı kullanan profiller CLI girişini ve kotayı paylaşabilir. Farklı bir dosya seçmek ayrı hesap açmaz." : "Profiles using the same launcher may share a CLI login and allowance. Selecting another executable does not create an account."}</small>
       {error && <p role="alert">{tr ? "İşlem başarısız. Adı kontrol et veya listeyi yenile." : "Operation failed. Check the name or refresh."}</p>}
       {!form ? <>
-        {rows.map(p => <div key={p.id}><button className="secondary" onClick={() => edit(p)}>{providerNames[p.provider]} · {p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</button>
-          <small>{p.executable ? tr ? "Oturum izolasyonu doğrulanamadı" : "Session isolation unverified" : tr ? "Paylaşılan oturum" : "Shared session"}</small>
+        {!!rows.length && <div className="set-group">{rows.map(p => <div className="profile" key={p.id}>
+          <div className="row"><ProviderLogo provider={p.provider} />
+            <span><b>{p.name === providerNames[p.provider] ? p.name : providerNames[p.provider] + " · " + p.name}{!p.enabled && (tr ? " (Kapalı)" : " (Disabled)")}</b>
+              <small>{p.executable ? tr ? "Oturum izolasyonu doğrulanamadı" : "Session isolation unverified" : tr ? "Paylaşılan oturum" : "Shared session"}</small></span>
+            <button className="secondary" aria-label={(tr ? "Düzenle · " : "Edit · ") + p.name} onClick={() => edit(p)}>{tr ? "Düzenle" : "Edit"}</button></div>
           {projects.filter(j => eligible(p,j.id)).map(j => {
             const targets = rows.filter(q => q.provider === p.provider && q.quota !== p.quota && !q.issue && eligible(q,j.id));
             const saved = p.fallbacks?.[j.id];
@@ -46,7 +50,7 @@ export function Profiles({ language, projects }: { language: Language; projects:
             </label>;
           })}
           {p.issue && <small>{agentNotice(language,p.issue)}</small>}
-        </div>)}
+        </div>)}</div>}
         <button className="primary" onClick={() => edit({ id: "", provider: "codex", name: "", enabled: true, all: false, projects: [], version: 0, config: 1 })}>{tr ? "Profil ekle" : "Add profile"}</button>
       </> : <>
         <select aria-label={tr ? "Sağlayıcı" : "Provider"} disabled={!!form.id} value={form.provider} onChange={e => edit({...form, provider: e.target.value as Provider})}>
@@ -67,5 +71,5 @@ export function Profiles({ language, projects }: { language: Language; projects:
       </>}
       <button className="secondary" onClick={() => run({type:"list"})}>{form ? tr ? "Vazgeç" : "Cancel" : tr ? "Yeniden tara" : "Rescan"}</button>
     </fieldset>
-  </details>;
+  </div>;
 }

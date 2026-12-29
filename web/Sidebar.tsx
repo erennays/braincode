@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 import { LabelText } from "./Labels";
 import type { Language } from "./language";
 import type { Color } from "./projectColors";
+import type { Section } from "./settingsIndex";
 import { WindowControls } from "./WindowControls";
 import type { Chat, Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -41,7 +42,8 @@ type Props = {
   canGo: { back: boolean; forward: boolean };
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
-  show: (dialog: "group" | "search" | "add" | "settings" | "usage" | "automation" | "archive" | "sidebarSettings") => void;
+  show: (dialog: "group" | "search" | "add" | "usage") => void;
+  settings: (section?: Section) => void;
   refresh: () => void;
   /** Loads conversations that a scheduled message opened. */
   sync: () => void;
@@ -50,7 +52,7 @@ type Props = {
 };
 
 export function Sidebar(props: Props) {
-  const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
+  const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show, settings } = props;
   const t = workspaceCopy[language];
   const size = useWidth("sidebarWidth", { min: 208, max: 440, initial: 256 });
   const activity = useActivity(props.rendered);
@@ -134,17 +136,17 @@ export function Sidebar(props: Props) {
       <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
       <button className="square" title={t.group} aria-label={t.group} disabled={busy} onClick={() => show("group")}><Icon name="add" /></button>
       <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
-        onClick={() => show("sidebarSettings")}><Icon name="sliders" /></button>
+        onClick={() => settings("sidebar")}><Icon name="sliders" /></button>
     </div>
     <nav aria-label={t.projects}>
       {projects.map(group)}
-      {props.hidden > 0 && <button className="hidden-projects" onClick={() => show("sidebarSettings")}>{t.hiddenProjects} · {props.hidden}</button>}
+      {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}
     </nav>
     <div className="side-bottom">
-      <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => show("settings")}><Icon name="gear" /></button>
+      <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
-      <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => show("automation")}><Icon name="clock" /></button>
-      <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => show("archive")}><Icon name="archive" /></button>
+      <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => settings("automation")}><Icon name="clock" /></button>
+      <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => settings("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
     </div>
   </aside>;

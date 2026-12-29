@@ -1,3 +1,4 @@
+import { searchSettings } from "./settingsIndex";
 import { closed, closeTab, openTab, parsePanels, prunePanels, sideChat } from "./panels";
 import { eligible } from "./Bulk";
 import { agentCopy, agentNotice } from "./agentCopy";
@@ -349,4 +350,14 @@ test("panel tabs belong to one conversation and disappear with it", () => {
   expect(saved[3]).toEqual({ tabs: ["files"], active: "files", open: false });
   expect(prunePanels(saved, new Set([1]), new Set([5]))).toEqual({ 1: closeTab(view, "side:9") });
   expect([sideChat("side:9"), sideChat("files"), sideChat("side:0")]).toEqual([9, undefined, undefined]);
+});
+
+test("settings search covers both languages and either kind of i", () => {
+  expect(searchSettings("yazı tipi")).toEqual(["font"]);
+  expect(searchSettings("YAZI TİPİ")).toEqual(["font"]);
+  expect(searchSettings("message FONT")).toEqual(["font"]);
+  expect(searchSettings("koyu tema")[0]).toBe("dark");
+  expect(searchSettings("arsiv")).toContain("archive");
+  expect(searchSettings("qr")).toEqual(["devices"]);
+  expect([searchSettings("  "), searchSettings("zzz")]).toEqual([[], []]);
 });

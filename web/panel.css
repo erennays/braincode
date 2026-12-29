@@ -44,7 +44,7 @@
 .panel-surface .history { padding-inline: 14px; }
 .panel-surface .composer { width: calc(100% - 20px); margin-bottom: 12px; }
 .panel-agents { flex: 1; overflow: auto; padding: 10px 14px; }
-.panel-agents .subagents { max-height: none; font-size: 13px; }
+.panel-agents :is(.subagents, .subagents:has(*)) { max-height: none; font-size: 13px; }
 .brain-panel { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 12px 14px; font-size: 13px; }
 .brain-panel .brain-top small { margin-right: auto; flex: 1; min-width: 0; }
 .brain-panel textarea { height: auto; min-height: 38dvh; max-height: none; border: 1px solid var(--edge); border-radius: 8px; padding: 9px; background: var(--field); font-size: 13px; }
@@ -74,3 +74,4 @@
 }
 .context-menu button { display: flex; width: 100%; padding: 6px 10px; text-align: left; }
 .context-menu .destructive { color: var(--error); }
+.brain-connection { display: contents; }

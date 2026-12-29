@@ -39,7 +39,7 @@ export function InfoCard({ language, host, project, repository, editor, stamp, o
     {id && git && <>
       <div><Icon name="branch" /><span className="truncate" title={git.branch}>{git.branch}</span>
         {git.divergence && git.divergence !== "+0 -0" && <small>{git.divergence}</small>}</div>
-      <button disabled={!changed} onClick={() => openGit(true)}><Icon name="commit" /><span>{t.commit}</span></button>
+      <button disabled={!changed} onClick={() => openGit(true)}><Icon name="commit" />{t.commit}</button>
       <button onClick={() => openGit(false)} title={t.files + " · " + changed}><Icon name="diff" /><span>{t.changes}</span>
         <small className="line-count">
           {git.lines && git.lines[0] + git.lines[1] > 0 && <><span data-kind="+">+{git.lines[0]}</span> <span data-kind="-">−{git.lines[1]}</span></>}

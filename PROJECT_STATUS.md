@@ -2,6 +2,18 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Side panel, settings and turn summary — part 2
+
+The side panel opens on a list of surfaces and keeps them as tabs (`web/panels.ts` holds the pure state, `web/usePanel.ts` stores it per conversation in local storage). Hidden tabs stay mounted so drafts and terminals survive, and they stop polling. The terminal has one owner at a time: the panel or the drawer. Subagents render through a portal from the composer, which keeps one source of state.
+
+Settings is one lazily loaded dialog (`web/Settings.tsx`). `web/settingsIndex.ts` lists what search can find, in both languages. Visited sections stay mounted. A form that holds unsaved text sets `data-draft`, and closing asks first. Automation, the archive, sidebar settings and device pairing moved here from their own dialogs. Their old buttons open the matching section.
+
+Finished turns show their duration, changed files and commands, with the steps folded. The host derives the duration from message timestamps and leaves it out for interrupted turns. Provider marks come from Lobe Icons (MIT, in the notices).
+
+Two agents that connected at the same moment could fail with a storage error: the connection was saved in a deferred transaction that read before it wrote, and SQLite refuses that upgrade at once if another writer got in between. It now takes the write lock first. The parallel subagent test failed 2 of 192 runs under load before the fix and 0 of 384 after it.
+
+Linux passed 42 web, 42 Rust, 70 integration and 3 desktop tests (the signed-package test lacked signed inputs), formatting, notices and Clippy for Linux and Windows GNU. Chrome checks with the fixture agent covered every settings section and panel surface (side chat only at 1240×740) at 1920×1080, 1240×740, 900×700 and 390×844 in Black, Slate, Paper and Linen across English and Turkish without horizontal overflow, plus keyboard-only search, focus return, kept drafts and restoring from the archive. The main bundle is 565 kB, down from 590 kB. Real providers, physical phones and the packaged desktop window were not checked for this part.
+
 ## Visual foundation and everyday fixes — part 1
 
 The owner and phone pages use local Inter Variable 6.0.1 (Latin and Latin Extended). The composer groups tools under + and session actions under More actions. A new project draft lives in browser IndexedDB until submission. Submission saves the conversation, working folder choice and first draft together. Schema 30 uses the backed-up migration path from 29 and tracks first requests and read results. A draft version can be claimed only once. After a reload during connection, review the saved draft and retry manually. A local note can also start a conversation.

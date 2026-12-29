@@ -6,7 +6,7 @@ import { getHost, type HostInfo } from "./host";
 import { parsePreference, resolveLanguage, type Language } from "./language";
 import "./style.css";
 import { Icon } from "./Icon";
-import { Devices, PairingPage } from "./Pairing";
+import { PairingPage } from "./Pairing";
 import { Workspace } from "./Workspace";
 
 const repository = "https://github.com/erennays/braincode";
@@ -42,7 +42,7 @@ function Notices({ text }: { text: Text }) {
   );
 }
 
-function Host({ text, language }: { text: Text; language: Language }) {
+function Host({ text, language, devices }: { text: Text; language: Language; devices: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
   const [host, setHost] = useState<HostInfo | null>();
   async function refresh() {
@@ -88,7 +88,7 @@ function Host({ text, language }: { text: Text; language: Language }) {
           <Icon name="refresh" />{host === null ? text.retry : text.refresh}
         </button>
       </div>
-      <Devices language={language} />
+      <button className="devices" onClick={() => { panel.current?.close(); devices(); }}><Icon name="lock" />{text.devices}</button>
       <footer>
         <a href={repository} target="_blank" rel="noreferrer">{text.project}<Icon name="link" /></a>
         <a href={repository + "/issues/new"} target="_blank" rel="noreferrer">{text.report}<Icon name="link" /></a>
@@ -118,7 +118,7 @@ function App() {
   if (location.pathname === "/pair") return <PairingPage language={language} />;
 
   return (
-    <Workspace language={language} host={<Host text={text} language={language} />} languageControl={
+    <Workspace language={language} host={devices => <Host text={text} language={language} devices={devices} />} languageControl={
         <label className="language"><Icon name="globe" />
           <select aria-label={text.language} value={preference} onChange={event => {
             const next = parsePreference(event.target.value);

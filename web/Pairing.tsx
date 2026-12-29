@@ -75,9 +75,8 @@ type Inventory = { port: number; grants: Grant[]; invitation: string | null };
 type Action = { type: "list" } | { type: "invite"; name: string; readable: boolean }
   | { type: "manage"; id: string; enabled: boolean } | { type: "revoke"; id: string };
 
-export function Devices({ language }: { language: Language }) {
+export function DevicePanel({ language, visible }: { language: Language; visible: boolean }) {
   const t = copy[language];
-  const dialog = useRef<HTMLDialogElement>(null);
   const [grants, list] = useState<Grant[]>([]);
   const [invited, invite] = useState<{ id: string; path: string }>();
   const shown = useRef<HTMLDivElement>(null);
@@ -94,7 +93,7 @@ export function Devices({ language }: { language: Language }) {
   const status = (type: "status" | "open" | "close") => post<Phone>("phone", { type }, undefined, 20000);
 
   useEffect(() => {
-    if (!phone || busy) return;
+    if (!phone || busy || !visible) return;
     const current = sequence.current;
     const timer = setTimeout(async () => {
       try {
@@ -104,7 +103,12 @@ export function Devices({ language }: { language: Language }) {
       } catch { if (current === sequence.current) setFailure(true); }
     }, 3000);
     return () => clearTimeout(timer);
-  }, [phone, busy]);
+  }, [phone, busy, visible]);
+  const start = useEffectEvent(() => manage({ type: "list" }));
+  useEffect(() => {
+    void start();
+    return () => { sequence.current++; };
+  }, []);
 
   async function manage(action: Action | { type: "open" | "close" }) {
     const current = ++sequence.current;
@@ -140,80 +144,64 @@ export function Devices({ language }: { language: Language }) {
     if (link) shown.current?.scrollIntoView({ block: "start" });
   }, [link]);
 
-  return <>
-    <button className="devices" onClick={() => {
-      dialog.current?.showModal();
-      void manage({ type: "list" });
-    }}><Icon name="lock" />{t.devices}</button>
-    <dialog className="device-dialog" ref={dialog} aria-labelledby="devices-title" onClose={() => {
-      sequence.current++;
-      setPhone(undefined);
-      invite(undefined);
-      setName("");
-      list([]);
-    }}>
+  return <div className="device-panel">
+    <div className="phone-access">
       <div className="row">
-        <h2 id="devices-title">{t.devices}</h2>
-        <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        <strong role="status">{!phone ? t.loading : phone.address ? t.open : t.closed}</strong>
+        {phone && !phone.address && <button className="secondary" disabled={busy} onClick={() => manage({ type: "open" })}>
+          {phone.error ? t.retry : t.openPhone}
+        </button>}
+        {phone?.enabled && <button className="secondary" disabled={busy} onClick={() => manage({ type: "close" })}>{t.closePhone}</button>}
       </div>
-      <div className="phone-access">
-        <div className="row">
-          <strong role="status">{!phone ? t.loading : phone.address ? t.open : t.closed}</strong>
-          {phone && !phone.address && <button className="secondary" disabled={busy} onClick={() => manage({ type: "open" })}>
-            {phone.error ? t.retry : t.openPhone}
-          </button>}
-          {phone?.enabled && <button className="secondary" disabled={busy} onClick={() => manage({ type: "close" })}>{t.closePhone}</button>}
-        </div>
-        {phone?.error && <p role="alert">{t[phone.error]}</p>}
-        {phone?.address && <code>{phone.address}/pair</code>}
-        {phone?.address && !link && <p>{t.needInvite}</p>}
-        <p>{t.awake}</p>
-      </div>
-      {phone && !phone.address && <p>{t.local}</p>}
-      <small>{t.scope}</small>
-      <form onSubmit={event => { event.preventDefault(); void manage({ type: "invite", name: name.trim(), readable }); }}>
-        <label htmlFor="device-name">{t.name}</label>
-        <input id="device-name" autoComplete="off" value={name} required maxLength={64} onChange={event => setName(event.target.value)} />
-        <label className="sharing"><input type="checkbox" checked={readable} onChange={event => setReadable(event.target.checked)} />{t.read}</label>
-        <div className="row">
-          <button type="submit" className="primary" disabled={busy || !name.trim()}>{t.create}</button>
-          <button type="button" className="refresh" disabled={busy} onClick={() => manage({ type: "list" })}>
-            <Icon name="refresh" />{t.refresh}
-          </button>
-        </div>
-      </form>
-      {failure && <p role="alert">{t.failed}</p>}
-      {link && <div className="invitation" ref={shown}>
-        {phone?.address && <Suspense fallback={<div className="invitation-code" />}><InvitationCode link={link} alt={t.qr} /></Suspense>}
-        <label htmlFor="device-link">{t.link}</label>
-        <input id="device-link" readOnly value={link} onFocus={event => event.target.select()} />
-        <button className="secondary" onClick={async () => {
-          try { await navigator.clipboard.writeText(link); notify(t.copied); }
-          catch { notify(t.select); }
-        }}>{t.copy}</button> <small role="status">{message}</small>
-      </div>}
-      {!grants.length && !busy && !failure && <p>{t.empty}</p>}
-      {grants.map(grant => <div className="grant row" key={grant.id} data-pending={grant.pending}>
-        <div><bdi>{grant.name}</bdi>
-          <small>{grant.manageable ? t.managing : grant.readable ? t.readOnly : t.status}</small>
-          <small>{grant.pending ? t.pending : t.active} · {new Date((grant.pending ? grant.expires : grant.updated) * 1000)
-            .toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</small>
-          {grant.readable && !grant.pending && <>
-            <label className="sharing">
-              <input type="checkbox" role="switch" checked={grant.manageable} disabled={busy}
-                aria-describedby={"risk-" + grant.id} aria-label={t.managing + " · " + grant.name}
-                onChange={event => manage({ type: "manage", id: grant.id, enabled: event.target.checked })} />
-              {t.managing}
-            </label>
-            <small id={"risk-" + grant.id}>{t.risk}</small>
-          </>}
-        </div>
-        <button className="secondary" disabled={busy} onClick={() => manage({ type: "revoke", id: grant.id })}>
-          {grant.pending ? t.cancel : t.revoke}
+      {phone?.error && <p role="alert">{t[phone.error]}</p>}
+      {phone?.address && <code>{phone.address}/pair</code>}
+      {phone?.address && !link && <p>{t.needInvite}</p>}
+      <p>{t.awake}</p>
+    </div>
+    {phone && !phone.address && <p>{t.local}</p>}
+    <small>{t.scope}</small>
+    <form data-draft={!!name} onSubmit={event => { event.preventDefault(); void manage({ type: "invite", name: name.trim(), readable }); }}>
+      <label htmlFor="device-name">{t.name}</label>
+      <input id="device-name" autoComplete="off" value={name} required maxLength={64} onChange={event => setName(event.target.value)} />
+      <label className="sharing"><input type="checkbox" checked={readable} onChange={event => setReadable(event.target.checked)} />{t.read}</label>
+      <div className="row">
+        <button type="submit" className="primary" disabled={busy || !name.trim()}>{t.create}</button>
+        <button type="button" className="refresh" disabled={busy} onClick={() => manage({ type: "list" })}>
+          <Icon name="refresh" />{t.refresh}
         </button>
-      </div>)}
-    </dialog>
-  </>;
+      </div>
+    </form>
+    {failure && <p role="alert">{t.failed}</p>}
+    {link && <div className="invitation" ref={shown}>
+      {phone?.address && <Suspense fallback={<div className="invitation-code" />}><InvitationCode link={link} alt={t.qr} /></Suspense>}
+      <label htmlFor="device-link">{t.link}</label>
+      <input id="device-link" readOnly value={link} onFocus={event => event.target.select()} />
+      <button className="secondary" onClick={async () => {
+        try { await navigator.clipboard.writeText(link); notify(t.copied); }
+        catch { notify(t.select); }
+      }}>{t.copy}</button> <small role="status">{message}</small>
+    </div>}
+    {!grants.length && !busy && !failure && <p>{t.empty}</p>}
+    {grants.map(grant => <div className="grant row" key={grant.id} data-pending={grant.pending}>
+      <div><bdi>{grant.name}</bdi>
+        <small>{grant.manageable ? t.managing : grant.readable ? t.readOnly : t.status}</small>
+        <small>{grant.pending ? t.pending : t.active} · {new Date((grant.pending ? grant.expires : grant.updated) * 1000)
+          .toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</small>
+        {grant.readable && !grant.pending && <>
+          <label className="sharing">
+            <input type="checkbox" role="switch" checked={grant.manageable} disabled={busy}
+              aria-describedby={"risk-" + grant.id} aria-label={t.managing + " · " + grant.name}
+              onChange={event => manage({ type: "manage", id: grant.id, enabled: event.target.checked })} />
+            {t.managing}
+          </label>
+          <small id={"risk-" + grant.id}>{t.risk}</small>
+        </>}
+      </div>
+      <button className="secondary" disabled={busy} onClick={() => manage({ type: "revoke", id: grant.id })}>
+        {grant.pending ? t.cancel : t.revoke}
+      </button>
+    </div>)}
+  </div>;
 }
 
 type Item = { id: number; name: string };

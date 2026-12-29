@@ -33,7 +33,7 @@ Reopen the app to continue. The desktop and browser share saved data under the s
 
 Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Alt+Left or Alt+Right to go back and forward. Enter sends a message and Shift+Enter adds a line. On macOS, use Command in place of Ctrl.
 
-Use **Sidebar settings** beside **Projects** to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
+Use **Sidebar settings** beside **Projects**, or **Settings → Sidebar**, to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
 
 Open **Manage conversations** on the project page or **More actions → Manage conversations** to preselect the current conversation. Enable **All projects** to include conversations from other projects on this host. Select one or more rows, choose an action and review the eligible count before applying it. Pins appear first. Restore archived conversations from **Archived**. Moves skip running conversations, entries already at the destination, linked agents and conversations with fixed schedules. Choose whether to keep each working folder or use the destination. Each change is independent. If any fail, review the reasons and retry the remaining selection. Automatic completion exceptions are stored, but no completion rule runs yet.
 
@@ -43,7 +43,7 @@ Use the pin icon beside a message to save its position on this device. The pinne
 
 Agent replies format Markdown, tables, lists and fenced code blocks with lazy-loaded syntax highlighting for labeled languages, in both the main workspace and the paired reader. Raw HTML and remote images are never rendered as active content. Use **Copy table** for tab-separated spreadsheet data. Formula-like cells are prefixed with an apostrophe. Each code block has a **Copy code** button, and completed replies offer **Copy Markdown** and **Show source**. Blocks over 32,768 UTF-16 units skip highlighting. Reply segments over 131,072 units use plain text. When clipboard access is blocked, a selection dialog opens so you can copy manually. In the desktop app, links in replies offer **Copy link** instead of opening an external window.
 
-Open the **More actions** menu in a project or conversation to rename or archive it. **Archived** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
+Open the **More actions** menu in a project or conversation to rename or archive it. The same menu opens when you right-click a conversation in the sidebar or select the title above a conversation. **Settings → Archive** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
 
 The database is an unencrypted local SQLite file. Set `BRAINCODE_DATA_DIR` to a private directory to override the default location before starting either client. The default directory is `com.erennays.braincode` under the user's local data directory on Linux, LocalAppData on Windows or Application Support on macOS. Keep the host on a trusted machine. Other local applications can access the owner interface. Do not forward the listener or expose it to a network.
 
@@ -95,7 +95,7 @@ Type `/` at the start of an empty message and filter by name or description. Use
 
 Connected Claude and ACP sessions can advertise commands. Choosing one inserts its invocation. Choosing a skill inserts a request to use its project-relative descriptor. Review the draft before sending. The menu does not execute scripts, install skills or change agent profiles. The agent needs access to read the selected file.
 
-Open **Settings → Project skills** to refresh the inventory and search by name or description when at least five skills are available. BrainCode looks for `<name>/SKILL.md` in these folders in the current project:
+Open **Settings → Skills** to refresh the inventory and search by name or description when at least five skills are available. BrainCode looks for `<name>/SKILL.md` in these folders in the current project:
 
 - `.agents/skills` for shared project instructions
 - `.claude/skills` for Claude
@@ -142,7 +142,7 @@ To bring work back from a branch, open its original conversation and connect the
 
 ## Use Brain memory
 
-BrainCode can work with a local Markdown memory folder that provides its own `beyin.py` program. The feature is off until you choose **+ → Brain**, enter the folder and select **Trust and connect**. This runs `beyin.py` with your account permissions, so connect only a folder you trust. Python 3 must be available on the host. For a new setup, create an empty folder and enter its path. Download the [official release](https://github.com/avenoxai/avenoxbeyin/releases/latest), verify its ZIP against the published SHA-256 and extract it. Choose **Set up a new Brain**, enter the extracted folder containing `scripts/install_v3.py` and confirm **Install and connect**. This runs the installer as you and can create local hooks and skills. BrainCode does not bundle the engine.
+BrainCode can work with a local Markdown memory folder that provides its own `beyin.py` program. The feature is off until you choose **Second Brain** in the side panel or **Settings → Second Brain**, enter the folder and select **Trust and connect**. This runs `beyin.py` with your account permissions, so connect only a folder you trust. Python 3 must be available on the host. For a new setup, create an empty folder and enter its path. Download the [official release](https://github.com/avenoxai/avenoxbeyin/releases/latest), verify its ZIP against the published SHA-256 and extract it. Choose **Set up a new Brain**, enter the extracted folder containing `scripts/install_v3.py` and confirm **Install and connect**. This runs the installer as you and can create local hooks and skills. BrainCode does not bundle the engine.
 
 Search the memory, open the project note or enter a note path. Project notes are matched by name in `300-Projects`, `Projects` or `Projeler`. Only Markdown notes are available. Hidden folders and agent instruction files are excluded. **Save note** changes the local file and refuses to overwrite a note that changed elsewhere. **Load Git version** brings the last committed copy into the editor for review before saving.
 
@@ -188,7 +188,7 @@ Stopping a turn, a failed response or a host restart leaves the remaining entrie
 
 ## Schedule a message
 
-Select the clock at the bottom of the sidebar to open **Automation**. A scheduled message goes to an agent once or on chosen weekdays at a fixed time. Times follow the clock and time zone of the computer that runs BrainCode. Choose the project, agent, model and permissions, then either a new conversation for every run or one existing conversation. Entries can be paused, edited, deleted or started with **Run now**. The last five runs stay visible with a link to their conversation.
+Select the clock at the bottom of the sidebar to open **Settings → Automation**. A scheduled message goes to an agent once or on chosen weekdays at a fixed time. Times follow the clock and time zone of the computer that runs BrainCode. Choose the project, agent, model and permissions, then either a new conversation for every run or one existing conversation. Entries can be paused, edited, deleted or started with **Run now**. The last five runs stay visible with a link to their conversation.
 
 BrainCode must be open and the computer awake. A message that is more than a minute late is marked **Missed** and never sent afterwards. This applies to one-time and repeating entries, so opening the app does not use your allowance unexpectedly. Nothing is retried automatically. A run is also skipped when the previous one is still active, the agent is busy, the reported usage limit is reached, or the project, conversation or folder is unavailable.
 
@@ -198,7 +198,7 @@ An idle agent disconnects after 15 minutes. A later run in the same conversation
 
 ## Work in two conversations
 
-With a conversation open and at least two active conversations, choose **More actions → Open side by side**. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the file or Git panel or narrowing the window below 1050 pixels temporarily hides the second pane.
+With a conversation open and at least two active conversations, choose **More actions → Open side by side**. The second conversation can belong to a different project. Each pane keeps its messages, draft and agent session. The highlighted heading shows the focused pane. Project tools and the main toolbar stay with the primary conversation. Opening the side panel or narrowing the window below 1050 pixels temporarily hides the second pane. To keep another conversation in the side panel instead, open **Side chat** there.
 
 Use **Swap panes** to reverse the layout. Drag the divider or focus it and use the left and right arrow keys. Home and End choose 28% and 72%. Enter or a double-click restores equal widths. The device remembers the width. **Close second pane** leaves the other conversation and running agents intact. Refreshing the workspace removes an archived or deleted second conversation from the layout.
 
@@ -207,7 +207,7 @@ Use **Swap panes** to reverse the layout. Drag the divider or focus it and use t
 A paired phone or tablet can read projects and conversations and follow a reply while the agent works. Management is off by default, including for existing devices. Files, the terminal and settings stay on the computer. This uses your own [Tailscale](https://tailscale.com) network. There is no BrainCode account or server, and the address is not on the public internet.
 
 1. Install Tailscale on both devices, sign in with the same account and enable HTTPS certificates for the network.
-2. Select **Local host → Device pairing → Open to phone**. Enter a device name and choose **Create invitation**.
+2. Open **Settings → Phone and tablet** and choose **Open to phone**. Enter a device name and choose **Create invitation**.
 3. Scan the QR code with the phone. To pair in the browser, choose **Pair this browser**.
 4. To use a home-screen app, choose **Copy invitation** first, add the page to the home screen, open it there, paste the invitation and pair. iPhone and iPad can keep a home-screen app's session separate from Safari.
 
@@ -215,7 +215,7 @@ The page refreshes while visible, about every two seconds during a reply. The co
 
 ### Continue work from your phone
 
-On the computer, refresh **Device pairing** after pairing. Turn on **Can manage** for a device with read access. Anyone holding that phone can direct the agent and approve commands on your computer. This applies to every active conversation in every active project. Turn the switch off to return to read-only access without pairing again. Closing phone access blocks management until you reopen it. Revoking a device ends its session. These changes do not undo accepted actions or stop work already running.
+On the computer, refresh **Settings → Phone and tablet** after pairing. Turn on **Can manage** for a device with read access. Anyone holding that phone can direct the agent and approve commands on your computer. This applies to every active conversation in every active project. Turn the switch off to return to read-only access without pairing again. Closing phone access blocks management until you reopen it. Revoking a device ends its session. These changes do not undo accepted actions or stop work already running.
 
 Open an existing conversation and go to its newest messages. **Send** uses the live agent, model, effort and permissions. During a run, **Add to queue** saves a follow-up. **Stop** leaves queued work paused. Review the entire request, scrolling inside long details, before choosing **Allow** or **Decline**. Each choice applies once. Answer questions with the available choices or text.
 
@@ -227,8 +227,8 @@ Unsent message text stays in this browser's storage, separate from the computer'
 
 Without phone access, invitations use a local link to test the lifecycle on one computer. The host listens on loopback only. The reader runs on a separate, automatically assigned loopback port. With phone access closed, the reader allows only pairing, reading and disconnection. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
 
-1. Select **Local host → Device pairing**. Enter a device name. Leave **Read active projects, conversations and their messages** checked for read-only access or clear it for connection status only. Choose **Create invitation**.
-2. Copy the link before refreshing or closing the dialog. It is shown once, works once and expires after ten minutes. Keep it private.
+1. Open **Settings → Phone and tablet**. Enter a device name. Leave **Read active projects, conversations and their messages** checked for read-only access or clear it for connection status only. Choose **Create invitation**.
+2. Copy the link before refreshing or closing Settings. It is shown once, works once and expires after ten minutes. Keep it private.
 3. Open it in a second browser profile on the same computer and choose **Pair this browser**. The browser must accept secure cookies on loopback. Choose a project and a conversation to read saved messages. Use **Older messages** and **Newer messages** to page through long conversations. Refresh to check for updates.
 4. On the host, refresh the device list. Choose **Revoke access** and refresh the paired page to verify that the session no longer works. You can also cancel unused invitations or disconnect from the paired page.
 
@@ -236,13 +236,21 @@ Read access covers all active projects and conversations, including their full s
 
 The reader port can change when the host restarts. The paired browser remembers its device ID, so opening `/pair` at the same address resumes the session. For a local link whose port changed, open the new address followed by `/pair#device=` and the same device ID. The device ID alone does not authorize access. A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
 
-## Appearance
+## Side panel
 
-Open **Settings** from the sidebar or the welcome screen. The host serves the Latin and Latin Extended subsets of Inter locally. The dark palette is black by default, with Charcoal and Slate as alternatives. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
+The button at the right end of the header opens the side panel. It asks what to open: Terminal, Files, Changes, Pull request, Second Brain, Subagents or another conversation as a side chat. Press the letter beside an entry to open it. Each one becomes a tab, and **+** adds more. Every conversation remembers its own tabs on this device. Drag the edge of the panel to resize it, or maximize it and press Escape to return. The terminal can sit in the side panel or below the conversation.
+
+## Settings
+
+Open **Settings** from the sidebar or the welcome screen. Sections are listed on the left. Search covers every setting by name and description in English and Turkish. Settings asks before it closes with text you have not saved.
+
+### Appearance
+
+The host serves the Latin and Latin Extended subsets of Inter locally. The dark palette is black by default, with Charcoal and Slate as alternatives. Choose a light and a dark palette, then select a fixed mode or follow the system. Changes apply immediately, including to open terminals. You can change the message font, time format, file wrapping, sidebar density and motion. System reduced motion always takes precedence. These choices stay in local browser or desktop storage for the current origin.
 
 ## Manage agent profiles
 
-Open **Settings → Agent profiles** to add a named preset for Codex, Claude, Antigravity, Copilot or ACP. Check individual projects or choose **All projects** to include future projects too. Projects sharing a folder have separate grants. Rescan checks launcher availability without starting a CLI. A connection can report a numeric CLI version and available models.
+Open **Settings → Accounts and models** to add a named preset for Codex, Claude, Antigravity, Copilot or ACP. Check individual projects or choose **All projects** to include future projects too. Projects sharing a folder have separate grants. Rescan checks launcher availability without starting a CLI. A connection can report a numeric CLI version and available models.
 
 Leave the executable blank to use the existing host launcher. An override must be an absolute path to a trusted executable (an .exe on Windows). BrainCode supplies its own provider flags. A custom ACP executable must speak ACP without extra arguments. The profile editor accepts no additional flags, environment variables or credentials. The CLI inherits the host environment subject to BrainCode's launcher filtering. Keep secrets out of names and paths.
 
@@ -322,7 +330,7 @@ Only connect trusted executables to trusted projects. The agent starts in the se
 
 ## Project files
 
-Open the right panel from the header and choose **Files** to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
+Open the side panel from the header and choose **Files** to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
 
 Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
 
@@ -330,7 +338,7 @@ Choose **More actions → Project color** to mark a project folder in the sideba
 
 ## Inspect Git changes
 
-Open a trusted repository root and choose **Git** in the right panel. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
+Open a trusted repository root and choose **Changes** in the side panel. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
 
 Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
 
@@ -348,7 +356,7 @@ Choose **Review** to check the repository, branches, source commit, draft settin
 
 ### Commit and push
 
-Open **Git** in the side panel. Use **+** and **−** to choose what goes into the next commit, or review the full file list and explicitly confirm **Commit everything** when nothing is staged. A changed path list requires a new review. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
+Open **Changes** in the side panel. Use **+** and **−** to choose what goes into the next commit, or review the full file list and explicitly confirm **Commit everything** when nothing is staged. A changed path list requires a new review. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
 
 ### Open in VS Code
 
@@ -362,7 +370,7 @@ The composer warns when the selected agent reports a warning or uses at least 80
 
 Choose **Switch agent** to compare eligible profiles. Profiles sharing the current quota source are excluded. For each other source, BrainCode compares the smallest remaining percentage across applicable windows. Known values come before unknown values. The first section suggests profiles of the same provider. Select another provider manually in the second section. No profile is switched automatically.
 
-Under **Settings → Agent profiles**, choose one preferred fallback for a project and source profile or select **None** to clear it. The preference puts an eligible same-provider alternative first among profiles with the same reporting certainty. It grants no permission to send. Changing either launch configuration or revoking project access clears the affected preference.
+Under **Settings → Accounts and models**, choose one preferred fallback for a project and source profile or select **None** to clear it. The preference puts an eligible same-provider alternative first among profiles with the same reporting certainty. It grants no permission to send. Changing either launch configuration or revoking project access clears the affected preference.
 
 Confirming a switch leaves the new profile disconnected. Read-only stays read-only and edit access returns to **Ask first**. The draft and its files stay in place. Review any handoff again. The host uses the last catalog reported for this project and profile configuration. If the current model is absent, review the declared default or choose a model. Connect to check an unknown catalog. Check billing before you send.
 
@@ -386,7 +394,7 @@ Run `npm run build:desktop` to produce the optimized executable in `target/relea
 
 ## Check for updates
 
-Choose **Settings → Check for updates** to compare the host version with the latest stable BrainCode release on GitHub. You can also enable **Check GitHub when BrainCode starts** on this device. It is off by default. The request goes directly to GitHub without credentials or workspace data.
+Choose **Settings → Updates → Check for updates** to compare the host version with the latest stable BrainCode release on GitHub. You can also enable **Check GitHub when BrainCode starts** on this device. It is off by default. The request goes directly to GitHub without credentials or workspace data.
 
 Choose **View downloads** to open the official release page. Nothing downloads or installs automatically. Dismissing the banner hides that version on this device. You can still find it in Settings. If a check fails, check your connection and retry later.
 

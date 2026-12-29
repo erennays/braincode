@@ -103,7 +103,7 @@ export function ProjectForm({ kind, state, project, text, run, inline = false, b
   const [shared, setShared] = useState(editing ? project!.shared : group);
   const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
   const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
-  return <form className="project-form" onSubmit={e => {
+  return <form className="project-form" data-draft={kind === "root" && folder.trim() !== (state.root ?? "")} onSubmit={e => {
     e.preventDefault();
     if (kind === "root") void run({ type: "root", folder: folder.trim() || null });
     else if (editing) void run({ type: "edit", name, folder: folder.trim(), shared });

@@ -49,10 +49,10 @@ const copy = {
 
 type Props = {
   language: Language; projects: Project[]; chats: Chat[]; current: { project?: number; chat?: number };
-  open: (project: number, chat: number) => void;
+  open: (project: number, chat: number) => void; visible: boolean;
 };
 
-export function Automation({ language, projects, chats, current, open }: Props) {
+export function Automation({ language, projects, chats, current, open, visible }: Props) {
   const t = copy[language];
   const [profiles, setProfiles] = useState<Profile[]>([]);
   useEffect(() => { void listProfiles().then(setProfiles).catch(() => setError(t.errors.other)); }, []);
@@ -77,7 +77,7 @@ export function Automation({ language, projects, chats, current, open }: Props) 
     } finally { setBusy(false); }
   }
   const poll = useEffectEvent(async (signal: AbortSignal) => {
-    if (busy || document.hidden) return;
+    if (busy || document.hidden || !visible) return;
     try {
       const next = await schedules({ type: "list" }, signal);
       if (!signal.aborted) setList(next);
@@ -153,12 +153,13 @@ function PlanForm({ profiles, initial, language, projects, chats, busy, save, ca
     // Editing a finished one-time entry normally means scheduling it again.
     enabled: initial.enabled || !initial.days,
   }));
+  const [first] = useState(plan);
   const change = (next: Partial<Plan>) => set({ ...plan, ...next });
   const models = knownModels(plan.profile ?? plan.provider) ?? [];
   const known = models.some(m => m.id === plan.model);
   const targets = chats.filter(c => c.project === plan.project && !c.parent);
   const help = accessHelp(language, plan.provider, plan.access);
-  return <form className="automation-form" onSubmit={event => { event.preventDefault(); save(plan); }}>
+  return <form className="automation-form" data-draft={plan !== first} onSubmit={event => { event.preventDefault(); save(plan); }}>
     <label htmlFor="plan-name">{t.name}</label>
     <input id="plan-name" required maxLength={100} value={plan.name} onChange={e => change({ name: e.target.value })} />
     <label htmlFor="plan-body">{t.body}</label>

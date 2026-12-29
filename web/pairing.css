@@ -1,6 +1,6 @@
 .panel .devices { color: var(--quiet); font-size: 13px; margin-top: 12px; padding: 0 6px; }
-.device-dialog form, .invitation, .grant { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
-.device-dialog input:not([type=checkbox]) { margin-bottom: 10px; }
+.device-panel form, .invitation, .grant { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
+.device-panel input:not([type=checkbox]) { margin-bottom: 10px; }
 #device-link { font-family: var(--mono); }
 .grant small { display: block; margin-top: 4px; }
 .grant > div { min-width: 0; }
@@ -13,9 +13,9 @@
 .device-connected { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 .device-connected .icon { color: var(--accent); }
 @media (max-width: 420px) {
-  .grant, .device-dialog form .row { flex-wrap: wrap; }
+  .grant, .device-panel form .row { flex-wrap: wrap; }
 }
-.device-dialog label.sharing { margin: 4px 0 12px; }
+.device-panel label.sharing { margin: 4px 0 12px; }
 .reader { height: 100dvh; }
 .reader header { position: sticky; top: 0; background: var(--rail); border-bottom: 1px solid var(--line); }
 .reader header .row { padding: 6px 16px; font-size: 13px; gap: 10px; }

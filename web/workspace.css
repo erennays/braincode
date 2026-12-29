@@ -219,20 +219,12 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
   .crumbs > button:not(.chat-title), .crumbs > button + .icon { display: none; }
 }
 .settings-form { display: grid; gap: 8px; }
-.settings-form > .language { padding: 0; font-size: 13px; }
-.workspace-dialog form > select, .settings-form .language select {
+.workspace-dialog form > select {
   border: 1px solid var(--edge); border-radius: 5px; background: var(--field); padding: 7px 10px; min-height: 38px;
 }
 .workspace-dialog form > select { width: 100%; margin: 6px 0 17px; }
 .workspace-dialog option { background: var(--panel); }
 
-.appearance-form { display: grid; row-gap: 4px; }
-.appearance-form label { justify-content: space-between; min-height: 44px; cursor: pointer; }
-.appearance-form select {
-  width: 46%; border: 1px solid var(--edge); border-radius: 8px; background: var(--field); padding: 6px 8px;
-}
-.appearance-form .row { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.appearance-form .row button { font-size: 13px; color: var(--accent); padding-inline: 5px; }
 [data-font=mono] :is(.message-body, .composer textarea) { font-family: var(--mono); }
 @media (min-width: 801px) and (pointer: fine) {
   [data-compact] aside nav button { min-height: 25px; padding-block: 1px; }
@@ -272,9 +264,6 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .pins select option { background: var(--panel); }
 .pin-previous .icon { transform: rotate(180deg); }
 
-.sidebar-settings section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.sidebar-settings h3 { margin-bottom: 8px; font-size: 13px; color: var(--quiet); }
-.sidebar-settings select { flex: none; }
 
 .history .mine { align-self: flex-end; max-width: min(88%, 640px); }
 :is(.history, .reader) .mine .message-body { width: fit-content; max-width: 100%; margin-left: auto; padding: 8px 14px; border-radius: 18px; background: var(--hover); }
@@ -450,15 +439,4 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .line-count [data-kind="-"] { color: light-dark(#b53731, #ff6b6b); }
 @media (max-width: 1100px) {
   .tools > div { position: fixed; inset: calc(52px + env(safe-area-inset-top)) 10px auto auto; }
-}
-@media (forced-colors: none) {
-  .settings-form input[type=checkbox] {
-    appearance: none; cursor: pointer; width: 32px; height: 18px; border-radius: 10px; padding: 3px;
-    background: var(--edge);
-  }
-  .settings-form input[type=checkbox]::before {
-    content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--ink);
-  }
-  .settings-form input[type=checkbox]:checked { background: var(--primary); }
-  .settings-form input[type=checkbox]:checked::before { margin-left: auto; background: white; }
 }
