@@ -332,6 +332,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 
 .subagents .questions { max-height: none; overflow: visible; }
 .subagents:has(.questions) { max-height: 38dvh; }
+.subagents:has(.approval) { max-height: 29dvh; }
 .subagents > div > button { color: var(--accent); padding: 5px 8px; }
 .subagents > div > small { color: var(--muted); }
 .brain fieldset { display: grid; gap: 10px; border: 0; min-width: 0; margin: 0; padding: 0; }

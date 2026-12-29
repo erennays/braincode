@@ -46,7 +46,32 @@ struct Desk {
     forms: Vec<Form>,
     submissions: Vec<Submission>,
     waiting: Vec<Approval>,
+    track_reviews: bool,
+    reviews: Vec<Step>,
     answers: Vec<(Value, bool)>,
+}
+
+impl Desk {
+    fn record(&mut self, approval: Approval, allow: bool) {
+        if self.track_reviews {
+            self.reviews.push(Step {
+                id: String::new(),
+                kind: approval.kind,
+                title: clip(
+                    if approval.kind == "command" {
+                        &approval.detail
+                    } else {
+                        &approval.title
+                    },
+                    500,
+                ),
+                detail: String::new(),
+                status: if allow { "allowed" } else { "declined" },
+                at: 0,
+            });
+        }
+        self.answers.push((approval.token, allow));
+    }
 }
 
 /// Shared by the request handlers and the thread that drives one agent process.
@@ -69,7 +94,9 @@ impl Control {
     /// Returns false when the request cannot be shown in full. The caller must decline it.
     pub fn ask(&self, mut approval: Approval) -> bool {
         let mut desk = self.desk();
-        if desk.waiting.len() >= 16
+        if self.cancelled()
+            || desk.waiting.len() >= 16
+            || desk.reviews.len() + desk.waiting.len() >= MAX_STEPS
             || approval.title.len() + approval.detail.len() > MAX_REVIEW
             || approval.title.trim().is_empty() && approval.detail.trim().is_empty()
         {
@@ -134,7 +161,7 @@ impl Control {
             return false;
         };
         let approval = desk.waiting.remove(index);
-        desk.answers.push((approval.token, allow));
+        desk.record(approval, allow);
         true
     }
 
@@ -156,8 +183,23 @@ impl Control {
         desk.forms.clear();
         desk.submissions.clear();
         let waiting = std::mem::take(&mut desk.waiting);
-        desk.answers
-            .extend(waiting.into_iter().map(|a| (a.token, false)));
+        for approval in waiting {
+            desk.record(approval, false);
+        }
+    }
+
+    pub fn track_reviews(&self, child: bool) {
+        self.desk().track_reviews = child;
+    }
+
+    pub fn finish_reviews(&self, reply: &mut Reply) {
+        let mut desk = self.desk();
+        desk.waiting.clear();
+        let at = reply.text.encode_utf16().count();
+        for mut step in desk.reviews.drain(..) {
+            step.at = at;
+            reply.steps.push(step);
+        }
     }
 
     pub fn clear(&self) {
@@ -166,6 +208,7 @@ impl Control {
         desk.submissions.clear();
         desk.waiting.clear();
         desk.answers.clear();
+        desk.reviews.clear();
     }
 }
 

@@ -1,3 +1,4 @@
+import { ApprovalCard } from "./Steps";
 import { useState } from "react";
 import { agentCopy, agentNotice } from "./agentCopy";
 import { appendDraft } from "./drafts";
@@ -36,7 +37,7 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
   }
   if (parent && state.chats.find(c => c.id === parent)?.archived) return <small>{t.archived}</small>;
   if (parent) return <div className="subagents">
-    <button type="button" disabled={locked} onClick={() => visit(parent)}>↑ {t.parent} · {title(parent)}</button> · {a.levels.read}
+    <button type="button" disabled={locked} onClick={() => visit(parent)}>↑ {t.parent} · {title(parent)}</button>
   </div>;
   if (!children.length) return null;
   return <section className="subagents">
@@ -49,6 +50,11 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
       <small>{child.phase === "idle" ? t.idle : child.phase === "complete" ? t.complete : agentNotice(language, child.phase)}</small>
       {(child.phase === "running" || child.phase === "connecting") &&
         <button type="button" disabled={locked} onClick={() => act([child], { type: "cancel" })}>{a.stop}</button>}
+      {!!child.approvals.length && <>
+        <div dir="ltr">{child.folder}</div>
+        <ApprovalCard approvals={child.approvals} busy={locked} language={language}
+          decide={(id, allow) => act([child], { type: "decide", id, allow })} />
+      </>}
       {child.question && <Questions key={child.question.id} form={child.question} language={language} busy={locked}
         send={answers => act([child], { type: "answer", id: child.question!.id, answers })} />}
       {child.result && <details><summary>{child.result}</summary>

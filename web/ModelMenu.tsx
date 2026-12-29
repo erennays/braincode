@@ -18,6 +18,7 @@ type Row = Model & { provider: Provider };
 
 type Props = {
   project: number;
+  ownTree: boolean;
   child: boolean;
   language: Language;
   menu: RefObject<HTMLDivElement | null>;
@@ -220,7 +221,7 @@ export function ModelMenu(props: Props) {
       </div>}
       <div className="model-foot">
         <div className="access" role="group" aria-label={a.access}>
-          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || ((props.child || !!choice.plan) && level !== "read")}
+          {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || (level !== "read" && (!!choice.plan || (props.child && (!props.ownTree || level === "edit"))))}
             title={a.levelHelp[level]} onClick={() => props.pick({ ...choice, access: level })}>
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>

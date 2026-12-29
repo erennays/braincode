@@ -2789,3 +2789,65 @@ for (const mode of ["stop", "force"]) test("session tree " + mode, { timeout: 15
   await delay(350);
   assert.equal(await beats(), last);
 });
+
+test("child approvals require exclusive worktrees and stay scoped to each session", { timeout: 30000 }, async t => {
+  const { execFileSync } = await import("node:child_process");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, call, agent, settle } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+  });
+  const load = { type: "load" };
+  await work();
+  await work({ type: "add", name: "Repo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Parent" });
+  const { chat: parent, projects: [{ folder: cwd }] } = await call("workspace", { action: load });
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+    "commit", "--allow-empty", "-qm", "base");
+  const ask = { provider: "codex", access: "ask" };
+  await work({ type: "newChat", title: "Shared", parent });
+  await agent("connect", ask, 400);
+  await agent("connect", { ...ask, access: "edit" }, 400);
+  for (const branch of ["one", "two"]) {
+    await work(load, { chat: parent });
+    await work({ type: "newChat", title: branch, parent, checkout: { kind: "new", base: "main", branch } });
+    await agent("connect", { ...ask, access: "edit" }, 400);
+    await agent("connect", ask);
+    assert.equal((await settle()).phase, "ready");
+    await work();
+    await agent("prompt", { body: "Review", access: "edit" }, 400);
+    await agent("prompt", { body: "Review", access: "ask" });
+  }
+  await work(load, { chat: parent });
+  const children = async () => (await agent("status")).children.slice(0, 2);
+  let rows;
+  while (!(rows = await children()).every(c => c.approvals.length)) await delay(25);
+  const [one, two] = rows;
+  const { queue } = await agent("enqueue", { chat: one.id, body: "Stay paused" });
+  await work({ type: "newChat", title: "Also here", checkout: { kind: "existing", folder: one.folder } });
+  await work(load, { chat: parent });
+  const first = one.approvals[0];
+  assert.equal(first.detail, "make test");
+  assert.equal(first.title, one.folder);
+  const answer = { chat: one.id, profile: one.profile, id: first.id, allow: true };
+  await agent("decide", { ...answer, profile: "wrong" }, 409);
+  await agent("decide", { ...answer, chat: two.id }, 409);
+  await agent("decide", answer);
+  await agent("decide", answer, 409);
+  while (!(rows = await children())[0].approvals.length) await delay(25);
+  assert.deepEqual(rows[1].approvals, two.approvals);
+  assert.equal(rows[0].approvals[0].kind, "edit");
+  await agent("decide", { ...answer, id: rows[0].approvals[0].id, allow: false });
+  while ((await children())[0].phase === "running") await delay(25);
+  assert.deepEqual((await agent("status", { chat: one.id })).queue, queue);
+  await agent("resume", { chat: one.id, id: queue[0].id }, 400);
+  await agent("prompt", { chat: one.id, body: "Still shared", access: "ask" }, 400);
+  await agent("cancel");
+  await agent("decide", { chat: two.id, id: two.approvals[0].id, allow: true }, 409);
+  while ((await children())[1].phase === "running") await delay(25);
+  const result = (await work(load, { chat: one.id })).at(-1);
+  assert.deepEqual(result.steps.slice(-2).map(s => s.status), ["allowed", "declined"]);
+  assert.equal((await work(load, { chat: two.id })).at(-1).steps.at(-1).status, "declined");
+});

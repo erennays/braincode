@@ -68,12 +68,15 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const writing = state.messages.at(-1)?.status === "running";
   const live = agent && agent.phase !== "offline" ? agent : undefined;
   const liveProfile = live?.profile ?? live?.provider;
-  const parent = state.chats.find(c => c.id === state.chat)?.parent;
+  const currentChat = state.chats.find(c => c.id === state.chat);
+  const parent = currentChat?.parent;
+  const ownTree = !!parent && !!currentChat.folder && !state.projects.some(p => p.folder === folder)
+    && !state.chats.some(c => c.id !== state.chat && !c.archived && c.folder === folder);
   const bound = agent?.profiles?.find(p => profileKey(p) === agent.selected);
-  const initial: Choice = stored ?? (!agent?.selected ? preference : undefined)
-    ?? { profile: agent?.selected ?? undefined, provider: bound?.provider ?? live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? "ask", model: null };
+  const initial: Choice = stored ?? (!agent?.selected && !parent ? preference : undefined)
+    ?? { profile: agent?.selected ?? undefined, provider: bound?.provider ?? live?.provider ?? providers.find(item => agent && !agent[item]) ?? "codex", access: live?.access ?? (parent ? "read" : "ask"), model: null };
   const choice: Choice = !parent ? initial : initial.profile || subagentSupported(agent, initial.provider)
-    ? { ...initial, access: "read" }
+    ? { ...initial, access: ownTree && initial.access === "ask" ? "ask" : "read" }
     : { provider: agent?.codex && !agent.claude ? "claude" : "codex", model: null, access: "read" };
   const key = choice.profile ?? choice.provider;
   const keyOf = (p: Provider) => p === choice.provider ? key : p;
@@ -260,7 +263,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     if (switching) { send = false; resumeId.current = undefined; setTransfer(undefined); }
     trust(target, folder, state.project!);
     const resolved = choice.provider !== provider
-      ? resolveChoice(choice, { provider, access: choice.access, model: null }, providerCapabilities(agent, provider), !!parent)
+      ? resolveChoice(choice, { provider, access: choice.access, model: null }, providerCapabilities(agent, provider), !!parent && !ownTree)
       : { choice, planDisabled: false };
     const nextAccess = resolved.choice.access;
     if (choice.provider !== provider) pick({ provider, access: nextAccess, model: null });
@@ -279,7 +282,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
 
   function pick(next: Choice) {
     if (parent && !subagentSupported(agent, next.provider)) return;
-    const { choice: resolved, planDisabled } = resolveChoice(choice, next, providerCapabilities(agent, next.provider), !!parent);
+    const { choice: resolved, planDisabled } = resolveChoice(choice, next, providerCapabilities(agent, next.provider), !!parent && !ownTree);
     if ((resolved.profile ?? resolved.provider) !== key) { setTransfer(undefined); setQueued(undefined); resumeId.current = undefined; }
     setHeld(false);
     choose(resolved);
@@ -460,7 +463,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
       {waiting && !agent?.stopping && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
-        <ModelMenu project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
+        <ModelMenu ownTree={ownTree} project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
           fresh={!session && state.messages.length > 0} modifier={modifier} pick={pick}
           rescan={() => { if (!waiting) void request({ type: "rescan" }); }}

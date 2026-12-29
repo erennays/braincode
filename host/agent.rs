@@ -1068,7 +1068,7 @@ fn dispatch_with_session(
         return Ok(status);
     }
     let sessions = &mut state.sessions;
-    if matches!(
+    let child = if matches!(
         request.action,
         Action::Connect { .. }
             | Action::Prompt { .. }
@@ -1079,20 +1079,33 @@ fn dispatch_with_session(
             db.query_row("SELECT parent FROM chats WHERE id=?", [chat], |r| r.get(0))?;
         if let Some(parent) = parent {
             workspace::effective_folder(&db, request.project, Some(parent))?;
-            if !matches!(
-                request.action,
-                Action::Connect {
-                    provider: Provider::Codex | Provider::Claude,
-                    access: Access::Read
-                } | Action::Prompt {
-                    access: Some(Access::Read),
-                    ..
-                } | Action::Resume { .. }
-                    | Action::Advance { .. }
-            ) {
-                return Err(Error::Invalid);
-            }
         }
+        parent.is_some()
+    } else {
+        false
+    };
+    let check_child = |provider: Provider, access: Access| -> Result<()> {
+        if child
+            && (!matches!(provider, Provider::Codex | Provider::Claude)
+                || access == Access::Edit
+                || (access == Access::Ask
+                    && !crate::worktree::exclusive(&db, request.project, chat, &folder)?))
+        {
+            return Err(Error::Invalid);
+        }
+        Ok(())
+    };
+    if let Action::Connect { provider, access } = request.action {
+        check_child(provider, access)?;
+    }
+    if child && let Action::Prompt { access, .. } = request.action {
+        let session = sessions.get(&chat);
+        check_child(
+            session.map_or(Provider::Codex, |s| s.status.provider),
+            access
+                .or_else(|| session.map(|s| s.status.access))
+                .unwrap_or_default(),
+        )?;
     }
     if matches!(request.action, Action::Cancel) {
         let mut children = db.prepare("SELECT id FROM chats WHERE parent=?")?;
@@ -1178,6 +1191,7 @@ fn dispatch_with_session(
     ) {
         let s = entry.as_ref().ok_or(Error::Agent)?;
         let (id, next) = outbox::next(&db, chat, &folder)?;
+        check_child(s.status.provider, next.access)?;
         if next.profile != s.status.profile
             || next.provider != s.status.provider.name()
             || next.access != s.status.access
@@ -1283,7 +1297,13 @@ fn dispatch_with_session(
         }
         Action::Decide { id, allow } => {
             let s = entry.ok_or(Error::Stale)?;
-            if !s.control.decide(*id, *allow) {
+            if request
+                .profile
+                .as_deref()
+                .unwrap_or(s.status.provider.name())
+                != s.status.profile
+                || !s.control.decide(*id, *allow)
+            {
                 return Err(Error::Stale);
             }
             Ok(s.view(discovery))
@@ -1634,6 +1654,7 @@ fn dispatch_with_session(
             s.status.models.current = model.clone();
             let control = s.control.clone();
             control.clear();
+            control.track_reviews(child);
             let quota = s.quota.clone();
             let profile = s.status.profile.clone();
             let mut client = s.client.take().ok_or(Error::Agent)?;
@@ -1745,6 +1766,9 @@ fn dispatch_with_session(
                 } else {
                     result
                 };
+                if child {
+                    control.finish_reviews(&mut reply);
+                }
                 let report = client.report();
                 // A failed session must stop before its files are moved.
                 let client = result.is_ok().then_some(client);
@@ -1996,6 +2020,8 @@ impl Pool {
 
 #[derive(Serialize)]
 struct Child {
+    folder: String,
+    approvals: Vec<Approval>,
     id: i64,
     phase: String,
     profile: Option<String>,
@@ -2006,8 +2032,8 @@ struct Child {
 fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
     let mut query = db.prepare(
         "SELECT c.id, CASE WHEN a.status='running' AND a.updated < unixepoch()-30
-            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile
-        FROM chats c LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
+            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile, f.folder
+        FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
         LEFT JOIN agent_replies a ON a.message=m.id WHERE c.parent=? AND c.archived=0 ORDER BY c.id DESC",
     )?;
     let mut rows = query
@@ -2018,6 +2044,8 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
                     .get::<_, Option<String>>(1)?
                     .unwrap_or_else(|| "idle".into()),
                 profile: r.get(3)?,
+                folder: r.get(4)?,
+                approvals: Vec::new(),
                 question: None,
                 result: r.get(2)?,
             })
@@ -2030,6 +2058,8 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
                 row.phase = session.status.phase.into();
                 row.profile = Some(session.status.profile.clone());
                 row.question = session.control.form();
+                row.approvals = session.control.waiting();
+                row.folder = session.folder.clone();
             } else if row.phase == "idle"
                 && let Some(error) = session.status.error
             {

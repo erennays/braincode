@@ -169,3 +169,22 @@ pub fn assign(db: &Connection, chat: i64, source: &str, choice: &Choice) -> Resu
     )?;
     Ok(())
 }
+
+pub fn exclusive(db: &Connection, project: i64, chat: i64, folder: &str) -> Result<bool> {
+    let own: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM checkouts WHERE chat=?1 AND folder=?2)
+         AND NOT EXISTS(SELECT 1 FROM chat_folders WHERE chat<>?1 AND folder=?2)
+         AND NOT EXISTS(SELECT 1 FROM projects WHERE folder=?2)",
+        params![chat, folder],
+        |r| r.get(0),
+    )?;
+    if !own {
+        return Ok(false);
+    }
+    let root = folders::resolve(&crate::workspace::effective_folder(db, project, None)?)?;
+    let path = folders::resolve(folder)?;
+    Ok(
+        options(&root).is_ok_and(|o| o.folders.iter().any(|f| f == folder))
+            && common_dir(&root)? == common_dir(&path)?,
+    )
+}
