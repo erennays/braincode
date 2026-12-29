@@ -1,8 +1,9 @@
+import { ReviewPane, type Target } from "./Review";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { readDevice, writeDevice } from "./device";
 import { ago } from "./ago";
 import { Icon } from "./Icon";
-import { entries, defaults, filter, origins, parallel, load, type View, type Batch } from "./inbox";
+import { entries, defaults, filter, origins, parallel, load, type View, type Batch } from "./inboxData";
 import type { Language } from "./language";
 import type { Project } from "./workspaceApi";
 import "./inbox.css";
@@ -26,6 +27,11 @@ type Props = { title: string; projects: Project[]; language: Language; issues: b
 export function Inbox({ title, projects, language, issues, lead, close }: Props) {
   const tr = language === "tr";
   const label = (key: string) => text[key]?.[tr ? 1 : 0] ?? key;
+  const [selected, open] = useState<Target>();
+  function back() {
+    const row = document.querySelector<HTMLElement>(".inbox-row[aria-current=true]"); open(undefined);
+    requestAnimationFrame(() => row?.focus());
+  }
   const [view, set] = useState(defaults);
   const [menu, toggle] = useState("");
   const storage = "views." + (issues ? "issues" : "pulls");
@@ -78,12 +84,12 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
     </select></label>;
   }
   const reload = tr ? "Yenile" : "Refresh";
-  const back = tr ? "Geri" : "Back";
+  const backLabel = tr ? "Geri" : "Back";
   const more = batches.some(b => b.cursor);
   return <main className="inbox" id="content" tabIndex={-1} onKeyDown={e => {
-    if (e.key === "Escape") { e.stopPropagation(); if (menu) toggle(""); else close(); }
+    if (e.key === "Escape") { e.stopPropagation(); if (menu) toggle(""); else if (selected) back(); else close(); }
   }}>
-    <header className="bar" data-tauri-drag-region="deep">{lead}<button className="square" aria-label={back} onClick={close}><Icon name="back" /></button><h2>{title}</h2></header>
+    <header className="bar" data-tauri-drag-region="deep">{lead}<button className="square" aria-label={backLabel} onClick={selected ? back : close}><Icon name="back" /></button><h2>{title}</h2></header>
     <div className="inbox-body"><div className="inbox-list">
       <div className="inbox-tools">
         <input type="search" autoFocus placeholder={tr ? "Başlık, #, @yazar, label:ad" : "Title, #, @author, label:name"} value={view.search} onChange={e => set({ ...view, search: e.target.value })} />
@@ -120,7 +126,9 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
       {groups.map(group => {
         const list = rows.filter(r => r.group === group);
         return list.length > 0 && <section key={group}><h3>{label(group)} · {list.length}</h3>
-          {list.map(r => <a className="inbox-row" key={r.repo + r.number} href={`https://github.com/${r.repo}/${issues ? "issues" : "pull"}/${r.number}`} target="_blank" rel="noreferrer">
+          {list.map(r => <button className="inbox-row" key={r.repo + r.number}
+            aria-current={selected?.repo === r.repo && selected.number === r.number}
+            onClick={() => open({ ...r, issues })}>
             <span data-state={r.state} title={label(r.state)} aria-label={label(r.state)}><Icon name={issues ? "bug" : "pull"} /></span>
             <span><small>#{r.number}</small> {r.isDraft && label("true") + " · "}{r.title}
               {!issues && <small data-state={r.check}> · {label(r.check)}</small>}
@@ -128,9 +136,11 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
             </span>
             <small>{issues ? <><Icon name="chat" /> {r.comments.totalCount}</> : <><span data-state="OPEN">+{r.additions}</span> <span data-state="CLOSED">−{r.deletions}</span></>}
               <time>{ago(Date.parse(r.updatedAt)/1000, Date.now()/1000,language)}</time></small>
-          </a>)}</section>;
+          </button>)}</section>;
       })}
       {more && <button className="secondary" disabled={busy} onClick={() => refresh({ key, more:true })}>{tr ? "Daha fazla göster" : "Show more"}</button>}
-    </div></div>
+    </div>
+      {selected && <ReviewPane key={selected.repo + selected.number} target={selected} language={language} close={back} />}
+    </div>
   </main>;
 }

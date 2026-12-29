@@ -382,6 +382,8 @@ Open **Pull requests** or **Issues** from the sidebar or command palette to brow
 
 With GitHub CLI (`gh`) installed and signed in on the host, open **Git → GitHub**. The host reads up to 30 open pull requests from the project's GitHub.com `origin` over the GitHub API. Use a standard HTTPS or SSH remote without embedded credentials. Git push credentials alone may not grant API access.
 
+Select a row for details. Drag the panel edge, maximize, or press Escape to go back. **Timeline** includes the latest 100 events and up to 100 commits. **Code** compares all files or one commit. Open individual patches, switch layouts and mark files viewed. A changed file revision clears its mark. Large patches and binary previews load on request. Binary previews show the first 256 bytes in hexadecimal.
+
 Select a pull request to see its description, branches, head revision and reported CI checks. **Refresh** reloads the current list or detail. Return to the list to pick another request. Only the owner interface has GitHub access. Each CLI request has a 15-second timeout and a 1 MiB output limit.
 
 Choose **New PR** to propose changes from the current branch. The branch must already exist under the same name on GitHub’s `origin` with the same latest commit. Push separately if needed. Uncommitted changes are excluded. The target starts at the repository’s default branch. Enter a different existing target if needed, supply a title and optionally add a description. **Create as draft** starts checked.

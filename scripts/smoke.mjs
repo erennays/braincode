@@ -433,7 +433,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "github", "github/origin", "github/list", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "github/origin", "github/list", "github/detail", "github/changes", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -4057,6 +4057,10 @@ test("GitHub inbox validates shared origins, pages and isolates repository error
     if (v.name === "private") process.exit(4);
     if (v.name === "limited") { console.error("rate limit exceeded secret"); process.exit(1); }
     if (v.name === "bad") process.exit(1);
+    if (v.number) {
+      const item = {number:v.number,body:"<script>bad()</script> [click](javascript:evil())"};
+      console.log(JSON.stringify({data:{repository:{item}}})); process.exit(0);
+    }
     if (!query.includes("first:50")) process.exit(2);
     const items = { nodes:[{number:v.cursor ? 51 : 1,title:"<script>evil()</script>"}],
       pageInfo:{hasNextPage:!v.cursor,endCursor:"next"} };
@@ -4077,6 +4081,9 @@ test("GitHub inbox validates shared origins, pages and isolates repository error
       assert.equal(await call("github/list",input,503),{bad:"git",private:"ghLogin",limited:"ghRate"}[name]);
       continue;
     }
+    const detail = await call("github/detail",{...input,number:1});
+    assert.equal(detail.body,"<script>bad()</script> [click](javascript:evil())");
+    await call("github/changes",{...input,number:1,page:1,single:false,commit:"../other"},400);
     const page = (await call("github/list",input)).repository.items;
     assert.equal(page.nodes[0].title,"<script>evil()</script>");
     assert.equal((await call("github/list",{...input,cursor:page.pageInfo.endCursor})).repository.items.nodes[0].number,51);

@@ -1,15 +1,11 @@
+import { Review } from "./Review";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { CreatePull } from "./CreatePull";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
 
-type Check = { name: string | null; context: string | null; conclusion: string | null; status: string | null; state: string | null };
-type Pull = {
-  number: number; title: string; author: { login: string } | null; isDraft: boolean;
-  state: string | null; body: string | null; headRefName: string | null; baseRefName: string | null;
-  headRefOid: string | null; statusCheckRollup: Check[] | null;
-};
+type Pull = { number: number; title: string; author: { login: string } | null; isDraft: boolean };
 type Response = { repo: string; pulls: Pull[] };
 const copy = {
   en: {
@@ -29,54 +25,29 @@ const copy = {
     limit: "En fazla 30 açık PR gösteriliyor.",
   },
 };
-const states: Record<string, [string, string]> = {
-  OPEN: ["Open", "Açık"], CLOSED: ["Closed", "Kapalı"], MERGED: ["Merged", "Birleştirildi"],
-  SUCCESS: ["Passed", "Başarılı"], FAILURE: ["Failed", "Başarısız"], ERROR: ["Error", "Hata"],
-  IN_PROGRESS: ["Running", "Çalışıyor"], PENDING: ["Pending", "Bekliyor"], QUEUED: ["Queued", "Sırada"],
-  WAITING: ["Waiting", "Bekliyor"], NEUTRAL: ["Neutral", "Nötr"], STALE: ["Stale", "Güncel değil"],
-  ACTION_REQUIRED: ["Action required", "İşlem gerekli"], STARTUP_FAILURE: ["Startup failed", "Başlatılamadı"],
-  SKIPPED: ["Skipped", "Atlandı"], CANCELLED: ["Cancelled", "İptal edildi"], TIMED_OUT: ["Timed out", "Zaman aşımı"],
-};
-
 function GitHub({ project, language, retry }: { project: Project; language: Language; retry: number }) {
   const t = copy[language];
   const [selected, select] = useState<{ number: number; repo: string }>();
   const [creating, create] = useState<string>();
-  const number = selected?.number;
   const [result, show] = useState<Response | { error: string }>();
   const { id, chat, folder } = project;
   useEffect(() => {
-    if (creating) return;
+    if (creating || selected) return;
     const controller = new AbortController();
     show(undefined);
-    post<Response>("github", { project: id, chat, folder, ...selected }, controller.signal, 22000)
+    post<Response>("github", { project: id, chat, folder }, controller.signal, 22000)
       .then(data => { if (!controller.signal.aborted) show(data); })
       .catch(error => { if (!controller.signal.aborted) show({ error: error.message }); });
     return () => controller.abort();
   }, [id, chat, folder, selected, retry, creating]);
   if (creating) return <CreatePull project={project} repo={creating} language={language} retry={retry}
     close={() => { show(undefined); create(undefined); }} />;
-  const label = (value: string) => states[value]?.[language === "tr" ? 1 : 0] ?? value;
-  const data = result && "repo" in result ? result : undefined;
-  const detail = data?.pulls.find(p => p.number === number);
-  return <div className="file-scroll github" key={number ?? "list"}>
-    {number && <button className="pr-back" onClick={() => select(undefined)}>{t.back}</button>}
+  if (selected) return <Review target={{ ...selected, issues:false, projects:[project] }} language={language} retry={retry} close={() => select(undefined)} />;
+  return <div className="file-scroll github">
     {!result ? <p role="status">{t.loading}</p> : "error" in result ?
       <p role="alert">{result.error === "stale" ? t.stale : result.error === "invalid" ? t.invalid : result.error === "gitLimit" ? t.large : t.failed}</p> :
       <>
         <small>{result.repo}</small>
-        {detail ? <>
-          <h3>#{detail.number} {detail.title}</h3>
-          <small>{detail.isDraft ? t.draft : label(detail.state ?? "")} · {detail.author?.login}</small>
-          <code>{detail.headRefName} → {detail.baseRefName} · {detail.headRefOid?.slice(0, 8)}</code>
-          <h4>{t.checks}</h4>
-          {detail.statusCheckRollup?.length ? detail.statusCheckRollup.map((check, i) => {
-            const state = check.conclusion || check.state || check.status || "—";
-            return <div className="pr-check" key={i}><span>{check.name || check.context}</span>
-              <strong data-state={state}>{label(state)}</strong></div>;
-          }) : <p>{t.none}</p>}
-          <div className="pr-body">{detail.body}</div>
-        </> : <>
           <div className="pr-actions"><h3>{t.open}</h3>
             <button className="secondary" onClick={() => create(result.repo)}>{t.create}</button>
           </div>
@@ -85,7 +56,6 @@ function GitHub({ project, language, retry }: { project: Project; language: Lang
             <small>#{p.number} · {p.author?.login} {p.isDraft && "· " + t.draft}</small>{p.title}
           </button>)}
           {result.pulls.length === 30 && <p>{t.limit}</p>}
-        </>}
       </>}
   </div>;
 }

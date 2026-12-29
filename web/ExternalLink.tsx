@@ -14,7 +14,7 @@ export function ExternalLink({ href, children, language }: { href: string; child
     <button type="button" className="outside" title={address} onClick={() => ask(true)}>{children}</button>
     {asking && createPortal(<dialog className="outside-dialog" aria-label={tr ? "Dış bağlantı" : "External link"}
       ref={node => { if (node && !node.open) { node.showModal(); node.querySelector("button")?.focus(); } }}
-      onClose={() => ask(false)}>
+      onKeyDown={e => e.stopPropagation()} onClose={() => ask(false)}>
       <h3>{tr ? "Tarayıcıda açılsın mı?" : "Open in browser?"}</h3>
       <div dir="ltr">https://<strong>{url.host}</strong>{address.slice(url.origin.length)}</div>
       <form method="dialog">

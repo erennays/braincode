@@ -20,3 +20,4 @@
 .inbox [role=alert], .inbox :is([data-state=CLOSED],[data-state=FAILURE],[data-state=ERROR]) { color: var(--error); }
 .inbox :is([data-state=OPEN],[data-state=SUCCESS]) { color: color-mix(in srgb, #19b376 78%, var(--ink)); }
 .inbox [data-state=MERGED] { color: #a278e5; }
+.inbox-row[aria-current=true] { background: var(--selected); }

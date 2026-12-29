@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Shared GitHub detail — D2 B
+
+The list and Pull request panel share one detail component. The owner host requests GitHub timeline, checks and metadata through GraphQL and pages REST file changes in batches of 25. Responses remain capped at 1 MiB. Recent events, commits, checks and issue comments are limited to 100 each, inline comments to 50 per review. Viewed state uses the file blob SHA. Ignore whitespace matches corresponding lines in replacement blocks.
+
 ## External links — D2
 
 The browser and desktop share a confirmation dialog for external HTTPS links outside GitHub.com. Desktop also filters literal IP addresses and local hostnames without resolving DNS. The app window stays on its original page.

@@ -1,0 +1,27 @@
+.review-pane { position: relative; display: flex; min-width: 0; width: min(var(--panel-width), 65%); border-left: 1px solid var(--edge); }
+.review-pane[data-full=true] { width: 100%; }
+.inbox-list:has(+ .review-pane[data-full=true]) { display: none; }
+@container (max-width: 760px) {
+  .inbox-list:has(+ .review-pane), .review-pane .resizer { display: none; }
+  .review-pane { width: 100%; border: none; }
+}
+.review-detail { min-width: 0; flex: 1; overflow: auto; padding: 0 16px 32px; overflow-wrap: anywhere; font-size: 13px; }
+.review-detail > * { margin-block: 10px; }
+.review-bar, .review-tabs, .review-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.review-bar { margin-top: 0; padding-block: 6px; border-bottom: 1px solid var(--line); }
+.review-bar > a { flex: 1; color: var(--accent); min-width: 0; }
+.review-head > * { margin-block: 6px; }
+.review-tabs, .review-tools { padding: 4px; border-radius: 8px; background: var(--field); }
+.review-tabs button, .review-tools button { padding: 4px 8px; text-align: left; }
+.review-tabs [aria-pressed=true] { background: var(--selected); font-weight: 600; }
+.review-detail article { border-top: 1px solid var(--edge); padding-top: 12px; content-visibility: auto; }
+.review-detail .message-body { margin-block: 14px; max-width: 100%; }
+.review-commits { width: 100%; padding: 6px; background: var(--panel); }
+.review-file { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+.review-file button { overflow-wrap: anywhere; }
+.review-file label { margin-left: auto; }
+.review-patch { overflow: auto; max-height: 65vh; }
+.review-patch pre { white-space: pre-wrap; }
+.review-patch[data-lines=wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
+.review-patch[data-lines=scroll] :is(.git-patch,.side-diff code) { white-space: pre; min-width: max-content; }
+.review-patch[data-lines=scroll] .side-diff > div { grid-template-columns: 38px minmax(max-content,1fr) 38px minmax(max-content,1fr); }
