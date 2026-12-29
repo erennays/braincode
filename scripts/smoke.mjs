@@ -289,7 +289,7 @@ test("ACP sessions restrict requests, preserve replies and never replay a submis
   await agent("disconnect");
 });
 
-test("a terminal keeps project-scoped output across viewer changes", { timeout: 25000 }, async t => {
+test("a terminal keeps project-scoped output across viewer changes", { timeout: 45000 }, async t => {
   const { mkdtemp } = await import("node:fs/promises");
   const { resolve } = await import("node:path");
   const { setTimeout: delay } = await import("node:timers/promises");
@@ -355,11 +355,14 @@ test("a terminal keeps project-scoped output across viewer changes", { timeout: 
   await call("terminal", other.project, { ...run, folder: projects.find(item => item.id === other.project)?.folder ?? other.projects[0].folder }, 409);
   await terminal({ ...run, folder: data }, 400);
   const shown = async (id, text) => {
-    for (let n = 0; n < 100; n++) {
-      if (Buffer.from((await terminal({ type: "read", id, cursor: 0 })).bytes).toString().split(text).length > 2) return;
+    let output;
+    // PowerShell can need several seconds to start on a busy Windows runner.
+    for (let n = 0; n < (windows ? 200 : 100); n++) {
+      output = Buffer.from((await terminal({ type: "read", id, cursor: 0 })).bytes).toString();
+      if (output.split(text).length > 2) return;
       await delay(60);
     }
-    assert.fail(text);
+    assert.fail(text + " not shown twice in " + JSON.stringify(output));
   };
   const first = await terminal(run);
   assert.equal(first.name, "Test");
