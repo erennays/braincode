@@ -14,6 +14,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const { method, params, id, result } = JSON.parse(line);
   const reply = result => send({ id, result });
   if (method === "initialize") {
+    if (mode === "hold") continue;
     assert.equal(params.clientInfo.name, "braincode");
     reply({ userAgent: "test" });
   } else if (method === "initialized") {
@@ -63,6 +64,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ rateLimits: { limitId: "codex", primary: window(mode === "full" ? 100 : 12, 300), secondary: window(40, 10080) }, rateLimitsByLimitId: null });
   } else if (method === "turn/start") {
     assert.equal(params.threadId, threadId);
+    if (process.env.COMPARE_LOG) appendFileSync(process.env.COMPARE_LOG, JSON.stringify([process.cwd(), params.input[0].text]) + "\n");
     if (mode === "objective") appendFileSync(process.env.OBJECTIVE_LOG, JSON.stringify(params.input[0].text) + "\n");
     const asks = params.approvalPolicy === "on-request";
     assert.equal(params.sandboxPolicy.networkAccess, false);
@@ -161,7 +163,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(result.decision, "decline");
     if (pending.text === "wait") continue;
     send({ method: "item/completed", params: { threadId, turnId: pending.turnId,
-      item: { id: "a", type: "agentMessage", text: pending.prefix + "✓" } } });
+      item: { id: "a", type: "agentMessage", text: pending.prefix + (mode === "compare" ? "Long reply ".repeat(60) : "") + "✓" } } });
     send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
   } else if (method === "turn/interrupt") {
     assert.deepEqual(params, { threadId, turnId: pending.turnId });

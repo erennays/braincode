@@ -301,7 +301,8 @@ fn attempt(
     .map_err(|_| "profileUnavailable")?;
     let chat = open_chat(db, run, plan).map_err(|_| "storage")?;
     let result = pool.launch(&Task {
-        run,
+        run: Some(run),
+        effort: None,
         project: plan.project,
         chat,
         profile,

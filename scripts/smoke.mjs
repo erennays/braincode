@@ -1647,7 +1647,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 25);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 26);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1655,6 +1655,15 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(prior.prepare("PRAGMA user_version").get().user_version, 24);
   assert.equal(prior.prepare("SELECT body FROM followups").get().body, "Legacy");
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
+  db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 26);
+  const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
+  const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
+  t.after(() => before.close());
+  assert.equal(before.prepare("PRAGMA quick_check").get().quick_check, "ok");
+  assert.equal(before.prepare("PRAGMA user_version").get().user_version, 25);
+  assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -2937,4 +2946,102 @@ test("objectives persist, snapshot queued prompts and never initiate work", { ti
   assert.equal((await view()).messages.at(-2).objective, undefined);
   const sent = (await readFile(env.OBJECTIVE_LOG, "utf8")).trim().split("\n").map(line => JSON.parse(line));
   assert.deepEqual(sent, ["First\n\nObjective\n" + goal, "Later\n\nObjective\n" + goal, "After clear", "Paused", "Scheduled"]);
+});
+
+async function comparison(t, mode = "compare", body = "Compare this") {
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtemp, readFile, writeFile } = await import("node:fs/promises");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const log = resolve(await mkdtemp(resolve("target/compare-")), "requests");
+  await writeFile(log, "");
+  const env = {
+    COMPARE_LOG: log,
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), mode === "hold" ? mode : "compare"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", mode]),
+  };
+  const host = await agentHost(t, env);
+  const { work, call, agent } = host;
+  await work();
+  await work({ type: "add", name: "Repo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Parent" });
+  await work({ type: "objective", text: "Private parent objective", paused: false });
+  const { project, chat, revision, projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+    "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  const { version } = await call("draft", { folder, body, files: [], version: 0 });
+  const rows = [
+    { provider: "codex", profile: "codex", model: "small" },
+    { provider: "codex", profile: "codex", model: "large", effort: "high" },
+    { provider: "claude", profile: "claude", model: "default" },
+  ];
+  const launch = { type: "launch", revision, version, base: "main", access: "read", rows };
+  await call("compare", launch, 400);
+  git(folder, "init", "-q", "-b", "main");
+  await writeFile(resolve(folder, "tracked"), "base");
+  git(folder, "add", "tracked");
+  git(folder, "commit", "-qm", "base");
+  const wait = async predicate => {
+    for (;;) {
+      const { children } = await agent("status");
+      if (children.length && children.every(predicate)) return children;
+      await delay(30);
+    }
+  };
+  const requests = async () => (await readFile(log, "utf8")).split("\n").filter(Boolean).map(line => JSON.parse(line));
+  return { ...host, git, folder, project, chat, launch, requests, wait, env };
+}
+
+test("comparison pins three worktrees, sends once, rejects stale and ineligible launches", { timeout: 20000 }, async t => {
+  const { git, call, folder, launch, requests, wait, data } = await comparison(t);
+  const { DatabaseSync } = await import("node:sqlite");
+  const { resolve } = await import("node:path");
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.prepare("UPDATE settings SET brain=?").run(folder);
+  await call("compare", { type: "options" }, 403);
+  await call("compare", launch, 403);
+  db.exec("UPDATE settings SET brain=NULL");
+  await call("compare", { ...launch, access: "edit" }, 400);
+  await call("compare", { ...launch, rows: launch.rows.slice(0, 1) }, 400);
+  await call("compare", { ...launch, rows: [...launch.rows.slice(0, 2), { ...launch.rows[2], profile: "missing" }] }, 403);
+  assert.equal(git(folder, "worktree", "list").split("\n").length, 1);
+  await call("compare", launch);
+  await call("compare", launch, 409);
+  const rows = await wait(c => c.phase === "complete");
+  assert.equal(rows.length, 3);
+  assert.equal(new Set(rows.map(r => r.folder)).size, 3);
+  assert.equal(git(folder, "worktree", "list").split("\n").length, 4);
+  for (const row of rows) {
+    assert.equal(git(row.folder, "rev-parse", "HEAD"), git(folder, "rev-parse", "HEAD"));
+    assert.match(git(row.folder, "branch", "--show-current"), /^compare\//);
+    assert.equal((await call("draft", { chat: row.id, folder: row.folder })).body, "");
+    await call("compare", { type: "options", chat: row.id }, 403);
+  }
+  assert.equal((await call("draft", { folder })).body, "");
+  assert.deepEqual((await requests()).sort(), rows.map(r => [r.folder, "Compare this"]).sort());
+});
+
+test("comparison isolates connection failure and preserves a manual draft", { timeout: 20000 }, async t => {
+  const { launch, call, wait, requests } = await comparison(t, "fail");
+  await call("compare", launch);
+  const rows = await wait(c => !["connecting", "running"].includes(c.phase));
+  assert.equal(rows.filter(c => c.phase === "complete").length, 2);
+  const failed = rows.find(c => c.profile === "claude");
+  assert.ok(!["idle", "complete", "paused"].includes(failed.phase));
+  assert.equal((await call("draft", { chat: failed.id, folder: failed.folder })).body, "Compare this");
+  assert.equal((await requests()).length, 2);
+});
+
+test("comparison restart never sends pending prompts", { timeout: 20000 }, async t => {
+  const { launch, call, wait, requests, crash, data, project, chat, env } = await comparison(t, "hold");
+  await call("compare", launch);
+  await wait(c => c.phase === "connecting");
+  await crash();
+  const host = await agentHost(t, { ...env, BRAINCODE_DATA_DIR: data });
+  await host.work({ type: "load" }, { project, chat });
+  const { children } = await host.agent("status");
+  assert.deepEqual(children.map(c => c.phase), ["paused", "paused", "paused"]);
+  for (const row of children) assert.equal((await host.call("draft", { chat: row.id, folder: row.folder })).body, "Compare this");
+  assert.deepEqual(await requests(), []);
 });

@@ -22,13 +22,13 @@ pub enum Choice {
 
 #[derive(Serialize)]
 pub struct Options {
-    current: Option<String>,
-    branches: Vec<String>,
+    pub(crate) current: Option<String>,
+    pub(crate) branches: Vec<String>,
     folders: Vec<String>,
     parent: String,
 }
 
-fn options(root: &Path) -> Result<Options> {
+pub(crate) fn options(root: &Path) -> Result<Options> {
     if !root
         .join(".git")
         .symlink_metadata()
@@ -97,6 +97,11 @@ fn create(root: &Path, options: Options, base: &str, branch: &str) -> Result<(St
         return Err(Error::Worktree);
     }
     git::run(root, &["check-ref-format", &format!("refs/heads/{branch}")])?;
+    let oid = base_commit(root, base)?;
+    Ok((create_at(root, &options, branch, &oid)?, oid))
+}
+
+pub(crate) fn base_commit(root: &Path, base: &str) -> Result<String> {
     let oid = git::run(
         root,
         &[
@@ -105,6 +110,10 @@ fn create(root: &Path, options: Options, base: &str, branch: &str) -> Result<(St
             &format!("refs/heads/{base}^{{commit}}"),
         ],
     )?;
+    Ok(oid.trim().to_owned())
+}
+
+pub(crate) fn create_at(root: &Path, options: &Options, branch: &str, oid: &str) -> Result<String> {
     let mut target = Path::new(&options.parent).to_owned();
     for part in branch.split('/') {
         match fs::create_dir(&target) {
@@ -128,7 +137,7 @@ fn create(root: &Path, options: Options, base: &str, branch: &str) -> Result<(St
         root,
         &["worktree", "add", "-b", branch, "--", &path, oid.trim()],
     )?;
-    Ok((path, oid.trim().to_owned()))
+    Ok(path)
 }
 
 fn common_dir(root: &Path) -> Result<std::path::PathBuf> {

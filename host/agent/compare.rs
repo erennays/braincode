@@ -1,0 +1,251 @@
+use super::{Access, Pool, Provider, Task};
+use crate::{
+    folders, git,
+    guard::Guard,
+    profiles, usage,
+    workspace::{self, Error, Result},
+    worktree,
+};
+use axum::{Json, extract::State};
+use rusqlite::{Connection, TransactionBehavior, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{path::PathBuf, thread};
+
+#[derive(Deserialize)]
+pub(crate) struct Request {
+    project: i64,
+    chat: i64,
+    #[serde(flatten)]
+    action: Action,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Action {
+    Options,
+    Launch {
+        revision: i64,
+        version: i64,
+        base: String,
+        access: Access,
+        rows: Vec<Row>,
+    },
+}
+
+#[derive(Deserialize)]
+struct Row {
+    provider: Provider,
+    profile: String,
+    model: String,
+    effort: Option<String>,
+}
+
+fn roots(db: &Connection, project: i64, chat: i64) -> Result<(PathBuf, PathBuf)> {
+    let folder = folders::resolve(&workspace::effective_folder(db, project, Some(chat))?)?;
+    let root = folders::resolve(&workspace::effective_folder(db, project, None)?)?;
+    if !db.query_row("SELECT parent IS NULL FROM chats WHERE id=?", [chat], |r| {
+        r.get::<_, bool>(0)
+    })? || Guard::find(db, &root)?.is_some()
+        || Guard::find(db, &folder)?.is_some()
+    {
+        return Err(Error::Forbidden);
+    }
+    Ok((root, folder))
+}
+
+fn run(pool: Pool, request: Request) -> Result<Value> {
+    let Request {
+        project,
+        chat,
+        action,
+    } = request;
+    let mut db = workspace::connection(&folders::data_dir()?)?;
+    let Action::Launch {
+        revision,
+        version,
+        base,
+        access,
+        rows,
+    } = action
+    else {
+        let (root, folder) = roots(&db, project, chat)?;
+        let options = worktree::options(&root)?;
+        let current = if folder == root {
+            options.current
+        } else {
+            worktree::options(&folder)?.current
+        };
+        let dirty = |path: &std::path::Path| {
+            !git::run(path, &["status", "--porcelain"]).is_ok_and(|s| s.is_empty())
+        };
+        return Ok(
+            json!({"branches":options.branches,"current":current,"dirty":dirty(&root)||(root!=folder && dirty(&folder))}),
+        );
+    };
+    let _lease = crate::maintenance::work(&db)?;
+    let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if tx.execute(
+        "UPDATE settings SET revision=revision+1 WHERE revision=?",
+        [revision],
+    )? != 1
+    {
+        return Err(Error::Stale);
+    }
+    let (root, folder) = roots(&tx, project, chat)?;
+    let body: String = tx.query_row(
+        "SELECT body FROM drafts WHERE chat=? AND version=? AND folder=? AND files='[]'",
+        params![chat, version, folders::printable(&folder)?],
+        |r| r.get(0),
+    )?;
+    if body.trim().is_empty()
+        || body.chars().count() > 120_000
+        || !(2..=3).contains(&rows.len())
+        || access == Access::Edit
+    {
+        return Err(Error::Invalid);
+    }
+    let occupied = state
+        .sessions
+        .iter()
+        .filter(|(id, s)| s.status.phase != "offline" && !state.launching.contains(id))
+        .count();
+    if occupied + state.launching.len() + rows.len() > 16 {
+        return Err(Error::Running);
+    }
+    for row in &rows {
+        let valid = |s: &str| {
+            !s.is_empty()
+                && s.len() <= 256
+                && !s.starts_with('-')
+                && s.trim() == s
+                && !s.chars().any(char::is_control)
+        };
+        if !valid(&row.model) || row.effort.as_deref().is_some_and(|s| !valid(s)) {
+            return Err(Error::Invalid);
+        }
+        profiles::check(&tx, project, row.provider, &row.profile)?;
+        let path = profiles::path(&tx, &row.profile)?;
+        match row.provider {
+            Provider::Codex => crate::codex::command(path.as_deref()),
+            Provider::Claude => crate::claude::command(path.as_deref()),
+            _ => return Err(Error::Invalid),
+        }
+        .map_err(|_| Error::ProfileUnavailable)?;
+        if let Some(models) = state.catalogs.get(&(project, row.profile.clone())) {
+            let model = models
+                .choices
+                .iter()
+                .find(|m| m.id == row.model)
+                .ok_or(Error::ModelUnavailable)?;
+            if row
+                .effort
+                .as_ref()
+                .is_some_and(|e| !model.efforts.contains(e))
+            {
+                return Err(Error::Invalid);
+            }
+        }
+        if usage::exhausted(
+            &tx,
+            &profiles::quota_key(row.provider.name(), path.as_deref()),
+            Some(&row.model),
+        )? {
+            return Err(Error::Quota);
+        }
+    }
+    let options = worktree::options(&root)?;
+    if !options.branches.contains(&base) {
+        return Err(Error::Worktree);
+    }
+    let oid = worktree::base_commit(&root, &base)?;
+    let id = format!("{:016x}", getrandom::u64().map_err(|_| Error::Storage)?);
+    tx.execute(
+        "INSERT INTO comparisons(id,parent,title,ask) VALUES(?,?,?,?)",
+        params![
+            id,
+            chat,
+            body.trim().chars().take(80).collect::<String>(),
+            access == Access::Ask
+        ],
+    )?;
+    let mut jobs = vec![];
+    for (i, row) in rows.into_iter().enumerate() {
+        let branch = format!("compare/{id}-{}", i + 1);
+        let path = worktree::create_at(&root, &options, &branch, &oid)?;
+        tx.execute(
+            "INSERT INTO chats(project,title,parent,profile) VALUES(?,?,?,?)",
+            params![
+                project,
+                format!("{} · {}", row.provider.name(), row.model),
+                chat,
+                row.profile
+            ],
+        )?;
+        let child = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO checkouts(chat,folder,base,branch) VALUES(?,?,?,?)",
+            params![child, path, oid, branch],
+        )?;
+        tx.execute(
+            "INSERT INTO drafts(chat,folder,version,body,files) VALUES(?,?,1,?,'[]')",
+            params![child, path, body],
+        )?;
+        tx.execute(
+            "INSERT INTO comparison_runs(chat,comparison,model,effort) VALUES(?,?,?,?)",
+            params![child, id, row.model, row.effort],
+        )?;
+        jobs.push((child, row));
+    }
+    tx.execute(
+        "UPDATE drafts SET body='',version=version+1 WHERE chat=?",
+        [chat],
+    )?;
+    tx.commit()?;
+    state.launching.extend(jobs.iter().map(|(child, _)| child));
+    drop(state);
+    for (child, row) in jobs {
+        let pool = pool.clone();
+        let body = body.clone();
+        thread::spawn(move || {
+            let result = pool.launch(&Task {
+                run: None,
+                project,
+                chat: child,
+                profile: &row.profile,
+                provider: row.provider,
+                model: Some(&row.model),
+                effort: row.effort.as_deref(),
+                access,
+                body: &body,
+            });
+            if let Ok(mut state) = pool.0.lock() {
+                if let Err(reason) = result
+                    && let Ok(db) = folders::data_dir().and_then(|dir| workspace::connection(&dir))
+                {
+                    let reason = if state.launching.contains(&child) {
+                        reason
+                    } else {
+                        "cancelled"
+                    };
+                    let _ = db.execute(
+                        "UPDATE comparison_runs SET error=? WHERE chat=? AND message IS NULL",
+                        params![reason, child],
+                    );
+                }
+                state.launching.remove(&child);
+            }
+        });
+    }
+    Ok(json!(id))
+}
+
+pub(crate) async fn handle(
+    State(pool): State<Pool>,
+    Json(request): Json<Request>,
+) -> Result<Json<Value>> {
+    tokio::task::spawn_blocking(move || run(pool, request).map(Json))
+        .await
+        .map_err(|_| Error::Agent)?
+}

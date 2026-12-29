@@ -308,6 +308,10 @@ async fn routes(
         .route("/api/skills", post(catalog::handle))
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(
+            "/api/compare",
+            post(agent::compare::handle).with_state(agents.clone()),
+        )
+        .route(
             "/api/agent",
             post(agent::handle)
                 .with_state(agents.clone())

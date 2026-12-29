@@ -365,3 +365,12 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .objective-block { white-space: pre-wrap; overflow-wrap: anywhere; border-inline-start: 2px solid var(--accent); padding-inline: 10px; margin-block: 8px; font-size: .9rem; }
 .followups details { min-width: 0; max-width: 45%; }
 .followups summary { cursor: pointer; }
+.compare-prompt { max-height: 6em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compare fieldset { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 8px; min-width: 0; margin: 8px 0; border: 1px solid var(--edge); }
+.compare label { display: grid; min-width: 0; margin-block: 6px; }
+.compare :is(input,select) { min-width: 0; width: 100%; background: var(--panel); color: inherit; padding: 6px; border: 1px solid var(--edge); }
+.compare button { padding: 6px; }
+@media (max-width: 560px) {
+  .compare fieldset { grid-template-columns: 3fr 2fr; }
+  .compare fieldset label:first-of-type { grid-column: 1 / -1; }
+}

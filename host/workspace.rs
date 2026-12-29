@@ -772,7 +772,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 25;
+const SCHEMA: i64 = 26;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -898,7 +898,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=24 => {}
+        4..=25 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1001,6 +1001,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     {
         setup.execute_batch("ALTER TABLE followups ADD COLUMN objective TEXT")?;
     }
+    setup.execute_batch(include_str!("comparisons.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

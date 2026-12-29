@@ -1,7 +1,7 @@
 // Offline stream-json peer for the local subscription adapter.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
 for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) {
   assert.ok(process.argv.includes(flag));
@@ -53,6 +53,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "control_request") {
     let response = {};
     if (request.subtype === "initialize") {
+      if (mode === "fail") process.exit(1);
+      if (mode === "hold") continue;
       const models = mode === "empty-models" ? []
         : mode === "no-default" ? [{ value: "sonnet", displayName: "Sonnet" }, { value: "opus", displayName: "Opus" }]
         : [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }];
@@ -74,6 +76,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
+    if (process.env.COMPARE_LOG) appendFileSync(process.env.COMPARE_LOG, JSON.stringify([process.cwd(), message.content[0].text]) + "\n");
     if (message.content[0].text === "Questions" && !reads) {
       send({ type: "control_request", request_id: "questions", request: {
         subtype: "can_use_tool", tool_name: "AskUserQuestion", input: { questions: [

@@ -1,3 +1,4 @@
+pub(crate) mod compare;
 use crate::{
     acp,
     activity::{Access, Approval, Control, Reply},
@@ -20,6 +21,8 @@ use std::{
 
 #[derive(Deserialize)]
 pub struct Request {
+    #[serde(skip)]
+    comparison: bool,
     project: i64,
     chat: i64,
     previous: Option<String>,
@@ -633,6 +636,7 @@ impl Session {
 
 #[derive(Default)]
 struct StateData {
+    launching: std::collections::HashSet<i64>,
     catalogs: HashMap<(i64, String), Models>,
     sessions: HashMap<i64, Session>,
     discovery: Option<Discovery>,
@@ -859,6 +863,13 @@ fn start(
     } else {
         crate::checkpoint::begin(&tx, request.project, id, folder)?;
     }
+    if request.comparison && tx.execute(
+        "UPDATE drafts SET version=version+1,body='' WHERE chat=? AND version=1 AND body=? AND files='[]'",
+        params![request.chat,body])? != 1 { return Err(Error::Stale); }
+    tx.execute(
+        "UPDATE comparison_runs SET message=?,error=NULL WHERE chat=? AND message IS NULL",
+        params![id, request.chat],
+    )?;
     // Linking the run and its message together keeps a scheduled prompt from being sent twice.
     if let Action::Prompt { run: Some(run), .. } = request.action
         && tx.execute(
@@ -979,6 +990,7 @@ pub(crate) fn take_recovery(db: &Connection) -> Result<Vec<Recovery>> {
 pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
     for row in rows {
         let request = Request {
+            comparison: false,
             project: row.project,
             chat: row.chat,
             previous: None,
@@ -1030,6 +1042,33 @@ fn dispatch_with_session(
             return Err(Error::Stale);
         }
     }
+    if request.comparison && !state.launching.contains(&chat) {
+        return Err(Error::Running);
+    }
+    if !request.comparison && state.launching.contains(&chat) {
+        match request.action {
+            Action::Disconnect | Action::Cancel => {
+                state.launching.remove(&chat);
+            }
+            Action::Status
+            | Action::Inspect { .. }
+            | Action::Rescan
+            | Action::Decide { .. }
+            | Action::Answer { .. } => (),
+            _ => return Err(Error::Running),
+        }
+    }
+    if matches!(request.action, Action::Cancel) {
+        let mut query = db.prepare("SELECT id FROM chats WHERE parent=?")?;
+        for id in query.query_map([chat], |r| r.get::<_, i64>(0))? {
+            state.launching.remove(&id?);
+        }
+    }
+    let reserved = state
+        .launching
+        .iter()
+        .filter(|id| **id != chat && !state.sessions.contains_key(id))
+        .count();
     let force_scan = matches!(request.action, Action::Rescan | Action::Connect { .. });
     let discovery = state.discovery(force_scan);
     if let Action::SelectFallback {
@@ -1337,10 +1376,10 @@ fn dispatch_with_session(
                 }
                 return Err(Error::Running);
             }
-            if sessions.len() >= 16 {
+            if sessions.len() + reserved >= 16 {
                 sessions.retain(|_, s| s.status.phase != "offline");
             }
-            if sessions.len() >= 16 {
+            if sessions.len() + reserved >= 16 {
                 return Err(Error::Running);
             }
             let root = folders::resolve(&folder)?;
@@ -1841,6 +1880,7 @@ fn dispatch_with_session(
                     let _ = dispatch(
                         pool,
                         Request {
+                            comparison: false,
                             project,
                             chat,
                             previous: None,
@@ -1856,9 +1896,10 @@ fn dispatch_with_session(
     }
 }
 
-/// A scheduled prompt for one conversation.
+/// A scheduled or comparison prompt for one conversation.
 pub struct Task<'a> {
-    pub run: i64,
+    pub run: Option<i64>,
+    pub effort: Option<&'a str>,
     pub project: i64,
     pub chat: i64,
     pub profile: &'a str,
@@ -1911,6 +1952,7 @@ impl Pool {
             // An unrelated change can move the revision between reading and sending.
             for attempt in 0.. {
                 let request = Request {
+                    comparison: task.run.is_none(),
                     project: task.project,
                     chat: task.chat,
                     previous: None,
@@ -1979,10 +2021,10 @@ impl Pool {
             handoff: None,
             body: task.body.into(),
             model: task.model.map(Into::into),
-            effort: None,
+            effort: task.effort.map(Into::into),
             access: Some(task.access),
             files: Vec::new(),
-            run: Some(task.run),
+            run: task.run,
         })
         .map(drop)
     }
@@ -2052,8 +2094,8 @@ struct Child {
 fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
     let mut query = db.prepare(
         "SELECT c.id, CASE WHEN a.status='running' AND a.updated < unixepoch()-30
-            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile, f.folder
-        FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
+            THEN 'interrupted' ELSE a.status END, substr(m.body,1,400), c.profile, f.folder, cr.error
+        FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN comparison_runs cr ON cr.chat=c.id LEFT JOIN messages m ON m.id=(SELECT id FROM messages WHERE chat=c.id ORDER BY id DESC LIMIT 1)
         LEFT JOIN agent_replies a ON a.message=m.id WHERE c.parent=? AND c.archived=0 ORDER BY c.id DESC",
     )?;
     let mut rows = query
@@ -2062,6 +2104,7 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
                 id: r.get(0)?,
                 phase: r
                     .get::<_, Option<String>>(1)?
+                    .or(r.get(5)?)
                     .unwrap_or_else(|| "idle".into()),
                 profile: r.get(3)?,
                 folder: r.get(4)?,
@@ -2073,6 +2116,9 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let state = pool.0.lock().map_err(|_| Error::Agent)?;
     for row in &mut rows {
+        if state.launching.contains(&row.id) && (row.phase == "paused" || row.phase == "idle") {
+            row.phase = "connecting".into();
+        }
         if let Some(session) = state.sessions.get(&row.id) {
             if matches!(session.status.phase, "running" | "connecting") {
                 row.phase = session.status.phase.into();

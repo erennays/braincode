@@ -1,3 +1,4 @@
+import { Compare } from "./Compare";
 import { Objective } from "./Objective";
 import { eligible, profileKey } from "./Profiles";
 import { Subagents } from "./Subagents";
@@ -416,6 +417,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         fresh={() => void request({ type: "fresh", session: live?.session, profile: liveProfile ?? key })}
         value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
     {!parent && <Objective state={state} language={language} disabled={locked || !!queued} refresh={refresh} />}
+    <div className="planning">
+    {!parent && state.repository && <Compare state={state} language={language} profiles={agent?.profiles ?? []}
+      store={store} disabled={locked || !!queued || preparing || !!waiting || writing || !!handoff}
+      refresh={() => void request({ type: "status" })} />}
     {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
       active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
       toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}
@@ -423,6 +428,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         pick({ ...choice, plan: revise, access: revise ? "read" : "ask" });
         store.edit({ body });
       }} />}
+    </div>
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
     {slash.menu}

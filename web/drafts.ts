@@ -53,6 +53,17 @@ class DraftStore {
     } catch { this.update({ state: "stale" }); }
     finally { this.loading = false; }
   };
+  async compare(input: object) {
+    if (this.data.state !== "saved" || this.loading || this.saving) throw new Error("pendingDrafts");
+    this.loading = true;
+    this.update({ state: "loading" });
+    try {
+      await post("compare", { ...this.target, ...input, type: "launch", version: this.version }, undefined, 60000);
+    } finally {
+      this.loading = false;
+      await this.load();
+    }
+  }
   async transfer(row?: { id: string; expired: boolean }) {
     if (this.data.state !== "saved" || this.loading || this.saving) throw new Error("pendingDrafts");
     this.loading = true;
