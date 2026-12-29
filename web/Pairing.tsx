@@ -1,3 +1,4 @@
+import { PhoneControls, type Control } from "./PhoneControls";
 import { Reply } from "./Reply";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
@@ -9,7 +10,7 @@ const InvitationCode = lazy(() => import("./InvitationCode"));
 
 const copy = {
   en: {
-    openPhone: "Open to phone", closePhone: "Close phone access", open: "Phone access is open", closed: "Phone access is closed",
+    managing: "Can manage", openPhone: "Open to phone", closePhone: "Close phone access", open: "Phone access is open", closed: "Phone access is closed",
     needInvite: "To get a QR code, enter a device name and create an invitation. Each code is shown once.",
     retry: "Retry", qr: "Scan to open this invitation, or use the link below.",
     awake: "Keep this computer awake and BrainCode open. Run Tailscale on both devices.",
@@ -35,7 +36,7 @@ const copy = {
     failed: "Could not reach the host. Check the connection and retry.", loading: "Checking connection…",
   },
   tr: {
-    openPhone: "Telefona aç", closePhone: "Telefon erişimini kapat", open: "Telefon erişimi açık", closed: "Telefon erişimi kapalı",
+    managing: "Yönetebilir", openPhone: "Telefona aç", closePhone: "Telefon erişimini kapat", open: "Telefon erişimi açık", closed: "Telefon erişimi kapalı",
     needInvite: "QR kod için cihaz adını yazıp davet oluştur. Her kod yalnızca bir kez gösterilir.",
     retry: "Tekrar dene", qr: "Daveti açmak için kodu tara veya aşağıdaki bağlantıyı kullan.",
     awake: "Bilgisayar uyanık, BrainCode açık kalsın. İki cihazda da Tailscale çalışsın.",
@@ -205,6 +206,7 @@ export function Devices({ language }: { language: Language }) {
 type Item = { id: number; name: string };
 type Page = { project?: number; chat?: number; cursors?: number[] };
 type View = {
+  manageable: boolean; control?: Control;
   revision: string; activity: "working" | "approval" | "question" | "finished" | "stopped" | "failed" | null;
   name: string; readable: boolean; project: Item | null; chat: Item | null; entries: Item[];
   messages: { id: number; body: string; agent: boolean; created: number }[]; older: boolean;
@@ -300,7 +302,8 @@ export function PairingPage({ language }: { language: Language }) {
         setView(result);
       }
       const activity = "activity" in result ? result.activity : view?.activity;
-      active = activity === "working" || activity === "approval" || activity === "question";
+      const control = "messages" in result ? result.control : view?.control;
+      active = control?.phase === "connecting" || control?.phase === "running" || activity === "working" || activity === "approval" || activity === "question";
       failures.current = 0;
       setState("paired");
     } catch (error) {
@@ -346,14 +349,37 @@ export function PairingPage({ language }: { language: Language }) {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const el = reader.current;
+    if (!view?.manageable || !viewport || !el) return;
+    const resize = () => {
+      el.style.height = viewport.height + "px";
+      el.style.top = viewport.offsetTop + "px";
+      const focused = document.activeElement;
+      if (focused instanceof HTMLTextAreaElement && el.contains(focused) &&
+          focused.getBoundingClientRect().bottom > viewport.offsetTop + viewport.height) {
+        focused.scrollIntoView({ block: "nearest" });
+      }
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      el.style.height = el.style.top = "";
+    };
+  }, [view?.manageable]);
+
   if (view?.readable) {
     const { project, chat, entries, messages } = view;
     const cursors = page.cursors ?? [];
-    return <main className="reader" ref={reader}>
+    return <main className={view.manageable ? "reader managing" : "reader"} ref={reader}>
       <header>
         <div className="row">
           <strong>BrainCode</strong>
-          <span className="device-connected" title={view.name}><Icon name="lock" />{t.readOnly}</span>
+          <span className="device-connected" title={view.name}><Icon name="lock" />{view.manageable ? t.managing : t.readOnly}</span>
           <button className="square reader-refresh" title={t.refresh} aria-label={t.refresh}
             onClick={() => request("status")}><Icon name="refresh" /></button>
           <button className="reader-disconnect" onClick={() => request("disconnect")}>{t.disconnect}</button>
@@ -383,6 +409,9 @@ export function PairingPage({ language }: { language: Language }) {
           {message.agent ? <Reply body={message.body} language={language} live={message === messages.at(-1) && !cursors.length && ["working", "approval", "question"].includes(view.activity ?? "")} />
             : <div className="message-body">{message.body}</div>}
         </article>)}
+        {view.manageable && project && chat && device.current && !cursors.length &&
+          <PhoneControls key={chat.id} device={device.current} project={project.id} chat={chat.id}
+            language={language} control={view.control} refresh={() => request("status")} />}
         {cursors.length > 0 && <button className="secondary reader-newer" onClick={() =>
           request("status", { ...page, cursors: cursors.slice(0, -1) })}>{t.newer}</button>}
       </section>

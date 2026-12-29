@@ -12,7 +12,7 @@ export function reveal(text: string) {
 }
 
 function Detail({ text, patch }: { text: string; patch: boolean }) {
-  const shown = reveal(text.replace(/\n+$/, ""));
+  const shown = reveal(text);
   return <pre className="step-detail" dir="ltr" tabIndex={0}>
     {patch ? shown.split("\n").map((line, i) => <div key={i} data-kind={line[0]}>{line || " "}</div>) : shown}
   </pre>;
@@ -54,7 +54,7 @@ export function StepGroup({ steps, live, language }: { steps: Step[]; live: bool
       {step.status !== "done" && <small data-status={step.status}>{a.steps[step.status]}</small>}
     </>;
     return step.detail
-      ? <details key={i} className="step"><summary>{row}<Icon name="right" /></summary><Detail text={step.detail} patch={step.kind === "edit"} /></details>
+      ? <details key={i} className="step"><summary>{row}<Icon name="right" /></summary><Detail text={step.detail.replace(/\n+$/, "")} patch={step.kind === "edit"} /></details>
       : <div key={i} className="step">{row}</div>;
   });
   if (steps.length < 5) return <div className="steps">{rows}</div>;

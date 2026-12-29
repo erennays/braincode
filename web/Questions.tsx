@@ -41,7 +41,8 @@ export function usePendingQuestions() {
   return pending;
 }
 
-export function Questions({ form, language, busy, send }: {
+export function Questions({ form, language, busy, send, attachments = true }: {
+  attachments?: boolean;
   form: QuestionForm; language: Language; busy: boolean; send: (answers: Answer[]) => void;
 }) {
   const t = copy[language];
@@ -92,7 +93,7 @@ export function Questions({ form, language, busy, send }: {
         {!!current.files?.length && <HeldFiles language={language} files={current.files}
           remove={key => change(i, { ...current, files: current.files?.filter(f => f.key !== key) })} />}
         {!!current.selected.length && <button type="button" onClick={() => change(i, { selected: [], text: "" })}>{t.custom}</button>}
-        {!current.selected.length && <label className="answer-attach">{t.attach}
+        {attachments && !current.selected.length && <label className="answer-attach">{t.attach}
           <input type="file" multiple onChange={e => {
             void attach(i, Array.from(e.target.files ?? []));
             e.target.value = "";
@@ -102,7 +103,7 @@ export function Questions({ form, language, busy, send }: {
         {failed === i && <small role="alert">{t.limit}</small>}
       </fieldset>;
     })}
-    <footer><small>{t.hint} {t.limit}</small>
+    <footer><small>{t.hint} {attachments && t.limit}</small>
       <button type="button" className="primary" disabled={locked || answers.some(a => !a.selected.length && !a.text.trim() && !a.files?.length)}
         onClick={() => send(answers)}>{t.submit}</button>
     </footer>

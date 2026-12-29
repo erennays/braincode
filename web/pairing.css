@@ -56,3 +56,18 @@
 .phone-access p:last-child { margin-bottom: 0; font-size: 13px; }
 .phone-access [role=alert] { color: var(--error); }
 .invitation-code { display: block; margin: 0 auto 14px; width: min(100%, 244px); aspect-ratio: 1; background: white; image-rendering: pixelated; }
+.reader.managing { position: fixed; inset: 0; scroll-padding-top: 100px; }
+.managing button, .phone-controls .questions label { min-height: 44px; touch-action: manipulation; }
+.managing .square { min-width: 44px; }
+.managing > section, .managing header { flex: none; }
+.phone-controls { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+.phone-controls textarea { font-size: 16px; min-height: 48px; border: 1px solid var(--edge); padding: 10px; border-radius: 8px; }
+.phone-controls textarea:focus { border-color: var(--accent); }
+.phone-controls .row { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+.phone-controls .row small { margin-right: auto; color: var(--muted); }
+.phone-controls section { width: 100%; padding: 0 0 14px; max-height: none; }
+.phone-controls .approval-title { white-space: pre-wrap; }
+.phone-controls .step-detail { font-size: 14px; }
+.phone-controls [role=alert] { color: var(--error); }
+.phone-controls p { margin: 8px 0; }
+.paste-invitation input { font-size: 16px; }
