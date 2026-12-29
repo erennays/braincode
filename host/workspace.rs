@@ -959,7 +959,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 31;
+const SCHEMA: i64 = 32;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -1084,7 +1084,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("agent.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=30 => {}
+        4..=31 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {

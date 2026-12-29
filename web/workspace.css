@@ -285,6 +285,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .followups { max-height: min(25vh, 168px); overflow: auto; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 12px; }
 .followups > div { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 4px; }
 .followups span { flex: 1; min-width: 0; }
+.followups small:first-child { flex: 1; }
 .followups b { color: var(--ink); font-weight: 500; }
 .followups small, .followups button, .queue-add { display: inline-flex; align-items: center; gap: 4px; }
 .followups button { min-height: 28px; padding: 0 5px; font-size: 12px; }

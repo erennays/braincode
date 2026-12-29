@@ -152,6 +152,9 @@ export type AgentStatus = {
   access: Access;
   stopping?: boolean;
   steering?: number[];
+  /** When the limit that stopped this open session resets. */
+  renews?: number | null;
+  renewing?: boolean;
   approvals: Approval[];
   images: boolean;
   acp: string | null;
@@ -174,6 +177,7 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove" | "steer"; body?: string }
   | { type: "resume"; id: number; handoff?: import("./Handoff").Transfer }
   | { type: "forceStop"; session: string }
+  | { type: "renew"; value: boolean }
   | { type: "fresh"; session?: string | null }
   | { type: "status" | "rescan" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }

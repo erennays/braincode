@@ -117,6 +117,15 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ method: "account/rateLimits/updated", params: { rateLimits: { limitId: "codex",
         primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 1800 } } } });
     }
+    if (mode === "renew") {
+      if (turn === 1) {
+        send({ method: "account/rateLimits/updated", params: { rateLimits: { limitId: "codex",
+          primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 3 } } } });
+        send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error: { codexErrorInfo: "usageLimitExceeded" } } } });
+        continue;
+      }
+      assert.match(params.input[0].text, /^A usage limit interrupted your previous turn[\s\S]*Original$/);
+    }
     if (mode === "overflow" && !params.input[0].text.includes("Reviewed task")) {
       send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error: { codexErrorInfo: "contextWindowExceeded" } } } });
       continue;

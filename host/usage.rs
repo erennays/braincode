@@ -231,11 +231,12 @@ pub fn exhausted(db: &Connection, provider: &str, model: Option<&str>) -> Result
     Ok(capacity(&windows(db)?, provider, model).is_none())
 }
 
-// None excludes a blocked source. Some(None) keeps an unreported allowance unknown.
-pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option<Option<f64>> {
-    let mut remaining: Option<f64> = None;
-    let mut unknown = false;
-    for w in windows.iter().filter(|w| {
+fn applying<'a>(
+    windows: &'a [Window],
+    source: &'a str,
+    model: Option<&'a str>,
+) -> impl Iterator<Item = &'a Window> {
+    windows.iter().filter(move |w| {
         w.quota == source
             && w.scope.as_ref().is_none_or(|scope| {
                 model.is_some_and(|m| {
@@ -244,7 +245,27 @@ pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option
                             && m.split('-').any(|part| part.eq_ignore_ascii_case(scope)))
                 })
             })
-    }) {
+    })
+}
+
+/// When every reached limit has reset. Unknown or distant times give nothing to wait for.
+pub fn renewal(db: &Connection, source: &str, model: Option<&str>) -> Result<Option<i64>> {
+    let windows = windows(db)?;
+    let now: i64 = db.query_row("SELECT unixepoch()", [], |r| r.get(0))?;
+    let resets = applying(&windows, source, model)
+        .filter(|w| w.limit.exhausted())
+        .map(|w| w.limit.resets)
+        .collect::<Option<Vec<_>>>();
+    Ok(resets
+        .and_then(|all| all.into_iter().max())
+        .filter(|at| *at <= now + 86_400))
+}
+
+// None excludes a blocked source. Some(None) keeps an unreported allowance unknown.
+pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option<Option<f64>> {
+    let mut remaining: Option<f64> = None;
+    let mut unknown = false;
+    for w in applying(windows, source, model) {
         if w.limit.exhausted() {
             return None;
         }

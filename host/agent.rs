@@ -101,6 +101,10 @@ enum Action {
     Fresh {
         session: Option<String>,
     },
+    /// Continue the queue of a session that waits for its limit to reset, or stop waiting.
+    Renew {
+        value: bool,
+    },
     Disconnect,
     Cancel,
     ForceStop {
@@ -538,6 +542,9 @@ pub struct Status {
     capabilities: Capabilities,
     phase: &'static str,
     error: Option<&'static str>,
+    /// When the limit that stopped this session resets.
+    renews: Option<i64>,
+    renewing: bool,
     models: Models,
 }
 
@@ -597,6 +604,8 @@ impl Status {
             capabilities,
             phase: "offline",
             error,
+            renews: None,
+            renewing: false,
             models: Models::default(),
         }
     }
@@ -635,6 +644,17 @@ struct Session {
     status: Status,
     client: Option<Client>,
     touched: Instant,
+    /// The queued copy of the request that a limit interrupted.
+    interrupted: Option<i64>,
+    /// Automatic continuations since the last finished turn.
+    renewals: u8,
+}
+
+/// A session that a limit stopped keeps its context until the limit resets.
+struct Paused {
+    row: i64,
+    renews: i64,
+    renew: bool,
 }
 
 impl Session {
@@ -712,6 +732,7 @@ fn finish(
     chat: i64,
     owner: &Control,
     result: std::result::Result<Client, &'static str>,
+    paused: Option<Paused>,
 ) {
     let Ok(mut state) = pool.0.lock() else {
         return;
@@ -729,7 +750,15 @@ fn finish(
     match result {
         Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
-            session.status.error = None;
+            session.status.error = paused.is_some().then_some("quota");
+            match paused {
+                Some(paused) => {
+                    session.interrupted = Some(paused.row);
+                    session.status.renews = Some(paused.renews);
+                    session.status.renewing = paused.renew && session.renewals < 3;
+                }
+                None => session.renewals = 0,
+            }
             session.status.context = match &client {
                 Client::Acp(c) => c.context,
                 Client::Codex(c) => c.context,
@@ -1464,8 +1493,10 @@ fn dispatch_locked(
             Ok(s.view(discovery))
         }
         Action::Connect { provider, access } => {
+            // A session that only waits for its limit may be replaced.
             if let Some(s) = entry
                 && s.status.phase != "offline"
+                && s.status.renews.is_none()
             {
                 if s.status.phase == "connecting"
                     && request.profile.as_ref() == Some(&s.status.profile)
@@ -1565,6 +1596,8 @@ fn dispatch_locked(
                     status: status.clone(),
                     client: None,
                     touched: Instant::now(),
+                    interrupted: None,
+                    renewals: 0,
                 },
             );
             drop(state);
@@ -1620,7 +1653,7 @@ fn dispatch_locked(
                         Err(_) => result = Err("storage"),
                     }
                 }
-                finish(&pool, chat, &control, result);
+                finish(&pool, chat, &control, result, None);
             });
             Ok(status)
         }
@@ -1647,6 +1680,17 @@ fn dispatch_locked(
             let mut status = Status::offline(provider, None, discovery);
             status.profile = profile;
             Ok(status)
+        }
+        Action::Renew { value } => {
+            let s = entry
+                .filter(|s| s.status.phase == "ready" && s.status.renews.is_some())
+                .ok_or(Error::Stale)?;
+            if request.profile.as_ref() != Some(&s.status.profile) {
+                return Err(Error::Stale);
+            }
+            s.status.renewing = *value;
+            s.renewals = 0;
+            Ok(s.view(discovery))
         }
         Action::ForceStop { session } => {
             let s = entry
@@ -1837,6 +1881,11 @@ fn dispatch_locked(
             let planning = *plan;
             s.status.planning = planning;
             s.status.phase = "running";
+            s.status.error = None;
+            s.status.renews = None;
+            s.status.renewing = false;
+            let interrupted = s.interrupted.take();
+            let continues = interrupted.is_some() && interrupted == queued.as_ref().map(|q| q.0);
             s.status.access = access;
             s.status.effort = effort.clone();
             s.status.apply_discovery(discovery);
@@ -1869,6 +1918,13 @@ fn dispatch_locked(
             let body = if planning {
                 format!(
                     "Planning only. Inspect the project without making changes. Propose or revise a plan with steps, risks and verification. Stop for user review before implementation.\n\n{body}"
+                )
+            } else {
+                body
+            };
+            let body = if continues && !body.starts_with('/') {
+                format!(
+                    "A usage limit interrupted your previous turn on this request. Continue from where it stopped and do not repeat finished work.\n\n{body}"
                 )
             } else {
                 body
@@ -1961,7 +2017,8 @@ fn dispatch_locked(
                 }
                 let report = client.report();
                 // A failed session must stop before its files are moved.
-                let client = result.is_ok().then_some(client);
+                let mut client =
+                    (result.is_ok() || (!child && result == Err("quota"))).then_some(client);
                 sweep(&db, true);
                 if let Some(before) = before {
                     crate::checkpoint::finish(&mut db, project, id, &folder, before);
@@ -1989,6 +2046,7 @@ fn dispatch_locked(
                             && !matches!(outcome, "complete" | "cancelled")
                             && !control.cancelled())
                 });
+                let restored = restore.is_some();
                 let result = if store(
                     &mut db,
                     id,
@@ -2002,11 +2060,27 @@ fn dispatch_locked(
                     Err("interrupted")
                 } else {
                     unqueue(&db, &control);
-                    result.and_then(|_| client.ok_or("interrupted"))
+                    result
+                };
+                let paused = (result == Err("quota") && restored)
+                    .then(|| -> Result<_> {
+                        let Some(renews) = usage::renewal(&db, &quota, model.as_deref())? else {
+                            return Ok(None);
+                        };
+                        Ok(Some(Paused {
+                            row: outbox::next(&db, chat, &folder)?.0,
+                            renews,
+                            renew: crate::awake::read(&db)?.renew,
+                        }))
+                    })
+                    .and_then(|found| found.ok().flatten());
+                let result = match result {
+                    Err(error) if paused.is_none() => Err(error),
+                    _ => client.take().ok_or("interrupted"),
                 };
                 let advance =
                     !planning && result.is_ok() && outcome == "complete" && !control.cancelled();
-                finish(&pool, chat, &control, result);
+                finish(&pool, chat, &control, result, paused);
                 if advance {
                     // A stopped, failed or restarted session leaves its queue paused.
                     let _ = dispatch(
@@ -2066,6 +2140,84 @@ impl Pool {
             }
         }
         "working"
+    }
+
+    /// Whether any agent makes progress without the user.
+    pub fn working(&self) -> bool {
+        self.0.lock().is_ok_and(|state| {
+            state.sessions.values().any(|s| {
+                s.status.phase == "running"
+                    && !s.control.needs_input()
+                    && s.control.waiting().is_empty()
+            })
+        })
+    }
+
+    /// Continues the sessions whose limit has reset.
+    pub fn renew(&self) {
+        let Ok(db) = folders::data_dir().and_then(|dir| workspace::connection(&dir)) else {
+            return;
+        };
+        let Ok(now) = db.query_row("SELECT unixepoch()", [], |r| r.get::<_, i64>(0)) else {
+            return;
+        };
+        let due: Vec<_> = match self.0.lock() {
+            Ok(state) => state
+                .sessions
+                .iter()
+                .filter(|(_, s)| {
+                    s.status.phase == "ready"
+                        && s.status.renewing
+                        && s.status.renews.is_some_and(|at| at < now)
+                })
+                .map(|(id, s)| (*id, s.project, s.folder.clone(), s.status.profile.clone()))
+                .collect(),
+            Err(_) => return,
+        };
+        for (chat, project, folder, profile) in due {
+            let resumed = outbox::next(&db, chat, &folder).and_then(|(id, next)| {
+                // Another window, such as the weekly one, can still block the account.
+                if let Ok(mut state) = self.0.lock()
+                    && let Some(s) = state.sessions.get_mut(&chat)
+                {
+                    if usage::exhausted(&db, &s.quota, next.model.as_deref())? {
+                        s.status.renews = usage::renewal(&db, &s.quota, next.model.as_deref())?;
+                        return if s.status.renews.is_some() {
+                            Ok(())
+                        } else {
+                            Err(Error::Quota)
+                        };
+                    }
+                    s.renewals += 1;
+                }
+                for attempt in 0.. {
+                    let request = Request {
+                        comparison: false,
+                        scheduled: false,
+                        project,
+                        chat,
+                        previous: None,
+                        profile: Some(profile.clone()),
+                        revision: db
+                            .query_row("SELECT revision FROM settings", [], |r| r.get(0))?,
+                        action: Action::Resume { handoff: None, id },
+                    };
+                    match dispatch(self.clone(), request) {
+                        Err(Error::Stale) if attempt < 5 => {
+                            thread::sleep(Duration::from_millis(100));
+                        }
+                        result => return result.map(drop),
+                    }
+                }
+                Err(Error::Stale)
+            });
+            if resumed.is_err()
+                && let Ok(mut state) = self.0.lock()
+                && let Some(s) = state.sessions.get_mut(&chat)
+            {
+                s.status.renewing = false;
+            }
+        }
     }
 
     /// Conversations whose agent waits for an answer or an approval.
@@ -2229,6 +2381,7 @@ impl Pool {
                 if let Ok(mut state) = pool.lock() {
                     state.sessions.retain(|_, s| {
                         s.status.phase == "running"
+                            || s.status.renewing
                             || s.touched.elapsed() < Duration::from_secs(900)
                     });
                 }
@@ -2454,6 +2607,8 @@ fn late_connection_cannot_publish_limits_or_models_after_replacement() {
             client: None,
             status,
             touched: Instant::now(),
+            interrupted: None,
+            renewals: 0,
             quota: "codex".into(),
         },
     );

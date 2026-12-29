@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Continuing after a limit and staying awake — part 3, fourth slice
+
+A turn that ends with a usage limit no longer closes its agent when the reset time is known and at most a day away. The session stays `ready` with the error `quota` and `renews`, so the agent still has the work it did. `Pool::renew` resumes the queue head after the reset, only for sessions the user marked with `renew` or through the **Continue when the limit resets** setting (off by default, since it spends allowance). It checks every other window of the account first and stops after three continuations without a finished turn. The agent gets a note that its previous turn was interrupted; the stored message stays as written. Subagents, scheduled runs and restarts keep the old behavior: the queue stays paused.
+
+`host/awake.rs` holds automatic sleep off while an agent works and is not waiting for the user (schema 32, `preferences`, on by default). GNOME gets `gnome-session-inhibit --inhibit=suspend`, other Linux desktops `systemd-inhibit`. Both run `cat` on a pipe, so the lock also ends when BrainCode disappears. Windows uses `SetThreadExecutionState`; that part was compiled but not tried on a real machine. No real provider limit has been waited out yet.
+
 ## Project commands, split terminal and a shorter list — part 3, third slice
 
 Schema 31 adds `shelf` and `actions` (`host/desk.sql`). A shelf row stores the newest message ID of its conversation, so any later message ends the state without cleanup code. A conversation with activity (working, approval, question, unread reply) always stays in the list. Opening a conversation clears the unread mark and a snooze that has ended.

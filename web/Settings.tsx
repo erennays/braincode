@@ -8,6 +8,7 @@ import { editorName } from "./editors";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { DevicePanel } from "./Pairing";
+import { HostPreferences } from "./Preferences";
 import { Profiles } from "./Profiles";
 import { searchSettings, sections, settings, type Section, type Setting } from "./settingsIndex";
 import { keysOf, shortcutList, shortcutNames } from "./shortcuts";
@@ -46,7 +47,7 @@ export type SettingsProps = {
   restore: (target: Selection, action: Action) => void; open: (project: number, chat: number) => void;
 };
 
-function Row({ id, language, children, wide = false }: { id: Setting; language: Language; children: ReactNode; wide?: boolean }) {
+export function Row({ id, language, children, wide = false }: { id: Setting; language: Language; children: ReactNode; wide?: boolean }) {
   const { name, help } = settings[id];
   return <div className={wide ? "set-row wide" : "set-row"} id={"set-" + id}>
     <span>{id === "language" || wide ? <b>{name[language]}</b> : <label htmlFor={"input-" + id}>{name[language]}</label>}<small>{help[language]}</small></span>{children}
@@ -124,6 +125,7 @@ export function Settings(props: SettingsProps) {
             </select>
           </Row>}
         </div>
+        <div className="set-group"><HostPreferences language={language} /></div>
         <div className="set-group"><Row id="root" language={language} wide>
           <ProjectForm key={state.root} kind="root" text={w} state={state} run={run} /></Row></div>
       </>;

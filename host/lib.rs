@@ -2,6 +2,7 @@ mod acp;
 mod activity;
 mod agent;
 mod attachments;
+mod awake;
 mod brain;
 mod catalog;
 mod checkpoint;
@@ -150,6 +151,8 @@ async fn start_workers(agents: &agent::Pool) {
     })
     .await;
     schedule::start(agents);
+    awake::start(agents);
+    agents.every(Duration::from_secs(5), agent::Pool::renew);
 }
 
 fn reader_page() -> String {
@@ -440,6 +443,7 @@ async fn routes(
         .route("/api/worktrees", post(worktree::handle))
         .route("/api/git/write", post(git::write))
         .route("/api/editor", post(editor::handle))
+        .route("/api/preferences", post(awake::handle))
         .route("/api/usage", post(usage::handle))
         .route("/api/search", post(search::messages))
         .route("/api/folders", post(workspace::browse))

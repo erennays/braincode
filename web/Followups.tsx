@@ -11,12 +11,12 @@ import { planningCopy } from "./Planning";
 
 export const queueCopy = {
   en: {
-    add: "Queue", join: "Send now", joining: "Sending…", other: "# Enter: ", title: "Queued", paused: "Paused", resume: "Resume queue", edit: "Edit", first: "Move to front",
+    add: "Queue", join: "Send now", joining: "Sending…", other: "# Enter: ", title: "Queued", paused: "Paused", renews: "Limit reached. Resets", renewing: "Continues by itself after", renew: "Continue then", manual: "Limit reached. Resume manually after reset.", resume: "Resume queue", edit: "Edit", first: "Move to front",
     remove: "Remove", cancel: "Cancel", save: "Save changes", reconnect: "Connect the same agent with the same permissions to resume.",
     saving: "Saving draft…", failed: "Draft not saved. Retry", stale: "Draft changed or unavailable. Reload saved draft",
   },
   tr: {
-    add: "Sıraya ekle", join: "Hemen ilet", joining: "İletiliyor…", other: "# Enter: ", title: "Sırada", paused: "Duraklatıldı", resume: "Sırayı sürdür", edit: "Düzenle", first: "Başa al",
+    add: "Sıraya ekle", join: "Hemen ilet", joining: "İletiliyor…", other: "# Enter: ", title: "Sırada", paused: "Duraklatıldı", renews: "Kota doldu. Yenilenme", renewing: "Kota yenilenince kendiliğinden sürecek", renew: "Yenilenince sürdür", manual: "Kota doldu. Yenilenince elle sürdür.", resume: "Sırayı sürdür", edit: "Düzenle", first: "Başa al",
     remove: "Kaldır", cancel: "Vazgeç", save: "Değişiklikleri kaydet", reconnect: "Sürdürmek için aynı ajana aynı izinlerle bağlan.",
     saving: "Taslak kaydediliyor…", failed: "Taslak kaydedilemedi. Tekrar dene", stale: "Taslak değişti veya okunamadı. Kayıtlı taslağı yeniden yükle",
   },
@@ -36,6 +36,9 @@ export function Followups({ agent, language, busy, request, resume }: {
   const source = agent.profiles?.find(p => profileKey(p) === head.profile)?.quota;
   const blocked = quota(agent.limits,head.provider,head.model,now,source);
   const running = agent.phase === "running" && agent.profile === head.profile;
+  // Only a session that is still open can continue by itself.
+  const waits = agent.phase === "ready" && agent.profile === head.profile ? agent.renews : null;
+  const time = (seconds: number) => new Date(seconds * 1000).toLocaleString(language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const change = (id: number, operation: "remove" | "first" | "edit" | "steer", body?: string) =>
     request({ type: "changeQueue", id, operation, body });
   return <section className="followups" aria-label={t.title}>
@@ -43,8 +46,10 @@ export function Followups({ agent, language, busy, request, resume }: {
       <span className="truncate">{agent.profiles?.find(p => profileKey(p) === head.profile)?.name ?? (language === "tr" ? "Profil kullanılamıyor" : "Profile unavailable")}{head.model && " · " + head.model} · {agentCopy[language].levels[head.access]}{head.plan && " · " + planningCopy[language].plan}</span>
       {!running && <button type="button" disabled={busy || blocked.reached || agent.phase === "connecting"} onClick={resume}>{t.resume}</button>}
     </div>
-    {blocked.reached && <small>{language === "tr" ? "Kota doldu. Yenilenince elle sürdür." : "Limit reached. Resume manually after reset."}
-      {blocked.resets && " · " + new Date(blocked.resets*1000).toLocaleString(language)}</small>}
+    {waits ? <div><small role="status">{agent.renewing ? t.renewing : t.renews} · {time(waits)}</small>
+      <button type="button" disabled={busy} onClick={() => request({ type: "renew", profile: agent.profile, value: !agent.renewing })}>
+        {agent.renewing ? t.cancel : t.renew}</button></div>
+      : blocked.reached && <small>{t.manual}{blocked.resets && " · " + time(blocked.resets)}</small>}
     {agent.queue.map((entry, index) => editing?.id === entry.id
       ? <div key={entry.id} className="queue-edit">
         <textarea value={editing.body} aria-label={t.edit} maxLength={120000} onChange={e => setEditing({ ...editing, body: e.target.value })} />

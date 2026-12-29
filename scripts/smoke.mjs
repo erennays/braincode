@@ -1887,7 +1887,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1897,7 +1897,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1906,7 +1906,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1916,7 +1916,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
@@ -1928,7 +1928,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
       VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
     PRAGMA user_version=28`);
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
   const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
   t.after(() => old.close());
@@ -1936,14 +1936,14 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
   db.exec("DROP TABLE chat_activity; PRAGMA user_version=29");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   const v29 = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v29-"))), { readOnly: true });
   t.after(() => v29.close());
   assert.equal(v29.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(v29.prepare("PRAGMA user_version").get().user_version, 29);
   db.exec("DROP TABLE shelf; DROP TABLE actions; PRAGMA user_version=30");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 31);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v30-")));
   assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);
   assert.equal(saved.prepare("SELECT body FROM followups").get().body, "Legacy");
@@ -3789,4 +3789,58 @@ test("saving a local first note creates no session and retries do not append ano
   assert.deepEqual(retry.messages, one);
   assert.deepEqual(one.map(m => m.body), [first.body]);
   assert.deepEqual(await call("activity", {}), {});
+});
+
+test("a request that hit a limit continues in the same session after the reset", { timeout: 30000 }, async t => {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { work, agent, call, settle } = await connectLocal(t, "renew");
+  await settle();
+  assert.deepEqual(await call("preferences", {}), { awake: true, renew: false });
+  await agent("renew", { profile: "codex", value: true }, 409);
+  await agent("prompt", { body: "Original" });
+  const held = await settle();
+  assert.equal(held.phase, "ready");
+  assert.equal(held.error, "quota");
+  assert.equal(held.renewing, false);
+  assert.ok(held.renews > Date.now() / 1000);
+  assert.equal(held.queue[0].body, "Original");
+  assert.equal((await agent("renew", { profile: "codex", value: true })).renewing, true);
+  let last;
+  do { await delay(200); last = (await work()).at(-1); } while (last.status !== "complete");
+  const done = await settle();
+  assert.equal(done.session, held.session);
+  assert.equal(done.error, null);
+  assert.equal(done.renews, null);
+  assert.equal(done.queue.length, 0);
+  // The note is for the agent. The conversation shows what the user wrote.
+  assert.deepEqual((await work()).map(m => m.body).filter((_, i) => i % 2 === 0), ["Original", "Original"]);
+  assert.equal((await call("preferences", { renew: true })).renew, true);
+});
+
+test("the computer stays awake only while an agent works on its own", { timeout: 30000, skip: process.platform !== "linux" }, async t => {
+  const { mkdtemp, writeFile, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const bin = await mkdtemp(resolve("target/awake-test-"));
+  const log = resolve(bin, "log");
+  await writeFile(log, "");
+  await writeFile(resolve(bin, "gnome-session-inhibit"), `#!/bin/sh\necho on >> '${log}'\ncat\necho off >> '${log}'\n`, { mode: 0o755 });
+  const { work, agent, call, settle, stop } = await agentHost(t, {
+    PATH: bin + ":" + process.env.PATH, XDG_CURRENT_DESKTOP: "GNOME",
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+  });
+  const reaches = async text => { while (await readFile(log, "utf8") !== text) await delay(50); };
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Night" });
+  await agent("connect", { provider: "codex" });
+  await settle();
+  await agent("prompt", { body: "wait", model: "small" });
+  await reaches("on\n");
+  await call("preferences", { awake: false });
+  await reaches("on\noff\n");
+  await call("preferences", { awake: true });
+  await reaches("on\noff\non\n");
+  stop();
+  await reaches("on\noff\non\noff\n");
 });

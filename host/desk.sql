@@ -12,3 +12,9 @@ CREATE TABLE IF NOT EXISTS actions(
     icon TEXT NOT NULL,
     command TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS preferences(
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    awake INTEGER NOT NULL CHECK(awake IN (0,1)),
+    renew INTEGER NOT NULL CHECK(renew IN (0,1))
+);
+INSERT OR IGNORE INTO preferences VALUES(1,1,0);
