@@ -720,6 +720,7 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.invalid");
   git("config", "commit.gpgsign", "false");
+  git("config", "core.autocrlf", "false");
   const opened = resolve(base, "opened.json");
   const { work, call } = await agentHost(t, { BRAINCODE_EDITOR: JSON.stringify([process.execPath, "-e",
     `require("fs").writeFileSync(${JSON.stringify(opened)}, JSON.stringify(process.argv.slice(1)))`]) });
