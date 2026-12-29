@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "./language";
 import { Icon } from "./Icon";
 import { openIn } from "./editors";
@@ -57,6 +57,8 @@ export function Files({ project, language, editor, visible, target, attach, save
   const store = "braincode.edit." + JSON.stringify([project.folder, path]);
   const markdown = !directory && /\.(md|markdown|mdx)$/i.test(path);
   const list = useRef<HTMLDivElement>(null);
+  const shown = useRef(store);
+  useLayoutEffect(() => { shown.current = store; }, [store]);
   const pageSize = 400;
   const start = range ? Math.min(...range) : 0;
   const end = range ? Math.max(...range) : 0;
@@ -76,11 +78,15 @@ export function Files({ project, language, editor, visible, target, attach, save
     setSaving(true);
     try {
       await post("files/write", { project: project.id, chat: project.chat, folder: project.folder, path, before: edit.before, text: restore(edit.text) });
-      setView({ kind: "text", text: restore(edit.text) });
-      change(undefined);
-      report(undefined);
+      // Another file may be open by now. Then only the kept text of this one goes.
+      if (shown.current !== store) sessionStorage.removeItem(store);
+      else {
+        setView({ kind: "text", text: restore(edit.text) });
+        change(undefined);
+        report(undefined);
+      }
       saved();
-    } catch (error) { report((error as Error).message === "stale" ? "stale" : "failed"); }
+    } catch (error) { if (shown.current === store) report((error as Error).message === "stale" ? "stale" : "failed"); }
     setSaving(false);
   }
   function leave() {

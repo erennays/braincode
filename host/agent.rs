@@ -80,6 +80,9 @@ enum Action {
     Resume {
         handoff: Option<Handoff>,
         id: i64,
+        /// Sent by the host after a limit has reset, not by the user.
+        #[serde(skip)]
+        renewal: bool,
     },
     #[serde(skip)]
     Advance {
@@ -959,6 +962,7 @@ fn store(
     id: i64,
     reply: &Reply,
     status: &str,
+    joined: &[i64],
     restore: Option<(i64, &str, outbox::Pending)>,
 ) -> Result<()> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -997,6 +1001,10 @@ fn store(
             ON CONFLICT(message) DO UPDATE SET steps=excluded.steps",
             params![id, steps],
         )?;
+    }
+    // A joined message is part of this reply now. Queued as well, it could be sent again.
+    for row in joined {
+        tx.execute("DELETE FROM followups WHERE id=?", [row])?;
     }
     if let Some((chat, folder, row)) = restore {
         outbox::restore(&tx, chat, folder, row)?;
@@ -1373,7 +1381,12 @@ fn dispatch_locked(
                 request.revision =
                     Some(db.query_row("SELECT revision FROM settings", [], |r| r.get(0))?);
             }
-            Action::Resume { id: expected, .. } if id == expected => {}
+            Action::Resume {
+                id: expected,
+                renewal,
+                ..
+            } if id == expected && (!renewal || s.status.renewing && s.interrupted == Some(id)) => {
+            }
             _ => return Err(Error::Stale),
         }
         queued = Some((id, next.batch, next.objective));
@@ -1831,6 +1844,7 @@ fn dispatch_locked(
             let effort = effort
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
+            let still = crate::git::still(&folder)?;
             let tx = write(&db, authorized)?;
             if run.is_none() {
                 device::remember(&tx, chat, s, access)?;
@@ -1846,6 +1860,7 @@ fn dispatch_locked(
                 model.as_deref(),
                 queued.as_ref(),
             )?;
+            drop(still);
             // Exclude ACP peers with asynchronous questions from recovery. Never reconnect
             // a scheduled job, a queued turn or a session with write permissions.
             if s.status.provider == Provider::Acp
@@ -1941,17 +1956,7 @@ fn dispatch_locked(
             drop(state);
             thread::spawn(move || {
                 let _lease = lease;
-                // Only after the reply that holds the message is stored.
-                let unqueue = |db: &Connection, control: &Control| {
-                    for row in control.joined() {
-                        if db
-                            .execute("DELETE FROM followups WHERE id=?", [row])
-                            .is_ok()
-                        {
-                            control.settle(row);
-                        }
-                    }
-                };
+                let settle = |rows: Vec<i64>| rows.into_iter().for_each(|row| control.settle(row));
                 let mut reply = Reply::default();
                 let mut saved_version = 0;
                 let mut last = Instant::now();
@@ -2001,9 +2006,10 @@ fn dispatch_locked(
                             return true;
                         }
                         last = Instant::now();
-                        if store(&mut db, id, current, "running", None).is_ok() {
+                        let joined = control.joined();
+                        if store(&mut db, id, current, "running", &joined, None).is_ok() {
                             saved_version = current.version;
-                            unqueue(&db, &control);
+                            settle(joined);
                             true
                         } else {
                             false
@@ -2050,11 +2056,13 @@ fn dispatch_locked(
                             && !control.cancelled())
                 });
                 let restored = restore.is_some();
+                let joined = control.joined();
                 let result = if store(
                     &mut db,
                     id,
                     &reply,
                     outcome,
+                    &joined,
                     restore.map(|row| (chat, folder.as_str(), row)),
                 )
                 .is_err()
@@ -2062,7 +2070,7 @@ fn dispatch_locked(
                 {
                     Err("interrupted")
                 } else {
-                    unqueue(&db, &control);
+                    settle(joined);
                     result
                 };
                 let paused = (result == Err("quota") && restored)
@@ -2081,8 +2089,11 @@ fn dispatch_locked(
                     Err(error) if paused.is_none() => Err(error),
                     _ => client.take().ok_or("interrupted"),
                 };
-                let advance =
-                    !planning && result.is_ok() && outcome == "complete" && !control.cancelled();
+                let advance = !planning
+                    && result.is_ok()
+                    && outcome == "complete"
+                    && !control.cancelled()
+                    && !control.unsure();
                 finish(&pool, chat, &control, result, paused);
                 if advance {
                     // A stopped, failed or restarted session leaves its queue paused.
@@ -2178,6 +2189,7 @@ impl Pool {
             Err(_) => return,
         };
         for (chat, project, folder, profile) in due {
+            let mut later = false;
             let resumed = outbox::next(&db, chat, &folder).and_then(|(id, next)| {
                 // Another window, such as the weekly one, can still block the account.
                 if let Ok(mut state) = self.0.lock()
@@ -2203,11 +2215,20 @@ impl Pool {
                         profile: Some(profile.clone()),
                         revision: db
                             .query_row("SELECT revision FROM settings", [], |r| r.get(0))?,
-                        action: Action::Resume { handoff: None, id },
+                        action: Action::Resume {
+                            handoff: None,
+                            id,
+                            renewal: true,
+                        },
                     };
                     match dispatch(self.clone(), request) {
                         Err(Error::Stale) if attempt < 5 => {
                             thread::sleep(Duration::from_millis(100));
+                        }
+                        // Git is replacing files in the folder. The next round tries again.
+                        Err(Error::Running) => {
+                            later = true;
+                            return Err(Error::Running);
                         }
                         result => return result.map(drop),
                     }
@@ -2218,7 +2239,11 @@ impl Pool {
                 && let Ok(mut state) = self.0.lock()
                 && let Some(s) = state.sessions.get_mut(&chat)
             {
-                s.status.renewing = false;
+                if later {
+                    s.renewals = s.renewals.saturating_sub(1);
+                } else {
+                    s.status.renewing = false;
+                }
             }
         }
     }

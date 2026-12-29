@@ -590,6 +590,12 @@ impl Client {
         let input = &call["rawInput"];
         if let Some(command) = input["command"].as_str() {
             detail = format!("{command}\n{detail}");
+            // Part of the text, so an answer for one folder never covers another.
+            for key in ["cwd", "Cwd", "workdir"] {
+                if let Some(folder) = input[key].as_str() {
+                    detail = format!("{}\n{folder}", detail.trim_end());
+                }
+            }
         } else if detail.is_empty() && input.is_object() {
             detail = serde_json::to_string_pretty(input).unwrap_or_default();
         }

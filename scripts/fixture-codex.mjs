@@ -103,7 +103,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (/^(Name the conversation|Write a Git commit)/.test(short)) {
       assert.equal(params.sandboxPolicy.type, "readOnly");
       assert.ok(process.cwd().endsWith("brief"));
-      const text = short.startsWith("Name") ? '"Short name"' : "Describe " + (/diff --git a\/(\S+)/.exec(short)?.[1] ?? "nothing") + (short.includes("hidden-value") ? " LEAK" : "");
+      const text = short.startsWith("Name") ? '"Short name"' : "Describe " + (/diff --git a\/(\S+)/.exec(short)?.[1] ?? "nothing") + (/hidden-value|Private note/.test(short) ? " LEAK" : "");
       if (short.startsWith("Name")) assert.match(short, /<conversation>\nHello[\s\S]*Turn 1/);
       const briefId = String(++turn);
       reply({ turn: { id: briefId, status: "inProgress" } });
@@ -212,7 +212,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     const [{ text }] = params.input;
     assert.deepEqual(params, { threadId, expectedTurnId: pending.turnId, input: [{ type: "text", text }] });
     const end = () => send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
-    if (text === "Late") end();
+    if (text === "Late" || text === "Unanswered") end();
+    if (text === "Unanswered") continue;
     if (text === "Refuse" || text === "Late") {
       send({ id, error: { code: -32600, message: "no active turn to steer" } });
       continue;

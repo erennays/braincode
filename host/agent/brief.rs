@@ -1,5 +1,6 @@
 //! One short answer from the conversation's own agent, outside the conversation.
 use super::*;
+use rusqlite::OptionalExtension;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +51,10 @@ fn write(input: Input) -> Result<String> {
         .into_iter()
         .find(|p| crate::profiles::check(&db, input.project, *p, &key).is_ok())
         .ok_or(Error::ProfileUnavailable)?;
+    // The rest cannot promise to leave files alone, and nobody would see what they do here.
+    if base_capabilities(provider).verified_read_only != Support::Supported {
+        return Err(Error::Forbidden);
+    }
     let path = crate::profiles::path(&db, &key)?;
     let quota = crate::profiles::quota_key(provider.name(), path.as_deref());
     if usage::exhausted(&db, &quota, None)? {
@@ -57,14 +62,17 @@ fn write(input: Input) -> Result<String> {
     }
     let body = match input.kind {
         Kind::Title => {
-            let mut query =
-                db.prepare("SELECT body FROM messages WHERE chat=? ORDER BY id LIMIT 2")?;
-            let texts = query
-                .query_map([input.chat], |r| r.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            if texts.is_empty() {
-                return Err(Error::Invalid);
-            }
+            // Notes that were only saved, or went to another account, stay here.
+            let texts: [String; 2] = db
+                .query_row(
+                    "SELECT (SELECT body FROM messages WHERE chat=m.chat AND id<m.id ORDER BY id DESC LIMIT 1),
+                     m.body FROM agent_replies r JOIN messages m ON m.id=r.message
+                     WHERE m.chat=? AND r.profile=? ORDER BY m.id LIMIT 1",
+                    params![input.chat, key],
+                    |r| Ok([r.get(0)?, r.get(1)?]),
+                )
+                .optional()?
+                .ok_or(Error::ProfileUnavailable)?;
             let quoted: Vec<_> = texts.iter().map(|text| clip(text, 1500)).collect();
             format!(
                 "Name the conversation below in at most six words, in the language of its first message. Do not use tools and do not answer the conversation. Reply with the name only, without quotes.\n\n<conversation>\n{}\n</conversation>",
@@ -73,7 +81,11 @@ fn write(input: Input) -> Result<String> {
         }
         Kind::Commit => format!(
             "Write a Git commit message for the changes below. The first line has at most 72 characters and says what the change does. Add a short body only if the reason is not obvious. Follow the language and style of the recent subjects. Do not use tools. Reply with the message only.\n\n{}",
-            crate::git::changes(&folders::resolve(&folder)?)?
+            crate::git::changes(&crate::git::repository(
+                input.project,
+                Some(input.chat),
+                &folder
+            )?)?
         ),
     };
     // An empty folder keeps project instructions and files out of this request.

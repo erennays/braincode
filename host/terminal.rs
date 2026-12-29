@@ -114,14 +114,19 @@ struct Session {
 }
 
 impl Session {
-    /// True when the shell itself waits for input. Windows cannot tell, so it counts as busy.
+    /// True when the shell itself waits for input in its first folder. Only Linux can tell, so
+    /// elsewhere it counts as busy.
     fn idle(&mut self) -> bool {
         if !matches!(self.child.try_wait(), Ok(None)) {
             return false;
         }
-        #[cfg(unix)]
-        return self.master.process_group_leader() == self.child.process_id().map(|id| id as i32);
-        #[cfg(not(unix))]
+        #[cfg(target_os = "linux")]
+        return self.child.process_id().is_some_and(|id| {
+            self.master.process_group_leader() == Some(id as i32)
+                && std::fs::read_link(format!("/proc/{id}/cwd"))
+                    .is_ok_and(|now| now == std::path::Path::new(&self.folder))
+        });
+        #[cfg(not(target_os = "linux"))]
         false
     }
 
@@ -385,9 +390,11 @@ fn run(pool: Pool, req: Request) -> Result<Value> {
                     }
                     thread::sleep(std::time::Duration::from_millis(50));
                 }
-                if !idle {
-                    thread::sleep(std::time::Duration::from_millis(150));
+                // Text that was typed but not sent must not become part of the command.
+                if idle {
+                    let _ = input.try_send("\u{3}".into());
                 }
+                thread::sleep(std::time::Duration::from_millis(150));
                 let _ = input.try_send(command + "\r");
             });
             return Ok(session.tab(id));

@@ -55,6 +55,8 @@ struct Desk {
     /// Queue rows that the agent has not answered yet, or that still have to leave the queue.
     steering: Vec<i64>,
     joined: Vec<i64>,
+    /// The agent may have a message that it never confirmed, so nothing is sent on its own.
+    unsure: bool,
     forms: Vec<Form>,
     submissions: Vec<Submission>,
     waiting: Vec<Approval>,
@@ -196,6 +198,12 @@ impl Control {
         reply.note(&steer.body);
         self.desk().joined.push(steer.row);
     }
+    pub fn doubt(&self) {
+        self.desk().unsure = true;
+    }
+    pub fn unsure(&self) -> bool {
+        self.desk().unsure
+    }
     pub fn joined(&self) -> Vec<i64> {
         self.desk().joined.clone()
     }
@@ -276,6 +284,7 @@ impl Control {
         desk.steers.clear();
         desk.steering.clear();
         desk.joined.clear();
+        desk.unsure = false;
     }
 }
 

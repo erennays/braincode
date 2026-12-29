@@ -22,7 +22,7 @@ const copy = {
 
 export type Command = { id: string; name: string; words?: string; keys?: Shortcut; run: () => void };
 type Item = { id: string; label: ReactNode; detail?: string; keys?: Shortcut; run: () => void };
-type Found = { query: string; items: Item[]; more: boolean } | { query: string; failed: true };
+type Found = { files: boolean; query: string } & ({ items: Item[]; more: boolean } | { failed: true });
 
 export type PaletteProps = {
   language: Language; files: boolean; commands: Command[]; chats: Chat[]; projects: Project[]; project?: Project; current?: number;
@@ -57,17 +57,17 @@ export function Palette(props: PaletteProps) {
         if (files) {
           const view = await post<{ entries: { path: string }[]; limited: boolean }>("files", { project: project!.id, chat: project!.chat,
             folder: project!.folder, path: "", hidden: false, query: needle, names: true }, controller.signal);
-          setFound({ query: needle, more: view.limited, items: view.entries.map(({ path }) => ({
+          setFound({ files, query: needle, more: view.limited, items: view.entries.map(({ path }) => ({
             id: "f" + path, label: path.split("/").at(-1), detail: path.split("/").slice(0, -1).join("/"), run: () => props.openFile(path),
           })) });
         } else {
           const page = await searchMessages(needle, language, controller.signal);
-          setFound({ query: needle, more: page.more, items: page.hits.map(hit => ({
+          setFound({ files, query: needle, more: page.more, items: page.hits.map(hit => ({
             id: "m" + hit.id, label: <>{hit.before}<mark>{hit.matched}</mark>{hit.after}</>,
             detail: chats.find(chat => chat.id === hit.chat)?.title, run: () => props.openHit(hit),
           })) });
         }
-      } catch { if (!controller.signal.aborted) setFound({ query: needle, failed: true }); }
+      } catch { if (!controller.signal.aborted) setFound({ files, query: needle, failed: true }); }
     }, files ? 120 : 200);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [needle, files, language]);
@@ -85,7 +85,7 @@ export function Palette(props: PaletteProps) {
     id: "c" + chat.id, label: chat.title, run: () => props.select(chat.project, chat.id),
     detail: [names.get(chat.project), chat.activity ? ago(chat.activity, now, language) : ""].filter(Boolean).join(" · "),
   });
-  const remote = found?.query === needle ? found : undefined;
+  const remote = found?.query === needle && found.files === files ? found : undefined;
   const results = remote && "items" in remote ? remote.items : [];
   const groups: { name: string; items: Item[] }[] = [];
   if (files) groups.push({ name: t.files, items: needle ? results : [] });

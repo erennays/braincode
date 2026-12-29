@@ -114,6 +114,20 @@ fn plain(content: &Value) -> String {
     }
 }
 
+/// The shell keeps its folder between commands and does not report it.
+fn strays(command: &str, folder: &str) -> bool {
+    let rest = [format!("cd {folder} && "), format!("cd \"{folder}\" && ")]
+        .iter()
+        .find_map(|start| command.strip_prefix(start.as_str()))
+        .unwrap_or(command);
+    // A lone dot also reads a script, but only as the first word of a command.
+    rest.split([';', '&', '|', '\n', '(', '{'])
+        .any(|part| part.trim_start().starts_with(". "))
+        || rest
+            .split(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '-' | '.' | '/'))
+            .any(|word| matches!(word, "cd" | "chdir" | "pushd" | "popd" | "source" | "eval"))
+}
+
 pub struct Client {
     pub version: Option<String>,
     pub commands: Vec<crate::catalog::Command>,
@@ -122,6 +136,8 @@ pub struct Client {
     pub report: Report,
     control: Control,
     folder: String,
+    /// The shell of the agent may have left the project folder.
+    strayed: bool,
     next: u64,
 }
 
@@ -142,6 +158,7 @@ impl Client {
             report: Report::default(),
             control,
             folder: folder.into(),
+            strayed: false,
             next: 0,
         };
         let info = client.request(json!({"subtype":"initialize"}))?;
@@ -232,7 +249,7 @@ impl Client {
     }
 
     fn review(
-        &self,
+        &mut self,
         packet: &Value,
         access: Access,
         guard: Option<&Guard>,
@@ -281,6 +298,7 @@ impl Client {
         {
             return self.answer(id, json!({"behavior":"allow","updatedInput":input}));
         }
+        self.strayed |= kind == "command" && strays(&title, &self.folder);
         let (title, detail) = if kind == "command" {
             (self.folder.clone(), title)
         } else if detail.is_empty() {
@@ -297,7 +315,7 @@ impl Client {
             title,
             detail,
             reason: (!reason.is_empty()).then(|| reason.join("\n")),
-            repeats: kind == "command",
+            repeats: kind == "command" && !self.strayed,
             token: json!({"id":id,"input":input,"step":request["tool_use_id"]}),
         }) {
             Ok(())
@@ -508,6 +526,7 @@ impl Client {
                         {
                             let (kind, title, detail) =
                                 describe(name, &block["input"], &self.folder);
+                            self.strayed |= kind == "command" && strays(&title, &self.folder);
                             reply.begin(id, kind, &title, &detail);
                         }
                     }
@@ -585,8 +604,10 @@ impl Client {
                             continue;
                         }
                         // A second turn ran without naming the message that started it.
-                        for (_, steer) in steers.drain(..) {
-                            self.control.join(&steer, reply);
+                        if let [(_, steer)] = &steers[..] {
+                            self.control.join(steer, reply);
+                        } else {
+                            self.control.doubt();
                         }
                     }
                     return if success {
@@ -599,6 +620,27 @@ impl Client {
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shell_that_left_the_project_is_noticed() {
+        for text in [
+            "cd web",
+            "make && cd ..",
+            "(pushd x)",
+            ". env.sh",
+            "cd /p && cd web",
+        ] {
+            assert!(strays(text, "/p"), "{text}");
+        }
+        for text in ["make test", "cd /p && make", "cat abcd.cd ./a", "ls ."] {
+            assert!(!strays(text, "/p"), "{text}");
         }
     }
 }

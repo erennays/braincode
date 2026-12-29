@@ -45,8 +45,8 @@ pub async fn handle(Json(input): Json<Request>) -> Result<Json<Preferences>> {
 }
 
 pub fn start(agents: &agent::Pool) {
-    let mut hold = None;
-    let mut failed = false;
+    let mut hold: Option<Hold> = None;
+    let mut tries = 0;
     agents.every(Duration::from_secs(2), move |pool| {
         let wanted = pool.working()
             && folders::data_dir()
@@ -55,10 +55,10 @@ pub fn start(agents: &agent::Pool) {
                 .is_ok_and(|p| p.awake);
         if !wanted {
             hold = None;
-            failed = false;
-        } else if hold.is_none() && !failed {
-            hold = Hold::new();
-            failed = hold.is_none();
+            tries = 0;
+        } else if tries < 3 && !hold.as_mut().is_some_and(Hold::alive) {
+            hold = Hold::new(tries > 0);
+            tries += 1;
         }
     });
 }
@@ -69,7 +69,12 @@ struct Hold(std::process::Child);
 
 #[cfg(target_os = "linux")]
 impl Hold {
-    fn new() -> Option<Self> {
+    fn alive(&mut self) -> bool {
+        matches!(self.0.try_wait(), Ok(None))
+    }
+
+    /// A desktop lock that did not last is replaced by the one of the system.
+    fn new(retry: bool) -> Option<Self> {
         use std::{env, process};
         const REASON: &str = "An agent is working";
         // GNOME decides about automatic sleep itself. Its own lock keeps the Suspend button usable.
@@ -83,7 +88,7 @@ impl Hold {
                 .spawn()
                 .ok()
         };
-        gnome
+        (gnome && !retry)
             .then(|| {
                 command(
                     "gnome-session-inhibit",
@@ -133,7 +138,11 @@ unsafe extern "system" {
 
 #[cfg(windows)]
 impl Hold {
-    fn new() -> Option<Self> {
+    fn alive(&mut self) -> bool {
+        true
+    }
+
+    fn new(_: bool) -> Option<Self> {
         // ES_CONTINUOUS | ES_SYSTEM_REQUIRED. The screen may still turn off.
         (unsafe { SetThreadExecutionState(0x8000_0001) } != 0).then_some(Self)
     }
@@ -151,7 +160,11 @@ struct Hold;
 
 #[cfg(not(any(target_os = "linux", windows)))]
 impl Hold {
-    fn new() -> Option<Self> {
+    fn alive(&mut self) -> bool {
+        true
+    }
+
+    fn new(_: bool) -> Option<Self> {
         None
     }
 }

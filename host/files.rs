@@ -8,6 +8,7 @@ use std::{
     fs,
     io::{Read, Write as _},
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 const PREVIEW_LIMIT: u64 = 256 * 1024;
@@ -257,12 +258,17 @@ fn save(input: Write) -> Result<()> {
     if input.text.len() as u64 > PREVIEW_LIMIT || input.text.contains('\0') {
         return Err(Error::Invalid);
     }
-    let same = || matches!(preview(&file), Ok(View::Text { text }) if text == input.before);
+    let same = || {
+        resolve(&root, &input.path).is_ok_and(|now| now == file)
+            && matches!(preview(&file), Ok(View::Text { text }) if text == input.before)
+    };
     if !same() {
         return Err(Error::Stale);
     }
     replace(&file, &input.text, || Ok(same()))
 }
+
+static REPLACING: Mutex<()> = Mutex::new(());
 
 /// Writes a finished copy beside the file, so a full disk cannot leave half of it.
 /// `unchanged` runs again right before the copy takes the place of the file.
@@ -293,6 +299,8 @@ pub(crate) fn replace(
             .and_then(|_| file.sync_all())
             .map_err(|_| Error::Storage)?;
         drop(file);
+        // Two writers must not both find the old text and then replace it.
+        let _one = REPLACING.lock().unwrap_or_else(|e| e.into_inner());
         if !unchanged()? {
             return Err(Error::Stale);
         }

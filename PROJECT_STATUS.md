@@ -2,6 +2,22 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Fixes from the review of parts 1 to 3
+
+An independent review of `cbd99a0..1ef6c57` led to these rules:
+
+- **Commit suggestions:** if a staged or tracked secret file goes away, no patch is sent at all, because its text may continue under another name. The folder check is the same as for the other Git requests.
+- **Name suggestions** read the first request and answer of the selected profile. Notes that were only saved, and text that went to another profile, stay local. Only providers with verified read-only access write suggestions (Codex, Claude, Copilot).
+- **Session approvals:** ACP folders are part of the compared text. Claude's shell keeps its folder between commands without reporting it, so after a command that may change it, `strays` turns repeated approval off until the session ends.
+- **Continuing after a limit** resumes only the interrupted request. If another one moved ahead or it was removed, the queue waits for the user.
+- **Messages for a running turn:** the reply and the removal of the queued copy are one transaction. If the agent never confirms a message, it stays in the queue and nothing advances on its own.
+- **Files and Git:** `git::still` and `Reserved` keep an agent from starting while Git switches or pulls in the same folder. `files::replace` checks and replaces one file at a time.
+- **Project commands** reuse a terminal only on Linux and only while its shell is still in the project folder.
+
+The review also suggested blocking clicks on older `@` results. That was not changed: a click inserts the file that was visible.
+
+A short trial with a real Claude Haiku session passed for repeated approvals, a message to a running turn, a name and a commit suggestion. The same with Codex, and a real limit reset, are still untested.
+
 ## Short texts from the agent — part 3, last slice
 
 `host/agent/brief.rs` asks for one name or commit message in a separate, short-lived session. It uses only the profile already selected for the conversation, read-only access, an empty folder under the data directory and the smallest known model (Haiku, Luna, mini or Flash, else the current one). One request runs at a time, for at most a minute after connecting. The conversation, its session and its queue are not touched. Commit suggestions send the patch without `.env*`, `*.pem` and `*.key` files, clipped to 24,000 characters. Names are shortened on request; doing it for every new long name is a device setting that is off by default because it uses allowance. No real provider was used for this yet.

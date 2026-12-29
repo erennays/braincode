@@ -590,6 +590,9 @@ impl Client {
             if let Some((at, result)) = &done
                 && (steers.is_empty() || at.elapsed() > Duration::from_secs(2))
             {
+                if !steers.is_empty() {
+                    self.control.doubt();
+                }
                 return *result;
             }
             if done.is_none() && cancelling.is_none() {

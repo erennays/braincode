@@ -968,6 +968,13 @@ test("a queued message joins the running turn, and stays queued when the agent r
   assert.deepEqual(rows.filter(row => !row.status).map(row => row.body), ["wait", "Late"]);
   assert.match(rows[1].body, /Heard First$/);
   assert.deepEqual(notes(rows[1]), [["First", rows[1].body.indexOf("\n\nHeard")]]);
+  // The agent may have this one already, so only the user sends it again.
+  await agent("prompt", { body: "wait" });
+  await agent("enqueue", { body: "Unanswered", steer: true });
+  assert.deepEqual((await settle()).queue.map(row => row.body), ["Unanswered"]);
+  await delay(300);
+  assert.equal((await agent("status")).phase, "ready");
+  assert.equal((await agent("status")).queue.length, 1);
 
   const claude = await connectLocal(t, "session", "claude");
   await claude.settle();
@@ -3817,7 +3824,7 @@ test("saving a local first note creates no session and retries do not append ano
 
 test("a request that hit a limit continues in the same session after the reset", { timeout: 30000 }, async t => {
   const { setTimeout: delay } = await import("node:timers/promises");
-  const { work, agent, call, settle } = await connectLocal(t, "renew");
+  const { data, work, agent, call, settle } = await connectLocal(t, "renew");
   await settle();
   assert.deepEqual(await call("preferences", {}), { awake: true, renew: false });
   await agent("renew", { profile: "codex", value: true }, 409);
@@ -3828,6 +3835,16 @@ test("a request that hit a limit continues in the same session after the reset",
   assert.equal(held.renewing, false);
   assert.ok(held.renews > Date.now() / 1000);
   assert.equal(held.queue[0].body, "Original");
+  // Only the interrupted request continues on its own, not another one that moved ahead of it.
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(data + "/workspace.sqlite3");
+  const columns = "chat,folder,batch,provider,model,effort,access,plan,files,file_count,profile,objective";
+  db.exec(`INSERT INTO followups(${columns},body,position) SELECT ${columns},'Other',position-1 FROM followups`);
+  await agent("renew", { profile: "codex", value: true });
+  while ((await agent("status")).renewing) await delay(100);
+  assert.deepEqual((await agent("status")).queue.map(row => row.body), ["Other", "Original"]);
+  db.exec("DELETE FROM followups WHERE body='Other'");
+  db.close();
   assert.equal((await agent("renew", { profile: "codex", value: true })).renewing, true);
   let last;
   do { await delay(200); last = (await work()).at(-1); } while (last.status !== "complete");
@@ -3873,11 +3890,18 @@ test("the conversation's agent suggests a name and a commit message without touc
   const { execFileSync } = await import("node:child_process");
   const { writeFile } = await import("node:fs/promises");
   const { resolve } = await import("node:path");
-  const { work, agent, call, settle } = await connectLocal(t, "session");
+  const { data, work, agent, call, settle } = await connectLocal(t, "session");
   const { projects } = await call("workspace", { action: { type: "load" } });
   const { folder } = projects[0];
-  assert.equal(await call("brief", { kind: "title", folder }, 400), "invalid");
   await settle();
+  assert.equal(await call("brief", { kind: "title", folder }, 403), "profileUnavailable");
+  // A note that was only saved stays on this computer.
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  db.exec("INSERT INTO messages(chat,body) SELECT id,'Private note' FROM chats");
+  db.close();
+  assert.equal(await call("brief", { kind: "title", folder }, 403), "profileUnavailable");
+  await work();
   await agent("prompt", { body: "Hello", model: "small" });
   await settle();
   const before = await work();
@@ -3892,6 +3916,19 @@ test("the conversation's agent suggests a name and a commit message without touc
   await writeFile(resolve(folder, ".env"), "KEY=hidden-value\n");
   await writeFile(resolve(folder, "a.txt"), "two\n");
   assert.deepEqual(await call("brief", { kind: "commit", folder }), { text: "Describe a.txt" });
+  git("mv", "-f", ".env", "config.txt");
+  assert.deepEqual(await call("brief", { kind: "commit", folder }), { text: "Describe nothing" });
   assert.deepEqual(await work(), before);
   assert.equal((await agent("status")).turns, 1);
+
+  const other = await agentHost(t, { BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]) });
+  await other.work();
+  await other.work({ type: "add", name: "Demo", folder: null, shared: false });
+  await other.work({ type: "newChat", title: "Agent" });
+  await other.agent("connect");
+  assert.equal((await other.settle()).phase, "ready");
+  const { folder: place } = (await other.call("workspace", { action: { type: "load" } })).projects[0];
+  await other.agent("prompt", { body: "Hello" });
+  await other.settle();
+  assert.equal(await other.call("brief", { kind: "title", folder: place }, 403), "forbidden");
 });
