@@ -4,6 +4,7 @@ import { Recovery } from "./Brain";
 import { planningCopy } from "./Planning";
 import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";
+import { CopyText } from "./CopyText";
 import { Icon } from "./Icon";
 import { SentFile } from "./Attachments";
 import { Reply } from "./Reply";
@@ -107,8 +108,8 @@ export function History({ boundaries, language, clock, chat, messages, highlight
         <div className="author">{m.status ? agentCopy[language].agent : t.you}
           {m.plan && <small className="plan-tag">{planningCopy[language].plan} #{m.id}</small>}
           {m.model && <small className="truncate">{m.model}</small>}
-          <time dateTime={new Date(m.created * 1000).toISOString()}>
-            {new Date(m.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
+          <time title={new Date(m.created * 1000).toLocaleString(language)} dateTime={new Date(m.created * 1000).toISOString()}>
+            {new Date(m.created * 1000).toLocaleString(language, { timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
           </time>
           <button className="square message-pin" aria-pressed={pins.has(m.id)}
             title={pins.has(m.id) ? t.unpinMessage : t.pinMessage}
@@ -129,11 +130,12 @@ export function History({ boundaries, language, clock, chat, messages, highlight
         {m.steps?.some(step => step.status === "moved") && <Recovery language={language} chat={chat.id} reply={m.id} />}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
         <div className="history-actions">
+          {!m.status && m.body && <CopyText language={language} text={m.body} kind="source" />}
           {!m.status && messages[i + 1]?.status && <>
-            <button disabled={disabled} onClick={() => preview(i, true)}>{t.rewind}</button>
-            <button disabled={disabled} onClick={() => act({ type: "recall", message: m.id, latest: messages.at(-1)!.id, rewind: false })}>{t.resend}</button>
+            <button className="square" title={t.rewind} aria-label={t.rewind} disabled={disabled} onClick={() => preview(i, true)}><Icon name="edit" /></button>
+            <button className="square" title={t.resend} aria-label={t.resend} disabled={disabled} onClick={() => act({ type: "recall", message: m.id, latest: messages.at(-1)!.id, rewind: false })}><Icon name="refresh" /></button>
           </>}
-          <button disabled={disabled} onClick={() => preview(i, false)}>{t.fork}</button>
+          <button className="square" title={t.fork} aria-label={t.fork} disabled={disabled} onClick={() => preview(i, false)}><Icon name="branch" /></button>
         </div>
       </article>
         {boundaries?.includes(m.id) && <div className="session-boundary" role="separator">{language === "tr" ? "Yeni oturum" : "New session"}</div>}

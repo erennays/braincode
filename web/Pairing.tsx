@@ -414,8 +414,8 @@ export function PairingPage({ language }: { language: Language }) {
           request("status", { ...page, cursors: [...cursors, messages[0].id] })}>{t.older}</button>}
         {messages.map(message => <article key={message.id}>
           <div className="author">{message.agent ? t.agent : t.you}
-            <time dateTime={new Date(message.created * 1000).toISOString()}>
-              {new Date(message.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
+            <time title={new Date(message.created * 1000).toLocaleString(language)} dateTime={new Date(message.created * 1000).toISOString()}>
+              {new Date(message.created * 1000).toLocaleString(language, { timeStyle: "short" })}
             </time>
           </div>
           {message.agent ? <Reply body={message.body} language={language} live={message === messages.at(-1) && !cursors.length && ["working", "approval", "question"].includes(view.activity ?? "")} />

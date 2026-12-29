@@ -439,6 +439,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | Cargo | zlib-rs | 0.6.10 | Zlib |
 | Cargo | zmij | 1.0.23 | MIT |
+| npm | @fontsource-variable/inter | 6.0.1 | OFL-1.1 |
 | npm | @jridgewell/resolve-uri | 3.1.3 | MIT |
 | npm | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | npm | @jridgewell/trace-mapping | 0.3.31 | MIT |

@@ -376,7 +376,10 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const notice = failure ?? (agent?.profile === key ? agent.error : undefined);
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
-  return <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
+  return <>
+    {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
+      decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
+    <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
     onDragOver={event => {
       if (!canAttach || !event.dataTransfer.types.includes("Files")) return;
       event.preventDefault();
@@ -404,8 +407,6 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || (!!choice.plan && !agent.queue[0].plan)} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}
       send={answers => void request({ type: "answer", profile: live.profile ?? live.provider, id: live.question!.id, answers })} />}
-    {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
-      decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
     {!waiting && !writing &&
       <Handoff state={state} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
         session={live?.profile === key && ready ? live : undefined}
@@ -489,5 +490,5 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent || !allowed}><Icon name="up" /></button>}
       </div>
     </div>
-  </form>;
+  </form></>;
 }

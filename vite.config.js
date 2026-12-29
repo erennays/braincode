@@ -8,7 +8,7 @@ export default defineConfig({
       output: {
         chunkFileNames: "[name].js",
         entryFileNames: "app.js",
-        assetFileNames: "app.[ext]",
+        assetFileNames: asset => asset.names[0]?.endsWith(".woff2") ? "[name].[ext]" : "app.[ext]",
       },
     },
   },

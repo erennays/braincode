@@ -1,23 +1,43 @@
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1DE-1DF, U+1FA-1FB, U+22A-22D, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+327, U+1E08-1E09, U+1E2E-1E2F, U+1E4C-1E4F, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF;
+}
+
 :root {
   color-scheme: dark;
   --canvas: #000;
-  --rail: #050505;
-  --panel: #121213;
+  --rail: #000;
+  --panel: #111112;
   --field: #0b0b0c;
-  --hover: #1c1c1e;
+  --hover: #1d1d1f;
   --line: #1f1f21;
-  --edge: #343437;
-  --ink: #efeeed;
-  --quiet: #c6c5c3;
+  --edge: #29292c;
+  --ink: #ededee;
+  --quiet: #b4b4ba;
   --muted: #a09fa1;
-  --accent: #d9b485;
-  --button-text: #181819;
-  --selected: #211f1d;
+  --accent: #79aeff;
+  --button-text: #fff;
+  --selected: #1a1b1c;
   --error: #ffaaa7;
+  --primary: #2a5bd0;
+  --primary-hover: #214fbf;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", monospace;
   color: var(--ink);
   background: var(--canvas);
-  font: 400 14px/1.5 system-ui, sans-serif;
+  font: 400 14px/20px "Inter Variable", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
@@ -32,14 +52,14 @@ button, a, summary, .language, .status, .actions small {
   display: inline-flex; align-items: center; gap: 9px;
 }
 button, a, summary, .language {
-  border-radius: 5px; min-height: 32px; text-decoration: none;
+  border-radius: 8px; min-height: 32px; text-decoration: none;
   transition: color .15s, background-color .15s, border-color .15s;
 }
 button:disabled { opacity: .55; cursor: default; }
 button:hover:enabled, summary:hover, a:hover, .language:hover { background: var(--hover); color: var(--ink); }
 button:active:enabled { background: var(--edge); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-::selection { background: #50463a; color: white; }
+::selection { background: #244a98; color: white; }
 ::placeholder { color: var(--muted); }
 h1, h2, h3, b { font-weight: 600; }
 h1 { font-size: 26px; line-height: 1.24; letter-spacing: -.035em; text-wrap: balance; }
@@ -56,8 +76,8 @@ code { font-size: 13px; color: var(--accent); }
   justify-content: center; font-weight: 500; padding: 6px 12px;
   border: 1px solid transparent; font-size: 13px;
 }
-.primary { color: var(--button-text); background: var(--primary, #e7e4df); }
-.primary:hover:enabled { background: var(--primary-hover, #fff); color: var(--button-text); }
+.primary { color: var(--button-text); background: var(--primary); }
+.primary:hover:enabled { background: var(--primary-hover); color: var(--button-text); }
 .secondary, .refresh { background: var(--secondary, var(--panel)); border-color: var(--edge); }
 .secondary:hover:enabled, .refresh:hover:enabled { border-color: #616163; background: var(--secondary-hover, var(--hover)); }
 .danger { color: var(--danger-ink, #260905); background: var(--error); }
@@ -75,9 +95,9 @@ dialog p { margin: 10px 0; color: var(--quiet); }
 .project-form label, dialog label { display: flex; align-items: center; font-size: 13px; font-weight: 500; gap: 9px; }
 input:not([type=checkbox]) {
   display: block; width: 100%; padding: 8px 10px; margin: 6px 0 17px;
-  border: 1px solid var(--edge); border-radius: 5px; background: var(--field);
+  border: 1px solid var(--edge); border-radius: 8px; background: var(--field);
 }
-input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 2px #d9b4851a; }
+input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 2px #79aeff1a; }
 input[type=checkbox] { flex: none; accent-color: var(--accent); height: 16px; width: 16px; }
 label.sharing { color: var(--quiet); font-weight: 400; cursor: pointer; min-height: 32px; }
 .form-buttons, .path-input, .modes { display: flex; align-items: center; gap: 8px; }
@@ -147,14 +167,14 @@ dialog .problem { margin-bottom: 12px; }
   color-scheme: light;
   --canvas: #fdfdfc; --rail: #f4f4f3; --panel: #fff; --field: #fafafa;
   --hover: #e9e9e7; --line: #dededb; --edge: #c6c6c2; --ink: #202021;
-  --quiet: #404043; --muted: #626267; --accent: #834919; --button-text: #fff;
+  --quiet: #404043; --muted: #53535a; --accent: #174eb4; --button-text: #fff;
   --selected: #eae5de; --error: #aa2924;
-  --primary: #292929; --primary-hover: #101010; --secondary: var(--panel); --secondary-hover: var(--hover);
+  --secondary: var(--panel); --secondary-hover: var(--hover);
   --danger-ink: white; --danger-hover: #90221e; --problem: #ffefed; --problem-edge: #e8c9c5; --problem-ink: #832521;
   --highlight: #ffe2a2; --message: var(--ink); --disabled: var(--hover); --disabled-ink: var(--muted);
 }
 :root[data-theme=linen] {
   --canvas: #fbf7ef; --rail: #f2ede3; --panel: #fffdf8; --field: #fbf8f2;
-  --hover: #ece6db; --line: #e3dccf; --edge: #c8c1b4; --selected: #e8ddca; --accent: #77471b;
+  --hover: #ece6db; --line: #e3dccf; --edge: #c8c1b4; --selected: #e8ddca; --accent: #174eb4;
 }
 [data-reduce] *, [data-reduce] *::before, [data-reduce] *::after { transition: none !important; }

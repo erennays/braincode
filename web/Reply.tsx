@@ -122,8 +122,8 @@ export function Reply({ body, language, steps, live = false }: {
       : <StepGroup key={i} steps={part} live={live} language={language} />)}
     {body && !live && <div className="reply-actions">
       <CopyText text={body} language={language} kind="source" />
-      <button type="button" aria-pressed={source} onClick={() => toggle(!source)}>
-        <Icon name="code" />{source ? t.formatted : t.source}
+      <button type="button" title={source ? t.formatted : t.source} aria-label={source ? t.formatted : t.source} aria-pressed={source} onClick={() => toggle(!source)}>
+        <Icon name="code" />
       </button>
     </div>}
   </>;

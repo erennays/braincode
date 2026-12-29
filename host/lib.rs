@@ -259,6 +259,24 @@ async fn routes(
     let owner_access = access.clone();
     let assets = Router::new()
         .route(
+            "/inter-latin-ext-wght-normal.woff2",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "font/woff2")],
+                    &include_bytes!("../dist/inter-latin-ext-wght-normal.woff2")[..],
+                )
+            }),
+        )
+        .route(
+            "/inter-latin-wght-normal.woff2",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "font/woff2")],
+                    &include_bytes!("../dist/inter-latin-wght-normal.woff2")[..],
+                )
+            }),
+        )
+        .route(
             "/braincode.png",
             get(async || {
                 (
