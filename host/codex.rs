@@ -26,6 +26,12 @@ pub fn command(path: Option<&str>) -> Result<Vec<String>> {
     transport::launcher(path, "codex", "BRAINCODE_CODEX", &["app-server"])
 }
 
+/// Smaller models otherwise stop at the read-only sandbox without asking.
+const ASKING: &str = "Permission rules can change between messages. \
+    When the current rules let you request approval and a task needs to write files or leave the sandbox, \
+    request approval for that action instead of reporting that the folder is read-only. \
+    If the user declines, stop and say so.";
+
 /// Read-only sessions cannot ask. The others ask before leaving their sandbox.
 fn policy(access: Access, folder: &str) -> (&'static str, &'static str, Value) {
     match access {
@@ -191,7 +197,7 @@ impl Client {
             "thread/start",
             json!({
                 "cwd":folder,"approvalPolicy":approval,"sandbox":sandbox,"ephemeral":true,
-                "modelProvider":"openai"
+                "modelProvider":"openai","developerInstructions":ASKING
             }),
         )?;
         if result["sandbox"]["type"] != expected["type"]

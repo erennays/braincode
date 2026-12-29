@@ -54,6 +54,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
       .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
+    assert.match(params.developerInstructions, /request approval/);
     reply({ thread: { id: threadId }, model: mode === "no-default-model" ? null : "small", modelProvider: "openai",
       sandbox: { type: mode === "unsafe" ? "dangerFullAccess" : params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
       approvalPolicy: params.approvalPolicy });
