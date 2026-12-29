@@ -563,7 +563,7 @@ export function Workspace({ language, host, languageControl }: {
   function paletteCommands(): Command[] {
     const label = shortcutNames[language];
     const turkish = language === "tr";
-    const light = document.documentElement.dataset.theme === "paper" || document.documentElement.dataset.theme === "linen";
+    const light = document.documentElement.dataset.scheme === "light";
     return [
       ...inbox.commands, { id: "standalone", name: t.standalone, words: "new conversation sohbet", run: () => newChat(standalone) },
       ...(sidebarProjects.length ? [{ id: "new", name: label.newChat, words: "new conversation", keys: "newChat" as const, run: commands.newChat }] : []),

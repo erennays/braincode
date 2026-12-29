@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Device themes — D3 B
+
+Appearance stores validated custom palettes alongside the existing choices. Five legacy themes keep their styling. Three new presets and custom themes derive secondary colors. The built page blocks first paint until the app module applies preferences. Chrome fixtures exercised both languages at three sizes, including duplication, contrast repair and custom colors. Native window rendering remains unverified. Next is usage.
+
 ## Device shortcuts — D3 A
 
 Settings shares the available palette actions. Versioned bindings include local save and desktop jumps. Default shell passthrough is explicit. Changing a project command invalidates its binding because action IDs can be reused. No schema change. Next is theme creation.

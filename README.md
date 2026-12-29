@@ -254,6 +254,12 @@ The reader port can change when the host restarts. The paired browser remembers 
 
 The button at the right end of the header opens the side panel. It asks what to open: Terminal, Files, Changes, Pull request, Second Brain, Subagents or another conversation as a side chat. Press the letter beside an entry to open it. Each one becomes a tab, and **+** adds more. Every conversation remembers its own tabs on this device. Drag the edge of the panel to resize it, or maximize it and press Escape to return. The terminal can sit in the side panel or below the conversation.
 
+## Themes
+
+Under **Settings → Appearance**, select a swatch for each mode. New theme and Duplicate start from the selected colors. Edit also lets you rename a saved theme. The preview checks both text colors against the background, sidebar and panel. Fix contrast may also bring an incompatible surface back to the background color. You can save without applying the fix.
+
+Import or export the selected palette by copying JSON or using a file (2 KB maximum, name up to 40 characters, eight six-digit hex colors). Imported themes open for review before saving on this device. Deleting the selection restores Black or Paper.
+
 ## Command palette and shortcuts
 
 Press Ctrl+K to search actions, conversations, projects, settings and saved messages in one place. Choose a result with the arrow keys and Enter. Selecting a message jumps to the matching text. Message results show the latest 40 matches.

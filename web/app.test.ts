@@ -1,3 +1,4 @@
+import { builtins, contrast, derive, fields, importTheme, repair } from "./themes";
 import { fresh } from "./Alerts";
 import { mentionAt, mentionText } from "./Mention";
 import { diffRows } from "./SideDiff";
@@ -453,4 +454,24 @@ test("device bindings reject damaged maps, move keys, respect focus and reset", 
     expect(shortcutOf(key)).toBe("palette");
   } finally { replaceBindings(original); }
   expect(shortcutOf(key)).toBeUndefined();
+});
+
+
+test("themes accept only a complete bounded hex palette and derive every surface", () => {
+  const { name, mode, colors } = builtins[0];
+  const theme = { name, mode, colors };
+  expect(importTheme(JSON.stringify(theme))).toEqual(theme);
+  for (const bad of [{ css: "" }, { name: "x".repeat(41) }, { mode: "auto" }, { colors: { ...colors, url: "#" } },
+    { colors: { ...colors, ink: "url(https://example.org)" } }, { colors: { ...colors, line: undefined } }]) {
+    expect(importTheme(JSON.stringify({ ...theme, ...bad }))).toBeUndefined();
+  }
+  expect(importTheme(" ".repeat(2048) + JSON.stringify(theme))).toBeUndefined();
+  for (const item of builtins) {
+    const vars = derive(item.colors);
+    for (const key of [...fields, "field", "edge", "hover", "selected", "primary", "button-text", "quiet"]) expect(vars[key]).toBeTruthy();
+    expect(repair(item.colors)).toEqual(item.colors);
+  }
+  expect(contrast("#000000", "#ffffff")).toBe(21);
+  const fixed = repair({ ...colors, ink: colors.canvas, rail: "#ffffff" });
+  for (const bg of [fixed.rail, fixed.canvas, fixed.panel]) expect(contrast(bg, fixed.ink)).toBeGreaterThanOrEqual(4.5);
 });

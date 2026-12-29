@@ -17,8 +17,8 @@
 .git-panel .git-change code { width: 16px; flex: none; }
 .git-patch { min-width: max-content; font: 13px/1.65 var(--mono); white-space: pre; tab-size: 4; }
 .git-patch > div { padding: 0 8px; }
-.git-patch [data-kind="+"] { background: color-mix(in srgb, #16a34a 17%, transparent); }
-.git-patch [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
+.git-patch [data-kind="+"] { background: color-mix(in srgb, var(--insertion, #16a34a) 17%, transparent); }
+.git-patch [data-kind="-"] { background: color-mix(in srgb, var(--deletion, #ed4545) 17%, transparent); }
 .git-patch [data-kind="@"] { background: var(--hover); color: var(--accent); }
 [data-wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
 .git-panel .modes { gap: 14px; flex-wrap: wrap; }
@@ -48,7 +48,7 @@
 .side-diff small { color: var(--muted); font: inherit; text-align: right; padding-right: 6px; user-select: none; }
 .side-diff > div > small:nth-of-type(2) { border-left: 1px solid var(--line); }
 .side-diff .side-full { display: block; color: var(--muted); }
-.side-diff [data-kind="+"] { background: color-mix(in srgb, #16a34a 17%, transparent); }
-.side-diff [data-kind="-"] { background: color-mix(in srgb, #ed4545 17%, transparent); }
+.side-diff [data-kind="+"] { background: color-mix(in srgb, var(--insertion, #16a34a) 17%, transparent); }
+.side-diff [data-kind="-"] { background: color-mix(in srgb, var(--deletion, #ed4545) 17%, transparent); }
 .side-diff .side-full[data-kind="@"] { background: var(--hover); color: var(--accent); }
 .side-diff [data-kind=none] { background: var(--hover); opacity: .5; }

@@ -1,8 +1,10 @@
 import { useLayoutEffect, useState } from "react";
 
+import { builtins, derive, savedThemes, type Custom } from "./themes";
+
 const key = "braincode.appearance";
 export const defaults = {
-  mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system", size: "14", measure: "normal", follow: "steer",
+  themes: [] as Custom[], mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system", size: "14", measure: "normal", follow: "steer",
   wrap: false, compact: false, reduce: false, alerts: true, titles: false,
 };
 type Appearance = typeof defaults;
@@ -11,10 +13,11 @@ export function parseAppearance(raw: string | null): Appearance {
   try {
     const value = JSON.parse(raw ?? "null");
     if (!value) return defaults;
+    const themes = savedThemes(value.themes);
+    const choice = (mode: "light" | "dark") => [...builtins, ...themes].find(t => t.mode === mode && t.id === value[mode])?.id ?? defaults[mode];
     return {
       mode: value.mode === "light" || value.mode === "system" ? value.mode : defaults.mode,
-      light: value.light === "linen" ? "linen" : defaults.light,
-      dark: value.dark === "slate" || value.dark === "charcoal" ? value.dark : defaults.dark,
+      themes, light: choice("light"), dark: choice("dark"),
       clock: value.clock === "12" || value.clock === "24" ? value.clock : defaults.clock,
       font: value.font === "mono" ? "mono" : defaults.font,
       size: ["13", "15", "16", "18"].includes(value.size) ? value.size : defaults.size,
@@ -37,6 +40,14 @@ export function useAppearance() {
       const light = settings.mode === "system" ? media.matches : settings.mode === "light";
       const root = document.documentElement;
       root.dataset.theme = light ? settings.light : settings.dark;
+      root.dataset.scheme = light ? "light" : "dark";
+      const theme = [...settings.themes, ...builtins].find(t => t.id === root.dataset.theme);
+      const custom = theme && !["black", "charcoal", "slate", "linen", "paper"].includes(theme.id);
+      root.toggleAttribute("data-palette", !!custom);
+      for (const [key, value] of Object.entries(derive((theme ?? builtins[0]).colors))) {
+        if (custom) root.style.setProperty("--" + key, value);
+        else root.style.removeProperty("--" + key);
+      }
       root.dataset.font = settings.font;
       root.dataset.measure = settings.measure;
       root.style.setProperty("--text", settings.size + "px");

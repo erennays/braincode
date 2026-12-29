@@ -96,7 +96,7 @@ function View({ project, id, language, visible, focused, focus, fail, attach }: 
     term.attachCustomKeyEventHandler(event => !leaves(event));
     term.open(element);
     const colors = new MutationObserver(() => { term.options.theme = palette(); });
-    colors.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    colors.observe(document.documentElement, { attributeFilter: ["data-theme", "style"] });
     const fail = () => { if (active) failed(); };
     const resize = () => {
       if (!active || !element.clientWidth || !element.clientHeight) return;

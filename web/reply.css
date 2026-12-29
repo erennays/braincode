@@ -55,3 +55,7 @@ button.outside { display: inline; min-height: 0; color: var(--accent); text-alig
 .outside-dialog form { display: flex; gap: 12px; align-items: center; justify-content: end; flex-wrap: wrap; }
 .outside-dialog form button:first-child { padding-inline: 12px; }
 .outside-dialog .copy-text span { position: static; width: auto; height: auto; clip-path: none; }
+
+[data-palette] .reply :is(.hljs-title, .hljs-name, .hljs-built_in, .hljs-section) { color: var(--accent); }
+[data-palette] .reply :is(.hljs-deletion, .hljs-tag) { color: var(--error); }
+[data-palette] .reply :is(.hljs-string, .hljs-addition) { color: var(--insertion); }

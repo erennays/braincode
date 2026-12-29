@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import inventory from "../THIRD_PARTY.md?raw";
 import { copy } from "./copy";
@@ -136,4 +137,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+flushSync(() => createRoot(document.getElementById("root")!).render(<App />));

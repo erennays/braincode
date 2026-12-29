@@ -165,7 +165,7 @@ dialog .problem { margin-bottom: 12px; }
   --canvas: #191f28; --rail: #131921; --panel: #212935; --field: #171d25;
   --hover: #2c3542; --line: #313c49; --edge: #465465; --accent: #9fc6e3; --selected: #2b3848;
 }
-:root:is([data-theme=paper], [data-theme=linen]) {
+:root[data-scheme=light] {
   color-scheme: light;
   --canvas: #fdfdfc; --rail: #f4f4f3; --panel: #fff; --field: #fafafa;
   --hover: #e9e9e7; --line: #dededb; --edge: #c6c6c2; --ink: #202021;
