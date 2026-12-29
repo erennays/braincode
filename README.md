@@ -96,7 +96,11 @@ Open **Settings → Project skills** to refresh the inventory and search by name
 - `.github/skills` for Copilot
 - `.agent/skills` for Antigravity
 
-Use a simple folder name and a single-line `description` in the opening front matter. The catalog skips symbolic links and descriptors marked `user-invocable: false`. It inspects up to 256 entries per folder and reads up to 16 KiB per descriptor. It does not scan personal skill directories.
+Use a simple folder name and a single-line `description` in the opening front matter. The catalog skips symbolic links and descriptors marked `user-invocable: false`. It inspects up to 256 entries per folder and reads up to 16 KiB per descriptor. The inventory does not scan personal skill directories.
+
+Set **Everywhere** to **Off** to hide a skill across projects on this host. Choose **On** or **Off** under **In this project** to override that setting for the project and all its worktrees. **Default** follows **Everywhere**, which starts on. **Reset this project** clears all project overrides, including names missing from the current checkout. Entries with the same folder name share one setting across agent directories.
+
+The slash menu updates immediately. Existing sessions keep their settings until the next connection. When any name is off, BrainCode asks Codex for the skills in the session folder and disables matching non-system paths for that session, including same-named personal skills. A failed lookup stops the connection. Claude starts without its own skills. For Claude, Copilot and Antigravity the switch only changes the menu. Copilot and Antigravity may still discover the skill. Any agent can still read the files. BrainCode saves these choices in its database and leaves skill files and personal Codex settings untouched.
 
 ## Answer an agent question
 

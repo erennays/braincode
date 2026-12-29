@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 4.7 — Project skill switches
+
+Schema 27 stores disabled names and explicit project overrides. The project wins across worktrees. Reset removes even overrides absent from the current checkout. The local owner API validates the checkout and inventory before setting a name. Project removal cascades. The menu uses the effective state. All Codex starts share one connection path. With disabled names it lists skills in the session folder and passes matching non-system paths, including personal matches, in ephemeral thread configuration. A failed list stops connection. Existing sessions stay unchanged. Other agents only see a menu change. File access remains possible.
+
+Linux passed 38 web, 41 Rust, 64 integration and 3 desktop tests. Fixtures verified exact paths, no extra call at defaults, failure, a mid-run reset, worktree reconnect after restart and a checked schema 26 backup. English and Turkish browser checks at 360px covered grouping, overrides, reset, a failed save and slash filtering. Formatting, build, Clippy, Debian packaging and inspection, notices and diff checks passed. Vite warned about the 564.81 kB main bundle. The signed-package test lacked signed inputs. No dependency changes, live agent prompts, push or publication. Next, independent review and a live check before push and Windows/Linux CI. Native desktop interaction remains unverified.
+
 ## Phase 4.6 — Compare models on one prompt
 
 Schema 26 adds comparison groups and links each child to its original reply. The host checks the workspace revision, draft version, project, profile grants, available catalogs, quota and session capacity before creating worktrees at one pinned local commit. Two or three Codex or Claude runs share Read or Ask. The launch transaction saves child drafts and clears the parent. Each worker claims its draft in the message transaction. No startup worker replays unsent comparisons. Model IDs can be entered without a cached catalog and are checked against the live list before sending.

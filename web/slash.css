@@ -16,3 +16,9 @@
 .skill-inventory > div { padding: 8px 0; border-top: 1px solid var(--edge); }
 .skill-inventory small, .skill-inventory code { display: block; color: var(--quiet); font-size: 12px; }
 .skill-inventory input { width: 100%; margin-block: 6px; }
+.skill-inventory p { font-size: 13px; line-height: 1.45; margin: 6px 0; }
+.skill-inventory > button { color: var(--accent); padding: 8px 10px 8px 0; }
+.skill-inventory small { margin-top: 6px; }
+.skill-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); gap: 8px; margin-block: 8px; }
+.skill-controls label { display: grid; gap: 4px; font-size: 13px; min-width: 0; }
+.skill-controls select { width: 100%; min-height: 38px; border: 1px solid var(--edge); border-radius: 5px; background: var(--field); padding: 6px; }

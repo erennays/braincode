@@ -9,28 +9,39 @@ const copy = {
   en: { title: "Commands and skills", local: "Local", skill: "Skill", skills: "Project skills", all: "Shared",
     model: "Choose an agent or model", plan: "Enable read-only planning", chat: "Leave planning and stay read-only",
     loading: "Loading skills…", empty: "No matching entries", failed: "Could not load skills", refresh: "Refresh",
+    everywhere: "Everywhere", here: "In this project", on: "On", off: "Off", inherit: "Default",
+    reset: "Reset this project", saveFailed: "Could not save. Refresh to check the saved settings.",
+    timing: "Default follows Everywhere. The menu changes immediately. Connected agents keep their settings until they reconnect.",
+    effect: "Codex won’t be offered disabled skills, including personal copies with the same folder name. System skills stay available. Claude starts without its own skills. For Claude, Copilot and Antigravity only the menu changes. Copilot and Antigravity may still find skills. Any agent can still read the files.",
     search: "Search skills", connect: "Connect an agent to see its commands." },
   tr: { title: "Komutlar ve beceriler", local: "Yerel", skill: "Beceri", skills: "Proje becerileri", all: "Ortak",
     model: "Ajan veya model seç", plan: "Salt okunur planlamayı aç", chat: "Planlamadan çık, salt okunur kal",
     loading: "Beceriler yükleniyor…", empty: "Eşleşme yok", failed: "Beceriler yüklenemedi", refresh: "Yenile",
+    everywhere: "Her yerde", here: "Bu projede", on: "Açık", off: "Kapalı", inherit: "Varsayılan",
+    reset: "Bu projeyi sıfırla", saveFailed: "Kaydedilemedi. Kayıtlı ayarları kontrol etmek için yenile.",
+    timing: "Varsayılan, Her yerde ayarını izler. Menü hemen değişir. Bağlı ajanlar yeni ayarı tekrar bağlandıklarında kullanır.",
+    effect: "Kapalı beceriler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem becerileri açık kalır. Claude kendi becerileri olmadan başlar. Claude, Copilot ve Antigravity için yalnızca menü değişir. Copilot ve Antigravity becerileri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
     search: "Beceri ara", connect: "Komutlarını görmek için bir ajan bağla." },
 };
-type Skill = Command & { path: string; provider: Provider | null };
+type Skill = Command & { path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
+type Inventory = { items: Skill[]; hasOverrides: boolean };
+type SkillAction = { type: "reset" } | { type: "everywhere"; name: string; enabled: boolean }
+  | { type: "project"; name: string; value: string };
 type Entry = Command & { kind: "local" | "skill" | "command"; path?: string };
 
 function useSkills(project: number, folder: string, open: boolean, chat?: number) {
-  const [items, set] = useState<Skill[] | null>();
+  const [inventory, set] = useState<Inventory | null>();
   const [version, refresh] = useState(0);
   useEffect(() => {
     set(undefined);
     if (!open) return;
     const controller = new AbortController();
-    post<{ items: Skill[] }>("skills", { project, folder, chat }, controller.signal).then(data => {
-      if (!controller.signal.aborted) set(data.items);
+    post<Inventory>("skills", { project, folder, chat }, controller.signal).then(data => {
+      if (!controller.signal.aborted) set(data);
     }).catch(() => { if (!controller.signal.aborted) set(null); });
     return () => controller.abort();
   }, [project, folder, open, version, chat]);
-  return { items, retry: () => refresh(v => v + 1) };
+  return { inventory, set, retry: () => refresh(v => v + 1) };
 }
 
 function matches(item: Command, query: string) {
@@ -40,18 +51,61 @@ function matches(item: Command, query: string) {
 export function SkillInventory({ project, language }: { project: Project; language: Language }) {
   const t = copy[language];
   const [query, search] = useState("");
-  const { items, retry } = useSkills(project.id, project.folder, true, project.chat);
-  const shown = items?.filter(item => matches(item, items.length >= 5 ? query : ""));
+  const [saving, busy] = useState(false);
+  const [failed, failure] = useState<string | null>(null);
+  const { inventory, set, retry } = useSkills(project.id, project.folder, true, project.chat);
+  const groups = new Map<string, Skill[]>();
+  for (const item of inventory?.items ?? []) {
+    const group = groups.get(item.name);
+    if (group) group.push(item);
+    else groups.set(item.name, [item]);
+  }
+  const searchable = (inventory?.items.length ?? 0) >= 5;
+  const shown = [...groups.values()].filter(group => !searchable || group.some(item => matches(item, query)));
+  async function save(action: SkillAction) {
+    busy(true);
+    failure(null);
+    try {
+      set(await post<Inventory>("skills", { project: project.id, folder: project.folder, chat: project.chat, action }));
+    } catch {
+      failure(action.type === "reset" ? "" : action.name);
+    } finally {
+      busy(false);
+    }
+  }
   return <details className="skill-inventory">
     <summary>{t.skills} · {project.name}</summary>
-    <button type="button" onClick={retry}>{t.refresh}</button>
-    {items && items.length >= 5 && <input type="search" placeholder={t.search} aria-label={t.search}
+    <p>{t.timing}</p><p>{t.effect}</p>
+    <button type="button" disabled={saving} onClick={() => { failure(null); retry(); }}>{t.refresh}</button>
+    {inventory?.hasOverrides && <button type="button" disabled={saving} onClick={() => save({ type: "reset" })}>{t.reset}</button>}
+    {failed !== null && <p role="alert">{failed && <b>{failed} · </b>}{t.saveFailed}</p>}
+    {searchable && <input type="search" placeholder={t.search} aria-label={t.search}
       value={query} onChange={e => search(e.target.value)} />}
-    {!shown?.length && <p>{items === undefined ? t.loading : items === null ? t.failed : t.empty}</p>}
-    {shown?.map(item => <div key={item.path}>
-      <b>{item.name}</b> · {item.provider ? providerNames[item.provider] : t.all}
-      <small>{reveal(item.description)}</small><code>{item.path}</code>
-    </div>)}
+    {!shown.length && <p>{inventory === undefined ? t.loading : inventory === null ? t.failed : t.empty}</p>}
+    {shown.map(group => {
+      const { name, everywhere, project: override, enabled } = group[0];
+      return <div key={name}>
+        <b>{name}</b> · {enabled ? t.on : t.off}
+        <div className="skill-controls">
+          <label>{t.everywhere}
+            <select aria-label={name + " · " + t.everywhere} disabled={saving} value={everywhere ? "on" : "off"}
+              onChange={e => save({ type: "everywhere", name, enabled: e.target.value === "on" })}>
+              <option value="on">{t.on}</option><option value="off">{t.off}</option>
+            </select>
+          </label>
+          <label>{t.here}
+            <select aria-label={name + " · " + t.here} disabled={saving} value={override === null ? "default" : override ? "on" : "off"}
+              onChange={e => save({ type: "project", name, value: e.target.value })}>
+              <option value="default">{t.inherit}</option><option value="on">{t.on}</option><option value="off">{t.off}</option>
+            </select>
+          </label>
+        </div>
+        {group.map(item => <div key={item.path}>
+          <small>{item.provider ? providerNames[item.provider] : t.all} · {reveal(item.description)}</small>
+          <code>{item.path}</code>
+        </div>)}
+      </div>;
+    })}
   </details>;
 }
 
@@ -63,7 +117,7 @@ export function slashEntries(provider: Provider, commands: Command[], skills: Sk
   else if (supported) entries.push({ kind: "local", name: "plan", description: t.plan });
   for (const command of commands) entries.push({ ...command, kind: "command" });
   for (const skill of skills) {
-    if (!skill.provider || skill.provider === provider) entries.push({ ...skill, kind: "skill" });
+    if (skill.enabled && (!skill.provider || skill.provider === provider)) entries.push({ ...skill, kind: "skill" });
   }
   return entries.filter(item => matches(item, query)).sort((a, b) =>
     Number(b.name.toLowerCase().startsWith(query)) - Number(a.name.toLowerCase().startsWith(query)));
@@ -81,8 +135,8 @@ export function useSlash(props: Props) {
   const [closed, dismiss] = useState(false);
   const [index, highlight] = useState(0);
   const open = enabled && focused && !closed && /^\/[\p{L}\p{N}_.:-]*$/u.test(draft);
-  const { items, retry } = useSkills(project, folder, open, props.chat);
-  const entries = open ? slashEntries(provider, commands ?? [], items ?? [], draft.slice(1).toLowerCase(), language, planning, supported) : [];
+  const { inventory, retry } = useSkills(project, folder, open, props.chat);
+  const entries = open ? slashEntries(provider, commands ?? [], inventory?.items ?? [], draft.slice(1).toLowerCase(), language, planning, supported) : [];
   const active = Math.min(index, entries.length - 1);
   useEffect(() => {
     if (open && active >= 0) document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
@@ -106,7 +160,7 @@ export function useSlash(props: Props) {
       highlight((active + (event.key === "ArrowDown" ? 1 : -1) + entries.length) % entries.length);
     } else if (event.key === "Enter" || (event.key === "Tab" && active >= 0)) {
       if (active >= 0) choose(entries[active]);
-      else if (items !== undefined) dismiss(true);
+      else if (inventory !== undefined) dismiss(true);
     } else return false;
     event.preventDefault();
     event.stopPropagation();
@@ -133,7 +187,7 @@ export function useSlash(props: Props) {
           {entry.path && entry.description && <code>{entry.path}</code>}
         </button>)}
       </div>
-      {items === undefined ? <small>{t.loading}</small> : items === null
+      {inventory === undefined ? <small>{t.loading}</small> : inventory === null
         ? <button type="button" onClick={retry}>{t.failed} · {t.refresh}</button>
         : !entries.length && <small>{t.empty}</small>}
       {!commands && <small>{t.connect}</small>}

@@ -208,7 +208,9 @@ test("saved planning preferences cannot restore broader access", () => {
 import { slashEntries } from "./Slash";
 
 test("slash results match descriptions and separate local actions from provider commands", () => {
-  const skills = [{ name: "lint", description: "Check conventions", path: ".claude/skills/lint/SKILL.md", provider: "claude" as const }];
+  const skills = [{ name: "lint", description: "Check conventions", path: ".claude/skills/lint/SKILL.md", provider: "claude" as const,
+    everywhere: false, project: true, enabled: true }];
+  expect(slashEntries("claude", [], [{ ...skills[0], enabled: false, project: null }], "lint", "tr", false, true)).toEqual([]);
   expect(slashEntries("codex", [], skills, "lint", "en", false, true)).toEqual([]);
   expect(slashEntries("claude", [], skills, "conventions", "en", false, true)[0].name).toBe("lint");
   const plan = [{ name: "plan", description: "Native" }];
