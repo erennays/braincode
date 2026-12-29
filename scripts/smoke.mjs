@@ -1645,6 +1645,16 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.deepEqual((await call("workspace", load)).boundaries, []);
   assert.equal(db.prepare("PRAGMA user_version").get().user_version, version);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
+  db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
+  assert.equal((await call("workspace", load)).objective, null);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 25);
+  const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
+  const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
+  t.after(() => prior.close());
+  assert.equal(prior.prepare("PRAGMA quick_check").get().quick_check, "ok");
+  assert.equal(prior.prepare("PRAGMA user_version").get().user_version, 24);
+  assert.equal(prior.prepare("SELECT body FROM followups").get().body, "Legacy");
+  assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
 });
 
 test("scheduled messages run once when due, never catch up and stop with their target", { timeout: 60000 }, async t => {
@@ -2850,4 +2860,81 @@ test("child approvals require exclusive worktrees and stay scoped to each sessio
   const result = (await work(load, { chat: one.id })).at(-1);
   assert.deepEqual(result.steps.slice(-2).map(s => s.status), ["allowed", "declined"]);
   assert.equal((await work(load, { chat: two.id })).at(-1).steps.at(-1).status, "declined");
+});
+
+test("objectives persist, snapshot queued prompts and never initiate work", { timeout: 25000 }, async t => {
+  const { mkdtemp, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const data = await mkdtemp(resolve("target/objective-"));
+  const env = { BRAINCODE_DATA_DIR: data, OBJECTIVE_LOG: resolve(data, "prompts"),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "objective"]) };
+  let peer = await agentHost(t, env);
+  const load = { type: "load" };
+  const view = () => peer.call("workspace", { action: load });
+  const set = (text, paused = false) => ({ type: "objective", text, paused });
+  await peer.work();
+  await peer.work({ type: "add", name: "Repo", folder: null, shared: false });
+  await peer.work({ type: "newChat", title: "Parent" });
+  const { project, chat } = await view();
+  await peer.work({ type: "newChat", title: "Child", parent: chat });
+  await peer.call("workspace", { action: set("No") }, 400);
+  await peer.work(load, { project, chat });
+  await peer.call("workspace", { action: set("x".repeat(2001)) }, 400);
+  await peer.work(set("🙂".repeat(2000)));
+  const goal = "Keep it small\nTest it";
+  await peer.work(set(goal, true));
+  const restart = async paused => {
+    await peer.crash();
+    peer = await agentHost(t, env);
+    await peer.work(load, { project, chat });
+    assert.deepEqual((await view()).objective, { text: goal, paused });
+  };
+  await restart(true);
+  await peer.work(set(goal));
+  await restart(false);
+  assert.equal((await view()).messages.length, 0);
+  const connect = async access => {
+    await peer.agent("connect", { provider: "codex", access });
+    assert.equal((await peer.settle()).phase, "ready");
+    await peer.work();
+  };
+  await connect("ask");
+  await peer.agent("prompt", { body: "First" });
+  const delay = (await import("node:timers/promises")).setTimeout;
+  while (!(await peer.agent("status")).approvals.length) await delay(25);
+  await peer.work();
+  await peer.agent("enqueue", { body: "Later" });
+  await peer.work(set("Replacement"));
+  await peer.agent("cancel");
+  await peer.settle();
+  await peer.work();
+  await peer.work(set(null));
+  await connect("ask");
+  const [entry] = (await peer.agent("status")).queue;
+  assert.equal(entry.objective, goal);
+  await peer.agent("resume", { id: entry.id });
+  while (!(await peer.agent("status")).approvals.length) await delay(25);
+  await peer.agent("cancel");
+  await peer.settle();
+  await peer.work();
+  await connect("read");
+  await peer.agent("prompt", { body: "After clear" });
+  await peer.settle();
+  await peer.work();
+  await peer.work(set(goal, true));
+  await peer.agent("prompt", { body: "Paused" });
+  await peer.settle();
+  const messages = await peer.work();
+  assert.deepEqual(messages.filter(m => !m.status).map(m => m.objective), [goal, goal, undefined, undefined]);
+  await peer.work(set(goal));
+  const [task] = await peer.call("schedules", { type: "save", entry: null, plan: {
+    name: "Check", project, chat, body: "Scheduled", provider: "codex", model: "small",
+    access: "read", days: 127, time: "09:00", enabled: false,
+  } });
+  await peer.call("schedules", { type: "run", entry: [task.id, task.version] });
+  while ((await view()).messages.length < 10) await delay(25);
+  await peer.settle();
+  assert.equal((await view()).messages.at(-2).objective, undefined);
+  const sent = (await readFile(env.OBJECTIVE_LOG, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(sent, ["First\n\nObjective\n" + goal, "Later\n\nObjective\n" + goal, "After clear", "Paused", "Scheduled"]);
 });

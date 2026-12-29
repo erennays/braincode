@@ -1,7 +1,7 @@
 // Offline app-server protocol peer. Only test inputs go through these pipes.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 
 assert.equal(process.argv.at(-1), "app-server");
 const send = packet => console.log(JSON.stringify(packet));
@@ -62,6 +62,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ rateLimits: { limitId: "codex", primary: window(mode === "full" ? 100 : 12, 300), secondary: window(40, 10080) }, rateLimitsByLimitId: null });
   } else if (method === "turn/start") {
     assert.equal(params.threadId, threadId);
+    if (mode === "objective") appendFileSync(process.env.OBJECTIVE_LOG, JSON.stringify(params.input[0].text) + "\n");
     const asks = params.approvalPolicy === "on-request";
     assert.equal(params.sandboxPolicy.networkAccess, false);
     if (params.sandboxPolicy.type === "readOnly") assert.ok(asks || params.approvalPolicy === "never");

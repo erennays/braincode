@@ -748,8 +748,8 @@ fn start(
     body: &str,
     files: &[Attachment],
     model: Option<&str>,
-    queued: Option<(i64, i64)>,
-) -> Result<i64> {
+    queued: Option<&(i64, i64, Option<String>)>,
+) -> Result<(i64, Option<String>)> {
     attachments::check(files)?;
     if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > 120_000 {
         return Err(Error::Invalid);
@@ -812,7 +812,14 @@ fn start(
         workspace::ensure_idle(&tx, request.project, Some(h.source))?;
     }
     // Remove the entry and insert its message in the same transaction.
-    if let Some((id, expected_batch)) = queued
+    let objective = if matches!(request.action, Action::Prompt { run: Some(_), .. }) {
+        None
+    } else if let Some((_, _, snapshot)) = queued {
+        snapshot.clone()
+    } else {
+        workspace::active_objective(&tx, request.chat)?
+    };
+    if let Some((id, expected_batch, _)) = queued
         && tx.execute(
             "DELETE FROM followups WHERE chat=? AND id=? AND batch=? AND profile=?",
             params![request.chat, id, expected_batch, request.profile],
@@ -830,7 +837,14 @@ fn start(
     if inserted != 1 {
         return Err(Error::Stale);
     }
-    attachments::save(&tx, tx.last_insert_rowid(), files)?;
+    let message = tx.last_insert_rowid();
+    if let Some(text) = &objective {
+        tx.execute(
+            "INSERT INTO message_objectives(message,text) VALUES(?,?)",
+            params![message, text],
+        )?;
+    }
+    attachments::save(&tx, message, files)?;
     tx.execute(
         "INSERT INTO messages(chat,body) VALUES(?, '')",
         [request.chat],
@@ -855,7 +869,7 @@ fn start(
         return Err(Error::Stale);
     }
     tx.commit()?;
-    Ok(id)
+    Ok((id, objective))
 }
 
 fn store(
@@ -1215,7 +1229,7 @@ fn dispatch_with_session(
             Action::Resume { id: expected, .. } if id == expected => {}
             _ => return Err(Error::Stale),
         }
-        queued = Some((id, next.batch));
+        queued = Some((id, next.batch, next.objective));
         batch = Some(next.batch);
         request.action = Action::Prompt {
             provider: Some(s.status.provider),
@@ -1263,6 +1277,7 @@ fn dispatch_with_session(
                 chat,
                 &folder,
                 outbox::Pending {
+                    objective: workspace::active_objective(&tx, chat)?,
                     profile: s.status.profile.clone(),
                     batch: s.batch,
                     provider: s.status.provider.name().into(),
@@ -1617,14 +1632,14 @@ fn dispatch_with_session(
             let effort = effort
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
-            let id = start(
+            let (id, objective) = start(
                 &mut db,
                 &request,
                 &folder,
                 body,
                 files,
                 model.as_deref(),
-                queued,
+                queued.as_ref(),
             )?;
             // Exclude ACP peers with asynchronous questions from recovery. Never reconnect
             // a scheduled job, a queued turn or a session with write permissions.
@@ -1669,6 +1684,7 @@ fn dispatch_with_session(
             s.status.apply_discovery(discovery);
             let status = s.status.clone();
             let recovery = run.is_none().then(|| outbox::Pending {
+                objective: objective.clone(),
                 batch: -id,
                 profile: profile.clone(),
                 provider: s.status.provider.name().into(),
@@ -1679,7 +1695,11 @@ fn dispatch_with_session(
                 body: body.clone(),
                 files: files.clone(),
             });
-            let body = attachments::text(body, files);
+            let mut body = attachments::text(body, files);
+            if let Some(text) = objective {
+                body.push_str("\n\nObjective\n");
+                body.push_str(&text);
+            }
             // Keep the transfer out of stored prompts so future handoffs never recursively include it.
             let body = match handoff {
                 Some(context) => format!(

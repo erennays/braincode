@@ -92,6 +92,10 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Load,
+    Objective {
+        text: Option<String>,
+        paused: bool,
+    },
     Recall {
         message: i64,
         rewind: bool,
@@ -180,6 +184,8 @@ struct Chat {
 #[derive(Serialize)]
 struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
+    objective: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     checkpoint: Option<String>,
@@ -194,7 +200,25 @@ struct Message {
     attachments: Vec<serde_json::Value>,
 }
 #[derive(Serialize)]
+struct Objective {
+    text: String,
+    paused: bool,
+}
+
+pub(crate) fn active_objective(db: &Connection, chat: i64) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT text FROM objectives o JOIN chats c ON c.id=o.chat
+        WHERE o.chat=? AND c.parent IS NULL AND NOT o.paused",
+            [chat],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+#[derive(Serialize)]
 pub struct Snapshot {
+    objective: Option<Objective>,
     boundaries: Vec<i64>,
     revision: i64,
     root: Option<String>,
@@ -330,6 +354,7 @@ fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> R
         last = db.last_insert_rowid();
         for sql in [
             "INSERT INTO agent_replies(message,model,status,updated) SELECT ?,model,CASE WHEN status='running' THEN 'interrupted' ELSE status END,updated FROM agent_replies WHERE message=?",
+            "INSERT INTO message_objectives(message,text) SELECT ?,text FROM message_objectives WHERE message=?",
             "INSERT INTO session_boundaries(message) SELECT ? FROM session_boundaries WHERE message=?",
             "INSERT INTO proposals(message) SELECT ? FROM proposals WHERE message=?",
             "INSERT INTO agent_steps(message,steps) SELECT ?,steps FROM agent_steps WHERE message=?",
@@ -551,6 +576,31 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             "DELETE FROM chats WHERE id=? AND project=?",
             params![chat, project],
         )?,
+        Action::Objective { text, paused } => {
+            if !db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM chats c JOIN chat_folders f ON f.chat=c.id
+                WHERE c.id=? AND c.project=? AND c.parent IS NULL)",
+                params![chat, project],
+                |r| r.get::<_, bool>(0),
+            )? {
+                return Err(Error::Invalid);
+            }
+            match text {
+                Some(text)
+                    if !text.trim().is_empty()
+                        && text.chars().count() <= 2000
+                        && !text.contains('\0') =>
+                {
+                    db.execute(
+                        "INSERT INTO objectives(chat,text,paused) VALUES(?,?,?)
+                        ON CONFLICT(chat) DO UPDATE SET text=excluded.text,paused=excluded.paused",
+                        params![chat, text, paused],
+                    )?
+                }
+                None if !paused => db.execute("DELETE FROM objectives WHERE chat=?", [chat])?,
+                _ => return Err(Error::Invalid),
+            }
+        }
         Action::Message { body } => {
             if body.trim().is_empty() || body.chars().count() > 120_000 {
                 return Err(Error::Invalid);
@@ -638,7 +688,8 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
-            ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL FROM messages m
+            ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL,o.text FROM messages m
+            LEFT JOIN message_objectives o ON o.message=m.id
             LEFT JOIN proposals p ON p.message=m.id
             LEFT JOIN checkpoints k ON k.message=m.id
             LEFT JOIN agent_replies a ON a.message=m.id
@@ -647,6 +698,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         )?
         .query_map([chat], |r| {
             Ok(Message {
+                objective: r.get(8)?,
                 id: r.get(0)?,
                 body: r.get(1)?,
                 created: r.get(2)?,
@@ -669,7 +721,20 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         }
     }
     let boundaries=db.prepare("SELECT b.message FROM session_boundaries b JOIN messages m ON m.id=b.message WHERE m.chat=?")?.query_map([chat],|r|r.get(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    let objective = db
+        .query_row(
+            "SELECT text,paused FROM objectives WHERE chat=?",
+            [chat],
+            |r| {
+                Ok(Objective {
+                    text: r.get(0)?,
+                    paused: r.get(1)?,
+                })
+            },
+        )
+        .optional()?;
     Ok(Snapshot {
+        objective,
         boundaries,
         revision,
         root,
@@ -707,7 +772,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 24;
+const SCHEMA: i64 = 25;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -833,7 +898,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=23 => {}
+        4..=24 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -919,6 +984,22 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         setup.execute_batch(
             "ALTER TABLE followups ADD COLUMN plan INTEGER NOT NULL DEFAULT 0 CHECK (plan IN (0,1))",
         )?;
+    }
+    setup.execute_batch(
+        "CREATE TABLE IF NOT EXISTS objectives(
+            chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+            text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 2000),
+            paused INTEGER NOT NULL CHECK(paused IN (0,1)));
+        CREATE TABLE IF NOT EXISTS message_objectives(
+            message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+            text TEXT NOT NULL)",
+    )?;
+    if !setup
+        .prepare("SELECT * FROM followups")?
+        .column_names()
+        .any(|s| s == "objective")
+    {
+        setup.execute_batch("ALTER TABLE followups ADD COLUMN objective TEXT")?;
     }
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())

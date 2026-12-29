@@ -20,6 +20,7 @@ export type Attachment = { name: string; mime: string; data: string };
 export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null };
 export type Access = "read" | "ask" | "edit";
 export type Snapshot = Selection & {
+  objective?: { text: string; paused: boolean } | null;
   boundaries?: number[];
   revision: number;
   root: string | null;
@@ -28,9 +29,10 @@ export type Snapshot = Selection & {
   available: boolean;
   repository: boolean;
   editor: boolean;
-  messages: { plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
+  messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
+  | { type: "objective"; text: string | null; paused: boolean }
   | { type: "moveChat"; bulk?: boolean; destination: number; keep: boolean }
   | { type: "load" | "removeChat" | "removeProject" }
   | { type: "add"; name: string; folder: string | null; shared: boolean }
@@ -137,7 +139,7 @@ export type AgentStatus = {
   turns: number;
   planning: boolean;
   limits: Limit[];
-  queue: { profile: string | null; id: number; body: string; files: number; provider: Provider; model: string | null; access: Access; plan: boolean }[];
+  queue: { objective?: string; profile: string | null; id: number; body: string; files: number; provider: Provider; model: string | null; access: Access; plan: boolean }[];
   provider: Provider;
   access: Access;
   stopping?: boolean;

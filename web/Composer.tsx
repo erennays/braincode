@@ -1,3 +1,4 @@
+import { Objective } from "./Objective";
 import { eligible, profileKey } from "./Profiles";
 import { Subagents } from "./Subagents";
 import { useSlash } from "./Slash";
@@ -414,6 +415,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         }}
         fresh={() => void request({ type: "fresh", session: live?.session, profile: liveProfile ?? key })}
         value={handoff} change={value => setTransfer(value && {...value, profile:key})} disabled={locked || !!queued} />}
+    {!parent && <Objective state={state} language={language} disabled={locked || !!queued} refresh={refresh} />}
     {!waiting && !writing && <Planning child={!!parent} language={language} messages={state.messages} draft={draft}
       active={!!choice.plan} supported={supported} disabled={locked || !!queued || unavailable || preparing}
       toggle={() => pick({ ...choice, plan: !choice.plan, access: "read" })}

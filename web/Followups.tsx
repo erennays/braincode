@@ -1,3 +1,4 @@
+import { ObjectiveBlock } from "./Objective";
 import { quota, useQuotaTime } from "./quota";
 import { profileKey } from "./Profiles";
 import { useState } from "react";
@@ -50,6 +51,8 @@ export function Followups({ agent, language, busy, request, resume }: {
       </div>
       : <div key={entry.id}>
         <span className="truncate" title={entry.body}>{entry.body || "…"}</span>
+        {entry.objective && <details><summary>{language === "tr" ? "Hedef" : "Objective"}</summary>
+          <ObjectiveBlock text={entry.objective} language={language} /></details>}
         {entry.files > 0 && <small><Icon name="clip" />{entry.files}</small>}
         {index > 0 && <button type="button" disabled={busy} title={t.first} aria-label={t.first}
           onClick={() => change(entry.id, "first")}><Icon name="up" /></button>}

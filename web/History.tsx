@@ -1,3 +1,4 @@
+import { ObjectiveBlock } from "./Objective";
 import { Fragment } from "react";
 import { Recovery } from "./Brain";
 import { planningCopy } from "./Planning";
@@ -123,6 +124,7 @@ export function History({ boundaries, language, clock, chat, messages, highlight
             <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
             {m.body.slice(highlight.start + highlight.matched.length)}
           </> : m.body}</div>}
+        {m.objective && <ObjectiveBlock text={m.objective} language={language} />}
         {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
         {m.steps?.some(step => step.status === "moved") && <Recovery language={language} chat={chat.id} reply={m.id} />}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
