@@ -14,14 +14,14 @@ const copy = {
     timing: "Default follows Everywhere. The menu changes immediately. Connected agents keep their settings until they reconnect.",
     effect: "Codex won’t be offered disabled skills, including personal copies with the same folder name. System skills stay available. Claude starts without its own skills. For Claude, Copilot and Antigravity only the menu changes. Copilot and Antigravity may still find skills. Any agent can still read the files.",
     search: "Search skills", connect: "Connect an agent to see its commands." },
-  tr: { title: "Komutlar ve beceriler", local: "Yerel", skill: "Beceri", skills: "Proje becerileri", all: "Ortak",
+  tr: { title: "Komutlar ve skill’ler", local: "Yerel", skill: "Skill", skills: "Proje skill’leri", all: "Ortak",
     model: "Ajan veya model seç", plan: "Salt okunur planlamayı aç", chat: "Planlamadan çık, salt okunur kal",
-    loading: "Beceriler yükleniyor…", empty: "Eşleşme yok", failed: "Beceriler yüklenemedi", refresh: "Yenile",
+    loading: "Skill’ler yükleniyor…", empty: "Eşleşme yok", failed: "Skill’ler yüklenemedi", refresh: "Yenile",
     everywhere: "Her yerde", here: "Bu projede", on: "Açık", off: "Kapalı", inherit: "Varsayılan",
     reset: "Bu projeyi sıfırla", saveFailed: "Kaydedilemedi. Kayıtlı ayarları kontrol etmek için yenile.",
     timing: "Varsayılan, Her yerde ayarını izler. Menü hemen değişir. Bağlı ajanlar yeni ayarı tekrar bağlandıklarında kullanır.",
-    effect: "Kapalı beceriler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem becerileri açık kalır. Claude kendi becerileri olmadan başlar. Claude, Copilot ve Antigravity için yalnızca menü değişir. Copilot ve Antigravity becerileri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
-    search: "Beceri ara", connect: "Komutlarını görmek için bir ajan bağla." },
+    effect: "Kapalı skill’ler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem skill’leri açık kalır. Claude kendi skill’leri olmadan başlar. Claude, Copilot ve Antigravity için yalnızca menü değişir. Copilot ve Antigravity skill’leri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
+    search: "Skill ara", connect: "Komutlarını görmek için bir ajan bağla." },
 };
 type Skill = Command & { path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
 type Inventory = { items: Skill[]; hasOverrides: boolean };

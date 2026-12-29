@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Turkish terms — owner approved
+
+Turkish text now keeps the established English terms listed in AGENTS.md. Old Turkish words still find Pull requests and Issues in the palette. No behavior change. The terminal smoke test failed once on Windows and passed on a rerun of the same commit. It now waits longer there and prints the terminal output on failure.
+
 ## Usage and quota pace — D3 C
 
 Usage includes expired windows solely to display the waiting state. Quota enforcement still uses active windows only. The visible page updates its clock and rereads the local records once a minute. Projections use reports up to 15 minutes old. Daily totals use host-local midnight and the same rolling cutoff as the model table. No schema changes, new dependencies or provider requests. Chrome fixtures covered both languages and three sizes, including custom palettes and partial cost coverage. Next is owner review and native desktop verification.

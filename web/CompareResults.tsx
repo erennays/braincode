@@ -51,7 +51,7 @@ function Cleanup({ child, state, language, disabled, refresh }: Context & { chil
     try {
       const result = await post<{ branchRemoved: boolean }>("compare", { project: state.project, chat: state.chat,
         type: "clean", child: child.id, comparison: run.id, confirm: true }, undefined, 60000);
-      report(result.branchRemoved ? "" : (tr ? "Worktree kaldırıldı. Git dalı korudu." : "Worktree removed. Git kept the branch."));
+      report(result.branchRemoved ? "" : (tr ? "Worktree kaldırıldı. Git branch’i korudu." : "Worktree removed. Git kept the branch."));
       refresh();
     } catch (e) {
       const errors: Record<string, string> = {
@@ -59,7 +59,7 @@ function Cleanup({ child, state, language, disabled, refresh }: Context & { chil
         running: tr ? "Ajan hâlâ çalışıyor." : "The agent is still running.",
         dirtyWorktree: tr ? "Değişiklikler veya izlenmeyen dosyalar var. Yok sayılan dosyaları da kontrol et." :
           "Check modified, untracked and ignored files before removing this worktree.",
-        changedBranch: tr ? "Dal değişmiş veya yeni commit var." : "The branch changed or has new commits.",
+        changedBranch: tr ? "Branch değişmiş veya yeni commit var." : "The branch changed or has new commits.",
       };
       report(errors[e instanceof Error ? e.message : ""] ?? (tr ? "Worktree kaydını ve başka sohbetlerde kullanılıp kullanılmadığını kontrol et." :
         "Check the Git registration and whether another conversation uses this worktree."));
@@ -68,7 +68,7 @@ function Cleanup({ child, state, language, disabled, refresh }: Context & { chil
   if (run.cleaned) return <p>{notice || (tr ? "Worktree kaldırıldı." : "Worktree removed.")}</p>;
   return <div className="compare-clean">
     {confirm ? <>
-      <p>{tr ? "Bu worktree ve dalı kaldırılsın mı? Sohbet geçmişi kalır." :
+      <p>{tr ? "Bu worktree ve branch kaldırılsın mı? Sohbet geçmişi kalır." :
         "Remove this worktree and its branch? Conversation history stays."}</p>
       <bdi dir="ltr">{child.folder}</bdi>
       <div>

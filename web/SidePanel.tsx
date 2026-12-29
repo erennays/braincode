@@ -18,7 +18,7 @@ const copy = {
     ask: "Ne açmak istersin?", panel: "Yan panel", add: "Yeni sekme aç", close: "Sekmeyi kapat", tabs: "Panel sekmeleri",
     maximize: "Paneli büyüt", restore: "Paneli küçült", back: "Sohbete dön",
     resize: "Panel genişliği. Ok tuşlarıyla ayarla, Enter ile sıfırla.",
-    terminal: "Terminal", files: "Dosyalar", changes: "Değişiklikler", pull: "Pull request", brain: "İkinci Beyin", agents: "Alt ajanlar", side: "Yan sohbet",
+    terminal: "Terminal", files: "Dosyalar", changes: "Değişiklikler", pull: "Pull request", brain: "Second Brain", agents: "Subagent’lar", side: "Yan sohbet",
   },
 };
 const letters: Record<Surface, string> = { terminal: "T", files: "F", changes: "D", pull: "P", brain: "N", agents: "A", side: "S" };

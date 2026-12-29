@@ -11,8 +11,8 @@ const Inbox = lazy(async () => ({ default: (await import("./lazy")).Inbox }));
 export function useInbox(language: Language, hideDrawer: () => void, run: Run) {
   const [page, show] = useState<number>();
   const close = () => show(undefined);
-  const commands = (language === "tr" ? ["Çekme istekleri", "Sorunlar"] : ["Pull requests", "Issues"]).map((name, i) => ({
-    id: i ? "issues" : "pulls", name, words: i ? "github issues" : "github pr pull requests",
+  const commands = ["Pull requests", "Issues"].map((name, i) => ({
+    id: i ? "issues" : "pulls", name, words: i ? "github issues sorun" : "github pr pull requests çekme istekleri",
     run: () => { hideDrawer(); show(i); },
   }));
   async function start(project: number, title: string, body: string, folder?: string) {

@@ -9,7 +9,7 @@ import { agentRequest, type AgentAction, type AgentStatus, type Snapshot } from 
 
 const copy = {
   en: { archived: "Restore the parent conversation to continue.", parent: "Parent", title: "Subagents", idle: "No task sent", complete: "Complete", quote: "Add excerpt to draft", stop: "Stop all subagents" },
-  tr: { archived: "Devam etmek için ana sohbeti arşivden çıkar.", parent: "Ana sohbet", title: "Alt ajanlar", idle: "Görev gönderilmedi", complete: "Tamamlandı", quote: "Alıntıyı taslağa ekle", stop: "Tüm alt ajanları durdur" },
+  tr: { archived: "Devam etmek için ana sohbeti arşivden çıkar.", parent: "Ana sohbet", title: "Subagent’lar", idle: "Görev gönderilmedi", complete: "Tamamlandı", quote: "Alıntıyı taslağa ekle", stop: "Tüm subagent’ları durdur" },
 };
 
 export function Subagents({ state, parent, agent, language, visit, refresh, disabled }: {

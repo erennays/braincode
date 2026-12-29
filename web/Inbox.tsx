@@ -9,15 +9,15 @@ import type { Project } from "./workspaceApi";
 import "./inbox.css";
 
 const text: Record<string, [string,string]> = {
-  requested: ["Needs your review","İncelemeni bekliyor"], authored: ["Authored","Oluşturdukların"], assigned: ["Assigned","Sana atananlar"], other: ["Other","Diğer"],
-  OPEN: ["Open","Açık"], CLOSED: ["Closed","Kapalı"], MERGED: ["Merged","Birleştirildi"], ALL: ["All","Tümü"],
-  true: ["Draft","Taslak"], false: ["Ready","Hazır"], SUCCESS: ["Passed","Başarılı"], FAILURE: ["Failed","Başarısız"], ERROR: ["Error","Hata"],
-  PENDING: ["Pending","Bekliyor"], EXPECTED: ["Expected","Bekleniyor"], NONE: ["None","Yok"], APPROVED: ["Approved","Onaylandı"],
-  CHANGES_REQUESTED: ["Changes requested","Değişiklik istendi"], REVIEW_REQUIRED: ["Review required","İnceleme gerekiyor"],
+  requested: ["Needs your review","Review’unu bekliyor"], authored: ["Authored","Oluşturdukların"], assigned: ["Assigned","Sana atananlar"], other: ["Other","Diğer"],
+  OPEN: ["Open","Açık"], CLOSED: ["Closed","Kapalı"], MERGED: ["Merged","Merged"], ALL: ["All","Tümü"],
+  true: ["Draft","Draft"], false: ["Ready","Hazır"], SUCCESS: ["Passed","Başarılı"], FAILURE: ["Failed","Başarısız"], ERROR: ["Error","Hata"],
+  PENDING: ["Pending","Bekliyor"], EXPECTED: ["Expected","Bekleniyor"], NONE: ["None","Yok"], APPROVED: ["Approved","Approved"],
+  CHANGES_REQUESTED: ["Changes requested","Changes requested"], REVIEW_REQUIRED: ["Review required","Review gerekiyor"],
   createdAt: ["Created","Oluşturulma"], updatedAt: ["Updated","Güncellenme"], size: ["Size","Boyut"],
   ghLogin: ["Sign in with gh auth login.","gh auth login ile giriş yap."], ghMissing: ["Install GitHub CLI (gh).","GitHub CLI (gh) kur."],
   ghRate: ["GitHub rate limit reached. Try later.","GitHub istek sınırına ulaşıldı. Daha sonra dene."],
-  git: ["Check repository access and refresh.","Depo erişimini kontrol edip yenile."],
+  git: ["Check repository access and refresh.","Repo erişimini kontrol edip yenile."],
 };
 const cache = new Map<string, Batch[]>();
 const groups = ["requested","authored","assigned","other"];
@@ -109,10 +109,10 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
         {select("state",tr ? "Durum" : "State", issues ? ["OPEN","CLOSED","ALL"] : ["OPEN","CLOSED","MERGED","ALL"])}
         {select("group",tr ? "İlgi" : "Involvement",issues ? groups.slice(1) : groups)}
         {select("author",tr ? "Yazar" : "Author",all.flatMap(i => i.author ? [i.author.login] : []),true)}
-        {select("label",tr ? "Etiket" : "Label",all.flatMap(i => i.labels.nodes.map(l => l.name)),true)}
+        {select("label","Label",all.flatMap(i => i.labels.nodes.map(l => l.name)),true)}
         {!issues && <>{select("draft",label("true"),["true","false"])}
-          {select("review",tr ? "İnceleme" : "Review",["APPROVED","REVIEW_REQUIRED","CHANGES_REQUESTED","NONE"])}
-          {select("check",tr ? "Kontroller" : "Checks",all.map(i => i.check))}</>}
+          {select("review","Review",["APPROVED","REVIEW_REQUIRED","CHANGES_REQUESTED","NONE"])}
+          {select("check","Checks",all.map(i => i.check))}</>}
         {select("project",tr ? "Proje" : "Project",batches.flatMap(b => b.projects.map(p => String(p.id))))}
         <button onClick={() => set({ ...defaults, state:"ALL", search:view.search, sort:view.sort })}>{tr ? "Temizle" : "Clear filters"}</button>
       </div>}

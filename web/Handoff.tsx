@@ -13,10 +13,10 @@ const copy = {
     reset: "Close the current agent session? Your draft, queue and history stay here. No message will be sent. The next session only receives prior messages if you include a handoff.",
     brief: "Short excerpt", full: "Recent history",
     hint: "Check the original task and recent messages for secrets. Add decisions, tests and remaining work. Only this text will accompany your next request. Previous attachments, local notes and tool activity are excluded." },
-  tr: { review: "Görev devrini incele", attached: "Devir hazır", remove: "Kaldır", cancel: "Vazgeç", use: "Bir kez ekle",
-    context: "Bağlam", remaining: "token kaldı",
-    estimated: "Son model isteğine dayalı tahmin", fresh: "Yeni oturum", next: "Göndermeden önce devri incelemek için bağlan.",
-    reset: "Mevcut ajan oturumu kapatılsın mı? Taslağın, kuyruğun ve geçmişin korunacak. Mesaj gönderilmeyecek. Yeni oturuma önceki mesajlardan yalnızca görev devrine eklediklerin aktarılacak.",
+  tr: { review: "Handoff’u incele", attached: "Handoff hazır", remove: "Kaldır", cancel: "Vazgeç", use: "Bir kez ekle",
+    context: "Context", remaining: "token kaldı",
+    estimated: "Son model isteğine dayalı tahmin", fresh: "Yeni oturum", next: "Göndermeden önce handoff’u incelemek için bağlan.",
+    reset: "Mevcut ajan oturumu kapatılsın mı? Taslağın, kuyruğun ve geçmişin korunacak. Mesaj gönderilmeyecek. Yeni oturuma önceki mesajlardan yalnızca handoff’a eklediklerin aktarılacak.",
     brief: "Kısa alıntı", full: "Yakın geçmiş",
     hint: "İlk görev ve son mesajlardaki özel bilgileri çıkar. Kararları, testleri ve kalan işleri ekleyebilirsin. Sonraki isteğine yalnızca bu metin eklenecek. Önceki ekler, yerel notlar ve araç işlemleri dahil edilmez." },
 };
@@ -86,7 +86,7 @@ export function Handoff({ state, messages, provider, language, value, change, di
   const [restarting, setRestarting] = useState(false);
   const branches = state.chats.filter(c => c.branch_of === state.chat && c.project === state.project && !c.archived);
   const restartLabel = tr ? "Ajanı yeniden başlat" : "Restart agent";
-  const stale = tr ? "Bağlantıyı ve geçmişi yenileyip devri tekrar incele." : "Refresh the connection and history, then review again.";
+  const stale = tr ? "Bağlantıyı ve geçmişi yenileyip handoff’u tekrar incele." : "Refresh the connection and history, then review again.";
   async function review(source: number, note?: string, attached?: Transfer) {
     if (!session?.session || !state.chat) return;
     setProblem(false);
@@ -115,12 +115,12 @@ export function Handoff({ state, messages, provider, language, value, change, di
     return () => bridge.register?.();
   }, [ready, attached, bridge.register]);
   return <div className="handoff">
-    {bridge.openBrain && <Action><button type="button" onClick={bridge.openBrain}><Icon name="brain" />{tr ? "İkinci Beyin" : "Second Brain"}</button></Action>}
+    {bridge.openBrain && <Action><button type="button" onClick={bridge.openBrain}><Icon name="brain" />{"Second Brain"}</button></Action>}
     <Action more><button type="button" disabled={disabled || !session || (!value && !messages.some(m => m.status))}
       onClick={() => void review(value?.source ?? state.chat!, undefined, value)}><Icon name="swap" />{value ? t.attached : t.review} · {providerNames[provider]}</button></Action>
-    {branches.length > 0 && <Action more><select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
+    {branches.length > 0 && <Action more><select aria-label={tr ? "Fork’tan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}
       onChange={e => void review(Number(e.target.value))}>
-      <option value="" disabled>{tr ? "Daldan geri aktar" : "Return from branch"}</option>
+      <option value="" disabled>{tr ? "Fork’tan geri aktar" : "Return from branch"}</option>
       {branches.map(c => <option key={c.id} value={c.id} disabled={c.running}>{c.title}</option>)}
     </select></Action>}
     {problem && <small role="alert">{stale}</small>}

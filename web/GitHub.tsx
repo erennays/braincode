@@ -17,11 +17,11 @@ const copy = {
     limit: "Showing up to 30 open pull requests.",
   },
   tr: {
-    refresh: "Yenile", create: "Yeni PR", open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Taslak", back: "← Tüm açık PR’lar",
-    loading: "GitHub yükleniyor…", none: "Henüz kontrol bildirilmedi.", checks: "CI kontrolleri",
-    stale: "Depo değişti. Yenilemek için listeye dön.",
+    refresh: "Yenile", create: "Yeni PR", open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Draft", back: "← Tüm açık PR’lar",
+    loading: "GitHub yükleniyor…", none: "Henüz check bildirilmedi.", checks: "CI checks",
+    stale: "Repo değişti. Yenilemek için listeye dön.",
     invalid: "Bu proje GitHub’a bağlı değil. origin adresini bir GitHub.com adresi yap.", large: "GitHub çıktısı 1 MiB sınırını aşıyor.",
-    failed: "GitHub yüklenemedi. Bağlantını, gh kurulumunu, gh auth status çıktısını ve depo erişimini kontrol et.",
+    failed: "GitHub yüklenemedi. Bağlantını, gh kurulumunu, gh auth status çıktısını ve repo erişimini kontrol et.",
     limit: "En fazla 30 açık PR gösteriliyor.",
   },
 };

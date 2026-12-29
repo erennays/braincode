@@ -8,7 +8,7 @@ import { post, type Project } from "./workspaceApi";
 type List = { local: string[]; remote: string[] };
 const copy = {
   en: { find: "Find or name a branch", create: "Create #", none: "No matching branch.", failed: "Could not read the branches.", remote: "remote" },
-  tr: { find: "Dal ara ya da yeni ad yaz", create: "# dalını oluştur", none: "Eşleşen dal yok.", failed: "Dallar okunamadı.", remote: "uzak" },
+  tr: { find: "Branch ara ya da yeni ad yaz", create: "# branch’ini oluştur", none: "Eşleşen branch yok.", failed: "Branch’ler okunamadı.", remote: "uzak" },
 };
 
 export function Branches({ project, language, current, busy, pick }: {

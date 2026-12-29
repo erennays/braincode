@@ -11,7 +11,7 @@ const copy = {
   tr: {
     busy: "Çalışan ajanların bitmesini bekle.", occupied: "Özgün ad dolu. Var olan öğe korunuyor.",
     stale: "Bu öğe artık kullanılamıyor.", backError: "Geri konamadı. Yerinde başka bir öğe olabilir.",
-    recover: "Taşınanları incele", restored: "İkinci Beyin’e geri kondu", back: "Geri koy", close: "Kapat",
+    recover: "Taşınanları incele", restored: "Second Brain’e geri kondu", back: "Geri koy", close: "Kapat",
   },
 };
 export type Moved = { id: number; path: string; target: string; project: number | null; chat: number | null; reply: number | null; forwarded: boolean };

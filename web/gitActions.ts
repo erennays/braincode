@@ -18,7 +18,7 @@ const copy = {
   tr: {
     commit: "Commit atıldı.", push: "Gönderildi.", pull: "Güncel.", running: "Bu klasörde bir ajan çalışıyor. Bitmesini bekle.",
     failed: "Git işlemi tamamlanamadı. Son durumu görmek için yenile.", timeout: "Git iki dakikada bitmedi. Tekrar denemeden önce yenile.",
-    name: "Başka bir dal adı kullan.",
+    name: "Başka bir branch adı kullan.",
   },
 };
 

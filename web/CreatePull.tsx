@@ -15,14 +15,14 @@ const copy = {
     unknown: "Creation could not be confirmed. Check open PRs before retrying, then verify the target branch and write access.",
   },
   tr: {
-    new: "Yeni PR", loading: "Dal GitHub’da kontrol ediliyor…", source: "Kaynak", base: "Hedef dal",
-    title: "Başlık", body: "Açıklama (isteğe bağlı)", draft: "Taslak olarak oluştur", ready: "İncelemeye hazır",
+    new: "Yeni PR", loading: "Branch GitHub’da kontrol ediliyor…", source: "Kaynak", base: "Base branch",
+    title: "Başlık", body: "Açıklama (isteğe bağlı)", draft: "Draft olarak oluştur", ready: "Ready for review",
     review: "Önizle", edit: "Düzenle", cancel: "İptal", confirm: "Onayla ve PR oluştur", sending: "PR oluşturuluyor…",
-    warning: "PR GitHub’da yayınlanacak. Yalnızca gönderilmiş commit’ler dahil edilir.",
-    same: "Farklı bir hedef dal seç.", success: "PR oluşturuldu", back: "Tüm açık PR’lar",
-    stale: "origin’i kontrol et. Mevcut dal ve son commit GitHub’da olmalı. Tekrar kontrol etmek için yenile.",
-    invalid: "En az bir commit içeren bir dala geç.", failed: "Dal kontrol edilemedi. GitHub erişimini kontrol edip yenile.",
-    unknown: "PR’ın oluşturulduğu doğrulanamadı. Tekrar denemeden önce açık PR’ları, hedef dalı ve yazma iznini kontrol et.",
+    warning: "PR GitHub’da yayınlanacak. Yalnızca push edilmiş commit’ler dahil edilir.",
+    same: "Farklı bir base branch seç.", success: "PR oluşturuldu", back: "Tüm açık PR’lar",
+    stale: "origin’i kontrol et. Mevcut branch ve son commit GitHub’da olmalı. Tekrar kontrol etmek için yenile.",
+    invalid: "En az bir commit içeren bir branch’e geç.", failed: "Branch kontrol edilemedi. GitHub erişimini kontrol edip yenile.",
+    unknown: "PR’ın oluşturulduğu doğrulanamadı. Tekrar denemeden önce açık PR’ları, base branch’i ve yazma iznini kontrol et.",
   },
 };
 

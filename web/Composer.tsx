@@ -321,7 +321,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     }
     const route = resumeRoute(ready ? session : undefined, first.access, handoff?.session);
     if (route === "review") return setFailure("reviewQueue");
-    if (handoff && !confirm(language === "tr" ? "İncelenen devri sıradaki isteğe ekleyip gönder?" : "Send the next queued request with the reviewed handoff?")) return;
+    if (handoff && !confirm(language === "tr" ? "İncelenen handoff’u sıradaki isteğe ekleyip gönder?" : "Send the next queued request with the reviewed handoff?")) return;
     if (route === "send") void request({ type: "resume", profile:key, id: first.id, handoff });
     else {
       resumeId.current = first.id;
@@ -502,7 +502,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
           catch { setFailure("stale"); }
         }}>{language === "tr" ? "Hedef" : "Goal"} <Icon name="close" /></button>}
       {handoff && <button className="mode-chip" type="button" onClick={() => setTransfer(undefined)}>
-        {language === "tr" ? "Devir" : "Handoff"} <Icon name="close" /></button>}
+        Handoff <Icon name="close" /></button>}
       {live && <ContextUse session={live} language={language} />}
       <input ref={picker} type="file" multiple hidden onChange={event => {
         void attach(event.target.files ?? []);

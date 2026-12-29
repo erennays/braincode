@@ -39,7 +39,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
       .then(setAvailable).catch(() => { if (!controller.signal.aborted) setAvailable(false); });
     return () => controller.abort();
   }, [project, chat]);
-  if (!available) return <Action><button type="button" disabled>{label} · {tr ? "Git çalışma ağacı gerekli" : "Requires Git worktrees"}</button></Action>;
+  if (!available) return <Action><button type="button" disabled>{label} · {tr ? "Git worktree gerekli" : "Requires Git worktrees"}</button></Action>;
   async function open() {
     fail("");
     setOptions(undefined);
@@ -73,9 +73,9 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
       const key = e instanceof Error ? e.message : "failed";
       const messages: Record<string, string> = {
         running: tr ? "Yeterli boş oturum yok. Kullanmadığın bağlantıları kapat." : "Not enough session slots. Disconnect unused sessions.",
-        worktree: tr ? "Git worktree oluşturulamadı. Tekrar denemeden önce dalları ve klasörleri kontrol et." :
+        worktree: tr ? "Git worktree oluşturulamadı. Tekrar denemeden önce branch’leri ve klasörleri kontrol et." :
           "Could not create worktrees. Check branches and folders before trying again.",
-        invalid: tr ? "Mesajı, modeli ve çaba düzeyini kontrol et." : "Check the prompt, model and effort.",
+        invalid: tr ? "Mesajı, modeli ve effort seviyesini kontrol et." : "Check the prompt, model and effort.",
       };
       fail(messages[key] ?? agentNotice(language, key));
       refresh();
@@ -89,7 +89,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
       <h2>{label}</h2>
       <p className="compare-prompt">{draft.body || (tr ? "Önce bir mesaj yaz." : "Write a message first.")}</p>
       {!!draft.files.length && <p role="alert">{tr ? "Karşılaştırmak için ekleri kaldır." : "Remove attachments to compare."}</p>}
-      <label>{tr ? "Başlangıç dalı" : "Base branch"}
+      <label>{tr ? "Başlangıç branch’i" : "Base branch"}
         <select value={base} onChange={e => setBase(e.target.value)}>
           {options?.branches.map(b => <option key={b}>{b}</option>)}
         </select>
@@ -124,7 +124,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
         onClick={() => setRows(rows.length === 2 ? [...rows, initial(rows[0].profile)] : rows.slice(0, 2))}>
         {rows.length === 2 ? (tr ? "+ Üçüncü model" : "+ Third model") : (tr ? "Üçüncü modeli kaldır" : "Remove third model")}
       </button>}
-      <p>{tr ? `${rows.length} ayrı çalışma başlar. Her biri kendi kotasını kullanır. Yalnızca güvendiğin depolarda çalıştır.` :
+      <p>{tr ? `${rows.length} ayrı çalışma başlar. Her biri kendi kotasını kullanır. Yalnızca güvendiğin repo’larda çalıştır.` :
         `${rows.length} runs, each using its own allowance. Only run in repositories you trust.`}</p>
       {error && <p role="alert">{error}</p>}
       <footer className="row">

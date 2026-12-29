@@ -34,7 +34,7 @@ export const copy = {
     architecture: "Mimari",
     version: "Sunucu sürümü",
     local: "Yalnızca bu bilgisayardan bağlanılabilir.",
-    project: "Proje deposu",
+    project: "Proje reposu",
     report: "Hata bildir",
     notices: "Açık kaynak lisansları",
     search: "Bileşen, sürüm veya lisans ara",

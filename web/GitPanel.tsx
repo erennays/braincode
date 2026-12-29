@@ -24,11 +24,11 @@ const copy = {
   },
   tr: {
     changes: "Değişiklikler", history: "Geçmiş", clean: "Bekleyen değişiklik yok.", empty: "Henüz commit yok.",
-    staged: "Hazırlananlar", working: "Çalışma dizini", ignore: "Boşluk farklarını yok say", filter: "Dosyaları filtrele",
+    staged: "Staged", working: "Çalışma dizini", ignore: "Diff’te boşlukları yok say", filter: "Dosyaları filtrele",
     filterHistory: "Commit ara", back: "Geri", refresh: "Yenile", loading: "Yükleniyor…",
-    failed: "Depo okunamadı. Git’in kurulu olduğunu ve proje klasörüne erişimi kontrol et.",
+    failed: "Repo okunamadı. Git’in kurulu olduğunu ve proje klasörüne erişimi kontrol et.",
     large: "Git çıktısı 1 MiB sınırını aşıyor.", unavailable: "Metin önizlemesi yok.", none: "Eşleşme yok.",
-    noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara", stage: "Hazırla", unstage: "Hazırlıktan çıkar", stageAll: "Hepsini hazırla", beside: "Yan yana göster", unstageAll: "Hepsini çıkar",
+    noDiff: "Görüntülenecek diff yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara", stage: "Stage", unstage: "Unstage", stageAll: "Hepsini stage et", beside: "Yan yana göster", unstageAll: "Hepsini unstage et",
   },
 };
 

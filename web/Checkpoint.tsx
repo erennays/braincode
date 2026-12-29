@@ -15,8 +15,8 @@ const copy = {
   tr: {
     title: "Dosya değişikliklerini incele", partial: "Bazı dosyalar kayda alınamadı.", unavailable: "Dosya kaydı alınamadı.",
     before: "Önce", after: "Sonra", missing: "Dosya yok", empty: "Boş dosya", close: "Kapat",
-    note: "Bu işlem sırasında yapılan tüm düzenlemeleri içerir. Yalnızca çalışma dosyası geri yüklenir. Git’e hazırlanmış değişiklikler, commit’ler ve harici işlemler korunur.",
-    conflict: "Dosya veya depo değişmiş. Üzerine yazılmadı.", failed: "İşlem tamamlanamadı. Klasörü kontrol et ve çalışan ajanların bitmesini bekle.",
+    note: "Bu işlem sırasında yapılan tüm düzenlemeleri içerir. Yalnızca çalışma dosyası geri yüklenir. Stage edilmiş değişiklikler, commit’ler ve harici işlemler korunur.",
+    conflict: "Dosya veya repo değişmiş. Üzerine yazılmadı.", failed: "İşlem tamamlanamadı. Klasörü kontrol et ve çalışan ajanların bitmesini bekle.",
     created: "Yeni dosya · yalnızca önizleme", restored: "Geri yüklendi", restore: "Bu dosyayı geri yükle", confirm: "Geri yüklemeyi onayla", cancel: "Vazgeç",
     confirmText: "Bu dosyanın önceki içeriği geri yüklensin mi?", loading: "Yükleniyor…",
   },

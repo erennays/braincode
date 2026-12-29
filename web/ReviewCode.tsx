@@ -50,7 +50,7 @@ function FileBody({ file, query, index, tr, side, ignore }: {
       const bytes = Uint8Array.from(atob(blob.content.replace(/\s/g,"")),c => c.charCodeAt(0));
       report(blob.size + " B · " + (tr ? "Önizleme" : "Preview") + "\n" + (bytes.includes(0) ?
         [...bytes.slice(0,256)].map(b => b.toString(16).padStart(2,"0")).join(" ") : new TextDecoder().decode(bytes)));
-    } catch { report(tr ? "Yama alınamadı. GitHub’da aç." : "Patch unavailable. Open on GitHub."); }
+    } catch { report(tr ? "Patch alınamadı. GitHub’da aç." : "Patch unavailable. Open on GitHub."); }
     finally { wait(false); }
   }
   if (info) return <pre>{info}</pre>;

@@ -19,7 +19,7 @@ const copy = {
     remaining: "kaldı", change: "Ajan değiştir", unknown: "Kota bilinmiyor", cancel: "Vazgeç",
     hint: "Oturum ayrılığı doğrulanmadı. Ücretlendirme değişebilir. Taslağın korunacak. Kuyruktaki mesajlar ilk ajanda kalacak. Hiçbir istek gönderilmeyecek veya tekrarlanmayacak.",
     access: "Düzenlemeler için onay istenecek.", none: "Kullanılabilir başka bir ajan bulunamadı.",
-    selected: "seçildi", review: "Göndermeden önce görev devrini inceleyebilirsin.", plan: "Göndermeden önce oturumu ve planı kontrol et.",
+    selected: "seçildi", review: "Göndermeden önce handoff’u inceleyebilirsin.", plan: "Göndermeden önce oturumu ve planı kontrol et.",
   },
 };
 

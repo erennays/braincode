@@ -6,8 +6,8 @@ const copy = {
   en: { folder: "Working folder", shared: "Project folder", create: "New Git worktree", base: "Local base branch",
     branch: "New branch", note: "Starts from the last commit. Uncommitted edits stay in the original folder.",
     existing: "Existing worktrees", reuse: "This conversation will share the files in this folder." },
-  tr: { folder: "Çalışma klasörü", shared: "Proje klasörü", create: "Yeni Git worktree", base: "Yerel başlangıç dalı",
-    branch: "Yeni dal", note: "Son commit’ten başlar. Commit edilmemiş değişiklikler ilk klasörde kalır.",
+  tr: { folder: "Çalışma klasörü", shared: "Proje klasörü", create: "Yeni Git worktree", base: "Yerel başlangıç branch’i",
+    branch: "Yeni branch", note: "Son commit’ten başlar. Commit edilmemiş değişiklikler ilk klasörde kalır.",
     existing: "Mevcut worktree’ler", reuse: "Bu sohbet seçili klasördeki dosyaları paylaşacak." },
 };
 

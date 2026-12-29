@@ -12,8 +12,8 @@ const copy = {
   },
   tr: {
     review: "Tüm değişiklikler commit’lensin mi?", cancel: "Vazgeç", reviewHint: "Dosya seçmedin. Takip edilmeyen dosyalar ve filtreyle gizlenenler de dahil edilecek.",
-    placeholder: "Ne değişti?", commit: "Hazırlananları commit’le", commitAll: "Hepsini commit’le", push: "Gönder", publish: "Dalı yayınla", suggest: "Mesaj öner", writing: "Yazıyor…", hint: "Bu sohbetin ajanı değişiklikleri okuyup mesaj yazar. Kotandan az harcar.",
-    busy: "Çalışıyor…", conflict: "Önce çakışmaları çöz ve o dosyaları hazırla.",
+    placeholder: "Ne değişti?", commit: "Staged dosyaları commit’le", commitAll: "Hepsini commit’le", push: "Gönder", publish: "Branch’i yayınla", suggest: "Mesaj öner", writing: "Yazıyor…", hint: "Bu sohbetin ajanı değişiklikleri okuyup mesaj yazar. Kotandan az harcar.",
+    busy: "Çalışıyor…", conflict: "Önce conflict’leri çöz ve o dosyaları stage et.",
   },
 };
 

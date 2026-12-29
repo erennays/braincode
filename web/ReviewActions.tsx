@@ -5,8 +5,8 @@ import { post } from "./workspaceApi";
 import type { Detail, Target } from "./Review";
 
 const actions = {
-  comment:["Comment","Yorum yap"], review:["Review with comment","Yorumla incele"], approve:["Approve","Onayla"],
-  changes:["Request changes","Değişiklik iste"], merge:["Merge","Birleştir"], close:["Close","Kapat"], reopen:["Reopen","Yeniden aç"],
+  comment:["Comment","Yorum yap"], review:["Review with comment","Review yorumu yaz"], approve:["Approve","Approve"],
+  changes:["Request changes","Request changes"], merge:["Merge","Merge"], close:["Close","Kapat"], reopen:["Reopen","Yeniden aç"],
   worktree:["Check out in a new worktree","Yeni worktree’de aç"], checkout:["Check out in project folder","Proje klasöründe aç"],
 };
 type Action = keyof typeof actions;
@@ -14,18 +14,18 @@ const failures: Record<string,string[]> = {
   dirtyWorktree:["Local changes. Use a new worktree.","Yerel değişiklikler var. Yeni worktree kullan."],
   running:["An agent is working here.","Bu klasörde bir ajan çalışıyor."],
   changedBranch:["The head commit changed. Refresh before continuing.","Son commit değişti. Devam etmeden yenile."],
-  forbidden:["Merge blocked. Check branch rules, approvals and checks.","Birleştirme engellendi. Dal kurallarını, onayları ve kontrolleri incele."],
-  ghRefused:["GitHub refused this. Check your access; you cannot review your own pull request.","GitHub bunu reddetti. Yetkini kontrol et; kendi PR’ını onaylayamazsın."],
+  forbidden:["Merge blocked. Check branch rules, approvals and checks.","Merge engellendi. Branch kurallarına, approve’lara ve check’lere bak."],
+  ghRefused:["GitHub refused this. Check your access; you cannot review your own pull request.","GitHub bunu reddetti. Yetkini kontrol et; kendi PR’ını approve edemezsin."],
   ghLogin:["Sign in with gh auth login.","gh auth login ile giriş yap."], ghMissing:["Install GitHub CLI (gh).","GitHub CLI (gh) kur."],
   ghRate:["GitHub rate limit reached. Try later.","GitHub istek sınırına ulaşıldı. Daha sonra dene."],
-  stale:["The repository changed. Refresh.","Depo değişti. Yenile."],
-  local:["Could not check out. Check Git access and the project folder.","Dal açılamadı. Git erişimini ve proje klasörünü kontrol et."],
+  stale:["The repository changed. Refresh.","Repo değişti. Yenile."],
+  local:["Could not check out. Check Git access and the project folder.","Branch açılamadı. Git erişimini ve proje klasörünü kontrol et."],
   chat:["Could not open the conversation. Check the folder before continuing.","Sohbet açılamadı. Devam etmeden klasörü kontrol et."],
 };
 const blocked: Record<string,string[]> = {
-  DIRTY:["Resolve conflicts first.","Önce çakışmaları çöz."], BEHIND:["Update the branch first.","Önce dalı güncelle."],
-  DRAFT:["Mark ready for review first.","Önce incelemeye hazır olarak işaretle."],
-  UNSTABLE:["Some checks failed or are still running.","Bazı kontroller başarısız ya da hâlâ sürüyor."],
+  DIRTY:["Resolve conflicts first.","Önce conflict’leri çöz."], BEHIND:["Update the branch first.","Önce branch’i güncelle."],
+  DRAFT:["Mark ready for review first.","Önce ready for review olarak işaretle."],
+  UNSTABLE:["Some checks failed or are still running.","Bazı check’ler başarısız ya da hâlâ sürüyor."],
   UNKNOWN:["GitHub is calculating mergeability. Refresh.","GitHub durumu hesaplıyor. Yenile."],
   BLOCKED:failures.forbidden,
 };
@@ -37,7 +37,7 @@ export function ReviewActions({ target, data, tr, refresh }: { target: Target; d
   const [id, select] = useState(target.projects[0].id);
   const project = projects.find(p => p.id === id);
   const lang = tr ? 1 : 0;
-  const title = (issues ? tr ? "Sorun" : "Issue" : "PR") + " #" + number;
+  const title = (issues ? "Issue" : "PR") + " #" + number;
   const draft = title + " · " + repo + "\nhttps://github.com/" + repo + (issues ? "/issues/" : "/pull/") + number;
   const key = "github." + repo.toLowerCase() + "/" + number;
   const [body, edit] = useState(() => String(readDevice(key + ".draft") ?? ""));
@@ -115,7 +115,7 @@ export function ReviewActions({ target, data, tr, refresh }: { target: Target; d
     {busy && <p role="status">{tr ? "İşlem sürüyor…" : "Working…"}</p>}
     {error && <p role="alert">{error}</p>}
     <dialog ref={dialog} onKeyDown={e => e.stopPropagation()}>
-      <h3>{again ? tr ? "Birleştirmeyi onaylıyor musun?" : "Confirm merge?" : actions[action][lang]}</h3>
+      <h3>{again ? tr ? "Merge edilsin mi?" : "Confirm merge?" : actions[action][lang]}</h3>
       <p>{repo} · {title}</p>
       {local && <p>{project.name} · {project.folder}</p>}
       {!issues && !["comment","close","reopen"].includes(action) && <code>{data.headRefOid}</code>}

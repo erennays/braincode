@@ -35,7 +35,7 @@ const copy = {
     system: "Sistem", dark: "Koyu", light: "Açık",
     mono: "Eş aralıklı", auto: "Otomatik", h12: "12 saat", h24: "24 saat", empty: "Boş projeler", show: "Göster", hide: "Gizle", usual: "Varsayılan",
     normal: "Normal", wide: "Geniş", full: "Tam genişlik", steer: "İşe katılsın", queue: "Sırada beklesin",
-    project: "Becerileri görmek için önce bir proje aç.",
+    project: "Skill’leri görmek için önce bir proje aç.",
   },
 };
 

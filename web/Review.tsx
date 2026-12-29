@@ -27,10 +27,10 @@ export type Detail = {
 };
 
 const names: Record<string,[string,string]> = {
-  OPEN:["Open","Açık"], MERGED:["Merged","Birleştirildi"], CLOSED:["Closed","Kapalı"], APPROVED:["Approved","Onaylandı"],
-  CHANGES_REQUESTED:["Changes requested","Değişiklik istendi"], COMMENTED:["Commented","Yorumlandı"], DISMISSED:["Dismissed","Kaldırıldı"],
-  IssueComment:["Comment","Yorum"], ClosedEvent:["Closed","Kapatıldı"], ReopenedEvent:["Reopened","Yeniden açıldı"], MergedEvent:["Merged","Birleştirildi"],
-  ReadyForReviewEvent:["Ready for review","İncelemeye hazır"], ConvertToDraftEvent:["Draft","Taslak"], Commit:["Commit","Commit"],
+  OPEN:["Open","Açık"], MERGED:["Merged","Merged"], CLOSED:["Closed","Kapalı"], APPROVED:["Approved","Approved"],
+  CHANGES_REQUESTED:["Changes requested","Changes requested"], COMMENTED:["Commented","Yorumlandı"], DISMISSED:["Dismissed","Kaldırıldı"],
+  IssueComment:["Comment","Yorum"], ClosedEvent:["Closed","Kapatıldı"], ReopenedEvent:["Reopened","Yeniden açıldı"], MergedEvent:["Merged","Merged"],
+  ReadyForReviewEvent:["Ready for review","Ready for review"], ConvertToDraftEvent:["Draft","Draft"], Commit:["Commit","Commit"],
   SUCCESS:["Passed","Başarılı"], FAILURE:["Failed","Başarısız"], IN_PROGRESS:["Running","Çalışıyor"], PENDING:["Pending","Bekliyor"],
   ERROR:["Error","Hata"], SKIPPED:["Skipped","Atlandı"], CANCELLED:["Cancelled","İptal edildi"], QUEUED:["Queued","Sırada"],
   TIMED_OUT:["Timed out","Zaman aşımı"], NEUTRAL:["Neutral","Nötr"], ACTION_REQUIRED:["Action required","İşlem gerekli"],
@@ -85,7 +85,7 @@ export function Review({ target, language, close, retry, maximize, max, changed 
     {!data ? <p role="status">{error ? error === "gitLimit" ? (tr ? "1 MiB sınırı aşıldı." : "Response exceeds 1 MiB.") :
       tr ? "GitHub yüklenemedi. Erişimi kontrol edip yenile." : "Could not load GitHub. Check access and refresh." : "GitHub…"}</p> : <>
       <div className="review-head">
-        <small data-state={data.state}>{data.isDraft ? tr ? "Taslak" : "Draft" : label(data.state)}</small>
+        <small data-state={data.state}>{data.isDraft ? "Draft" : label(data.state)}</small>
         <h2>{data.title}</h2><p>{data.author?.login} · {date(data.updatedAt)}</p>
         {!issues && <><code>{data.headRefName} → {data.baseRefName} · {data.headRefOid.slice(0,8)}</code>
           <div>{data.changedFiles} {tr ? "dosya" : "files"} · +{data.additions} −{data.deletions}</div>
@@ -94,14 +94,14 @@ export function Review({ target, language, close, retry, maximize, max, changed 
       <ReviewActions target={target} data={data} tr={tr} refresh={() => { reload(n => n+1); changed?.(); }} />
       {!issues && <div className="review-tabs">{tabs.map((name,i) => <button key={i} aria-pressed={tab === i} onClick={() => choose(i)}>{name}</button>)}</div>}
       {(issues || tab === 0) && <>
-        <p>{tr ? "Etiketler" : "Labels"} · {data.labels.nodes.map(l => l.name).join(", ") || "—"}</p>
-        <p>{tr ? "Atananlar" : "Assignees"} · {data.assignees.nodes.map(a => a.login).join(", ") || "—"}</p>
-        {!issues && <p>{tr ? "İnceleyenler" : "Reviewers"} · {[
+        <p>{"Labels"} · {data.labels.nodes.map(l => l.name).join(", ") || "—"}</p>
+        <p>{"Assignees"} · {data.assignees.nodes.map(a => a.login).join(", ") || "—"}</p>
+        {!issues && <p>{"Reviewers"} · {[
           ...data.reviewRequests?.nodes.map(r => (r.requestedReviewer?.login ?? r.requestedReviewer?.name) + " · " + label("PENDING")) ?? [],
           ...data.latestReviews?.nodes.map(r => r.author?.login + " · " + label(r.state)) ?? [],
         ].join(", ") || "—"}</p>}
         <Markdown body={visible(data.body)} language={language} />
-        {!issues && <><h3>{tr ? "Kontroller" : "Checks"} · {checks.length}</h3>{checks.map((c,i) => <div key={i}>
+        {!issues && <><h3>{"Checks"} · {checks.length}</h3>{checks.map((c,i) => <div key={i}>
           {label(c.conclusion || c.status || c.state || "—")} · <ExternalLink href={c.detailsUrl || c.targetUrl || ""} language={language}>{c.name || c.context}</ExternalLink>
         </div>)}</>}
       </>}
