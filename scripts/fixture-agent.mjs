@@ -93,10 +93,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     const text = params.prompt[0].text;
     if (text.startsWith("tree-")) {
       ignoreCancel = text === "tree-force";
-      spawn(process.execPath, ["-e", `
+      // Claude Code runs each shell command in its own session.
+      for (const detached of [false, true]) spawn(process.execPath, ["-e", `
         setInterval(() => require("node:fs").appendFileSync(process.argv[1], "."), 30);
         setTimeout(() => process.exit(), 8000);
-      `, process.env.TREE_LOG], { stdio: "ignore" });
+      `, process.env.TREE_LOG], { stdio: "ignore", detached });
       chunk("Tree started");
       continue;
     }

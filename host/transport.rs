@@ -181,6 +181,8 @@ pub struct Transport {
     child: Child,
     #[cfg(windows)]
     job: windows::Job,
+    #[cfg(target_os = "linux")]
+    marker: String,
     input: SyncSender<Value>,
     pub output: Receiver<Result<Value>>,
 }
@@ -195,12 +197,44 @@ impl Drop for Transport {
             unsafe {
                 kill(-(self.child.id() as i32), 9);
             }
+            // Claude Code starts each command in a new session, outside that group.
+            // Repeat because a process may fork while the list is read.
+            #[cfg(target_os = "linux")]
+            for _ in 0..10 {
+                let rest = marked(&self.marker);
+                if rest.is_empty() {
+                    break;
+                }
+                for pid in rest {
+                    unsafe {
+                        kill(pid, 9);
+                    }
+                }
+                thread::sleep(std::time::Duration::from_millis(5));
+            }
         }
         #[cfg(windows)]
         self.job.terminate();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Finds processes that inherited this session's marker, even after reparenting.
+#[cfg(target_os = "linux")]
+fn marked(marker: &str) -> Vec<i32> {
+    std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let pid = entry.file_name().to_str()?.parse().ok()?;
+            let vars = std::fs::read(entry.path().join("environ")).ok()?;
+            vars.split(|b| *b == 0)
+                .any(|v| v == marker.as_bytes())
+                .then_some(pid)
+        })
+        .collect()
 }
 
 impl Transport {
@@ -213,6 +247,21 @@ impl Transport {
         }
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+        #[cfg(target_os = "linux")]
+        let marker = {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let started = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            let id = format!(
+                "{}-{started}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            );
+            cmd.env("BRAINCODE_SESSION", &id);
+            format!("BRAINCODE_SESSION={id}")
+        };
         let mut child = cmd
             .args(&argv[1..])
             .current_dir(folder)
@@ -262,6 +311,8 @@ impl Transport {
             child,
             #[cfg(windows)]
             job,
+            #[cfg(target_os = "linux")]
+            marker,
             input,
             output,
         })
