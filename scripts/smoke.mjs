@@ -3947,13 +3947,13 @@ test("cloning publishes only a complete checkout and never replaces a folder", {
   git("-C", "seed", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "base");
   git("clone", "-q", "--bare", "seed", "bare");
   await writeFile(resolve(base, "git"), `#!/bin/sh
-test "$5" = -- && test "$GIT_TERMINAL_PROMPT" = 0 || exit 1
-case "$6" in
+test "$6" = -- && test "$GIT_TERMINAL_PROMPT" = 0 || exit 1
+case "$7" in
   */slow) sleep 2 ;;
   */missing) echo "repository not found" >&2; exit 1 ;;
 esac
 export PATH="$ORIGINAL_PATH" GIT_ALLOW_PROTOCOL=file
-exec git clone -q -- "$BASE/bare" "$7"
+exec git clone -q -- "$BASE/bare" "$8"
 `, { mode: 0o755 });
   await writeFile(resolve(base, "gh"), "#!/bin/sh\necho owner/demo\n", { mode: 0o755 });
   const env = { PATH: base + ":" + process.env.PATH, ORIGINAL_PATH: process.env.PATH, BASE: base };

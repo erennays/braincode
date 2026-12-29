@@ -5,6 +5,7 @@ import { agentCopy, agentNotice } from "./agentCopy";
 import { knownModels, providerNames } from "./agents";
 import type { Language } from "./language";
 import { eligible, profileKey, type Profile } from "./Profiles";
+import { standalone } from "./standalone";
 import { post, type Snapshot } from "./workspaceApi";
 import type { useDraft } from "./drafts";
 
@@ -32,6 +33,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
   const profile = (row: Row) => choices.find(p => profileKey(p) === row.profile);
   const draft = store.read();
   useEffect(() => {
+    if (project === standalone) return;
     const controller = new AbortController();
     post<boolean>("compare", { type: "eligible", project, chat }, controller.signal)
       .then(setAvailable).catch(() => { if (!controller.signal.aborted) setAvailable(false); });

@@ -31,12 +31,12 @@ export function CloneForm({ text, run }: { text: typeof workspaceCopy.en; run: R
     <input id="repo" required autoComplete="off" list="repositories" placeholder="owner/name" value={address} onChange={e => { edit(e.target.value); fail(""); }} />
     <datalist id="repositories">{options?.repos?.map(repo => <option value={repo} key={repo} />)}</datalist>
     {options && !options.repos && <p>{text.noList}</p>}
-    <FolderField id="clone-parent" text={text} value={parent} set={choose} required />
+    <FolderField id="clone-parent" text={{ ...text, folder: text.cloneInto }} value={parent} set={choose} required />
     <label htmlFor="clone-name">{text.name}</label>
     <input id="clone-name" required maxLength={100} value={name} onChange={e => rename(e.target.value)} />
     {parent && name && <small className="clone-path">{path}</small>}
     {error && <p role="alert">{explain(text, error)}</p>}
     <Download text={text} run={run} inline />
-    {(!current || current.result) && <div className="form-buttons"><button className="primary" disabled={busy || !parent}>{text.clone}</button></div>}
+    {(!current || current.result) && <div className="form-buttons"><button className="primary" disabled={busy || !parent}>{text.cloneNow}</button></div>}
   </form>;
 }

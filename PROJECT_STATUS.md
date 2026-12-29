@@ -4,15 +4,15 @@ Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [REA
 
 ## Conversations without a project — part D1, slice B
 
-Schema 32 already supports per-chat folders. Project ID -1 is reserved for the group. Its empty root cannot serve a folder request. Selecting it before the first send only adds a virtual choice to the snapshot. The first message creates a private checkout under the data directory and the last move or deletion removes the empty group. Moves use the destination folder. Deletion uses nonrecursive directory removal after commit.
+Schema 32 already supports per-chat folders. Project ID -1 is reserved for the group. Its empty root cannot serve a folder request. Selecting it before the first send only adds a virtual choice to the snapshot. The first message creates a private checkout under the data directory and the last move or deletion removes the empty group. Moves use the destination folder. Deletion uses nonrecursive directory removal after commit. The folder trust question is asked once per agent profile for the whole group.
 
 The fixture smoke test covers first send with an attachment, retry, file access, restart, move, folder isolation and both deletion outcomes. The browser matrix uses English and Turkish in dark and light modes. Windows runtime and real agent sessions remain untested. Next step is owner review.
 
 ## Repository cloning — part D1, slice A
 
-One owner-only job runs at a time. Git runs in a private process group or Windows job. A successful checkout is published by exclusive rename, then the database transaction commits. A host crash can leave an unregistered hidden sibling. The host never sweeps unknown folders on startup. The browser tracks the job in memory. GitHub CLI discovery is optional.
+One owner-only job runs at a time. Git runs in a private process group or Windows job. A successful checkout is published by exclusive rename, then the database transaction commits. A host crash can leave an unregistered hidden sibling. The host never sweeps unknown folders on startup. The browser tracks the job in memory, so a reloaded page does not show a running clone. For GitHub addresses Git may use the sign-in of `gh`. GitHub CLI discovery is optional.
 
-A local bare repository covered completion, refusal, cancellation, a racing destination and restart. Chrome exercised the welcome form with fixtures, both languages and themes at three sizes. Windows runtime and real remote authentication remain untested. Next up is starting without a project.
+A local bare repository covered completion, refusal, cancellation, a racing destination and restart. Chrome exercised the welcome form with fixtures, both languages and themes at three sizes. A real public clone, its percentage and its cancellation were tried in Chrome. Windows runtime and a private repository remain untested.
 
 ## Fixes from the review of parts 1 to 3
 

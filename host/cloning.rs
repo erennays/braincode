@@ -34,11 +34,13 @@ pub enum Request {
 struct Job {
     id: String,
     cancel: bool,
+    percent: Option<u8>,
     result: Option<Value>,
 }
 static JOB: Mutex<Job> = Mutex::new(Job {
     id: String::new(),
     cancel: false,
+    percent: None,
     result: None,
 });
 
@@ -102,6 +104,12 @@ fn options() -> Result<Value> {
     Ok(json!({"root":root,"repos":repos}))
 }
 
+/// Counting is quick. Receiving the objects is the part worth showing.
+fn progress(text: &str) -> Option<u8> {
+    let (_, rest) = text.rsplit_once("Receiving objects:")?;
+    rest.split_once('%')?.0.trim().parse().ok()
+}
+
 fn problem(message: &str) -> &'static str {
     let s = message.to_ascii_lowercase();
     if s.contains("no space left") || s.contains("disk full") {
@@ -138,6 +146,22 @@ fn problem(message: &str) -> &'static str {
 
 fn download(source: &str, temp: &Path) -> std::result::Result<(), &'static str> {
     let mut cmd = Command::new("git");
+    // Lets the listed private repositories download without a separate Git sign-in.
+    if source.starts_with("https://github.com/")
+        && git::capture(
+            {
+                let mut gh = github::cli();
+                gh.arg("--version");
+                gh
+            },
+            4,
+        )
+        .is_ok()
+    {
+        cmd.env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", "credential.https://github.com.helper")
+            .env("GIT_CONFIG_VALUE_0", "!gh auth git-credential");
+    }
     cmd.env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
         .env("GIT_ALLOW_PROTOCOL", "https:ssh")
@@ -150,6 +174,7 @@ fn download(source: &str, temp: &Path) -> std::result::Result<(), &'static str> 
             "core.askPass=",
             "clone",
             "--no-recurse-submodules",
+            "--progress",
             "--",
             source,
         ])
@@ -180,6 +205,9 @@ fn download(source: &str, temp: &Path) -> std::result::Result<(), &'static str> 
                 tail.drain(..4096);
             }
             tail.extend_from_slice(&chunk[..n]);
+            if let Some(percent) = progress(&String::from_utf8_lossy(&tail)) {
+                JOB.lock().unwrap().percent = Some(percent);
+            }
         }
         problem(&String::from_utf8_lossy(&tail))
     });
@@ -315,7 +343,7 @@ fn process(request: Request) -> Result<Value> {
                 }
                 job.cancel = true;
             }
-            Ok(json!({"id":job.id,"result":job.result}))
+            Ok(json!({"id":job.id,"result":job.result,"percent":job.percent}))
         }
     }
 }
@@ -323,4 +351,17 @@ pub async fn handle(Json(request): Json<Request>) -> Result<Json<Value>> {
     tokio::task::spawn_blocking(move || process(request).map(Json))
         .await
         .map_err(|_| Error::Git)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_latest_progress() {
+        let text = "Receiving objects:   7% (1/14)\rReceiving objects:  42% (6/14), 1 MiB\r";
+        assert_eq!(progress(text), Some(42));
+        assert_eq!(progress("Counting objects: 5%"), None);
+        assert_eq!(progress("Receiving objects:  4"), None);
+    }
 }

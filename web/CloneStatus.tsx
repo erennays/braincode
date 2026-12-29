@@ -5,8 +5,9 @@ import type { workspaceCopy } from "./workspaceCopy";
 
 type Text = typeof workspaceCopy.en;
 type Input = { address: string; folder: string; name: string };
-type Status = { id: string; result?: { project?: number; error?: string } };
+type Status = { id: string; percent?: number; result?: { project?: number; error?: string } };
 let job: (Status & Input) | undefined;
+let percent: number | undefined;
 const events = new EventTarget();
 function subscribe(fn: () => void) {
   events.addEventListener("change", fn);
@@ -14,6 +15,10 @@ function subscribe(fn: () => void) {
 }
 function update(next?: typeof job) {
   job = next;
+  move(undefined);
+}
+function move(next?: number) {
+  percent = next;
   events.dispatchEvent(new Event("change"));
 }
 export async function start(input: Input) {
@@ -26,14 +31,17 @@ export function useDownload() {
 export function Download({ text, run, inline = false }: { text: Text; run: Run; inline?: boolean }) {
   const current = useDownload();
   const [busy, setBusy] = useState(false);
+  const done = useSyncExternalStore(subscribe, () => percent);
   const open = useEffectEvent((project: number) => run({ type: "load" }, { project, chat: null }));
   useEffect(() => {
     if (inline || !current || current.result) return;
     let timer: number;
     async function check() {
       try {
-        const { id, result } = await post<Status>("clone", { type: "status" });
+        const status = await post<Status>("clone", { type: "status" });
+        const { id, result } = status;
         if (!job || job !== current) return;
+        move(status.percent ?? undefined);
         if (id !== current.id) return update({ ...current, result: { error: "git" } });
         if (result?.project && await open(result.project)) return update();
         if (result?.error) return update(result.error === "cancelled" ? undefined : { ...current, result });
@@ -55,8 +63,8 @@ export function Download({ text, run, inline = false }: { text: Text; run: Run; 
     finally { setBusy(false); }
   }
   return <div className={inline ? "download" : "download floating"} role="status">
-    <span>{current.name} · {error ? explain(text, error) : text.downloading}</span>
-    {!error && <progress />}
+    <span>{current.name} · {error ? explain(text, error) : text.downloading + (done === undefined ? "" : " " + text.percent(done))}</span>
+    {!error && <progress max={100} value={done} />}
     <button type="button" disabled={busy} onClick={act}>{error ? text.retryClone : text.cancel}</button>
     {error && <button type="button" onClick={() => update()}>{text.close}</button>}
   </div>;

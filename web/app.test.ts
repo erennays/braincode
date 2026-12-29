@@ -315,6 +315,9 @@ test("trust, model caches and favorites never cross profile revisions or project
   const key = profileKey({...p,projects:[1]});
   const revised = profileKey({...p,projects:[1],config:2});
   trust(key,"folder",1);
+  trust(key,"first",-1);
+  expect(isTrusted(key,"second",-1)).toBe(true);
+  expect(isTrusted(key,"second",1)).toBe(false);
   expect(isTrusted(key,"folder",1)).toBe(true);
   expect(isTrusted(key,"folder",2)).toBe(false);
   rememberModels(key, [{id:"model",name:"Name"}]);

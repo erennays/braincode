@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { readDevice, writeDevice } from "./device";
 import type { Access, AgentStatus, Capabilities, Provider, ProviderReadiness } from "./workspaceApi";
 
@@ -51,7 +52,9 @@ export function knownModels(provider: string): Model[] | undefined {
 }
 export const rememberModels = (provider: string, models: Model[]) => writeDevice("models." + provider, models);
 
-const trustKey = (profile: string, folder: string, project: number) => JSON.stringify([profile,project,folder]);
+// Folders of conversations without a project start empty, so one answer covers them all.
+const trustKey = (profile: string, folder: string, project: number) =>
+  JSON.stringify([profile, project, project === standalone ? "" : folder]);
 export const isTrusted = (provider: string, folder: string, project: number) =>
   strings(readDevice("trusted")).includes(trustKey(provider, folder, project));
 export function trust(provider: string, folder: string, project: number) {
