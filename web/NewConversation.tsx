@@ -13,7 +13,6 @@ import { checkout, Worktree } from "./Worktree";
 import { post, type Action, type AgentStatus, type Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
-
 export function NewConversation({ actions, projects, select, project, language, modifier, busy, start }: {
   actions: HTMLElement | null; projects: Project[]; select: (id: number) => void;
   project: Project; language: Language; modifier: string; busy: boolean;
@@ -25,6 +24,7 @@ export function NewConversation({ actions, projects, select, project, language, 
   const [agent, setAgent] = useState<AgentStatus>();
   const [choice, choose] = useState<Choice>(() => loadChoice(0) ?? { provider: "codex", model: null, access: "ask" });
   const [plus, setPlus] = useState<HTMLDivElement | null>(null);
+  const [storageFailed, storage] = useState(false);
   const [error, fail] = useState("");
   const [reading, setReading] = useState(false);
   const submitting = useRef(false);
@@ -54,12 +54,15 @@ export function NewConversation({ actions, projects, select, project, language, 
     projectDrafts().then(database => {
       if (disposed) return database.close();
       db.current = database;
-      const read = database.transaction("projects").objectStore("projects").get(project.id);
-      read.onsuccess = () => {
-        if (!disposed) setDraft(read.result ?? { id: crypto.randomUUID(), body: "", files: [] });
+      const tx = database.transaction("projects");
+      const store = tx.objectStore("projects");
+      const text = store.get(project.id);
+      const files = store.get("files." + project.id);
+      tx.oncomplete = () => {
+        if (!disposed) setDraft({ id: crypto.randomUUID(), body: "", ...text.result, files: files.result ?? text.result?.files ?? [] });
       };
-      read.onerror = () => fail(storageError);
-    }).catch(() => fail(storageError));
+      tx.onabort = () => storage(true);
+    }).catch(() => storage(true));
     return () => { disposed = true; db.current?.close(); };
   }, [project.id]);
   function edit(change: Partial<FirstDraft>) {
@@ -67,8 +70,11 @@ export function NewConversation({ actions, projects, select, project, language, 
     const next = { ...draft, ...change };
     setDraft(next);
     const tx = db.current!.transaction("projects", "readwrite");
-    tx.objectStore("projects").put(next, project.id);
-    tx.onabort = () => fail(storageError);
+    const store = tx.objectStore("projects");
+    // Keep large attachments out of the per-keystroke write.
+    store.put({ id: next.id, body: next.body, objective: next.objective }, project.id);
+    if (change.files) store.put(change.files, "files." + project.id);
+    tx.onabort = () => storage(true);
   }
   async function attach(list: FileList) {
     if (!draft || locked) return;
@@ -92,7 +98,15 @@ export function NewConversation({ actions, projects, select, project, language, 
       const database = db.current!;
       const action = { type: "newChat" as const, title, first: { ...draft, note }, checkout: checkout(new FormData(event.currentTarget)) };
       try {
-        if (await start(action, choice)) database.transaction("projects", "readwrite").objectStore("projects").delete(project.id);
+        if (await start(action, choice)) {
+          const store = database.transaction("projects", "readwrite").objectStore("projects");
+          const saved = store.get(project.id);
+          saved.onsuccess = () => {
+            if (saved.result?.id !== draft.id || saved.result.body !== draft.body) return;
+            store.delete(project.id);
+            store.delete("files." + project.id);
+          };
+        }
       } finally { submitting.current = false; }
     }}>
       <div className="composer" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
@@ -108,29 +122,30 @@ export function NewConversation({ actions, projects, select, project, language, 
             }
           }} />
         <input hidden type="file" multiple ref={picker} onChange={e => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
+        {storageFailed && <small role="alert">{storageError}</small>}
         {error && <button type="button" className="agent-notice" onClick={scan}>{error}</button>}
         {agent && !allowed && <small role="alert">{a.profileUnavailable}</small>}
         <div className="composer-controls">
           <ActionMenu label={tr ? "Ekle" : "Add"} slot={setPlus} />
           <ActionSlots value={{ plus, more: actions }}>
-          <MenuAction>
-            <button type="button" disabled={locked} onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button>
-            <button type="button" disabled={locked || !supported} onClick={() => choose({ ...choice, plan: !choice.plan, access: "read" })}>
-              <Icon name="note" />Plan {!supported && <small>Codex · Claude · Copilot</small>}</button>
-            <button type="button" disabled={locked} onClick={() => {
-              goal.current!.querySelector("textarea")!.value = draft?.objective ?? "";
-              goal.current?.showModal();
-            }}><Icon name="pin" />{tr ? "Hedef" : "Goal"}</button>
-            <small>{tr ? "İlk mesajdan sonra" : "After the first message"}</small>
-            <button type="button" disabled>{tr ? "Karşılaştır" : "Compare"}</button>
-            <button type="button" disabled>Brain</button>
-            <button type="button" disabled>{tr ? "Kayıtlı taslaklar" : "Saved drafts"}</button>
-          </MenuAction>
-          <MenuAction more>
-            <button type="button" disabled={locked || !title || !!draft?.files.length}
-              onClick={() => form.current?.requestSubmit(local.current!)}><Icon name="note" />{a.local}</button>
-            {(!title || !!draft?.files.length) && <small>{tr ? "Ek olmadan metin yaz." : "Enter text without attachments."}</small>}
-          </MenuAction>
+            <MenuAction>
+              <button type="button" disabled={locked} onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button>
+              <button type="button" disabled={locked || !supported} onClick={() => choose({ ...choice, plan: !choice.plan, access: "read" })}>
+                <Icon name="note" />Plan {!supported && <small>Codex · Claude · Copilot</small>}</button>
+              <button type="button" disabled={locked} onClick={() => {
+                goal.current!.querySelector("textarea")!.value = draft?.objective ?? "";
+                goal.current?.showModal();
+              }}><Icon name="pin" />{tr ? "Hedef" : "Goal"}</button>
+              <small>{tr ? "İlk mesajdan sonra" : "After the first message"}</small>
+              <button type="button" disabled>{tr ? "Karşılaştır" : "Compare"}</button>
+              <button type="button" disabled>Brain</button>
+              <button type="button" disabled>{tr ? "Kayıtlı taslaklar" : "Saved drafts"}</button>
+            </MenuAction>
+            <MenuAction more>
+              <button type="button" disabled={locked || !title || !!draft?.files.length}
+                onClick={() => form.current?.requestSubmit(local.current!)}><Icon name="note" />{a.local}</button>
+              {(!title || !!draft?.files.length) && <small>{tr ? "Ek olmadan metin yaz." : "Enter text without attachments."}</small>}
+            </MenuAction>
           </ActionSlots>
           {choice.plan && <button className="mode-chip" type="button" onClick={() => choose({ ...choice, plan: false })}>Plan ×</button>}
           {draft?.objective && <button className="mode-chip" type="button" title={draft.objective}

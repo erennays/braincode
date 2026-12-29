@@ -82,12 +82,12 @@ aside .hidden-projects { margin-block: 8px; padding: 5px 9px; font-size: 12px; c
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.online { background: #87b991; }
 .dot.offline { background: var(--error); }
-.tools { position: relative; }
+.tools { position: relative; margin-left: auto; flex: none; }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 .tools[open] summary { color: var(--ink); background: var(--hover); }
 .tools > div {
-  position: absolute; left: 0; top: calc(100% + 6px); z-index: 3; width: min(270px, 90vw);
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 3; width: min(270px, 90vw);
   min-width: 186px; padding: 8px; background: var(--panel); border: 1px solid var(--edge);
   border-radius: 14px; box-shadow: 0 10px 30px #0005;
 }
@@ -205,8 +205,8 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .author time { flex: none; }
 :is(.info-toggle, .terminal-toggle, .panel-toggle)[aria-expanded=true] { background: var(--selected); color: var(--ink); }
 .info-card {
-  position: absolute; right: 14px; top: 12px; z-index: 2; width: min(270px, calc(100% - 28px)); padding: 6px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 13px; box-shadow: 0 10px 30px #0005;
+  position: absolute; right: 12px; top: 10px; z-index: 2; width: min(256px, calc(100% - 24px)); padding: 8px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 13px; box-shadow: 0 10px 30px #0005;
 }
 .info-card > button, .info-card > div { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 9px; color: var(--quiet); }
 .info-card > * > .icon { width: 15px; color: var(--muted); }
@@ -436,6 +436,9 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .new-conversation button[hidden] { display: none; }
 @media (max-width: 800px), (pointer: coarse) {
   .first-options select, .action-list button, .composer .model-button { min-height: 44px; }
+}
+@media (min-width: 1240px) {
+  .stage:has(> .info-card) main { margin-right: 272px; }
 }
 @media (max-width: 1100px) {
   .tools > div { position: fixed; inset: calc(52px + env(safe-area-inset-top)) 10px auto auto; }

@@ -244,7 +244,7 @@ export function Workspace({ language, host, languageControl }: {
   const [panel, setPanel] = useState<{ project: number; kind: "git" | "files" }>();
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
-  const [info, setInfo] = useState(() => matchMedia("(min-width: 1640px)").matches);
+  const [info, setInfo] = useState(() => matchMedia("(min-width: 1240px)").matches);
   const [trail, setTrail] = useState<Trail>({ items: [], at: -1 });
   const [creating, setCreating] = useState<number>();
   const [firstSend, setFirstSend] = useState<number>();
@@ -436,7 +436,9 @@ export function Workspace({ language, host, languageControl }: {
     wideScreen.addEventListener("change", resizeDeck);
     const media = matchMedia("(max-width: 800px)");
     const resize = () => { setCompact(media.matches); setOpen(false); };
-    const roomy = matchMedia("(min-width: 1640px)");
+    const roomy = matchMedia("(min-width: 1240px)");
+    const resizeInfo = () => setInfo(roomy.matches);
+    roomy.addEventListener("change", resizeInfo);
     const click = (e: Event) => {
       const element = e.target as Element;
       if (!menu.current?.contains(element)) hideMenu();
@@ -449,6 +451,7 @@ export function Workspace({ language, host, languageControl }: {
     document.addEventListener("focusin", click);
     return () => {
       wideScreen.removeEventListener("change", resizeDeck);
+      roomy.removeEventListener("change", resizeInfo);
       media.removeEventListener("change", resize);
       window.removeEventListener("keydown", keydown);
       document.removeEventListener("pointerdown", click);
