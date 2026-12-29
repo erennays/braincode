@@ -171,14 +171,19 @@ pub(super) fn capture_with_input(
                     return Err(
                         if status.code() == Some(4)
                             || message.contains("auth login")
-                            || message.contains("401")
+                            || message.contains("http 401")
                         {
                             Error::GhLogin
                         } else if message.contains("rate limit")
-                            || message.contains("429")
+                            || message.contains("http 429")
                             || bytes.windows(12).any(|w| w == b"RATE_LIMITED")
                         {
                             Error::GhRate
+                        } else if ["403", "404", "405", "409", "410", "422"]
+                            .iter()
+                            .any(|code| message.contains(&format!("(http {code})")))
+                        {
+                            Error::GhRefused
                         } else {
                             Error::Git
                         },

@@ -147,8 +147,13 @@ fn write(input: Write) -> Result<Value> {
         Merge => ("PUT", format!("pulls/{n}/merge"), merge(&input, head()?)?),
     };
     let endpoint = format!("repos/{}/{path}", input.at.repo);
-    let Ok(reply) = request(verb, &endpoint, payload) else {
-        return Ok(json!({"uncertain":true}));
+    let reply = match request(verb, &endpoint, payload) {
+        Ok(reply) => reply,
+        // GitHub answered, so nothing was written. Every other failure may have reached it.
+        Err(e @ (Error::GhMissing | Error::GhLogin | Error::GhRate | Error::GhRefused)) => {
+            return Err(e);
+        }
+        Err(_) => return Ok(json!({"uncertain":true})),
     };
     if matches!(input.action, Merge) && reply["merged"] == false {
         return Err(Error::Forbidden);

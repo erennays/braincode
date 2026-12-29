@@ -32,6 +32,7 @@ pub enum Error {
     GhMissing,
     GhLogin,
     GhRate,
+    GhRefused,
     GitLimit,
     GitTimeout,
     Editor,
@@ -76,7 +77,7 @@ impl IntoResponse for Error {
             | Self::Agent
             | Self::Quota
             | Self::Stale => StatusCode::CONFLICT,
-            Self::ProfileUnavailable | Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::ProfileUnavailable | Self::Forbidden | Self::GhRefused => StatusCode::FORBIDDEN,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::GhMissing | Self::GhLogin | Self::GhRate | Self::Git | Self::Editor => {
                 StatusCode::SERVICE_UNAVAILABLE

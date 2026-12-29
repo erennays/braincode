@@ -15,6 +15,9 @@ const failures: Record<string,string[]> = {
   running:["An agent is working here.","Bu klasörde bir ajan çalışıyor."],
   changedBranch:["The head commit changed. Refresh before continuing.","Son commit değişti. Devam etmeden yenile."],
   forbidden:["Merge blocked. Check branch rules, approvals and checks.","Birleştirme engellendi. Dal kurallarını, onayları ve kontrolleri incele."],
+  ghRefused:["GitHub refused this. Check your access; you cannot review your own pull request.","GitHub bunu reddetti. Yetkini kontrol et; kendi PR’ını onaylayamazsın."],
+  ghLogin:["Sign in with gh auth login.","gh auth login ile giriş yap."], ghMissing:["Install GitHub CLI (gh).","GitHub CLI (gh) kur."],
+  ghRate:["GitHub rate limit reached. Try later.","GitHub istek sınırına ulaşıldı. Daha sonra dene."],
   stale:["The repository changed. Refresh.","Depo değişti. Yenile."],
   local:["Could not check out. Check Git access and the project folder.","Dal açılamadı. Git erişimini ve proje klasörünü kontrol et."],
   chat:["Could not open the conversation. Check the folder before continuing.","Sohbet açılamadı. Devam etmeden klasörü kontrol et."],
@@ -22,7 +25,7 @@ const failures: Record<string,string[]> = {
 const blocked: Record<string,string[]> = {
   DIRTY:["Resolve conflicts first.","Önce çakışmaları çöz."], BEHIND:["Update the branch first.","Önce dalı güncelle."],
   DRAFT:["Mark ready for review first.","Önce incelemeye hazır olarak işaretle."],
-  UNSTABLE:["Checks have not passed.","Kontroller geçmedi."],
+  UNSTABLE:["Some checks failed or are still running.","Bazı kontroller başarısız ya da hâlâ sürüyor."],
   UNKNOWN:["GitHub is calculating mergeability. Refresh.","GitHub durumu hesaplıyor. Yenile."],
   BLOCKED:failures.forbidden,
 };

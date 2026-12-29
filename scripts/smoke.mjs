@@ -4127,6 +4127,7 @@ test("GitHub actions guard local files, pin merges and never replay uncertain co
     } else {
       fs.appendFileSync(process.env.TEST_LOG,JSON.stringify({args:process.argv.slice(2),input})+"\\n");
       if(input.body==="uncertain") process.exit(1);
+      if(input.body==="own") { console.error("gh: Can not approve your own pull request (HTTP 422)"); process.exit(1); }
       console.log(JSON.stringify({id:99,merged:true,state:input.state}));
     }
   `,{mode:0o755});
@@ -4162,6 +4163,7 @@ test("GitHub actions guard local files, pin merges and never replay uncertain co
   await send("merge",{method:"squash",again:true});
   const writes=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
   assert.equal(writes.length,7);
+  assert.equal(await send("approve",{body:"own"},403),"ghRefused");
   assert.equal(writes[0].args.includes("repos/demo/example/issues/7/comments"),true);
   assert.equal(writes[1].args.includes(body),false);
   assert.deepEqual(writes[1].input,{event:"COMMENT",body,commit_id:head});

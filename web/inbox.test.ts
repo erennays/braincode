@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defaults, entries, filter, origins } from "./inboxData";
+import { defaults, entries, filter, origins, visible } from "./inboxData";
 import { vi } from "vitest";
 
 test("shared origins load once, without standalone conversations", async () => {
@@ -29,4 +29,9 @@ test("ignore whitespace keeps context and real changes", () => {
   const patch = "@@ -1,2 +1,2 @@\n-a b\n+a  b\n same\n-old\n+new";
   expect(patchLines(patch,true)).toEqual(["@@ -1,2 +1,2 @@"," a  b"," same","-old","+new"]);
   expect(patchLines(patch,false)).toEqual(patch.split("\n"));
+});
+
+test("template comments stay hidden, code keeps them", () => {
+  expect(visible("<!-- fill\nthis in -->\nFix `<!-- a -->` now\n```html\n<!-- b -->\n```\n<!-- open")).toBe(
+    "Fix `<!-- a -->` now\n```html\n<!-- b -->\n```");
 });

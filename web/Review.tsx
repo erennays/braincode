@@ -6,7 +6,7 @@ import { Markdown } from "./Reply";
 import { CopyText } from "./CopyText";
 import { Resizer, useWidth } from "./Resizer";
 import { post } from "./workspaceApi";
-import { location, type Source } from "./inboxData";
+import { location, visible, type Source } from "./inboxData";
 import type { Language } from "./language";
 import { ReviewCode } from "./ReviewCode";
 import "./review.css";
@@ -100,7 +100,7 @@ export function Review({ target, language, close, retry, maximize, max, changed 
           ...data.reviewRequests?.nodes.map(r => (r.requestedReviewer?.login ?? r.requestedReviewer?.name) + " · " + label("PENDING")) ?? [],
           ...data.latestReviews?.nodes.map(r => r.author?.login + " · " + label(r.state)) ?? [],
         ].join(", ") || "—"}</p>}
-        <Markdown body={data.body} language={language} />
+        <Markdown body={visible(data.body)} language={language} />
         {!issues && <><h3>{tr ? "Kontroller" : "Checks"} · {checks.length}</h3>{checks.map((c,i) => <div key={i}>
           {label(c.conclusion || c.status || c.state || "—")} · <ExternalLink href={c.detailsUrl || c.targetUrl || ""} language={language}>{c.name || c.context}</ExternalLink>
         </div>)}</>}
@@ -109,8 +109,8 @@ export function Review({ target, language, close, retry, maximize, max, changed 
         <button className="secondary" onClick={() => reverse(!latest)}>{latest ? tr ? "Önce yeni" : "Newest first" : tr ? "Önce eski" : "Oldest first"}</button>
         {timeline.sort((a,b) => (latest ? -1 : 1)*a.createdAt.localeCompare(b.createdAt)).map((e,i) => <article key={i}>
           <b>{e.author?.login ?? e.actor?.login}</b> · {label(e.state || e.__typename || "IssueComment")} <small>{date(e.createdAt)}</small>
-          {e.body && <Markdown body={e.body} language={language} />}
-          {e.comments?.nodes.map((c,j) => <blockquote key={j}><code>{c.path} {c.line}</code><Markdown body={c.body} language={language} /></blockquote>)}
+          {e.body && visible(e.body) && <Markdown body={visible(e.body)} language={language} />}
+          {e.comments?.nodes.map((c,j) => <blockquote key={j}><code>{c.path} {c.line}</code><Markdown body={visible(c.body)} language={language} /></blockquote>)}
         </article>)}
       </>}
       {tab === 2 && <ReviewCode target={target} commits={commits} tr={tr} />}

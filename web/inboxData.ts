@@ -32,6 +32,11 @@ export function filter(items: Entry[], view: View) {
       b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** GitHub hides HTML comments, which templates are full of. Code keeps them. */
+export function visible(body: string) {
+  return body.replace(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)|<!--[\s\S]*?(?:-->|$)/g, (_, code?: string) => code ?? "").trim();
+}
+
 export async function parallel<T>(queue: T[], signal: AbortSignal, run: (value: T) => Promise<void>) {
   let index = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {

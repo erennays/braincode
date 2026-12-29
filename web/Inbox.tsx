@@ -138,7 +138,7 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
             onClick={() => open({ ...r, issues })}>
             <span data-state={r.state} title={label(r.state)} aria-label={label(r.state)}><Icon name={issues ? "bug" : "pull"} /></span>
             <span><small>#{r.number}</small> {r.isDraft && label("true") + " · "}{r.title}
-              {!issues && <small data-state={r.check}> · {label(r.check)}</small>}
+              {!issues && r.check !== "NONE" && <small data-state={r.check}> · {label(r.check)}</small>}
               <small className="inbox-meta">{r.author?.login} · {r.repo} {r.labels.nodes.slice(0,2).map(l => <em key={l.name}>{l.name}</em>)} {r.labels.nodes.length > 2 && "+" + (r.labels.nodes.length - 2)}</small>
             </span>
             <small>{issues ? <><Icon name="chat" /> {r.comments.totalCount}</> : <><span data-state="OPEN">+{r.additions}</span> <span data-state="CLOSED">−{r.deletions}</span></>}

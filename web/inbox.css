@@ -5,6 +5,8 @@
 .inbox-tools, .inbox-options, .inbox-options :is(form,div) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .inbox-tools { margin-bottom: 14px; }
 .inbox-tools input { flex: 1 1 240px; }
+.inbox-tools input, .inbox-options input { margin: 0; }
+.inbox :is(.inbox-tools,.inbox-options) > label { padding-block: 0; }
 .inbox-tools > *, .inbox-options :is(button,input,label) { display: flex; gap: 6px; align-items: center; min-height: 34px; padding: 4px 9px; border: 1px solid var(--edge); border-radius: 8px; max-width: 100%; }
 .inbox-options { padding: 12px; background: var(--panel); border-radius: 10px; margin-bottom: 12px; }
 .inbox-options label, .inbox-tools label { color: var(--muted); }
