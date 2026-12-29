@@ -95,7 +95,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
   const unverifiedReadOnly = choice.access === "read" && readOnlyUnverified(activeCapabilities);
   const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
-  const canQueue = allowed && live?.profile === key && !agent?.planning && !choice.plan && canSubmit && waiting === "running";
+  const canQueue = allowed && !agent?.stopping && live?.profile === key && !agent?.planning && !choice.plan && canSubmit && waiting === "running";
 
   async function request(action: AgentAction): Promise<AgentStatus | undefined> {
     if (action.type === "status" && inFlight.current) return undefined;
@@ -458,7 +458,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
       <button type="button" className="square local-save" title={a.local} aria-label={a.local} disabled={!canWrite || !!files.length || !!handoff}
         onClick={async () => { if (await save(draft)) store.edit({ body: "" }); }}><Icon name="note" /></button>
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
-      {waiting && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
+      {waiting && !agent?.stopping && !canQueue && !live?.question && <small role="status"><span className="dot online" />{live?.approvals.length ? a.approval : a[waiting]}</small>}
       <div className="submit-actions">
         <ModelMenu project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
           modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
@@ -471,7 +471,9 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
           }}
           disconnect={() => request({ type: "disconnect", profile: liveProfile ?? key })} />
         {canQueue && <button className="queue-add" type="submit" aria-label={q.add} title={q.add}><Icon name="up" />{q.add}</button>}
-        {waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
+        {waiting && agent?.stopping && agent.session ? <button className="force-stop" type="button" disabled={pending}
+          onClick={() => void request({ type: "forceStop", profile: liveProfile, session: agent.session! })}>{a.forceStop}</button>
+          : waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}
           onClick={() => { resumeId.current = undefined; setQueued(undefined); void request({ type: "cancel", profile: liveProfile }); }}><Icon name="stop" /></button>
           : <button className="send" title={a.send + " · Enter"} aria-label={a.send} disabled={!canWrite || !agent || !allowed}><Icon name="up" /></button>}
       </div>

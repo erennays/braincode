@@ -1,4 +1,6 @@
 // A local ACP test peer. It never reads project files or contacts a provider. Recovery fixtures log method names and the notes fixture writes a sample file.
+import { spawn } from "node:child_process";
+let ignoreCancel = false;
 import { createInterface } from "node:readline";
 import { appendFileSync, writeFileSync } from "node:fs";
 
@@ -89,6 +91,15 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.sessionId !== sessionId) process.exit(4);
     pending = id;
     const text = params.prompt[0].text;
+    if (text.startsWith("tree-")) {
+      ignoreCancel = text === "tree-force";
+      spawn(process.execPath, ["-e", `
+        setInterval(() => require("node:fs").appendFileSync(process.argv[1], "."), 30);
+        setTimeout(() => process.exit(), 8000);
+      `, process.env.TREE_LOG], { stdio: "ignore" });
+      chunk("Tree started");
+      continue;
+    }
     if (copilot && mode.endsWith("#plan") !== text.startsWith("Planning only.")) process.exit(11);
     if (text === "exit") process.exit(5);
     if (text === "chunk-then-exit") {
@@ -148,6 +159,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("✓");
     send({ id: pending, result: { stopReason: "end_turn" } });
   } else if (method === "session/cancel") {
+    if (ignoreCancel) continue;
     send({ id: pending, result: { stopReason: "cancelled" } });
   } else {
     process.exit(6);

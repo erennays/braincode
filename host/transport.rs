@@ -179,11 +179,25 @@ fn read_frame(reader: &mut impl BufRead, max_frame: u64) -> Option<Result<Value>
 
 pub struct Transport {
     child: Child,
+    #[cfg(windows)]
+    job: windows::Job,
     input: SyncSender<Value>,
     pub output: Receiver<Result<Value>>,
 }
 impl Drop for Transport {
     fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            unsafe extern "C" {
+                fn kill(pid: i32, signal: i32) -> i32;
+            }
+            // The provider leads a private process group, including ordinary tool subprocesses.
+            unsafe {
+                kill(-(self.child.id() as i32), 9);
+            }
+        }
+        #[cfg(windows)]
+        self.job.terminate();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -195,8 +209,10 @@ impl Transport {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+            cmd.creation_flags(0x08000000 | 0x4); // CREATE_NO_WINDOW | CREATE_SUSPENDED
         }
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
         let mut child = cmd
             .args(&argv[1..])
             .current_dir(folder)
@@ -214,6 +230,12 @@ impl Transport {
                 std::io::ErrorKind::PermissionDenied => "permissionDenied",
                 _ => "launchFailed",
             })?;
+        #[cfg(windows)]
+        let Some(job) = windows::Job::attach(&child) else {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("launchFailed");
+        };
         let mut stdin = child.stdin.take().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
         // Keep both pipes off the control thread so blocked I/O cannot prevent cancellation.
@@ -238,6 +260,8 @@ impl Transport {
         });
         Ok(Self {
             child,
+            #[cfg(windows)]
+            job,
             input,
             output,
         })
@@ -251,6 +275,49 @@ impl Transport {
             TrySendError::Disconnected(_) => "disconnected",
             TrySendError::Full(_) => "protocol",
         })
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use std::{
+        os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
+        process::Child,
+        ptr::null,
+    };
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateJobObjectW(attributes: *const (), name: *const u16) -> RawHandle;
+        fn AssignProcessToJobObject(job: RawHandle, process: RawHandle) -> i32;
+        fn TerminateJobObject(job: RawHandle, code: u32) -> i32;
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtResumeProcess(process: RawHandle) -> i32;
+    }
+
+    pub struct Job(OwnedHandle);
+    impl Job {
+        pub fn attach(child: &Child) -> Option<Self> {
+            // std closes the primary thread handle. Resume the suspended process only
+            // after job assignment so even tools launched at startup belong to it.
+            unsafe {
+                let handle = CreateJobObjectW(null(), null());
+                if handle.is_null() {
+                    return None;
+                }
+                let job = Self(OwnedHandle::from_raw_handle(handle));
+                (AssignProcessToJobObject(handle, child.as_raw_handle()) != 0
+                    && NtResumeProcess(child.as_raw_handle()) >= 0)
+                    .then_some(job)
+            }
+        }
+        pub fn terminate(&self) {
+            unsafe {
+                TerminateJobObject(self.0.as_raw_handle(), 1);
+            }
+        }
     }
 }
 

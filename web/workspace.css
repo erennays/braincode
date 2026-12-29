@@ -152,6 +152,7 @@ textarea:focus-visible { outline: none; }
 .send:disabled { background: var(--hover); color: var(--muted); opacity: 1; }
 .send .icon path { stroke-width: 2.2; }
 .send.stop .icon { fill: currentColor; }
+.force-stop { flex: none; white-space: nowrap; font-size: 13px; min-height: 34px; padding-inline: 6px; color: var(--accent); }
 .agent-notice { padding: 8px 3px; color: var(--error); font-size: 13px; }
 .agent-notice button { padding-inline: 8px; }
 @media (max-width: 800px) {

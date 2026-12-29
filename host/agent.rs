@@ -93,6 +93,9 @@ enum Action {
     },
     Disconnect,
     Cancel,
+    ForceStop {
+        session: String,
+    },
     Prompt {
         #[serde(default)]
         provider: Option<Provider>,
@@ -502,6 +505,7 @@ pub struct Status {
     profile: String,
     provider: Provider,
     access: Access,
+    stopping: bool,
     approvals: Vec<Approval>,
     question: Option<crate::questions::Form>,
     /// Whether the connected agent accepts images.
@@ -560,6 +564,7 @@ impl Status {
             turns: 0,
             planning: false,
             access: Access::Read,
+            stopping: false,
             approvals: Vec::new(),
             question: None,
             images: false,
@@ -616,6 +621,7 @@ struct Session {
 impl Session {
     fn view(&self, discovery: Discovery) -> Status {
         let mut status = Status {
+            stopping: self.status.phase == "running" && self.control.cancelled(),
             approvals: self.control.waiting(),
             question: self.control.form(),
             ..self.status.clone()
@@ -992,7 +998,7 @@ fn dispatch_with_session(
     let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
     if matches!(
         request.action,
-        Action::Fresh { .. } | Action::Disconnect | Action::Cancel
+        Action::Fresh { .. } | Action::Disconnect | Action::Cancel | Action::ForceStop { .. }
     ) {
         // Stopping existing work must remain possible after its profile loses eligibility.
         let bound = selected(&db, chat)?;
@@ -1462,6 +1468,17 @@ fn dispatch_with_session(
             status.profile = profile;
             Ok(status)
         }
+        Action::ForceStop { session } => {
+            let s = entry
+                .filter(|s| {
+                    s.status.phase == "running"
+                        && s.control.cancelled()
+                        && s.status.session.as_ref() == Some(session)
+                })
+                .ok_or(Error::Stale)?;
+            s.control.force.store(true, Ordering::Relaxed);
+            Ok(s.view(discovery))
+        }
         Action::Disconnect | Action::Cancel => {
             let cancelling = matches!(request.action, Action::Cancel);
             if db.table_exists(None, "reconnect")? {
@@ -1722,6 +1739,11 @@ fn dispatch_with_session(
                             false
                         }
                     })
+                };
+                let result = if control.cancelled() {
+                    Err("cancelled")
+                } else {
+                    result
                 };
                 let report = client.report();
                 // A failed session must stop before its files are moved.

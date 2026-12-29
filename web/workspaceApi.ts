@@ -140,6 +140,7 @@ export type AgentStatus = {
   queue: { profile: string | null; id: number; body: string; files: number; provider: Provider; model: string | null; access: Access; plan: boolean }[];
   provider: Provider;
   access: Access;
+  stopping?: boolean;
   approvals: Approval[];
   images: boolean;
   acp: string | null;
@@ -161,6 +162,7 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "enqueue"; body: string; files: Attachment[] }
   | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
   | { type: "resume"; id: number; handoff?: import("./Handoff").Transfer }
+  | { type: "forceStop"; session: string }
   | { type: "fresh"; session?: string | null }
   | { type: "status" | "rescan" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }

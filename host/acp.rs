@@ -373,6 +373,10 @@ impl Client {
             }
             if self.control.cancelled() {
                 if !prompt
+                    || self
+                        .control
+                        .force
+                        .load(std::sync::atomic::Ordering::Relaxed)
                     || cancelling.is_some_and(|t: Instant| t.elapsed() > Duration::from_secs(2))
                 {
                     return Err("cancelled");

@@ -501,7 +501,12 @@ impl Client {
                     )?;
                     cancelling = Some(Instant::now());
                 }
-                if cancelling.is_some_and(|t| t.elapsed() > Duration::from_secs(2)) {
+                if self
+                    .control
+                    .force
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    || cancelling.is_some_and(|t| t.elapsed() > Duration::from_secs(2))
+                {
                     return Err("cancelled");
                 }
             }

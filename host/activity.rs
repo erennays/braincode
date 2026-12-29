@@ -52,6 +52,7 @@ struct Desk {
 /// Shared by the request handlers and the thread that drives one agent process.
 #[derive(Clone, Default)]
 pub struct Control {
+    pub force: Arc<AtomicBool>,
     pub cancel: Arc<AtomicBool>,
     desk: Arc<Mutex<Desk>>,
 }

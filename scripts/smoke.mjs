@@ -2751,3 +2751,41 @@ test("fork remaps only session dividers in the copied history", async t => {
   await work({ type: "load" }, { chat: parent.chat });
   assert.deepEqual((await load()).boundaries, parent.boundaries);
 });
+
+for (const mode of ["stop", "force"]) test("session tree " + mode, { timeout: 15000 }, async t => {
+  const { mkdtemp, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const log = resolve(await mkdtemp(resolve("target/tree-")), "heartbeat");
+  const { work, agent, settle, call } = await agentHost(t, {
+    TREE_LOG: log, BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs")]),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Tree" });
+  await agent("connect");
+  await settle();
+  await agent("prompt", { body: "tree-" + mode });
+  const beats = () => readFile(log, "utf8").catch(() => "");
+  while ((await beats()).length < 3 || !(await work()).at(-1).body) await delay(25);
+  const { projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
+  await call("draft", { folder, version: 0, body: "Unsent" });
+  const { queue } = await agent("enqueue", { body: "Later" });
+  const { session } = await agent("status");
+  await agent("forceStop", { session }, 409);
+  assert.equal((await agent("cancel")).stopping, true);
+  if (mode === "force") {
+    await agent("forceStop", { session: "stale" }, 409);
+    await agent("forceStop", { session });
+  }
+  assert.equal((await settle()).phase, "offline");
+  const history = await work();
+  assert.equal(history.length, 2);
+  assert.deepEqual((await agent("status")).queue, queue);
+  assert.equal((await call("draft", { folder })).body, "Unsent");
+  assert.equal(history[1].body, "Tree started");
+  assert.equal(history[1].status, "cancelled");
+  const last = await beats();
+  await delay(350);
+  assert.equal(await beats(), last);
+});
