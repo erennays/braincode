@@ -661,7 +661,9 @@ impl StateData {
             .get(&chat)
             .filter(|s| Arc::ptr_eq(&s.control.cancel, &owner.cancel) && !owner.cancelled())
             .ok_or(Error::Stale)?;
-        let tx = db.unchecked_transaction()?;
+        // Reads before it writes, so the write lock comes first: a deferred upgrade fails at once
+        // when another agent has written in between.
+        let tx = write(db, None)?;
         if selected(&tx, chat)?.as_ref() != Some(&active.status.profile) {
             return Err(Error::Stale);
         }
