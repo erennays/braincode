@@ -54,7 +54,7 @@ struct Exchange {
     invitation: String,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum DeviceAction {
     Status,
@@ -62,6 +62,7 @@ enum DeviceAction {
         project: Option<i64>,
         chat: Option<i64>,
         before: Option<i64>,
+        revision: Option<String>,
     },
     Disconnect,
 }
@@ -198,15 +199,28 @@ async fn exchange(Json(request): Json<Exchange>) -> Result<Response> {
     .await
 }
 
-fn check(db: &Connection, id: &str, credential: &str, action: DeviceAction) -> Result<String> {
+fn check(db: &Connection, id: &str, credential: &str, action: &DeviceAction) -> Result<String> {
     let hash = verifier(credential)?;
     let name = match action {
-        DeviceAction::Status | DeviceAction::View { .. } => db.query_row(
-            "UPDATE device_grants SET updated=unixepoch(),expires=unixepoch()+?
-             WHERE id=? AND verifier=? AND pending=0 AND expires>unixepoch() RETURNING name",
-            params![SESSION_SECONDS, id, hash],
-            |row| row.get(0),
-        ),
+        DeviceAction::Status | DeviceAction::View { .. } => {
+            let (name, renew): (String, bool) = db
+                .query_row(
+                    "SELECT name,updated<=unixepoch()-60 FROM device_grants
+                 WHERE id=? AND verifier=? AND pending=0 AND expires>unixepoch()",
+                    params![id, hash],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?
+                .ok_or(Error::Unauthorized)?;
+            if renew {
+                db.execute(
+                    "UPDATE device_grants SET updated=unixepoch(),expires=unixepoch()+?
+                    WHERE id=? AND verifier=?",
+                    params![SESSION_SECONDS, id, hash],
+                )?;
+            }
+            return Ok(name);
+        }
         DeviceAction::Disconnect => db.query_row(
             "UPDATE device_grants SET revoked=unixepoch(),verifier=NULL
              WHERE id=? AND verifier=? AND pending=0 AND expires>unixepoch() RETURNING name",
@@ -218,6 +232,7 @@ fn check(db: &Connection, id: &str, credential: &str, action: DeviceAction) -> R
 }
 
 async fn device(
+    State(agents): State<crate::agent::Pool>,
     Path(id): Path<String>,
     headers: HeaderMap,
     Json(action): Json<DeviceAction>,
@@ -235,11 +250,12 @@ async fn device(
     database(move |db| {
         let disconnect = matches!(action, DeviceAction::Disconnect);
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let name = check(&tx, &id, &credential, action)?;
+        let name = check(&tx, &id, &credential, &action)?;
         let response = if let DeviceAction::View {
             project,
             chat,
             before,
+            revision,
         } = action
         {
             let readable = tx.query_row(
@@ -248,11 +264,12 @@ async fn device(
                 |row| row.get(0),
             )?;
             let view = crate::reader::view(&tx, name, readable, project, chat, before)?;
-            Json(view).into_response()
+            tx.commit()?;
+            view.response(&agents, revision.and_then(|s| s.parse().ok()))
         } else {
+            tx.commit()?;
             Json(name).into_response()
         };
-        tx.commit()?;
         let next = if disconnect { "" } else { &credential };
         Ok(([(header::SET_COOKIE, cookie(&id, next))], response).into_response())
     })
@@ -260,10 +277,10 @@ async fn device(
 }
 
 // Keep owner operations and workspace routes out of the paired client API.
-pub fn client_routes() -> Router {
+pub fn client_routes(agents: crate::agent::Pool) -> Router {
     Router::new()
         .route("/api/pair", post(exchange))
-        .route("/api/device/{id}", post(device))
+        .route("/api/device/{id}", post(device).with_state(agents))
 }
 
 #[cfg(test)]
@@ -303,16 +320,16 @@ mod tests {
         let secret = invite(&mut db);
         let id = claim(&db, &secret, &token).unwrap();
         assert_eq!(
-            check(&db, &id, &secret, DeviceAction::Status),
+            check(&db, &id, &secret, &DeviceAction::Status),
             Err(Error::Unauthorized)
         );
         assert_eq!(
-            check(&db, &id, &token, DeviceAction::Status).unwrap(),
+            check(&db, &id, &token, &DeviceAction::Status).unwrap(),
             "Browser"
         );
         expire(&db);
         assert_eq!(
-            check(&db, &id, &token, DeviceAction::Status),
+            check(&db, &id, &token, &DeviceAction::Status),
             Err(Error::Unauthorized)
         );
         assert!(manage(&mut db, Action::List).unwrap().grants.is_empty());
@@ -327,16 +344,16 @@ mod tests {
         let id = claim(&db, &first, &token).unwrap();
         let other = claim(&db, &second, &random_hex::<32>().unwrap()).unwrap();
         assert_eq!(
-            check(&db, &other, &token, DeviceAction::Disconnect),
+            check(&db, &other, &token, &DeviceAction::Disconnect),
             Err(Error::Unauthorized)
         );
         let list = serde_json::to_string(&manage(&mut db, Action::List).unwrap()).unwrap();
         for value in [first, second, token.clone()] {
             assert!(!list.contains(&value));
         }
-        check(&db, &id, &token, DeviceAction::Disconnect).unwrap();
+        check(&db, &id, &token, &DeviceAction::Disconnect).unwrap();
         assert_eq!(
-            check(&db, &id, &token, DeviceAction::Status),
+            check(&db, &id, &token, &DeviceAction::Status),
             Err(Error::Unauthorized)
         );
         assert_eq!(manage(&mut db, Action::List).unwrap().grants[0].id, other);

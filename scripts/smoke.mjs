@@ -3335,3 +3335,74 @@ test("phone failures stay local and require explicit retry", { timeout: 15000 },
   await writeFile(file, "free");
   assert.equal((await host.call("phone", { type: "status" })).error, "unexpectedExit");
 });
+
+test("reader polls disclose only public reply states and skip unchanged content", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { data, call, work, agent, settle, approval } = await agentHost(t, {
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "async-questions"]),
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs")]),
+  });
+  const { port, invitation } = await call("devices", { type: "invite", name: "Phone", readable: true });
+  const origin = "http://127.0.0.1:" + port;
+  const manifest = await (await fetch(origin + "/reader.webmanifest")).json();
+  assert.equal(manifest.start_url, "/pair");
+  assert.equal(manifest.display, "standalone");
+  for (const icon of manifest.icons) {
+    const png = Buffer.from(await (await fetch(origin + icon.src)).arrayBuffer());
+    assert.equal(png.readUInt32BE(16) + "x" + png.readUInt32BE(20), icon.sizes);
+  }
+  const headers = { origin, "x-braincode-client": "web", "content-type": "application/json" };
+  const post = (path, body) => fetch(origin + "/api/" + path, { method: "POST", headers, body: JSON.stringify(body) });
+  const pair = await post("pair", { invitation });
+  headers.cookie = pair.headers.get("set-cookie").split(";")[0];
+  const id = await pair.json();
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec("UPDATE device_grants SET updated=unixepoch()-15");
+  const lastActive = () => db.prepare("SELECT updated FROM device_grants").get().updated;
+  const initial = lastActive();
+  await work();
+  await work({ type: "add", name: "Watch", folder: null, shared: false });
+  await work({ type: "newChat", title: "Stream" });
+  const { project, chat } = await call("workspace", { action: { type: "load" } });
+  const read = revision => post("device/" + id, { type: "view", project, chat, revision });
+  const view = async revision => (await read(revision)).json();
+  await agent("connect");
+  await settle();
+  await agent("prompt", { body: "Ask in parallel" });
+  while (!(await work()).at(-1).body.includes("Independent work")) await delay(25);
+  const question = await view();
+  assert.equal(question.activity, "question");
+  assert.doesNotMatch(JSON.stringify(question), /Which module|folder|Private test content/);
+  assert.deepEqual(await view(question.revision), { revision: question.revision });
+  assert.equal(lastActive(), initial);
+  await agent("answer", { id: (await agent("status")).question.id, answers: [{ selected: [], text: "Editor" }] });
+  await settle();
+  assert.equal((await view(question.revision)).activity, "finished");
+  await work();
+  await agent("prompt", { body: "wait" });
+  assert.equal((await view()).activity, "working");
+  await agent("cancel");
+  await settle();
+  assert.equal((await view()).activity, "stopped");
+  await work();
+  await agent("connect");
+  await settle();
+  await agent("prompt", { body: "exit" });
+  await settle();
+  assert.equal((await view()).activity, "failed");
+  await work();
+  await agent("connect", { provider: "codex", access: "ask" });
+  await settle();
+  await agent("prompt", { body: "work", access: "ask" });
+  await approval();
+  const waiting = await view();
+  assert.equal(waiting.activity, "approval");
+  assert.ok(!JSON.stringify(waiting).includes("make test"));
+  await call("devices", { type: "revoke", id, project: undefined, chat: undefined, revision: undefined });
+  assert.equal((await read(waiting.revision)).status, 401);
+  await agent("cancel");
+  await settle();
+});

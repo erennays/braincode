@@ -1927,6 +1927,20 @@ impl Pool {
         });
     }
 
+    pub fn reader_activity(&self, chat: i64) -> &'static str {
+        if let Ok(state) = self.0.lock()
+            && let Some(session) = state.sessions.get(&chat)
+        {
+            if session.control.needs_input() {
+                return "question";
+            }
+            if !session.control.waiting().is_empty() {
+                return "approval";
+            }
+        }
+        "working"
+    }
+
     /// Conversations whose agent waits for an answer or an approval.
     pub fn waiting(&self) -> Result<Vec<i64>> {
         let state = self.0.lock().map_err(|_| Error::Agent)?;

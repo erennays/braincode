@@ -38,3 +38,14 @@
   .reader-disconnect { padding-inline: 4px; font-size: 12px; }
   .reader .device-connected .icon { display: none; }
 }
+.pair-page { padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.paste-invitation { margin-top: 24px; }
+.paste-invitation button { margin-top: 14px; min-height: 44px; }
+.paste-invitation .primary { width: 100%; justify-content: center; }
+.paste-invitation input { margin-bottom: 12px; }
+.reader { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+.reader header { padding-top: env(safe-area-inset-top); z-index: 1; }
+.reader header p { padding: 0 14px 8px; text-align: center; font-size: 13px; color: var(--accent); }
+.reader header [role=alert], .pair-page [role=alert] { color: var(--error); }
+.reader section { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+.reader header .row, .pair-page .row { flex-wrap: wrap; }

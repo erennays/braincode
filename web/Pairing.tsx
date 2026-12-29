@@ -1,5 +1,5 @@
 import { Reply } from "./Reply";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post } from "./workspaceApi";
@@ -7,6 +7,10 @@ import "./pairing.css";
 
 const copy = {
   en: {
+    paste: "Invitation link or code", badLink: "Paste a valid invitation from this host.",
+    copyInvitation: "Copy invitation", homeHint: "Copy the invitation, add BrainCode to your home screen, then open it there and paste before pairing.",
+    offline: "Disconnected · Reconnecting…", working: "Working", approval: "Waiting for approval", question: "Waiting for an answer",
+    finished: "Finished", stopped: "Stopped", replyFailed: "Reply failed",
     devices: "Device pairing", local: "Local test only. Open the invitation in another browser on this computer.",
     scope: "Sessions expire after 30 days of inactivity.",
     read: "Read active projects, conversations and their messages", readOnly: "Read only", status: "Connection status only",
@@ -21,6 +25,10 @@ const copy = {
     failed: "Could not reach the host. Check the connection and retry.", loading: "Checking connection…",
   },
   tr: {
+    paste: "Davet bağlantısı veya kodu", badLink: "Bu sunucuya ait geçerli bir davet yapıştır.",
+    copyInvitation: "Daveti kopyala", homeHint: "Daveti kopyala, BrainCode’u ana ekrana ekle. Sonra oradan açıp eşleştirmeden önce daveti yapıştır.",
+    offline: "Bağlantı kesildi · Yeniden bağlanılıyor…", working: "Çalışıyor", approval: "Onay bekliyor", question: "Yanıt bekliyor",
+    finished: "Tamamlandı", stopped: "Durduruldu", replyFailed: "Yanıt başarısız",
     devices: "Cihaz eşleştirme", local: "Yalnızca yerel deneme. Daveti bu bilgisayarda başka bir tarayıcıda aç.",
     scope: "Oturumlar 30 gün kullanılmazsa sona erer.",
     read: "Aktif projeleri, sohbetleri ve mesajları okuyabilsin", readOnly: "Salt okunur", status: "Yalnızca bağlantı durumu",
@@ -131,68 +139,151 @@ export function Devices({ language }: { language: Language }) {
 type Item = { id: number; name: string };
 type Page = { project?: number; chat?: number; cursors?: number[] };
 type View = {
+  revision: string; activity: "working" | "approval" | "question" | "finished" | "stopped" | "failed" | null;
   name: string; readable: boolean; project: Item | null; chat: Item | null; entries: Item[];
   messages: { id: number; body: string; agent: boolean; created: number }[]; older: boolean;
 };
 
 type PairState = "unavailable" | "invite" | "checking" | "paired" | "ended" | "invalid" | "offline";
+const storageKey = "braincode.reader.device";
+function savedDevice() {
+  try { return localStorage.getItem(storageKey); } catch { return null; }
+}
+
+function invitationCode(value: string) {
+  const text = value.trim();
+  const prefix = location.origin + "/pair#invite=";
+  const code = text.startsWith(prefix) ? text.slice(prefix.length) : text;
+  return /^[a-f0-9]{64}$/.test(code) ? code : null;
+}
 
 export function PairingPage({ language }: { language: Language }) {
   const t = copy[language];
-  const invitation = useRef(new URLSearchParams(location.hash.slice(1)).get("invite"));
-  const device = useRef(new URLSearchParams(location.hash.slice(1)).get("device"));
-  const [state, setState] = useState<PairState>(invitation.current ? "invite" : "checking");
+  const [input, setInput] = useState(() => location.hash.startsWith("#invite=") ? location.href : "");
+  const [notice, notify] = useState("");
+  const code = invitationCode(input);
+  const [initialDevice] = useState(() => location.hash ? new URLSearchParams(location.hash.slice(1)).get("device") : savedDevice());
+  const device = useRef(initialDevice);
+  const [state, setState] = useState<PairState>(input || !device.current ? "invite" : "checking");
   const [view, setView] = useState<View>();
   const [page, setPage] = useState<Page>({});
+  const reader = useRef<HTMLElement>(null);
+  const follow = useRef(false);
+  const current = useRef<AbortController | null>(null);
+  const failures = useRef(0);
+  const changing = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  const refresh = useEffectEvent(() => {
+    clearTimeout(timer.current);
+    if (changing.current) return;
+    if (document.hidden) current.current?.abort();
+    else if (device.current) void request("status");
+  });
+
+  function forget(end: PairState) {
+    device.current = null;
+    try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+    history.replaceState(null, "", "/pair");
+    setView(undefined);
+    setPage({});
+    setState(end);
+  }
 
   async function request(type: "pair" | "status" | "disconnect", next: Page = page) {
-    setView(undefined);
-    setState("checking");
+    if (document.hidden || changing.current || (type === "pair" && !code)) return;
+    clearTimeout(timer.current);
+    current.current?.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    changing.current = type !== "status";
+    current.current = controller;
+    let active = false;
     try {
-      if (type === "pair" && invitation.current) {
-        const id = await post<string>("pair", { invitation: invitation.current });
-        invitation.current = null;
+      if (type === "pair") {
+        setState("checking");
+        const id = await post<string>("pair", { invitation: code }, signal);
+        setInput("");
         device.current = id;
         history.replaceState(null, "", "/pair#device=" + id);
+        if (document.hidden) return;
       }
       if (!device.current || !/^[a-f0-9]{32}$/.test(device.current)) {
-        setState("invalid");
+        forget("invalid");
         return;
       }
       const endpoint = "device/" + device.current;
       if (type === "disconnect") {
-        await post(endpoint, { type });
-        history.replaceState(null, "", "/pair");
-        setState("ended");
-      } else {
-        const result = await post<View>(endpoint, {
-          type: "view", project: next.project, chat: next.chat, before: next.cursors?.at(-1),
-        });
+        await post(endpoint, { type }, signal);
+        forget("ended");
+        return;
+      }
+      const result = await post<View | { revision: string }>(endpoint, {
+        type: "view", project: next.project, chat: next.chat, before: next.cursors?.at(-1),
+        revision: next === page ? view?.revision : undefined,
+      }, signal);
+      if (signal.aborted) return;
+      if (!view) {
+        try { localStorage.setItem(storageKey, device.current); } catch { /* The fragment still works. */ }
+      }
+      if ("messages" in result) {
+        const el = reader.current;
+        follow.current = next !== page ? !!next.chat && !next.cursors?.length
+          : !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        if (el && next !== page) el.scrollTop = 0;
         setPage(next);
         setView(result);
-        setState("paired");
       }
+      const activity = "activity" in result ? result.activity : view?.activity;
+      active = activity === "working" || activity === "approval" || activity === "question";
+      failures.current = 0;
+      setState("paired");
     } catch (error) {
+      if (signal.aborted) return;
       const reason = error instanceof Error ? error.message : "";
       if (reason === "stale" || reason === "forbidden") {
+        setView(undefined);
         setPage({});
         setState("unavailable");
-      } else setState(reason === "unauthorized" ? "invalid" : "offline");
+      } else if (reason === "unauthorized") {
+        forget("invalid");
+      } else {
+        failures.current++;
+        setState("offline");
+      }
+    } finally {
+      if (current.current === controller) {
+        changing.current = false;
+        current.current = null;
+        if (device.current && !document.hidden && !signal.aborted) {
+          const delay = failures.current ? Math.min(60000, 2000 * 2 ** failures.current) : active ? 2000 : 10000;
+          timer.current = window.setTimeout(() => refresh(), delay);
+        }
+      }
     }
   }
 
+  useLayoutEffect(() => {
+    if (follow.current && reader.current) reader.current.scrollTop = reader.current.scrollHeight;
+  }, [view]);
+
   useEffect(() => {
-    if (invitation.current) history.replaceState(null, "", "/pair");
-    else void request("status");
+    if (input) history.replaceState(null, "", "/pair");
+    else refresh();
     const reload = () => location.reload();
+    document.addEventListener("visibilitychange", refresh);
     window.addEventListener("hashchange", reload);
-    return () => window.removeEventListener("hashchange", reload);
+    return () => {
+      clearTimeout(timer.current);
+      current.current?.abort();
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("hashchange", reload);
+    };
   }, []);
 
   if (view?.readable) {
     const { project, chat, entries, messages } = view;
     const cursors = page.cursors ?? [];
-    return <main className="reader">
+    return <main className="reader" ref={reader}>
       <header>
         <div className="row">
           <strong>BrainCode</strong>
@@ -201,6 +292,8 @@ export function PairingPage({ language }: { language: Language }) {
             onClick={() => request("status")}><Icon name="refresh" /></button>
           <button className="reader-disconnect" onClick={() => request("disconnect")}>{t.disconnect}</button>
         </div>
+        {state === "offline" ? <p role="alert">{t.offline}</p> : view.activity &&
+          <p role="status">{view.activity === "failed" ? t.replyFailed : t[view.activity]}</p>}
       </header>
       <section>
         {project && <button className="reader-back" onClick={() => request("status", chat ? { project: project.id } : {})}>
@@ -221,7 +314,7 @@ export function PairingPage({ language }: { language: Language }) {
               {new Date(message.created * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
             </time>
           </div>
-          {message.agent ? <Reply body={message.body} language={language} />
+          {message.agent ? <Reply body={message.body} language={language} live={message === messages.at(-1) && !cursors.length && ["working", "approval", "question"].includes(view.activity ?? "")} />
             : <div className="message-body">{message.body}</div>}
         </article>)}
         {cursors.length > 0 && <button className="secondary reader-newer" onClick={() =>
@@ -240,11 +333,23 @@ export function PairingPage({ language }: { language: Language }) {
       {state === "unavailable" && <p role="alert">{t.unavailable}</p>}
       {state === "ended" && <p role="status">{t.ended}</p>}
       {(state === "invalid" || state === "offline") && <p role="alert">{state === "invalid" ? t.invalid : t.failed}</p>}
-      {(state === "invite" || state === "paired" || state === "unavailable" || state === "offline") && <div className="row">
-        <button className="primary" onClick={() => request(invitation.current ? "pair" : "status")}>
-          {invitation.current ? t.connect : t.refresh}
-        </button>
-        {state === "paired" && <button className="secondary" onClick={() => request("disconnect")}>{t.disconnect}</button>}
+      {!device.current && <div className="paste-invitation">
+        <label htmlFor="invitation">{t.paste}</label>
+        <input id="invitation" value={input} autoComplete="off" spellCheck={false} onFocus={e => e.target.select()}
+          onChange={e => { setInput(e.target.value); notify(""); setState("invite"); }} />
+        {input && !code && <p role="alert">{t.badLink}</p>}
+        {code && <>
+          <p>{t.homeHint}</p>
+          <button className="secondary" disabled={state === "checking"} onClick={async () => {
+            try { await navigator.clipboard.writeText(location.origin + "/pair#invite=" + code); notify(t.copied); }
+            catch { notify(t.select); }
+          }}>{t.copyInvitation}</button> <small role="status">{notice}</small>
+        </>}
+        <button className="primary" disabled={!code || state === "checking"} onClick={() => request("pair")}>{t.connect}</button>
+      </div>}
+      {device.current && state !== "checking" && <div className="row">
+        <button className="primary" onClick={() => request("status")}>{t.refresh}</button>
+        <button className="secondary" onClick={() => request("disconnect")}>{t.disconnect}</button>
       </div>}
     </section>
   </main>;

@@ -152,6 +152,16 @@ async fn start_workers(agents: &agent::Pool) {
     schedule::start(agents);
 }
 
+fn reader_page() -> String {
+    include_str!("../dist/index.html")
+        .replace("initial-scale=1", "initial-scale=1, viewport-fit=cover")
+        .replace(
+            "</head>",
+            r#"<link rel="manifest" href="/reader.webmanifest">
+        <link rel="apple-touch-icon" href="/icon-192.png"></head>"#,
+        )
+}
+
 async fn probe(address: SocketAddr, path: &str) -> io::Result<()> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut socket = tokio::net::TcpStream::connect(address).await?;
@@ -159,9 +169,12 @@ async fn probe(address: SocketAddr, path: &str) -> io::Result<()> {
     socket.write_all(request.as_bytes()).await?;
     let mut response = Vec::new();
     socket.take(16384).read_to_end(&mut response).await?;
-    if !response.starts_with(b"HTTP/1.1 200 ")
-        || !response.ends_with(include_bytes!("../dist/index.html"))
-    {
+    let expected = if path == "/pair" {
+        reader_page()
+    } else {
+        include_str!("../dist/index.html").to_owned()
+    };
+    if !response.starts_with(b"HTTP/1.1 200 ") || !response.ends_with(expected.as_bytes()) {
         return Err(io::Error::other("Unexpected startup response"));
     }
     Ok(())
@@ -283,11 +296,35 @@ async fn routes(
         );
     let guest = assets
         .clone()
+        .route("/pair", get(async || Html(reader_page())))
         .route(
-            "/pair",
-            get(async || Html(include_str!("../dist/index.html"))),
+            "/reader.webmanifest",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "application/manifest+json")],
+                    include_str!("../web/reader.webmanifest"),
+                )
+            }),
         )
-        .merge(pairing::client_routes())
+        .route(
+            "/icon-192.png",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    &include_bytes!("../desktop/icons/192x192.png")[..],
+                )
+            }),
+        )
+        .route(
+            "/icon-512.png",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    &include_bytes!("../desktop/icons/512x512.png")[..],
+                )
+            }),
+        )
+        .merge(pairing::client_routes(agents.clone()))
         .layer(middleware::from_fn(move |request, next| {
             let access = access.clone();
             async move { check_origin(address.port(), Some(&access), request, next).await }

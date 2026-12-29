@@ -1,8 +1,9 @@
 use crate::workspace::{Error, Result};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
-#[derive(Serialize)]
+#[derive(Serialize, Hash)]
 struct Item {
     id: i64,
     name: String,
@@ -15,7 +16,7 @@ fn item(row: &Row<'_>) -> rusqlite::Result<Item> {
     })
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Hash)]
 struct Message {
     id: i64,
     body: String,
@@ -23,7 +24,7 @@ struct Message {
     agent: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Hash)]
 pub struct View {
     name: String,
     readable: bool,
@@ -32,6 +33,36 @@ pub struct View {
     entries: Vec<Item>,
     messages: Vec<Message>,
     older: bool,
+    activity: Option<&'static str>,
+}
+
+impl View {
+    pub fn response(
+        mut self,
+        agents: &crate::agent::Pool,
+        previous: Option<u64>,
+    ) -> axum::response::Response {
+        use axum::{Json, response::IntoResponse};
+        if let Some(chat) = &self.chat
+            && self.activity == Some("working")
+        {
+            self.activity = Some(agents.reader_activity(chat.id));
+        }
+        let mut hash = DefaultHasher::new();
+        self.hash(&mut hash);
+        let revision = hash.finish();
+        #[derive(Serialize)]
+        struct Update {
+            revision: String,
+            #[serde(flatten)]
+            view: Option<View>,
+        }
+        Json(Update {
+            revision: revision.to_string(),
+            view: (previous != Some(revision)).then_some(self),
+        })
+        .into_response()
+    }
 }
 
 // Owner snapshots include paths, settings and archived records. Select only what the reader needs.
@@ -51,6 +82,7 @@ pub fn view(
         entries: Vec::new(),
         messages: Vec::new(),
         older: false,
+        activity: None,
     };
     if !readable {
         if project.is_some() || chat.is_some() || before.is_some() {
@@ -85,6 +117,17 @@ pub fn view(
         params![project, chat],
         item,
     )?);
+    result.activity = db.query_row(
+        "SELECT a.status,a.updated>=unixepoch()-30 FROM messages m JOIN agent_replies a ON a.message=m.id
+         WHERE m.chat=? ORDER BY m.id DESC LIMIT 1", [chat], |row| {
+             Ok(match row.get::<_, String>(0)?.as_str() {
+                 "running" if row.get(1)? => "working",
+                 "complete" => "finished",
+                 "cancelled" => "stopped",
+                 _ => "failed",
+             })
+         }
+    ).optional()?;
     let mut statement = db.prepare(
         "SELECT m.id,m.body,m.created,a.message IS NOT NULL FROM messages m
          LEFT JOIN agent_replies a ON a.message=m.id WHERE m.chat=? AND m.id<? ORDER BY m.id DESC LIMIT 51",
