@@ -55,4 +55,4 @@
 .phone-access code { display: block; margin-top: 10px; color: var(--accent); user-select: all; }
 .phone-access p:last-child { margin-bottom: 0; font-size: 13px; }
 .phone-access [role=alert] { color: var(--error); }
-.invitation-code { display: block; margin: 0 auto 14px; width: min(100%, 244px); background: white; image-rendering: pixelated; }
+.invitation-code { display: block; margin: 0 auto 14px; width: min(100%, 244px); aspect-ratio: 1; background: white; image-rendering: pixelated; }

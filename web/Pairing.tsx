@@ -10,6 +10,7 @@ const InvitationCode = lazy(() => import("./InvitationCode"));
 const copy = {
   en: {
     openPhone: "Open to phone", closePhone: "Close phone access", open: "Phone access is open", closed: "Phone access is closed",
+    needInvite: "To get a QR code, enter a device name and create an invitation. Each code is shown once.",
     retry: "Retry", qr: "Scan to open this invitation, or use the link below.",
     awake: "Keep this computer awake and BrainCode open. Run Tailscale on both devices.",
     notInstalled: "Install Tailscale on this computer.", notRunning: "Start Tailscale and sign in.",
@@ -35,6 +36,7 @@ const copy = {
   },
   tr: {
     openPhone: "Telefona aç", closePhone: "Telefon erişimini kapat", open: "Telefon erişimi açık", closed: "Telefon erişimi kapalı",
+    needInvite: "QR kod için cihaz adını yazıp davet oluştur. Her kod yalnızca bir kez gösterilir.",
     retry: "Tekrar dene", qr: "Daveti açmak için kodu tara veya aşağıdaki bağlantıyı kullan.",
     awake: "Bilgisayar uyanık, BrainCode açık kalsın. İki cihazda da Tailscale çalışsın.",
     notInstalled: "Bu bilgisayara Tailscale kur.", notRunning: "Tailscale’i başlat ve oturum aç.",
@@ -72,14 +74,18 @@ export function Devices({ language }: { language: Language }) {
   const t = copy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const [grants, list] = useState<Grant[]>([]);
-  const [link, setLink] = useState("");
+  const [invited, invite] = useState<{ id: string; path: string }>();
+  const shown = useRef<HTMLDivElement>(null);
   const [name, setName] = useState("");
   const [readable, setReadable] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(false);
   const [message, notify] = useState("");
   const sequence = useRef(0);
+  const [port, setPort] = useState(0);
   const [phone, setPhone] = useState<Phone>();
+  const link = invited && phone && grants.some(grant => grant.id === invited.id && grant.pending)
+    ? (phone.address ?? "http://127.0.0.1:" + port) + invited.path : "";
   const status = (type: "status" | "open" | "close") => post<Phone>("phone", { type }, undefined, 20000);
 
   useEffect(() => {
@@ -89,7 +95,6 @@ export function Devices({ language }: { language: Language }) {
       try {
         const next = await status("status");
         if (current !== sequence.current) return;
-        if (next.address !== phone.address) setLink("");
         setPhone(next);
       } catch { if (current === sequence.current) setFailure(true); }
     }, 3000);
@@ -99,7 +104,6 @@ export function Devices({ language }: { language: Language }) {
   async function manage(action: Action | { type: "open" | "close" }) {
     const current = ++sequence.current;
     setBusy(true);
-    setLink("");
     notify("");
     setFailure(false);
     try {
@@ -110,9 +114,11 @@ export function Devices({ language }: { language: Language }) {
       if (change) return;
       const data = await post<Inventory>("devices", action);
       if (current !== sequence.current) return;
+      const added = data.grants.find(grant => grant.pending && !grants.some(old => old.id === grant.id));
       list(data.grants);
-      if (data.invitation) {
-        setLink((next.address ?? "http://127.0.0.1:" + data.port) + "/pair#invite=" + data.invitation);
+      setPort(data.port);
+      if (data.invitation && added) {
+        invite({ id: added.id, path: "/pair#invite=" + data.invitation });
         setName("");
       }
     } catch { if (current === sequence.current) setFailure(true); }
@@ -120,9 +126,13 @@ export function Devices({ language }: { language: Language }) {
   }
 
   useEffect(() => {
-    if (!link) return;
-    const timer = setTimeout(() => setLink(""), 600000);
+    if (!invited) return;
+    const timer = setTimeout(() => invite(undefined), 600000);
     return () => clearTimeout(timer);
+  }, [invited]);
+
+  useEffect(() => {
+    if (link) shown.current?.scrollIntoView({ block: "start" });
   }, [link]);
 
   return <>
@@ -133,7 +143,7 @@ export function Devices({ language }: { language: Language }) {
     <dialog className="device-dialog" ref={dialog} aria-labelledby="devices-title" onClose={() => {
       sequence.current++;
       setPhone(undefined);
-      setLink("");
+      invite(undefined);
       setName("");
       list([]);
     }}>
@@ -151,6 +161,7 @@ export function Devices({ language }: { language: Language }) {
         </div>
         {phone?.error && <p role="alert">{t[phone.error]}</p>}
         {phone?.address && <code>{phone.address}/pair</code>}
+        {phone?.address && !link && <p>{t.needInvite}</p>}
         <p>{t.awake}</p>
       </div>
       {phone && !phone.address && <p>{t.local}</p>}
@@ -167,8 +178,8 @@ export function Devices({ language }: { language: Language }) {
         </div>
       </form>
       {failure && <p role="alert">{t.failed}</p>}
-      {link && <div className="invitation">
-        {phone?.address && <Suspense fallback={null}><InvitationCode link={link} alt={t.qr} /></Suspense>}
+      {link && <div className="invitation" ref={shown}>
+        {phone?.address && <Suspense fallback={<div className="invitation-code" />}><InvitationCode link={link} alt={t.qr} /></Suspense>}
         <label htmlFor="device-link">{t.link}</label>
         <input id="device-link" readOnly value={link} onFocus={event => event.target.select()} />
         <button className="secondary" onClick={async () => {
