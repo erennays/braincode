@@ -209,6 +209,9 @@ struct Message {
     created: i64,
     status: Option<String>,
     model: Option<String>,
+    /// How long a finished reply took. Interrupted runs have no trustworthy end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     steps: Option<Box<serde_json::value::RawValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -747,7 +750,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         .prepare(
             "SELECT m.id,m.body,m.created,
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
-            ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL,o.text FROM messages m
+            ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL,o.text,
+            CASE WHEN a.status NOT IN ('running','interrupted') AND a.updated >= m.created
+            THEN a.updated-m.created END FROM messages m
             LEFT JOIN message_objectives o ON o.message=m.id
             LEFT JOIN proposals p ON p.message=m.id
             LEFT JOIN checkpoints k ON k.message=m.id
@@ -763,6 +768,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
                 created: r.get(2)?,
                 status: r.get(3)?,
                 model: r.get(4)?,
+                seconds: r.get(9)?,
                 steps: r
                     .get::<_, Option<String>>(5)?
                     .and_then(|s| serde_json::from_str(&s).ok()),
@@ -1322,6 +1328,22 @@ mod tests {
         assert_eq!(data.messages[0].body, "Existing");
         assert_eq!(data.messages[0].status, None);
         assert_eq!(data.messages[1].status.as_deref(), Some("interrupted"));
+        assert_eq!(data.messages[1].seconds, None);
+        db.execute_batch(
+            "UPDATE agent_replies SET status='cancelled',updated=(SELECT created+75 FROM messages WHERE id=2)",
+        )
+        .unwrap();
+        let data = snapshot(
+            &db,
+            &Request {
+                revision: None,
+                chat: Some(1),
+                project: Some(1),
+                action: Action::Load,
+            },
+        )
+        .unwrap();
+        assert_eq!(data.messages[1].seconds, Some(75));
         ensure_idle(&db, 1, Some(1)).unwrap();
     }
 

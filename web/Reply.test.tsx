@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { marked, type Tokens } from "marked";
 import { Markdown, Reply, tableText } from "./Reply";
+import { duration } from "./Steps";
+import type { Step } from "./workspaceApi";
 import Syntax from "./Syntax";
 
 const format = (body: string) => renderToStaticMarkup(<Markdown language="en" body={body} />);
@@ -53,6 +55,21 @@ test("tool events remain between formatted parts without stripping code indentat
   expect(html).toMatch(/<strong>Ready<\/strong>.*class="steps".*<code>echo ok<\/code>/s);
   expect(html).toContain("Kodu kopyala");
   expect(html).toContain("Kaynağı göster");
+});
+
+test("a finished turn folds its steps into one line and keeps trouble visible", () => {
+  const steps: Step[] = [
+    { at: 0, kind: "edit", title: "a.ts, b.ts", status: "done" },
+    { at: 0, kind: "edit", title: "a.ts", status: "done" },
+    { at: 0, kind: "command", title: "make test", status: "failed" },
+    { at: 0, kind: "edit", title: "c.ts", status: "declined" },
+  ];
+  const html = renderToStaticMarkup(<Reply language="tr" body="Done" steps={steps} turn={{ created: 5, seconds: 125, status: "complete" }} />);
+  expect(html.replace(/<[^>]+>/g, " ")).toMatch(/2 dk 5 sn çalıştı\s+2 dosya değişti, 1 komut çalıştı\s+1 adım başarısız, 1 istek reddedildi/);
+  expect(html).not.toContain("make test");
+  const stopped = renderToStaticMarkup(<Reply language="en" body="" steps={steps} turn={{ created: 5, status: "cancelled" }} />);
+  expect(stopped).toMatch(/<span>Stopped<\/span>/);
+  expect([0, 59, 60, 3600, 3725].map(value => duration(value, "en"))).toEqual(["0s", "59s", "1m", "1h", "1h 2m"]);
 });
 
 test("linked images do not nest anchors and punctuation is not double-escaped", () => {

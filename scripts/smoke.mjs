@@ -723,6 +723,7 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   assert.ok((await act({ type: "push" })).ok);
   assert.equal((await view()).divergence, "+0 -0");
   await writeFile(resolve(folder, "a.txt"), "changed\n");
+  assert.deepEqual((await view()).lines, [1, 1]);
   await act({ type: "commit", message: "third", all: true, reviewed: ["a.txt"] });
   assert.equal((await view()).divergence, "+1 -0");
   assert.ok((await act({ type: "push" })).ok);

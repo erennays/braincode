@@ -29,7 +29,7 @@ export type Snapshot = Selection & {
   available: boolean;
   repository: boolean;
   editor: boolean;
-  messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; steps?: Step[]; attachments?: AttachmentInfo[] }[];
+  messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; seconds?: number; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
   | { type: "objective"; text: string | null; paused: boolean }

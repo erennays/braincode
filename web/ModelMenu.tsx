@@ -5,7 +5,7 @@ import {
   accessLevels, favoriteKey, foldModels, favoritesKey, isTrusted, knownModels, loadFavorites, parseFavorite,
   providerCapabilities, providerNames, providerReadiness, providers, subagentSupported, type Choice, type Model,
 } from "./agents";
-import { ProviderBadge } from "./Badge";
+import { ProviderLogo } from "./Logo";
 import { writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { isDesktop } from "./WindowControls";
@@ -120,7 +120,7 @@ export function ModelMenu(props: Props) {
   return <>
     <button ref={button} type="button" className="model-button" popoverTarget={id} aria-haspopup="dialog"
       title={a.choose} aria-label={[a.choose, providerNames[choice.provider], model?.name, effort].filter(Boolean).join(" · ")}>
-      <ProviderBadge provider={choice.provider} />
+      <ProviderLogo provider={choice.provider} />
       <span className="truncate">{[currentProfile?.name, model?.name ?? choice.model].filter(Boolean).join(" · ") || providerNames[choice.provider]}</span>
       {effort && <small>{effort}</small>}
     </button>
@@ -145,7 +145,7 @@ export function ModelMenu(props: Props) {
         {providers.filter(item => !props.child || subagentSupported(agent, item)).filter(item => item !== "acp" || !agent?.acp || candidates.some(p => p.provider === "acp" && p.executable) || choice.provider === "acp").map(item =>
           <button key={item} type="button" aria-pressed={tab === item} title={providerNames[item]} aria-label={providerNames[item]}
             data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
-            <ProviderBadge provider={item} />
+            <ProviderLogo provider={item} />
           </button>)}
       </div>
       <div className="model-list">
@@ -187,7 +187,7 @@ export function ModelMenu(props: Props) {
               const favorite = favorites.includes(favoriteKey(row.provider, row.id));
               return <div className="model-row" key={row.provider + row.id}>
                 <button type="button" className="model-pick" aria-pressed={current} disabled={blocked || !!setup} onClick={() => pick(row)}>
-                  <ProviderBadge provider={row.provider} />
+                  <ProviderLogo provider={row.provider} />
                   <span className="truncate">{row.name}</span>
                   {current && <Icon name="check" />}
                   {isDesktop() && i < 9 && <kbd>{modifier}+{i + 1}</kbd>}

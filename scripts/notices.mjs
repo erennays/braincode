@@ -48,6 +48,10 @@ for (const [path, pkg] of Object.entries(npm.packages)) {
   add("npm", path.split("node_modules/").at(-1), pkg.version, pkg.license, pkg.dev ? null : path);
 }
 add("Cargo", "SQLite (bundled)", "3.55.0", "Public domain (https://sqlite.org/copyright.html)");
+// The logo paths in web/Logo.tsx are copied, so npm never installs this package.
+const logoLicense = readFileSync("scripts/lobehub-icons.LICENSE", "utf8").trim();
+lines.push("| Copied | @lobehub/icons-static-svg (provider logos) | 1.107.0 | MIT |");
+notices.set(logoLicense + "\n\nThe provider names and logos belong to their respective owners. BrainCode shows them only to identify the agent you choose. Their use implies no affiliation or endorsement.", ["@lobehub/icons-static-svg 1.107.0 (provider logos)"]);
 add("System", "agy CLI (optional, not bundled)", "Host installation", "Provider terms (https://antigravity.google/terms)");
 add("System", "copilot CLI (optional, not bundled)", "Host installation", "Provider terms (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)");
 add("System", "claude CLI (optional, not bundled)", "Host installation", "Provider terms (https://code.claude.com/docs/en/legal-and-compliance)");

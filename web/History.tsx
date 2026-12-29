@@ -104,29 +104,18 @@ export function History({ boundaries, language, clock, chat, messages, highlight
       {!messages.length && <div className="empty">
         <h1>{chat.title}</h1>
       </div>}
-      {messages.map((m, i) => <Fragment key={m.id}><article id={"message-" + m.id} className={m.status ? undefined : "mine"} tabIndex={-1}>
-        <div className="author">{m.status ? agentCopy[language].agent : t.you}
-          {m.plan && <small className="plan-tag">{planningCopy[language].plan} #{m.id}</small>}
-          {m.model && <small className="truncate">{m.model}</small>}
-          <time title={new Date(m.created * 1000).toLocaleString(language)} dateTime={new Date(m.created * 1000).toISOString()}>
-            {new Date(m.created * 1000).toLocaleString(language, { timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
-          </time>
-          <button className="square message-pin" aria-pressed={pins.has(m.id)}
-            title={pins.has(m.id) ? t.unpinMessage : t.pinMessage}
-            aria-label={pins.has(m.id) ? t.unpinMessage : t.pinMessage} onClick={() => toggle(m.id)}>
-            <Icon name="pin" />
-          </button>
-        </div>
+      {messages.map((m, i) => <Fragment key={m.id}><article id={"message-" + m.id} className={m.status ? undefined : "mine"} aria-label={m.status ? agentCopy[language].agent : t.you} tabIndex={-1}>
+        {m.plan && <small className="plan-tag">{planningCopy[language].plan} #{m.id}</small>}
         {m.attachments && <div className="sent-files">{m.attachments.map(file => <SentFile key={file.id} info={file} chat={chat.id} />)}</div>}
         {!m.body && m.attachments ? null : m.status && highlight?.id !== m.id
-          ? <Reply body={m.body} steps={m.steps} live={m.status === "running"} language={language} />
+          ? <Reply body={m.body} steps={m.steps} turn={{ created: m.created, seconds: m.seconds, status: m.status }} live={m.status === "running"} language={language} />
           : <div className="message-body">{highlight?.id === m.id ? <>
             {m.body.slice(0, highlight.start)}
             <mark id="message-match" tabIndex={-1}>{highlight.matched}</mark>
             {m.body.slice(highlight.start + highlight.matched.length)}
           </> : m.body}</div>}
         {m.objective && <ObjectiveBlock text={m.objective} language={language} />}
-        {m.status && m.status !== "complete" && <small role="status">{agentNotice(language, m.status)}</small>}
+        {m.status && !["complete", ...(m.steps?.length ? ["cancelled"] : [])].includes(m.status) && <small role="status">{agentNotice(language, m.status)}</small>}
         {m.steps?.some(step => step.status === "moved") && <Recovery language={language} chat={chat.id} reply={m.id} />}
         {m.checkpoint && m.status !== "running" && <Checkpoint chat={chat} message={m.id} language={language} state={m.checkpoint} />}
         <div className="history-actions">
@@ -136,6 +125,15 @@ export function History({ boundaries, language, clock, chat, messages, highlight
             <button className="square" title={t.resend} aria-label={t.resend} disabled={disabled} onClick={() => act({ type: "recall", message: m.id, latest: messages.at(-1)!.id, rewind: false })}><Icon name="refresh" /></button>
           </>}
           <button className="square" title={t.fork} aria-label={t.fork} disabled={disabled} onClick={() => preview(i, false)}><Icon name="branch" /></button>
+          <button className="square message-pin" aria-pressed={pins.has(m.id)}
+            title={pins.has(m.id) ? t.unpinMessage : t.pinMessage}
+            aria-label={pins.has(m.id) ? t.unpinMessage : t.pinMessage} onClick={() => toggle(m.id)}>
+            <Icon name="pin" />
+          </button>
+          <time title={new Date(m.created * 1000).toLocaleString(language)} dateTime={new Date(m.created * 1000).toISOString()}>
+            {new Date(m.created * 1000).toLocaleString(language, { timeStyle: "short", hour12: clock === "auto" ? undefined : clock === "12" })}
+          </time>
+          {m.model && <small className="truncate">{m.model}</small>}
         </div>
       </article>
         {boundaries?.includes(m.id) && <div className="session-boundary" role="separator">{language === "tr" ? "Yeni oturum" : "New session"}</div>}

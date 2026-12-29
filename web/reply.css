@@ -29,9 +29,12 @@
 .reply-actions { margin-top: 6px; margin-left: -6px; }
 .reply-actions button, .copy-text { gap: 6px; padding-inline: 7px; font-size: 12px; color: var(--muted); }
 .reply-actions button:hover, .copy-text:hover { color: var(--ink); }
-.copy-text .icon, .reply-actions .icon { width: 14px; height: 14px; }
+.wrap-lines { margin-left: auto; min-width: 28px; justify-content: center; }
+.wrap-lines[aria-pressed=true] { color: var(--accent); }
+.copy-text .icon, .wrap-lines .icon, .reply-actions .icon { width: 14px; height: 14px; }
 .copy-manual textarea { height: 25dvh; border: 1px solid var(--edge); font: 13px/1.6 var(--mono); padding: 10px; }
 .reply-code pre { margin: 0; padding: 13px 15px; overflow: auto; max-height: 65dvh; font: 13px/1.65 var(--mono); tab-size: 4; white-space: pre; overflow-wrap: normal; }
+[data-wrap] .reply-code:not([data-wrapped=false]) pre, .reply-code[data-wrapped=true] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .reply-table .table-scroll { overflow-x: auto; }
 .reply-table .table-tools { display: flex; justify-content: flex-end; padding-inline: 6px; border-bottom: 1px solid var(--line); }
 .reply table { border-collapse: collapse; font-size: 14px; width: 100%; }

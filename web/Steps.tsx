@@ -1,6 +1,7 @@
 import { Icon } from "./Icon";
 import { agentCopy } from "./agentCopy";
 import type { Language } from "./language";
+import { useEffect, useState } from "react";
 import type { Approval, Step } from "./workspaceApi";
 import "./steps.css";
 
@@ -46,7 +47,56 @@ export function timeline(body: string, steps: Step[]) {
   return parts;
 }
 
-export function StepGroup({ steps, live, language }: { steps: Step[]; live: boolean; language: Language }) {
+/** What a finished turn did, counted only from steps that report an outcome. */
+export function tally(steps: Step[]) {
+  const files = new Set<string>();
+  const count = { commands: 0, failed: 0, declined: 0 };
+  for (const step of steps) {
+    if (step.kind === "edit" && step.status === "done") for (const name of step.title.split(", ")) files.add(name);
+    if (step.kind === "command" && ["done", "failed"].includes(step.status)) count.commands++;
+    if (step.status === "failed") count.failed++;
+    if (["declined", "blocked"].includes(step.status)) count.declined++;
+  }
+  return { files: files.size, ...count };
+}
+
+export function duration(seconds: number, language: Language) {
+  const [hour, minute, second] = language === "tr" ? [" sa", " dk", " sn"] : ["h", "m", "s"];
+  const whole = Math.max(0, Math.floor(seconds));
+  if (whole < 60) return whole + second;
+  if (whole < 3600) return Math.floor(whole / 60) + minute + (whole % 60 ? " " + whole % 60 + second : "");
+  return Math.floor(whole / 3600) + hour + (whole % 3600 >= 60 ? " " + Math.floor(whole % 3600 / 60) + minute : "");
+}
+
+export type Turn = { created: number; seconds?: number; status: string };
+
+export function LiveTurn({ created, language }: { created: number; language: Language }) {
+  const [now, tick] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) tick(Date.now() / 1000); }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <div className="turn-summary">{agentCopy[language].turn.live.replace("#", duration(now - created, language))}</div>;
+}
+
+export function TurnSummary({ turn, steps, open, toggle, language }: {
+  turn: Turn; steps: Step[]; open: boolean; toggle: () => void; language: Language;
+}) {
+  const t = agentCopy[language].turn;
+  const done = tally(steps);
+  const state = turn.status === "complete" ? "worked" : turn.status === "cancelled" ? "stopped" : "failed";
+  const count = (n: number, one: string, many: string) => n > 0 && (n === 1 ? one : many.replace("#", String(n)));
+  const parts = [count(done.files, t.file, t.files), count(done.commands, t.command, t.commands)].filter(Boolean);
+  const trouble = [count(done.failed, t.failedStep, t.failedSteps), count(done.declined, t.declinedStep, t.declinedSteps)].filter(Boolean);
+  return <button type="button" className="turn-summary" aria-expanded={open} onClick={toggle}>
+    <span>{turn.seconds === undefined ? t.plain[state] : t[state].replace("#", duration(turn.seconds, language))}</span>
+    {parts.length > 0 && <span>{parts.join(", ")}</span>}
+    {trouble.length > 0 && <span className="turn-trouble">{trouble.join(", ")}</span>}
+    <Icon name="right" />
+  </button>;
+}
+
+export function StepGroup({ steps, language }: { steps: Step[]; language: Language }) {
   const a = agentCopy[language];
   const rows = steps.map((step, i) => {
     const row = <>
@@ -58,7 +108,7 @@ export function StepGroup({ steps, live, language }: { steps: Step[]; live: bool
       : <div key={i} className="step">{row}</div>;
   });
   if (steps.length < 5) return <div className="steps">{rows}</div>;
-  return <details className="steps" open={live}>
+  return <details className="steps" open>
     <summary><Icon name="right" />{a.stepCount.replace("#", String(steps.length))}</summary>{rows}
   </details>;
 }

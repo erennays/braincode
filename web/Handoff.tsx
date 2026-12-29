@@ -9,13 +9,13 @@ import type { AgentStatus, Provider, Snapshot } from "./workspaceApi";
 
 const copy = {
   en: { review: "Review handoff", attached: "Handoff ready", remove: "Remove", cancel: "Cancel", use: "Include once",
-    context: "Context", unavailable: "Capacity unavailable", remaining: "tokens left", turns: "Session turns",
+    context: "Context", remaining: "tokens left",
     estimated: "Estimate based on the last model request", fresh: "New session", next: "Connect to review a handoff before sending.",
     reset: "Close the current agent session? Your draft, queue and history stay here. No message will be sent. The next session only receives prior messages if you include a handoff.",
     brief: "Short excerpt", full: "Recent history",
     hint: "Check the original task and recent messages for secrets. Add decisions, tests and remaining work. Only this text will accompany your next request. Previous attachments, local notes and tool activity are excluded." },
   tr: { review: "Görev devrini incele", attached: "Devir hazır", remove: "Kaldır", cancel: "Vazgeç", use: "Bir kez ekle",
-    context: "Bağlam", unavailable: "Kapasite bilinmiyor", remaining: "token kaldı", turns: "Oturumdaki istekler",
+    context: "Bağlam", remaining: "token kaldı",
     estimated: "Son model isteğine dayalı tahmin", fresh: "Yeni oturum", next: "Göndermeden önce devri incelemek için bağlan.",
     reset: "Mevcut ajan oturumu kapatılsın mı? Taslağın, kuyruğun ve geçmişin korunacak. Mesaj gönderilmeyecek. Yeni oturuma önceki mesajlardan yalnızca görev devrine eklediklerin aktarılacak.",
     brief: "Kısa alıntı", full: "Yakın geçmiş",
@@ -161,10 +161,10 @@ export function Handoff({ state, project, messages, provider, language, value, c
 export function ContextUse({ session, language }: { session: AgentStatus; language: Language }) {
   const t = copy[language];
   const c = session.context;
+  if (!c) return null;
   const estimate = session.provider === "codex";
-  const title = [t.turns + " · " + session.turns, c ? (c.size - c.used).toLocaleString(language) + " " + t.remaining : t.unavailable,
-    c && estimate ? t.estimated : ""].filter(Boolean).join(" · ");
+  const title = [(c.size - c.used).toLocaleString(language) + " " + t.remaining, estimate ? t.estimated : ""].filter(Boolean).join(" · ");
   return <small className="context-window" title={title} aria-label={title}>
-    {c ? <>{estimate && "≈"}{Math.round(100 * c.used / c.size)}%<meter max={c.size} value={c.used} aria-label={t.context} /></> : "↻ " + session.turns}
+    {estimate && "≈"}{Math.round(100 * c.used / c.size)}%<meter max={c.size} value={c.used} aria-label={t.context} />
   </small>;
 }

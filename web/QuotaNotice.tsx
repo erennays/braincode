@@ -1,6 +1,6 @@
 import { profileKey } from "./Profiles";
 import { useRef, useState } from "react";
-import { ProviderBadge } from "./Badge";
+import { ProviderLogo } from "./Logo";
 import { providerNames, type Choice } from "./agents";
 import type { Language } from "./language";
 import { alternatives, quota, useQuotaTime } from "./quota";
@@ -77,7 +77,7 @@ export function QuotaNotice({ request, agent, choice, model, language, disabled,
           : tr ? "Aynı sağlayıcı" : "Same provider"}</h3>
         {list.map(item => <button type="button" key={item.profile} className="quota-option"
           aria-pressed={item.profile === selected?.profile} onClick={() => select(item)}>
-          <ProviderBadge provider={item.provider} />
+          <ProviderLogo provider={item.provider} />
           <span>{providerNames[item.provider]} · {row(item.profile)?.name}
             {item.preferred && (tr ? " · Yedek" : " · Preferred")}
             <small>{item.required ? tr ? "Model seçimi gerekli" : "Choose a model"

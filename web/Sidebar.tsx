@@ -80,7 +80,7 @@ export function Sidebar(props: Props) {
         <button className="project-name" title={p.folder} aria-current={p.id === current.project && !current.chat} onClick={() => select(p.id)}>
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
-          {all.some(c => ["approval", "question"].includes(activity[c.id]?.status)) && <QuestionBadge language={language} />}
+          {all.some(c => !(open && visible.includes(c)) && ["approval", "question"].includes(activity[c.id]?.status)) && <QuestionBadge language={language} />}
           {p.shared && <span title={t.badge} aria-label={t.badge} role="img"><Icon name="folder" /></span>}
           {p.pinned && <Icon name="pin" />}
           {!!all.length && <small>{all.length}</small>}

@@ -34,6 +34,9 @@ pub struct Overview {
     divergence: Option<String>,
     remote: Option<String>,
     changes: Vec<Change>,
+    /// Added and removed lines in tracked files, compared with the last commit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lines: Option<[u64; 2]>,
     history: Vec<Commit>,
 }
 
@@ -216,6 +219,17 @@ pub(super) fn repository(project: i64, chat: Option<i64>, folder: &str) -> Resul
         .ok_or(Error::Folder)
 }
 
+/// Binary files report dashes instead of counts and add nothing.
+fn totals(numstat: &str) -> [u64; 2] {
+    let mut sum = [0; 2];
+    for entry in numstat.split_terminator('\0') {
+        for (total, count) in sum.iter_mut().zip(entry.split('\t')) {
+            *total += count.parse::<u64>().unwrap_or(0);
+        }
+    }
+    sum
+}
+
 fn inspect(input: Request) -> Result<View> {
     let root = repository(input.project, input.chat, &input.folder)?;
     let revision = match input.revision {
@@ -273,6 +287,10 @@ fn inspect(input: Request) -> Result<View> {
         .split_terminator('\0')
         .any(|entry| entry == "# branch.oid (initial)")
     {
+        if !view.changes.is_empty() {
+            args.extend(["--numstat", "-z", "HEAD", "--"]);
+            view.lines = run(&root, &args).ok().map(|text| totals(&text));
+        }
         let log = run(
             &root,
             &["log", "--max-count=100", "--format=%H%x00%s", "-z", "--"],
@@ -469,6 +487,15 @@ pub async fn handle(Json(input): Json<Request>) -> Result<Json<View>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_totals_skip_binary_files() {
+        assert_eq!(
+            totals("4\t1\ta\tb.txt\0-\t-\tlogo.png\x002\t0\tc\0"),
+            [6, 1]
+        );
+        assert_eq!(totals(""), [0, 0]);
+    }
 
     #[test]
     fn keeps_both_sides_of_a_change_and_literal_names() {

@@ -2,7 +2,7 @@ import { Fragment, lazy, memo, Suspense, useState, type ComponentType, type Reac
 import { marked, type MarkedToken, type Token, type Tokens } from "marked";
 import { CopyText } from "./CopyText";
 import { Icon } from "./Icon";
-import { StepGroup, timeline } from "./Steps";
+import { LiveTurn, StepGroup, timeline, TurnSummary, type Turn } from "./Steps";
 import { isDesktop } from "./WindowControls";
 import type { Language } from "./language";
 import type { Step } from "./workspaceApi";
@@ -10,14 +10,19 @@ import "./reply.css";
 
 const Syntax = lazy<ComponentType<{ name: string; text: string }>>(() => import("./Syntax").catch(() => ({ default: ({ text }: { text: string }) => text })));
 const labels = {
-  en: { source: "Show source", formatted: "Show formatted", code: "Code" },
-  tr: { source: "Kaynağı göster", formatted: "Biçimli göster", code: "Kod" },
+  en: { source: "Show source", formatted: "Show formatted", code: "Code", wrap: "Wrap long lines" },
+  tr: { source: "Kaynağı göster", formatted: "Biçimli göster", code: "Kod", wrap: "Uzun satırları kaydır" },
 };
 
 function CodeBlock({ name, text, language }: { name: string; text: string; language: Language }) {
   const tag = name.trim().split(/\s+/, 1)[0].toLowerCase();
-  return <div className="reply-code">
-    <div><span className="truncate">{tag || labels[language].code}</span>
+  const [wrap, setWrap] = useState<boolean>();
+  const preferred = () => typeof document !== "undefined" && "wrap" in document.documentElement.dataset;
+  const t = labels[language];
+  return <div className="reply-code" data-wrapped={wrap}>
+    <div><span className="truncate">{tag || t.code}</span>
+      <button type="button" className="wrap-lines" title={t.wrap} aria-label={t.wrap} aria-pressed={wrap ?? preferred()}
+        onClick={() => setWrap(!(wrap ?? preferred()))}><Icon name="wrap" /></button>
       <CopyText text={text} kind="code" language={language} /></div>
     <pre tabIndex={0} dir="ltr"><code>{tag && text.length <= 32768
       ? <Suspense fallback={text}><Syntax name={tag} text={text} /></Suspense>
@@ -110,16 +115,20 @@ export const Markdown = memo(function Markdown({ body, language }: { body: strin
   return <div className="message-body">{body}</div>;
 });
 
-export function Reply({ body, language, steps, live = false }: {
-  body: string; language: Language; steps?: Step[]; live?: boolean;
+export function Reply({ body, language, steps, turn, live = false }: {
+  body: string; language: Language; steps?: Step[]; turn?: Turn; live?: boolean;
 }) {
   const [source, toggle] = useState(false);
+  const [open, expand] = useState(false);
   const t = labels[language];
+  const summary = !live && turn && steps?.length;
   const parts = steps?.length ? timeline(body, steps) : [body];
   return <>
+    {live && turn && <LiveTurn created={turn.created} language={language} />}
+    {summary && <TurnSummary turn={turn} steps={steps} open={open} toggle={() => expand(!open)} language={language} />}
     {source ? <div className="message-body">{body}</div> : parts.map((part, i) => typeof part === "string"
       ? <Markdown key={i} body={part} language={language} />
-      : <StepGroup key={i} steps={part} live={live} language={language} />)}
+      : (!summary || open) && <StepGroup key={i} steps={part} language={language} />)}
     {body && !live && <div className="reply-actions">
       <CopyText text={body} language={language} kind="source" />
       <button type="button" title={source ? t.formatted : t.source} aria-label={source ? t.formatted : t.source} aria-pressed={source} onClick={() => toggle(!source)}>
