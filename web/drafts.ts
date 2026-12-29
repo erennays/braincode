@@ -9,6 +9,7 @@ const open = new Map<number, DraftStore>();
 class DraftStore {
   private data: Draft = { body: "", files: [], state: "loading" };
   private version = 0;
+  get savedVersion() { return this.data.state === "saved" ? this.version : undefined; }
   private persisted: Held[] = [];
   private listeners = new Set<() => void>();
   private saving = false;

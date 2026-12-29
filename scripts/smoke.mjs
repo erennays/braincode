@@ -1735,7 +1735,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1745,7 +1745,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1754,7 +1754,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1764,7 +1764,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
@@ -1776,12 +1776,19 @@ test("database upgrades require a readable snapshot and reject newer stores", as
       VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
     PRAGMA user_version=28`);
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
   assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
   const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
   t.after(() => old.close());
   assert.equal(old.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
+  db.exec("DROP TABLE chat_activity; PRAGMA user_version=29");
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 30);
+  const v29 = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v29-"))), { readOnly: true });
+  t.after(() => v29.close());
+  assert.equal(v29.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+  assert.equal(v29.prepare("PRAGMA user_version").get().user_version, 29);
   assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);
   assert.equal(saved.prepare("SELECT body FROM followups").get().body, "Legacy");
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
@@ -3573,4 +3580,34 @@ test("phone commands bind sessions, permissions, decisions and durable queue rec
   await race(reconnect, () => admin("revoke", { id }), 401);
   await control(reconnect, 401);
   await phone("close");
+});
+
+test("first send retries keep one conversation, its manual title and its draft until acceptance", { timeout: 20000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { agent, work, call, settle } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "session"]),
+  });
+  await work();
+  await work({ type: "add", name: "First", folder: null, shared: false });
+  const first = { id: crypto.randomUUID(), body: "", files: [{ name: "readme.txt", mime: "text/plain", data: "Hello" }] };
+  const action = { type: "newChat", title: "readme.txt", first };
+  await work(action);
+  const { chat, projects } = await call("workspace", { action: { type: "load" } });
+  const draft = () => call("draft", { folder: projects[0].folder });
+  await work({ type: "rename", title: "Manual" });
+  const retry = await call("workspace", { action, revision: 0, chat: null });
+  assert.equal(retry.chat, chat);
+  assert.deepEqual(retry.chats.map(c => c.title), ["Manual"]);
+  await agent("connect", { provider: "codex" });
+  assert.equal((await settle()).phase, "ready");
+  await work();
+  const prompt = { provider: "codex", body: "", files: first.files, draft_version: 1, model: "small" };
+  await agent("prompt", { ...prompt, effort: "invalid" }, 400);
+  assert.deepEqual((await draft()).files, first.files);
+  await agent("prompt", prompt);
+  await settle();
+  assert.deepEqual((await draft()).files, []);
+  assert.equal((await work()).length, 2);
+  await agent("prompt", prompt, 409);
+  assert.equal((await work()).length, 2);
 });

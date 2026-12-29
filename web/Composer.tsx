@@ -28,6 +28,8 @@ import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provi
 import { workspaceCopy } from "./workspaceCopy";
 
 type Props = {
+  firstSend: boolean;
+  consumed: () => void;
   actions?: HTMLElement | null;
   visit: (chat: number) => void;
   state: Snapshot;
@@ -39,7 +41,7 @@ type Props = {
   refresh: (state: Snapshot) => void;
 };
 
-export function Composer({ actions, visit, state, folder, language, busy, modifier, save, refresh }: Props) {
+export function Composer({ firstSend, consumed, actions, visit, state, folder, language, busy, modifier, save, refresh }: Props) {
   const [plus, setPlus] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState<HTMLDivElement | null>(null);
   const t = workspaceCopy[language];
@@ -122,7 +124,8 @@ export function Composer({ actions, visit, state, folder, language, busy, modifi
       if (action.type === "prompt" || action.type === "enqueue") {
         setHeld(false);
         setTransfer(undefined);
-        store.edit({ body: "", files: [] });
+        if (action.type === "prompt" && action.draft_version) await store.load();
+        else store.edit({ body: "", files: [] });
         setFileError(undefined);
       }
       if (sequence !== generation.current) return undefined;
@@ -184,6 +187,7 @@ export function Composer({ actions, visit, state, folder, language, busy, modifi
       return next;
     } catch (cause) {
       if (sequence === generation.current) {
+        if (action.type === "prompt" && action.draft_version) await store.load();
         // A decision can arrive after the agent withdrew its request.
         if (action.type === "decide" || (action.type === "answer" && cause instanceof Error && cause.message === "stale")) {
           inFlight.current = false;
@@ -234,7 +238,7 @@ export function Composer({ actions, visit, state, folder, language, busy, modifi
     }
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
-    await request({ type: "prompt", profile:key, provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
+    await request({ type: "prompt", draft_version: !state.messages.length ? store.savedVersion || undefined : undefined, profile:key, provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
       files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
   }
 
@@ -334,6 +338,15 @@ export function Composer({ actions, visit, state, folder, language, busy, modifi
       menu.current?.showPopover();
     }
   }
+
+  const begin = useEffectEvent(() => {
+    consumed();
+    // Only send the newly created, unchanged draft in this mounted view. Never replay on reload.
+    if (store.savedVersion === 1 && !state.messages.length && canWrite && allowed) send();
+  });
+  useEffect(() => {
+    if (firstSend && agent && !busy && draftState === "saved") begin();
+  }, [firstSend, agent, busy, draftState]);
 
   const check = useEffectEvent(() => { void request({ type: "status" }); });
   useEffect(() => {

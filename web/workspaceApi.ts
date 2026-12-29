@@ -39,7 +39,7 @@ export type Action =
   | { type: "edit"; name: string; folder: string; shared: boolean }
   | { type: "root"; folder: string | null }
   | { type: "archiveChat" | "archiveProject" | "pin" | "pinChat" | "completionException"; value: boolean }
-  | { type: "newChat" | "rename"; parent?: number; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
+  | { type: "newChat" | "rename"; first?: import("./firstDraft").FirstDraft; parent?: number; title: string; checkout?: { kind: "new"; base: string; branch: string } | { kind: "existing"; folder: string } }
   | { type: "recall"; message: number; latest: number; rewind: boolean }
   | { type: "fork"; message: number; title: string }
   | { type: "message"; body: string };
@@ -170,7 +170,7 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "status" | "rescan" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean }
-  | { type: "prompt"; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
+  | { type: "prompt"; draft_version?: number; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
   post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });

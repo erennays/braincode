@@ -239,6 +239,7 @@ impl Pool {
                         files: vec![],
                     },
                     "ready" => super::Action::Prompt {
+                        draft_version: None,
                         body,
                         provider: Some(s.provider),
                         access: Some(s.access),

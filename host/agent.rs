@@ -103,6 +103,7 @@ enum Action {
         session: String,
     },
     Prompt {
+        draft_version: Option<i64>,
         #[serde(default)]
         provider: Option<Provider>,
         #[serde(default)]
@@ -840,6 +841,24 @@ fn start(
     if workspace::effective_folder(&tx, request.project, Some(request.chat))? != folder {
         return Err(Error::Stale);
     }
+    if let Action::Prompt {
+        draft_version: Some(version),
+        ..
+    } = request.action
+        && tx.execute(
+            "UPDATE drafts SET version=version+1,body='',files='[]'
+            WHERE chat=? AND version=? AND body=? AND files=? AND folder=?",
+            params![
+                request.chat,
+                version,
+                body,
+                crate::outbox::encode(files)?,
+                folder
+            ],
+        )? != 1
+    {
+        return Err(Error::Stale);
+    }
     let inserted=tx.execute(
         "INSERT INTO messages(chat,body) SELECT id,? FROM chats WHERE id=? AND project=? AND archived=0",
         params![body,request.chat,request.project])?;
@@ -1313,6 +1332,7 @@ fn dispatch_locked(
         queued = Some((id, next.batch, next.objective));
         batch = Some(next.batch);
         request.action = Action::Prompt {
+            draft_version: None,
             provider: Some(s.status.provider),
             plan: next.plan,
             handoff: match request.action {
@@ -1648,6 +1668,7 @@ fn dispatch_locked(
             access,
             files,
             run,
+            ..
         } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "ready" || s.client.is_none() {
@@ -2100,6 +2121,7 @@ impl Pool {
             return Err("quotaReached");
         }
         send(&|| Action::Prompt {
+            draft_version: None,
             provider: Some(task.provider),
             plan: false,
             handoff: None,
@@ -2289,7 +2311,13 @@ pub async fn handle(
             _ => None,
         };
         let scan = matches!(request.action, Action::Rescan);
-        let status = dispatch(pool.clone(), request)?;
+        let preview = chat == 0 && matches!(request.action, Action::Status | Action::Rescan);
+        let status = if preview {
+            let discovery = pool.0.lock().map_err(|_| Error::Agent)?.discovery(scan);
+            Status::offline(Provider::Acp, None, discovery)
+        } else {
+            dispatch(pool.clone(), request)?
+        };
         let db = workspace::connection(&folders::data_dir()?)?;
         let queue = outbox::list(&db, chat)?;
         let limits = usage::windows(&db).unwrap_or_default();
@@ -2317,7 +2345,7 @@ pub async fn handle(
         Ok(Json(Response {
             selection_version: selection_version(&db, chat)?,
             alternatives,
-            selected: selected(&db, chat)?,
+            selected: if preview { None } else { selected(&db, chat)? },
             profiles,
             children: children(&db, &pool, chat)?,
             status,

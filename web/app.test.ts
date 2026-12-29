@@ -324,3 +324,12 @@ test("a reviewed queue resume never reconnects and sends without its handoff", (
   expect(resumeRoute(live, "read")).toBe("connect");
   expect(resumeRoute(live, "ask")).toBe("send");
 });
+
+import { firstTitle } from "./firstDraft";
+
+test("a conversation takes a short Unicode title from the first nonempty line or attachment", () => {
+  expect(firstTitle("\n\t \r\n  İki   kelime\t daha \nignored")).toBe("İki kelime daha");
+  expect(firstTitle("   ", "deneme.txt")).toBe("deneme.txt");
+  expect(firstTitle("word ".repeat(11) + "another")).toBe("word ".repeat(11).trim());
+  expect(firstTitle("🙂".repeat(61))).toBe("🙂".repeat(60));
+});

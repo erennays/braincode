@@ -17,6 +17,7 @@ type Tab = Provider | "favorites";
 type Row = Model & { provider: Provider };
 
 type Props = {
+  preview?: boolean;
   project: number;
   ownTree: boolean;
   child: boolean;
@@ -198,7 +199,7 @@ export function ModelMenu(props: Props) {
             })}
             {rows.length < matches.length && <button type="button" className="model-more" onClick={() => showAll(true)}>
               {a.showMore} · {matches.length - rows.length}</button>}
-            {provider && candidates.some(p => profileKey(p) === scope(provider)) && connected !== provider && <div className="model-connect">
+            {!props.preview && provider && candidates.some(p => profileKey(p) === scope(provider)) && connected !== provider && <div className="model-connect">
               {ask && <>
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>

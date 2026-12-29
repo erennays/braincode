@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState } from "react";
+import { ActionMenu, menuKeys } from "./ActionMenu";
+import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
+import { accessLevels, knownModels, loadChoice, planSupported, providerCapabilities, resolveChoice, type Choice } from "./agents";
+import { HeldFiles } from "./Attachments";
+import { maxFiles, prepare } from "./fileData";
+import { firstTitle, projectDrafts, type FirstDraft } from "./firstDraft";
+import { Icon } from "./Icon";
+import type { Language } from "./language";
+import { ModelMenu } from "./ModelMenu";
+import { eligible, profileKey } from "./Profiles";
+import { checkout, Worktree } from "./Worktree";
+import { post, type Action, type AgentStatus, type Project } from "./workspaceApi";
+import { workspaceCopy } from "./workspaceCopy";
+import { createPortal } from "react-dom";
+
+export function NewConversation({ project, language, modifier, busy, start }: {
+  project: Project; language: Language; modifier: string; busy: boolean;
+  start: (action: Extract<Action, { title: string }>, choice: Choice) => Promise<boolean>;
+}) {
+  const tr = language === "tr";
+  const t = workspaceCopy[language], a = agentCopy[language];
+  const [draft, setDraft] = useState<FirstDraft>();
+  const [agent, setAgent] = useState<AgentStatus>();
+  const [choice, choose] = useState<Choice>(() => loadChoice(0) ?? { provider: "codex", model: null, access: "ask" });
+  const [plus, setPlus] = useState<HTMLDivElement | null>(null);
+  const [error, fail] = useState("");
+  const [reading, setReading] = useState(false);
+  const submitting = useRef(false);
+  const db = useRef<IDBDatabase>(undefined);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const goal = useRef<HTMLDialogElement>(null);
+  const key = choice.profile ?? choice.provider;
+  const models = knownModels(key);
+  const model = models?.find(m => m.id === choice.model);
+  const allowed = agent?.profiles?.some(p => profileKey(p) === key && eligible(p, project.id));
+  const locked = busy || reading || !draft;
+  const supported = planSupported(providerCapabilities(agent, choice.provider));
+  const storageError = tr ? "Taslak bu cihazda saklanamadı." : "Could not save this draft on this device.";
+
+  function scan() {
+    post<AgentStatus>("agent", { type: "rescan", project: project.id, chat: 0 })
+      .then(status => { setAgent(status); fail(""); }).catch(() => fail(t.refresh));
+  }
+  useEffect(() => {
+    scan();
+    let disposed = false;
+    projectDrafts().then(database => {
+      if (disposed) return database.close();
+      db.current = database;
+      const read = database.transaction("projects").objectStore("projects").get(project.id);
+      read.onsuccess = () => {
+        if (!disposed) setDraft(read.result ?? { id: crypto.randomUUID(), body: "", files: [] });
+      };
+      read.onerror = () => fail(storageError);
+    }).catch(() => fail(storageError));
+    return () => { disposed = true; db.current?.close(); };
+  }, [project.id]);
+  function edit(change: Partial<FirstDraft>) {
+    if (!draft) return;
+    const next = { ...draft, ...change };
+    setDraft(next);
+    const tx = db.current!.transaction("projects", "readwrite");
+    tx.objectStore("projects").put(next, project.id);
+    tx.onabort = () => fail(storageError);
+  }
+  async function attach(list: FileList) {
+    if (!draft || locked) return;
+    setReading(true);
+    fail("");
+    try {
+      if (list.length + draft.files.length > maxFiles) throw Error("fileCount");
+      const files = await Promise.all(Array.from(list, prepare));
+      edit({ files: [...draft.files, ...files].map((file, key) => ({ ...file, key })) });
+    } catch (cause) { fail(agentNotice(language, cause instanceof Error ? cause.message : "fileUnsupported")); }
+    finally { setReading(false); }
+  }
+  const title = firstTitle(draft?.body ?? "", draft?.files[0]?.name);
+  return <section className="new-conversation">
+    <h1>{tr ? project.name + " projesinde ne yapalım?" : "What shall we do in " + project.name + "?"}</h1>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      if (!draft || !title || locked || !allowed || submitting.current) return;
+      submitting.current = true;
+      const database = db.current!;
+      const action = { type: "newChat" as const, title, first: draft, checkout: checkout(new FormData(event.currentTarget)) };
+      try {
+        if (await start(action, choice)) database.transaction("projects", "readwrite").objectStore("projects").delete(project.id);
+      } finally { submitting.current = false; }
+    }}>
+      <div className="composer" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+        {!!draft?.files.length && <HeldFiles files={draft.files} language={language}
+          remove={locked ? undefined : key => edit({ files: draft.files.filter(f => f.key !== key) })} />}
+        <textarea autoFocus ref={input} aria-label={t.message} placeholder={t.message} maxLength={120000}
+          readOnly={locked} value={draft?.body ?? ""} onChange={e => edit({ body: e.target.value })}
+          onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void attach(e.clipboardData.files); } }}
+          onKeyDown={e => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey || matchMedia("(pointer: fine)").matches)) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }} />
+        <input hidden type="file" multiple ref={picker} onChange={e => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
+        {error && <button type="button" className="agent-notice" onClick={scan}>{error}</button>}
+        {agent && !allowed && <small role="alert">{a.profileUnavailable}</small>}
+        <div className="composer-controls">
+          <ActionMenu label={tr ? "Ekle" : "Add"} slot={setPlus} />
+          {plus && createPortal(<div onKeyDown={menuKeys} onClickCapture={e => {
+            if ((e.target as Element).closest("button")) {
+              const menu = plus.closest("details")!;
+              menu.open = false;
+              menu.querySelector("summary")?.focus();
+            }
+          }}>
+            <button type="button" disabled={locked} onClick={() => picker.current?.click()}><Icon name="clip" />{a.attach}</button>
+            <button type="button" disabled={locked || !supported} onClick={() => choose({ ...choice, plan: !choice.plan, access: "read" })}>
+              Plan {!supported && <small>Codex · Claude · Copilot</small>}</button>
+            <button type="button" disabled={locked} onClick={() => goal.current?.showModal()}>{tr ? "Hedef" : "Goal"}</button>
+            <small>{tr ? "İlk mesajdan sonra" : "After the first message"}</small>
+            <button type="button" disabled>{tr ? "Karşılaştır" : "Compare"}</button>
+            <button type="button" disabled>Brain</button>
+            <button type="button" disabled>{tr ? "Kayıtlı taslaklar" : "Saved drafts"}</button>
+          </div>, plus)}
+          {choice.plan && <button className="mode-chip" type="button" onClick={() => choose({ ...choice, plan: false })}>Plan ×</button>}
+          {draft?.objective && <button className="mode-chip" type="button" title={draft.objective}
+            onClick={() => edit({ objective: undefined })}>{tr ? "Hedef" : "Goal"} ×</button>}
+          <div className="submit-actions">
+            <ModelMenu preview project={project.id} ownTree={false} child={false} language={language} menu={menu} agent={agent}
+              folder={project.folder} choice={choice} model={model} effort={choice.effort ?? model?.defaultEffort}
+              modelsOf={p => knownModels(p === choice.provider ? key : p)} waiting={false} locked={locked} sending={false}
+              fresh={false} modifier={modifier} pick={next => choose(resolveChoice(choice, next, providerCapabilities(agent, next.provider), false).choice)}
+              rescan={scan} connect={() => {}} disconnect={() => {}} />
+            <button className="send" aria-label={a.send} title={a.send} disabled={locked || !title || !allowed}><Icon name="up" /></button>
+          </div>
+        </div>
+      </div>
+      <div className="first-options">
+        <Worktree project={project} language={language} showFolder />
+        <select aria-label={a.access} value={choice.access} title={accessHelp(language, choice.provider, choice.access)}
+          disabled={locked || choice.plan} onChange={e => choose({ ...choice, access: e.target.value as Choice["access"] })}>
+          {accessLevels.map(level => <option key={level} value={level}>{a.levels[level]}</option>)}
+        </select>
+      </div>
+    </form>
+    <dialog ref={goal}><form onSubmit={e => {
+      e.preventDefault();
+      edit({ objective: String(new FormData(e.currentTarget).get("goal")).trim() || undefined });
+      goal.current?.close();
+      input.current?.focus();
+    }}>
+      <label>{tr ? "Hedef" : "Goal"}<textarea name="goal" maxLength={2000} /></label>
+      <button className="primary">{t.save}</button>
+    </form></dialog>
+  </section>;
+}

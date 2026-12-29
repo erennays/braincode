@@ -19,7 +19,7 @@ export function checkout(form: FormData) {
   if (folder) return { kind: "existing" as const, folder: String(folder) };
 }
 
-export function Worktree({ project, language }: { project: Project; language: Language }) {
+export function Worktree({ project, language, showFolder }: { showFolder?: boolean; project: Project; language: Language }) {
   const t = copy[language];
   const [options, setOptions] = useState<Options>();
   const [choice, choose] = useState("");
@@ -30,7 +30,7 @@ export function Worktree({ project, language }: { project: Project; language: La
       .then(setOptions).catch(() => setOptions(undefined));
     return () => controller.abort();
   }, [project.id, project.folder]);
-  if (!options || (!options.branches.length && !options.folders.length)) return null;
+  if (!options || (!options.branches.length && !options.folders.length)) return showFolder ? <small title={project.folder}>{t.shared}</small> : null;
   const separator = options.parent.includes("\\") ? "\\" : "/";
   return <>
     <label htmlFor="checkout">{t.folder}</label>

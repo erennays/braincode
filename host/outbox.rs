@@ -157,7 +157,7 @@ pub async fn shelf(Json(input): Json<Shelf>) -> Result<Json<Value>> {
     }).await.map_err(|_| Error::Storage)?
 }
 
-fn encode(files: &[Attachment]) -> Result<String> {
+pub(crate) fn encode(files: &[Attachment]) -> Result<String> {
     attachments::check(files)?;
     serde_json::to_string(files).map_err(|_| Error::Invalid)
 }

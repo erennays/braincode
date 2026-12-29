@@ -406,7 +406,9 @@ async fn routes(
         .route("/api/attachment", post(attachments::handle))
         .route(
             "/api/workspace",
-            post(workspace::workspace).with_state((agents, terminals.clone())),
+            post(workspace::workspace)
+                .layer(DefaultBodyLimit::max(attachments::MAX_REQUEST))
+                .with_state((agents, terminals.clone())),
         )
         .route(
             "/api/terminal",

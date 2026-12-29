@@ -85,6 +85,14 @@ impl IntoResponse for Error {
 }
 
 #[derive(Deserialize)]
+struct FirstDraft {
+    id: String,
+    body: String,
+    files: Vec<crate::attachments::Attachment>,
+    objective: Option<String>,
+}
+
+#[derive(Deserialize)]
 pub struct Request {
     revision: Option<i64>,
     project: Option<i64>,
@@ -130,6 +138,7 @@ enum Action {
     },
     RemoveProject,
     NewChat {
+        first: Option<FirstDraft>,
         parent: Option<i64>,
         checkout: Option<crate::worktree::Choice>,
         title: String,
@@ -487,6 +496,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             title: name,
             checkout,
             parent,
+            first,
         } => {
             if let Some(owner) = parent
                 && (*owner != chat || !db.query_row(
@@ -497,6 +507,24 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             }
             let source = current_folder(db, project)?;
             folders::resolve(&source)?;
+            let initial = first
+                .as_ref()
+                .map(|draft| {
+                    if parent.is_some()
+                        || draft.id.len() != 36
+                        || draft.body.chars().count() > 120_000
+                        || (draft.body.trim().is_empty() && draft.files.is_empty())
+                        || draft.objective.as_ref().is_some_and(|text| {
+                            text.trim().is_empty()
+                                || text.chars().count() > 2000
+                                || text.contains('\0')
+                        })
+                    {
+                        return Err(Error::Invalid);
+                    }
+                    crate::outbox::encode(&draft.files)
+                })
+                .transpose()?;
             db.execute(
                 "INSERT INTO chats(project,title,parent) VALUES(?,?,?)",
                 params![project, title(name)?, parent],
@@ -504,6 +532,23 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             let id = db.last_insert_rowid();
             if let Some(choice) = checkout {
                 crate::worktree::assign(db, id, &source, choice)?;
+            }
+            if let (Some(draft), Some(files)) = (first, initial) {
+                let folder = effective_folder(db, project, Some(id))?;
+                db.execute(
+                    "INSERT INTO chat_activity(chat, first_request) VALUES (?,?)",
+                    params![id, draft.id],
+                )?;
+                db.execute(
+                    "INSERT INTO drafts(chat,folder,version,body,files) VALUES(?,?,1,?,?)",
+                    params![id, folder, draft.body, files],
+                )?;
+                if let Some(text) = &draft.objective {
+                    db.execute(
+                        "INSERT INTO objectives(chat,text,paused) VALUES(?,?,0)",
+                        params![id, text],
+                    )?;
+                }
             }
             request.chat = Some(id);
             1
@@ -760,6 +805,22 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     } else {
         TransactionBehavior::Deferred
     })?;
+    // A lost creation response must not create a second worktree or rename the first chat.
+    if let Action::NewChat {
+        first: Some(first), ..
+    } = &request.action
+        && let Some(id) = tx
+            .query_row(
+                "SELECT chat FROM chat_activity JOIN chats ON id=chat
+            WHERE first_request=? AND project=? AND archived=0",
+                params![first.id, request.project],
+                |r| r.get(0),
+            )
+            .optional()?
+    {
+        request.chat = Some(id);
+        return snapshot(&tx, &request);
+    }
     if writing {
         // A second client may have changed the conversations covered by a removal confirmation.
         if tx.execute(
@@ -776,7 +837,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 29;
+const SCHEMA: i64 = 30;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -901,7 +962,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("agent.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=28 => {}
+        4..=29 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1029,6 +1090,13 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         setup.execute_batch("ALTER TABLE device_grants ADD COLUMN manageable INTEGER NOT NULL DEFAULT 0 CHECK(manageable IN (0,1) AND manageable<=readable)")?;
     }
     setup.execute_batch(include_str!("management.sql"))?;
+    setup.execute_batch(
+        "CREATE TABLE IF NOT EXISTS chat_activity(
+            chat INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+            first_request TEXT UNIQUE,
+            seen INTEGER NOT NULL DEFAULT 0
+        )",
+    )?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }
