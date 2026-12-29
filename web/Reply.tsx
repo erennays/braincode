@@ -3,7 +3,7 @@ import { marked, type MarkedToken, type Token, type Tokens } from "marked";
 import { CopyText } from "./CopyText";
 import { Icon } from "./Icon";
 import { LiveTurn, StepGroup, timeline, TurnSummary, type Turn } from "./Steps";
-import { isDesktop } from "./WindowControls";
+import { ExternalLink } from "./ExternalLink";
 import type { Language } from "./language";
 import type { Step } from "./workspaceApi";
 import "./reply.css";
@@ -28,13 +28,6 @@ function CodeBlock({ name, text, language }: { name: string; text: string; langu
       ? <Suspense fallback={text}><Syntax name={tag} text={text} /></Suspense>
       : text}</code></pre>
   </div>;
-}
-
-function linkTarget(value: string) {
-  try {
-    const url = new URL(value);
-    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return url.href;
-  } catch { /* Relative paths and malformed destinations stay as text. */ }
 }
 
 function plainText(tokens: Token[]): string {
@@ -86,14 +79,10 @@ function render(tokens: Token[], language: Language, depth = 0, inLink = false):
         : <ul key={key}>{nested(token.items)}</ul>;
       case "code": return <CodeBlock key={key} text={token.text} name={token.lang ?? ""} language={language} />;
       case "link": case "image": {
-        const href = linkTarget(token.href);
-        if (!href) return token.raw;
+        const href = token.href;
         const title = token.type === "image" ? (token.text || href) : nested(token.tokens, true);
         if (inLink) return <Fragment key={key}>{title}</Fragment>;
-        if (typeof window !== "undefined" && isDesktop()) {
-          return <span key={key} title={href}>{title} <CopyText text={href} language={language} kind="link" /></span>;
-        }
-        return <a key={key} href={href} target="_blank" rel="noopener noreferrer" title={href}>{title}</a>;
+        return <ExternalLink key={key} href={href} language={language}>{title}</ExternalLink>;
       }
       case "table": return <div key={key} className="reply-table">
         <div className="table-tools"><CopyText text={tableText(token)} kind="table" language={language} /></div>

@@ -5,28 +5,38 @@ mod update;
 use std::process::Command;
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
 
-fn pull_link(url: &Url) -> bool {
-    let Some(path) = url.as_str().strip_prefix("https://github.com/") else {
+fn permitted_link(url: &Url, origin: &Url) -> bool {
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    if url.origin() == origin.origin() {
+        return url.path() == "/notices.txt" && url.query().is_none() && url.fragment().is_none();
+    }
+    let Some(host) = url.host_str().filter(|_| url.scheme() == "https") else {
         return false;
     };
-    let parts: Vec<_> = path.split('/').collect();
-    matches!(parts.as_slice(), [owner, repo, "pull", number]
-        if [owner, repo].iter().all(|part| !part.is_empty()
-            && part.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
-        && number.bytes().all(|b| b.is_ascii_digit()) && number.parse::<u32>().is_ok_and(|n| n > 0))
-}
-
-fn permitted_link(url: &Url, origin: &Url) -> bool {
-    matches!(
-        url.as_str(),
-        "https://github.com/erennays/braincode"
-            | "https://github.com/erennays/braincode/issues/new"
-            | "https://github.com/erennays/braincode/releases/latest"
-    ) || pull_link(url)
-        || (url.origin() == origin.origin()
-            && url.path() == "/notices.txt"
-            && url.query().is_none()
-            && url.fragment().is_none())
+    let host = host.trim_end_matches('.');
+    match host
+        .trim_matches(['[', ']'])
+        .parse::<std::net::IpAddr>()
+        .map(|ip| ip.to_canonical())
+    {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            !(ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified())
+        }
+        Ok(std::net::IpAddr::V6(ip)) => {
+            !(ip.is_loopback()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
+                || ip.is_unspecified())
+        }
+        Err(_) => {
+            !host.is_empty()
+                && host != "localhost"
+                && !host.ends_with(".localhost")
+                && !host.ends_with(".local")
+        }
+    }
 }
 
 fn open_link(url: &Url) {
@@ -128,26 +138,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn external_navigation_is_limited_to_project_links_and_local_notices() {
+    fn external_navigation_is_limited_to_public_https_and_local_notices() {
         let origin = Url::parse("http://127.0.0.1:5090/").unwrap();
         let allowed = |value| permitted_link(&origin.join(value).unwrap(), &origin);
         assert!(allowed("/notices.txt"));
+        assert!(allowed("https://example.org/path?q=1"));
+        for url in [
+            "/notices.txt?x",
+            "/notices.txt#x",
+            "/",
+            "http://example.org",
+            "https://user:pass@example.org",
+            "https://user@example.org",
+            "https://localhost.",
+            "https://a.localhost",
+            "https://127.1",
+            "https://10.0.1.1",
+            "https://192.168.1.2",
+            "https://172.16.1.2",
+            "https://169.254.1.1",
+            "https://[::1]",
+            "https://[::ffff:127.0.0.1]",
+            "https://[fc00::2]",
+            "https://[fe80::1]",
+            "file:///test",
+            "javascript:void(0)",
+            "data:,hi",
+            "custom://foo",
+        ] {
+            assert!(!allowed(url), "{url}");
+        }
         assert!(allowed(
             "https://github.com/erennays/braincode/releases/latest"
         ));
-        assert!(!allowed(
+        assert!(allowed(
             "https://github.com/other/braincode/releases/latest"
         ));
         assert!(allowed("https://github.com/example/my.repo/pull/42"));
-        assert!(!allowed(
+        assert!(allowed(
             "https://github.com/example/my.repo/pull/42?redirect=evil"
         ));
-        assert!(!allowed(
+        assert!(allowed(
             "https://github.com.evil.com/example/my.repo/pull/42"
         ));
         assert!(allowed("https://github.com/erennays/braincode/issues/new"));
         assert!(!allowed("http://127.0.0.1:5010/notices.txt"));
-        assert!(!allowed("https://example.org/notices.txt"));
-        assert!(!allowed("https://github.com/erennays/braincode/other"));
+        assert!(allowed("https://example.org/notices.txt"));
+        assert!(allowed("https://github.com/erennays/braincode/other"));
     }
 }

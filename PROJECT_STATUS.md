@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## External links — D2
+
+The browser and desktop share a confirmation dialog for external HTTPS links outside GitHub.com. Desktop also filters literal IP addresses and local hostnames without resolving DNS. The app window stays on its original page.
+
 ## Cross-project GitHub inbox — D2 A
 
 The owner page groups active project origins, loads four at a time and caches results in memory. Filters and ordering apply to loaded pages. GitHub supplies state filtering and updated-first pagination. Named views stay on the device. No database change. Fixture coverage includes errors, paging, shared projects and phone exclusion.

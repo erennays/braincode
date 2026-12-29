@@ -48,3 +48,9 @@
 .reply :is(.hljs-number, .hljs-literal, .hljs-type, .hljs-symbol) { color: light-dark(#984416, #ffb884); }
 .reply :is(.hljs-property, .hljs-attr, .hljs-variable, .hljs-attribute) { color: light-dark(#83551a, #e9cb89); }
 .reply :is(.hljs-deletion, .hljs-tag) { color: light-dark(#ab334e, #f0929c); }
+button.outside { display: inline; min-height: 0; color: var(--accent); text-align: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.outside-dialog { width: min(420px, 94vw); padding: 20px; }
+.outside-dialog > div { margin: 16px 0; overflow-wrap: anywhere; color: var(--muted); max-height: 50vh; overflow: auto; }
+.outside-dialog strong { color: var(--ink); }
+.outside-dialog form { display: flex; gap: 12px; align-items: center; justify-content: end; flex-wrap: wrap; }
+.outside-dialog .copy-text span { position: static; width: auto; height: auto; clip-path: none; }

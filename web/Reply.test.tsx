@@ -11,14 +11,16 @@ const format = (body: string) => renderToStaticMarkup(<Markdown language="en" bo
 test("formats headings, lists, quotations, inline code, tables and safe web links", () => {
   const html = format([
     "## Result", "", "> **Done** with `cargo`", "", "3. *Build*", "4. Test", "",
-    "- [x] Passed", "", "| Item | Count |", "| --- | ---: |", "| [Logs](https://example.org/log) | 2 |",
+    "- [x] Passed", "", "| Item | Count |", "| --- | ---: |", "| [Logs](https://example.org/log) [Repo](https://github.com/org/repo) | 2 |",
   ].join("\n"));
   expect(html).toContain("<h2>Result</h2>");
   expect(html).toContain("<blockquote><p><strong>Done</strong> with <code>cargo</code>");
   expect(html).toContain('<ol start="3"><li><em>Build</em>');
   expect(html).toMatch(/type="checkbox".*disabled="".*checked=""/);
   expect(html).toContain("<table>");
-  expect(html).toContain('href="https://example.org/log"');
+  expect(html).not.toContain('href="https://example.org/log"');
+  expect(html).toContain('title="https://example.org/log"');
+  expect(html).toContain('href="https://github.com/org/repo"');
   expect(html).toContain('rel="noopener noreferrer"');
 });
 
@@ -73,9 +75,9 @@ test("a finished turn folds its steps into one line and keeps trouble visible", 
 });
 
 test("linked images do not nest anchors and punctuation is not double-escaped", () => {
-  const html = format('[![CI](https://example.org/ci.svg)](https://example.org/runs)\n\nTom & Jerry\'s "quote" `a < b && c > d`');
+  const html = format('[![CI](https://example.org/ci.svg)](https://github.com/runs)\n\nTom & Jerry\'s "quote" `a < b && c > d`');
   expect(html.match(/<a /g)?.length).toBe(1);
-  expect(html).toContain('href="https://example.org/runs"');
+  expect(html).toContain('href="https://github.com/runs"');
   expect(html).toContain(">CI</a>");
   expect(html).toContain("Tom &amp; Jerry&#x27;s &quot;quote&quot;");
   expect(html).not.toContain("&amp;amp;");
@@ -85,4 +87,11 @@ test("table copy preserves columns, strips formatting and protects spreadsheet f
   const source = "| **Name** | Value |\n|---|---|\n| [Docs](https://example.org) | -12 |\n| `a\tb` | =2+2 |";
   expect(tableText(marked.lexer(source)[0] as Tokens.Table)).toBe("Name\tValue\nDocs\t-12\na b\t'=2+2");
   expect(format(source)).toContain("Copy table");
+});
+
+test("external addresses require confirmation and expose the ASCII host", () => {
+  const html = format("[click](https://bücher.example/abc) [unsafe](http://example.org) [lookalike](https://github.com.example/)");
+  expect(html).toContain('title="https://xn--bcher-kva.example/abc"');
+  expect(html.match(/class="outside"/g)).toHaveLength(2);
+  expect(html).not.toContain("href=");
 });
