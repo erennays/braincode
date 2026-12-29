@@ -1735,7 +1735,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1745,7 +1745,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1754,7 +1754,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1764,13 +1764,25 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
   t.after(() => saved.close());
   assert.equal(saved.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(saved.prepare("PRAGMA user_version").get().user_version, 27);
+  db.exec(`DROP TABLE device_sends; DROP TABLE last_agent; ALTER TABLE device_grants DROP COLUMN manageable;
+    INSERT INTO device_grants(id,name,verifier,pending,readable,updated,expires)
+      VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
+    PRAGMA user_version=28`);
+  await call("workspace", load);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 29);
+  assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
+  const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
+  t.after(() => old.close());
+  assert.equal(old.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+  assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
+  assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);
   assert.equal(saved.prepare("SELECT body FROM followups").get().body, "Legacy");
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
 });
@@ -3405,4 +3417,158 @@ test("reader polls disclose only public reply states and skip unchanged content"
   assert.equal((await read(waiting.revision)).status, 401);
   await agent("cancel");
   await settle();
+});
+
+test("phone commands bind sessions, permissions, decisions and durable queue receipts", { timeout: 30000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { mkdtemp, writeFile } = await import("node:fs/promises");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const data = await mkdtemp(resolve("target/manage-"));
+  const file = resolve(data, "mode");
+  await writeFile(file, "free");
+  const start = () => agentHost(t, {
+    BRAINCODE_DATA_DIR: data,
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "phone"]),
+    BRAINCODE_TAILSCALE: JSON.stringify([process.execPath, resolve("scripts/fixture-phone.mjs"), file]),
+  });
+  let host = await start();
+  const admin = (type, args) => host.call("devices", { type, ...args, project: undefined, chat: undefined, revision: undefined });
+  const phone = type => host.call("phone", { type, project: undefined, chat: undefined, revision: undefined });
+  assert.ok((await phone("open")).address);
+  const invitation = await admin("invite", { readable: true, name: "Test" });
+  let origin = "http://127.0.0.1:" + invitation.port;
+  const headers = { origin, "content-type": "application/json", "x-braincode-client": "web" };
+  const post = (path, body) => fetch(origin + "/api/" + path, { method: "POST", headers, body: JSON.stringify(body) });
+  const pair = await post("pair", { invitation: invitation.invitation });
+  headers.cookie = pair.headers.get("set-cookie").split(";")[0];
+  const id = await pair.json();
+  const manage = enabled => admin("manage", { id, enabled });
+  const { work, agent, settle, approval } = host;
+  await work();
+  await work({ type: "add", name: "Phone", folder: null, shared: false });
+  await work({ type: "newChat", title: "Existing" });
+  const { project, chat } = await host.call("workspace", { action: { type: "load" } });
+  const request = body => post("device/" + id, { project, chat, ...body });
+  const view = async () => (await request({ type: "view" })).json();
+  const control = async (action, status = 200) => {
+    const res = await request({ type: "control", action });
+    const body = await res.text();
+    assert.equal(res.status, status, body);
+    return status === 422 ? body : JSON.parse(body);
+  };
+  const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
+  t.after(() => db.close());
+  db.exec("PRAGMA busy_timeout=5000");
+  const send = (session, body, nonce = body) => ({ type: "send", session, body, nonce });
+  const reconnect = { type: "reconnect" };
+  const session = "stale";
+  for (const action of [send(session, "x"), reconnect, { type: "stop", session },
+    { type: "decide", session, id: 1, allow: true }, { type: "answer", session, id: 1, answers: [] }]) {
+    await control(action, 403);
+  }
+  await manage(true);
+  await control(reconnect, 403);
+  for (const field of ["provider", "model", "effort", "access", "plan", "files", "unknown"]) {
+    await control({ ...send(session, "x"), [field]: "edit" }, 422);
+  }
+  await control({ ...reconnect, access: "edit" }, 422);
+  await control({ type: "answer", session, id: 1, answers: [{ selected: [], text: "x", files: [] }] }, 422);
+  await agent("connect", { provider: "codex", access: "read" });
+  const read = (await settle()).session;
+  await control(send(read, "questions", "queue-start"));
+  while (!(await view()).control.question) await delay(20);
+  const question = (await view()).control.question;
+  for (const body of ["one", "two", "two"]) assert.equal((await control(send(read, body))).queued, true);
+  await control({ type: "answer", session: read, id: question.id, answers: [{ selected: [0], text: "" }, { selected: [], text: "queue" }] });
+  while (db.prepare("SELECT count(*) AS n FROM followups").get().n) await delay(20);
+  await settle();
+  assert.deepEqual((await work()).filter(m => !m.status).map(m => m.body), ["questions", "one", "two"]);
+  const first = send(read, "wait");
+  assert.deepEqual(await Promise.all([control(first), control(first)]), [{ queued: false }, { queued: false }]);
+  assert.equal((await agent("status")).access, "read");
+  assert.equal(await control(send(read, "changed", "wait"), 409), "duplicate");
+  const queued = send(read, "paused");
+  assert.deepEqual(await control(queued), { queued: true });
+  assert.deepEqual(await control(queued), { queued: true });
+  await control({ type: "stop", session: read });
+  await settle();
+  assert.equal(db.prepare("SELECT count(*) AS n FROM followups").get().n, 1);
+  await control(reconnect);
+  assert.equal((await settle()).access, "read");
+  await agent("disconnect");
+  await work();
+  await agent("connect", { provider: "codex", access: "edit" });
+  const edit = (await settle()).session;
+  await control(send(edit, "edit"));
+  assert.equal((await agent("status")).access, "edit");
+  await approval();
+  await control({ type: "stop", session: edit });
+  await settle();
+  await control(reconnect);
+  const ask = await settle();
+  assert.equal(ask.access, "ask");
+  await control(send(ask.session, "questions"));
+  while (!(await view()).control.question) await delay(20);
+  const form = (await view()).control.question;
+  async function race(action, change, expected) {
+    const pending = httpRequest(origin + "/api/device/" + id, { method: "POST", headers });
+    const response = once(pending, "response");
+    pending.write('{"type":"control",');
+    await change();
+    pending.end(JSON.stringify({ project, chat, action }).slice(1));
+    const [res] = await response;
+    res.resume();
+    assert.equal(res.statusCode, expected);
+  }
+  await race({ type: "stop", session: ask.session }, () => manage(false), 403);
+  assert.equal((await view()).control, undefined);
+  const answer = { type: "answer", session: ask.session, id: form.id, answers: [{ selected: [0], text: "" }, { selected: [], text: "scope" }] };
+  await control(answer, 403);
+  await manage(true);
+  await control(answer);
+  await settle();
+  await control(answer, 409);
+  await control(send(ask.session, "long"));
+  await approval();
+  const card = (await view()).control.approval;
+  assert.ok(card.detail.endsWith("END") && card.detail.length > 16000);
+  assert.equal(card.reason, "Check all targets");
+  assert.equal((await agent("status")).access, "ask");
+  const decide = { type: "decide", id: card.id, allow: true, session: ask.session };
+  await control({ ...decide, session: edit }, 409);
+  await control({ ...decide, id: 0 }, 409);
+  await agent("decide", { id: card.id, allow: false });
+  await control(decide, 409);
+  const patch = await approval();
+  assert.notEqual(patch.id, card.id);
+  await control({ ...decide, id: patch.id });
+  await settle();
+  assert.equal((await view()).control.approval, null);
+  await race(send(ask.session, "late"), () => phone("close"), 403);
+  await control(send(ask.session, "late"), 403);
+  await host.crash();
+  host = await start();
+  headers.origin = origin = "http://127.0.0.1:" + (await admin("list")).port;
+  await phone("open");
+  assert.deepEqual(await control(first), { queued: false });
+  assert.deepEqual(await control(queued), { queued: true });
+  assert.equal(db.prepare("SELECT count(*) AS n FROM messages WHERE body='wait'").get().n, 1);
+  // Simulate a previously isolated child now sharing its parent's folder.
+  db.exec(`INSERT INTO chats(project,title) VALUES(${project},'Parent');
+    UPDATE chats SET parent=last_insert_rowid() WHERE id=${chat}`);
+  assert.equal(await control(reconnect, 400), "invalid");
+  db.exec(`UPDATE chats SET parent=NULL WHERE id=${chat}`);
+  const folder = db.prepare("SELECT folder FROM projects WHERE id=?").get(project).folder;
+  db.prepare("UPDATE settings SET brain=?").run(resolve(folder, "vault"));
+  assert.equal(await control(reconnect, 403), "forbidden");
+  db.exec("UPDATE settings SET brain=NULL");
+  for (const table of ["projects", "chats"]) {
+    db.exec(`UPDATE ${table} SET archived=1`);
+    await control(reconnect, 409);
+    db.exec(`UPDATE ${table} SET archived=0`);
+  }
+  await race(reconnect, () => admin("revoke", { id }), 401);
+  await control(reconnect, 401);
+  await phone("close");
 });

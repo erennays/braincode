@@ -105,7 +105,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ turn: { id: turnId, status: "inProgress" } });
     const stream = { threadId, turnId, itemId: "a" };
     const delta = (delta, extra) => send({ method: "item/agentMessage/delta", params: { ...stream, delta, ...extra } });
-    if (mode === "questions") {
+    if (mode === "questions" || (mode === "phone" && params.input[0].text === "questions")) {
       pending = stream;
       send({ method: "item/tool/requestUserInput", id: "form", params: { ...stream, questions: [
         { id: "platform", header: "Target", question: "Which platform?", options: [{ label: "Linux", description: "Desktop" }, { label: "Windows" }] },
@@ -147,7 +147,10 @@ for await (const line of createInterface({ input: process.stdin })) {
       }
       const item = { id: "run", type: "commandExecution", command: "make test", commandActions: [{ type: "unknown" }], status: "inProgress" };
       send({ method: "item/started", params: { ...stream, item } });
-      send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...stream, itemId: "run", command: "make test", cwd: process.cwd() } });
+      const long = mode === "phone" && params.input[0].text === "long";
+      send({ id: "run", method: "item/commandExecution/requestApproval", params: { ...stream, itemId: "run",
+        command: long ? "make test " + "argument ".repeat(2000) + "END" : "make test",
+        reason: long ? "Check all targets" : undefined, cwd: process.cwd() } });
       continue;
     }
     pending = { ...stream, prefix: prefix + (image ? "image " + params.input[0].text + " " : ""), text: params.input[0].text };

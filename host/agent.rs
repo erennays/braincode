@@ -1,4 +1,5 @@
 pub(crate) mod compare;
+pub(crate) mod device;
 use crate::{
     acp,
     activity::{Access, Approval, Control, Reply},
@@ -23,6 +24,8 @@ use std::{
 pub struct Request {
     #[serde(skip)]
     comparison: bool,
+    #[serde(skip)]
+    scheduled: bool,
     project: i64,
     chat: i64,
     previous: Option<String>,
@@ -660,6 +663,9 @@ impl StateData {
         if selected(&tx, chat)?.as_ref() != Some(&active.status.profile) {
             return Err(Error::Stale);
         }
+        if !active.unattended {
+            device::remember(&tx, chat, active, active.status.access)?;
+        }
         report.save(&tx, &active.quota, None, None)?;
         tx.commit()?;
         self.catalogs.insert(
@@ -746,7 +752,7 @@ fn mark_boundary(db: &Connection, chat: i64) -> Result<()> {
 }
 
 fn start(
-    db: &mut Connection,
+    tx: rusqlite::Transaction,
     request: &Request,
     folder: &str,
     body: &str,
@@ -758,7 +764,6 @@ fn start(
     if (body.trim().is_empty() && files.is_empty()) || body.chars().count() > 120_000 {
         return Err(Error::Invalid);
     }
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if tx.execute(
         "UPDATE settings SET revision=revision+1 WHERE revision=?",
         [request.revision],
@@ -991,6 +996,7 @@ pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
     for row in rows {
         let request = Request {
             comparison: false,
+            scheduled: false,
             project: row.project,
             chat: row.chat,
             previous: None,
@@ -1007,10 +1013,43 @@ pub(crate) fn reconnect(pool: &Pool, rows: Vec<Recovery>) {
 
 fn dispatch_with_session(
     pool: Pool,
-    mut request: Request,
+    request: Request,
     recovery: Option<Recovery>,
 ) -> Result<Status> {
-    let mut db = workspace::connection(&folders::data_dir()?)?;
+    let db = workspace::connection(&folders::data_dir()?)?;
+    let state = pool.0.lock().map_err(|_| Error::Agent)?;
+    dispatch_locked(pool.clone(), db, state, request, recovery, None)
+}
+
+fn write<'a>(
+    db: &'a Connection,
+    tx: Option<rusqlite::Transaction<'a>>,
+) -> Result<rusqlite::Transaction<'a>> {
+    match tx {
+        Some(tx) => Ok(tx),
+        None => Ok(rusqlite::Transaction::new_unchecked(
+            db,
+            TransactionBehavior::Immediate,
+        )?),
+    }
+}
+
+fn dispatch_locked(
+    pool: Pool,
+    mut db: Connection,
+    mut state: std::sync::MutexGuard<'_, StateData>,
+    mut request: Request,
+    recovery: Option<Recovery>,
+    grant: Option<device::Grant<'_>>,
+) -> Result<Status> {
+    // Keep the grant, session and chat valid through the write or in-memory decision.
+    let authorized = if let Some(grant) = grant {
+        let tx = write(&db, None)?;
+        grant.authorize(&tx, &request)?;
+        Some(tx)
+    } else {
+        None
+    };
     let lease = match request.action {
         Action::Connect { .. }
         | Action::Prompt { .. }
@@ -1021,7 +1060,6 @@ fn dispatch_with_session(
     let explicit = request.profile.is_some();
     let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
-    let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
     if matches!(
         request.action,
         Action::Fresh { .. } | Action::Disconnect | Action::Cancel | Action::ForceStop { .. }
@@ -1086,7 +1124,7 @@ fn dispatch_with_session(
             return Err(Error::Running);
         }
         let source = request.profile.as_deref().ok_or(Error::Invalid)?;
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = write(&db, authorized)?;
         let old = selected(&tx, chat)?;
         if selection_version(&tx, chat)? != *expected
             || old != request.previous
@@ -1305,7 +1343,7 @@ fn dispatch_with_session(
             if !allows_images && files.iter().any(Attachment::image) {
                 return Err(Error::Invalid);
             }
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let tx = write(&db, authorized)?;
             crate::profiles::check(&tx, request.project, s.status.provider, &s.status.profile)?;
             if selected(&tx, chat)?.as_ref() != Some(&s.status.profile)
                 || workspace::effective_folder(&tx, request.project, Some(chat))? != folder
@@ -1407,7 +1445,7 @@ fn dispatch_with_session(
                 return Err(Error::Stale);
             }
             let key = request.profile.as_deref().ok_or(Error::Stale)?;
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let tx = write(&db, authorized)?;
             crate::profiles::check(&tx, request.project, *provider, key)?;
             workspace::ensure_idle(&tx, request.project, Some(chat))?;
             if workspace::effective_folder(&tx, request.project, Some(chat))? != folder {
@@ -1459,7 +1497,7 @@ fn dispatch_with_session(
                     quota,
                     project: request.project,
                     batch: 0,
-                    unattended: false,
+                    unattended: request.scheduled,
                     folder: folder.clone(),
                     control: control.clone(),
                     status: status.clone(),
@@ -1532,7 +1570,7 @@ fn dispatch_with_session(
             if s.status.phase != "ready" {
                 return Err(Error::Running);
             }
-            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let tx = write(&db, authorized)?;
             if tx.query_row("SELECT revision FROM settings", [], |r| {
                 r.get::<_, Option<i64>>(0)
             })? != request.revision
@@ -1573,11 +1611,17 @@ fn dispatch_with_session(
                 if s.status.phase == "running" {
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
+                    if let Some(tx) = authorized {
+                        tx.commit()?;
+                    }
                     return Ok(s.view(discovery));
                 }
                 if s.status.phase == "connecting" {
                     s.control.cancel.store(true, Ordering::Relaxed);
                     s.control.refuse_all();
+                    if let Some(tx) = authorized {
+                        tx.commit()?;
+                    }
                     sessions.remove(&chat);
                     let mut status =
                         Status::offline(provider, cancelling.then_some("cancelled"), discovery);
@@ -1677,8 +1721,14 @@ fn dispatch_with_session(
             let effort = effort
                 .clone()
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
+            let tx = write(&db, authorized)?;
+            if run.is_none() {
+                device::remember(&tx, chat, s, access)?;
+            } else if access == Access::Read {
+                tx.execute("UPDATE last_agent SET access='read' WHERE chat=?", [chat])?;
+            }
             let (id, objective) = start(
-                &mut db,
+                tx,
                 &request,
                 &folder,
                 body,
@@ -1887,6 +1937,7 @@ fn dispatch_with_session(
                         pool,
                         Request {
                             comparison: false,
+                            scheduled: false,
                             project,
                             chat,
                             previous: None,
@@ -1973,6 +2024,7 @@ impl Pool {
             for attempt in 0.. {
                 let request = Request {
                     comparison: task.run.is_none(),
+                    scheduled: task.run.is_some(),
                     project: task.project,
                     chat: task.chat,
                     previous: None,
@@ -2298,8 +2350,9 @@ pub async fn pending_questions(State(pool): State<Pool>) -> Result<Json<Vec<i64>
 fn late_connection_cannot_publish_limits_or_models_after_replacement() {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch(include_str!("usage.sql")).unwrap();
+    db.execute_batch(include_str!("management.sql")).unwrap();
     db.execute_batch(
-        "CREATE TABLE chats(id INTEGER,profile TEXT); INSERT INTO chats VALUES(1,'codex');",
+        "CREATE TABLE chats(id INTEGER PRIMARY KEY,profile TEXT); INSERT INTO chats VALUES(1,'codex');",
     )
     .unwrap();
     let mut state = StateData::default();

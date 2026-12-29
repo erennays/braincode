@@ -776,7 +776,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 28;
+const SCHEMA: i64 = 29;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -899,10 +899,9 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         0..=2 => {
             setup.execute_batch(include_str!("schema.sql"))?;
             setup.execute_batch(include_str!("agent.sql"))?;
-            setup.execute_batch(include_str!("pairing.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=27 => {}
+        4..=28 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1021,6 +1020,15 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
              PRIMARY KEY(project,name)
          );",
     )?;
+    setup.execute_batch(include_str!("pairing.sql"))?;
+    if !setup
+        .prepare("SELECT * FROM device_grants")?
+        .column_names()
+        .any(|name| name == "manageable")
+    {
+        setup.execute_batch("ALTER TABLE device_grants ADD COLUMN manageable INTEGER NOT NULL DEFAULT 0 CHECK(manageable IN (0,1) AND manageable<=readable)")?;
+    }
+    setup.execute_batch(include_str!("management.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

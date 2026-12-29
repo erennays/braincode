@@ -27,6 +27,10 @@ pub enum Action {
         #[serde(default)]
         readable: bool,
     },
+    Manage {
+        id: String,
+        enabled: bool,
+    },
     Revoke {
         id: String,
     },
@@ -38,6 +42,7 @@ struct Grant {
     name: String,
     pending: bool,
     readable: bool,
+    manageable: bool,
     updated: i64,
     expires: i64,
 }
@@ -65,6 +70,11 @@ enum DeviceAction {
         revision: Option<String>,
     },
     Disconnect,
+    Control {
+        project: i64,
+        chat: i64,
+        action: crate::agent::device::Action,
+    },
 }
 
 fn random_hex<const N: usize>() -> Result<String> {
@@ -85,11 +95,11 @@ fn verifier(value: &str) -> Result<[u8; 32]> {
 }
 
 async fn database<T: Send + 'static>(
-    operation: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
+    operation: impl FnOnce(Connection) -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(move || {
-        let mut db = workspace::connection(&folders::data_dir()?)?;
-        operation(&mut db)
+        let db = workspace::connection(&folders::data_dir()?)?;
+        operation(db)
     })
     .await
     .map_err(|_| Error::Storage)?
@@ -120,6 +130,16 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
             )?;
             invitation = Some(secret);
         }
+        Action::Manage { id, enabled } => {
+            if tx.execute(
+                "UPDATE device_grants SET manageable=?
+                 WHERE id=? AND pending=0 AND revoked IS NULL AND readable=1",
+                params![enabled, id],
+            )? != 1
+            {
+                return Err(Error::Stale);
+            }
+        }
         Action::Revoke { id } => {
             tx.execute(
                 "UPDATE device_grants SET revoked=unixepoch(),verifier=NULL WHERE id=? AND revoked IS NULL",
@@ -129,7 +149,7 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
     }
     let grants = tx
         .prepare(
-            "SELECT id,name,pending,updated,expires,readable FROM device_grants WHERE revoked IS NULL ORDER BY updated DESC,id",
+            "SELECT id,name,pending,updated,expires,readable,manageable FROM device_grants WHERE revoked IS NULL ORDER BY updated DESC,id",
         )?
         .query_map([], |row| {
             Ok(Grant {
@@ -139,6 +159,7 @@ fn manage(db: &mut Connection, action: Action) -> Result<Inventory> {
                 updated: row.get(3)?,
                 expires: row.get(4)?,
                 readable: row.get(5)?,
+                manageable: row.get(6)?,
             })
         })?
         .collect::<std::result::Result<_, _>>()?;
@@ -154,10 +175,10 @@ pub struct Panel {
 }
 
 pub async fn admin(State(port): State<u16>, Json(action): Json<Action>) -> Result<Json<Panel>> {
-    database(move |db| {
+    database(move |mut db| {
         Ok(Json(Panel {
             port,
-            inventory: manage(db, action)?,
+            inventory: manage(&mut db, action)?,
         }))
     })
     .await
@@ -193,7 +214,7 @@ fn cookie(id: &str, credential: &str) -> String {
 async fn exchange(Json(request): Json<Exchange>) -> Result<Response> {
     database(move |db| {
         let credential = random_hex::<32>()?;
-        let id = claim(db, &request.invitation, &credential)?;
+        let id = claim(&db, &request.invitation, &credential)?;
         Ok(([(header::SET_COOKIE, cookie(&id, &credential))], Json(id)).into_response())
     })
     .await
@@ -202,7 +223,7 @@ async fn exchange(Json(request): Json<Exchange>) -> Result<Response> {
 fn check(db: &Connection, id: &str, credential: &str, action: &DeviceAction) -> Result<String> {
     let hash = verifier(credential)?;
     let name = match action {
-        DeviceAction::Status | DeviceAction::View { .. } => {
+        DeviceAction::Control { .. } | DeviceAction::Status | DeviceAction::View { .. } => {
             let (name, renew): (String, bool) = db
                 .query_row(
                     "SELECT name,updated<=unixepoch()-60 FROM device_grants
@@ -247,7 +268,11 @@ async fn device(
             })
         })
         .ok_or(Error::Unauthorized)?;
-    database(move |db| {
+    database(move |mut db| {
+        if let DeviceAction::Control { project, chat, action } = action {
+            let queued = agents.device(db, &id, verifier(&credential)?, project, chat, action)?;
+            return Ok(Json(serde_json::json!({"queued": queued})).into_response());
+        }
         let disconnect = matches!(action, DeviceAction::Disconnect);
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let name = check(&tx, &id, &credential, &action)?;
@@ -258,14 +283,24 @@ async fn device(
             revision,
         } = action
         {
-            let readable = tx.query_row(
-                "SELECT readable FROM device_grants WHERE id=?",
+            let (readable, manageable) = tx.query_row(
+                "SELECT readable,manageable AND (SELECT enabled FROM phone_access) FROM device_grants WHERE id=?",
                 [&id],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
             let view = crate::reader::view(&tx, name, readable, project, chat, before)?;
             tx.commit()?;
-            view.response(&agents, revision.and_then(|s| s.parse().ok()))
+            let response = view.response(&agents, manageable, revision.and_then(|s| s.parse().ok()));
+            // Never wait for the pool under the SQLite writer lock. Recheck after reading live requests.
+            if manageable && chat.is_some() {
+                let active: bool = db.query_row(
+                    "SELECT manageable AND (SELECT enabled FROM phone_access) FROM device_grants
+                     WHERE id=? AND verifier=? AND expires>unixepoch()",
+                    params![id, verifier(&credential)?], |row| row.get(0),
+                ).optional()?.ok_or(Error::Unauthorized)?;
+                if !active { return Err(Error::Forbidden); }
+            }
+            response
         } else {
             tx.commit()?;
             Json(name).into_response()
@@ -290,6 +325,8 @@ mod tests {
     fn setup() -> Connection {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("pairing.sql")).unwrap();
+        db.execute_batch("ALTER TABLE device_grants ADD COLUMN manageable INTEGER DEFAULT 0")
+            .unwrap();
         db
     }
 

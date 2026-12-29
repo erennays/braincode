@@ -38,6 +38,16 @@ pub struct Answer {
     files: Vec<Attachment>,
 }
 
+impl Answer {
+    pub(crate) fn plain(selected: Vec<usize>, text: String) -> Self {
+        Self {
+            selected,
+            text,
+            files: Vec::new(),
+        }
+    }
+}
+
 pub struct Submission {
     pub token: Value,
     pub answers: Value,

@@ -27,6 +27,9 @@ struct Message {
 #[derive(Serialize, Hash)]
 pub struct View {
     name: String,
+    manageable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    control: Option<serde_json::Value>,
     readable: bool,
     project: Option<Item>,
     chat: Option<Item>,
@@ -40,6 +43,7 @@ impl View {
     pub fn response(
         mut self,
         agents: &crate::agent::Pool,
+        manageable: bool,
         previous: Option<u64>,
     ) -> axum::response::Response {
         use axum::{Json, response::IntoResponse};
@@ -47,6 +51,10 @@ impl View {
             && self.activity == Some("working")
         {
             self.activity = Some(agents.reader_activity(chat.id));
+        }
+        self.manageable = manageable;
+        if manageable && let Some(chat) = &self.chat {
+            self.control = agents.device_view(chat.id);
         }
         let mut hash = DefaultHasher::new();
         self.hash(&mut hash);
@@ -76,6 +84,8 @@ pub fn view(
 ) -> Result<View> {
     let mut result = View {
         name,
+        manageable: false,
+        control: None,
         readable,
         project: None,
         chat: None,
