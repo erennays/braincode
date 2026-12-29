@@ -1245,7 +1245,10 @@ fn dispatch_locked(
                 s.status.capabilities.commands = Support::Supported;
             }
         }
-        s.touched = Instant::now();
+        // An open window polls while idle. That alone must not keep an agent process alive.
+        if s.status.phase == "running" || !matches!(request.action, Action::Status) {
+            s.touched = Instant::now();
+        }
     }
     if let Action::Connect { provider, .. } = request.action {
         let key = request

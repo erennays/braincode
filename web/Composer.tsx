@@ -173,7 +173,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         if (next.phase === "offline") setQueued(undefined);
       }
       const changed = next.children?.some((child, i) => child.phase !== agent?.children?.[i]?.phase || child.comparison?.cleaned !== agent?.children?.[i]?.comparison?.cleaned);
-      if (action.type === "fresh" || action.type === "connect" || (agent && changed) || action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
+      if (action.type === "fresh" || action.type === "connect" || (agent && (changed || next.turns !== agent.turns || next.session !== agent.session)) || action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);
       }
@@ -337,12 +337,12 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
     return () => { generation.current++; };
   }, []);
   const monitoring = agent?.children?.some(c => c.phase === "running" || c.phase === "connecting");
-  const hasChildren = !!agent?.children?.length;
   useEffect(() => {
-    if (pending || !(hasChildren || waiting || writing || queued === "connect") || (failure && !waiting)) return;
-    const timer = setTimeout(() => check(), waiting || writing ? 450 : monitoring ? 1250 : 5000);
+    if (pending || (failure && !waiting)) return;
+    // A paired device or a schedule can start work here while this window is idle.
+    const timer = setTimeout(() => check(), waiting || writing ? 450 : monitoring ? 1250 : 2000);
     return () => clearTimeout(timer);
-  }, [agent, state, monitoring, hasChildren, pending, waiting, writing, queued, failure]);
+  }, [agent, state, monitoring, pending, waiting, writing, failure]);
   const refreshQuota = useEffectEvent(() => {
     if (agent && !pending && !waiting && !queued && !writing && !failure) check();
   });
