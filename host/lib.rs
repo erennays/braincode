@@ -368,6 +368,15 @@ async fn routes(
             }),
         )
         .route(
+            "/lazy.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../dist/lazy.js"),
+                )
+            }),
+        )
+        .route(
             "/pair",
             get(async move || Redirect::temporary(&format!("http://{address}/pair"))),
         )

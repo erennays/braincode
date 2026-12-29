@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "./Icon";
 import { CreatePull } from "./CreatePull";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
@@ -12,7 +13,7 @@ type Pull = {
 type Response = { repo: string; pulls: Pull[] };
 const copy = {
   en: {
-    create: "New PR", open: "Open pull requests", empty: "No open pull requests.", draft: "Draft", back: "← All open PRs",
+    refresh: "Refresh", create: "New PR", open: "Open pull requests", empty: "No open pull requests.", draft: "Draft", back: "← All open PRs",
     loading: "Loading GitHub…", none: "No checks reported.", checks: "CI checks",
     stale: "Repository changed. Return to the list to reload.",
     invalid: "Use a GitHub.com HTTPS or SSH URL for origin.", large: "GitHub output exceeds 1 MiB.",
@@ -20,7 +21,7 @@ const copy = {
     limit: "Showing up to 30 open pull requests.",
   },
   tr: {
-    create: "Yeni PR", open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Taslak", back: "← Tüm açık PR’lar",
+    refresh: "Yenile", create: "Yeni PR", open: "Açık PR’lar", empty: "Açık PR yok.", draft: "Taslak", back: "← Tüm açık PR’lar",
     loading: "GitHub yükleniyor…", none: "Henüz kontrol bildirilmedi.", checks: "CI kontrolleri",
     stale: "Depo değişti. Yenilemek için listeye dön.",
     invalid: "origin için GitHub.com HTTPS veya SSH adresi kullan.", large: "GitHub çıktısı 1 MiB sınırını aşıyor.",
@@ -37,7 +38,7 @@ const states: Record<string, [string, string]> = {
   SKIPPED: ["Skipped", "Atlandı"], CANCELLED: ["Cancelled", "İptal edildi"], TIMED_OUT: ["Timed out", "Zaman aşımı"],
 };
 
-export function GitHub({ project, language, retry }: { project: Project; language: Language; retry: number }) {
+function GitHub({ project, language, retry }: { project: Project; language: Language; retry: number }) {
   const t = copy[language];
   const [selected, select] = useState<{ number: number; repo: string }>();
   const [creating, create] = useState<string>();
@@ -87,4 +88,14 @@ export function GitHub({ project, language, retry }: { project: Project; languag
         </>}
       </>}
   </div>;
+}
+
+export function PullPanel({ project, language }: { project: Project; language: Language }) {
+  const [retry, refresh] = useState(0);
+  const t = copy[language];
+  return <section className="file-panel" aria-label="Pull request">
+    <div className="file-bar"><Icon name="pull" /><b className="truncate">{project.name}</b>
+      <button className="square" title={t.refresh} aria-label={t.refresh} onClick={() => refresh(retry + 1)}><Icon name="refresh" /></button></div>
+    <GitHub project={project} language={language} retry={retry} />
+  </section>;
 }

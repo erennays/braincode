@@ -1,3 +1,4 @@
+import { closed, closeTab, openTab, parsePanels, prunePanels, sideChat } from "./panels";
 import { eligible } from "./Bulk";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
@@ -332,4 +333,20 @@ test("a conversation takes a short Unicode title from the first nonempty line or
   expect(firstTitle("   ", "deneme.txt")).toBe("deneme.txt");
   expect(firstTitle("word ".repeat(11) + "another")).toBe("word ".repeat(11).trim());
   expect(firstTitle("🙂".repeat(61))).toBe("🙂".repeat(60));
+});
+
+test("panel tabs belong to one conversation and disappear with it", () => {
+  let view = openTab(openTab(openTab(closed, "files"), "terminal"), "side:7");
+  view = openTab(view, "side:9");
+  expect(view).toEqual({ tabs: ["files", "terminal", "side:9"], active: "side:9", open: true });
+  expect(openTab(view, "files").tabs).toEqual(view.tabs);
+  expect(closeTab(view, "side:9").active).toBe("terminal");
+  expect(closeTab(view, "files").active).toBe("side:9");
+  const last = closeTab(openTab(closed, "files"), "files");
+  expect([last.tabs, last.active, last.open]).toEqual([[], undefined, true]);
+  const saved = parsePanels(JSON.parse(JSON.stringify({ 1: view, p2: openTab(closed, "brain"), 3: { tabs: ["side", "shell", "files"], active: "shell" }, x: view, 4: null })));
+  expect(Object.keys(saved)).toEqual(["1", "3", "p2"]);
+  expect(saved[3]).toEqual({ tabs: ["files"], active: "files", open: false });
+  expect(prunePanels(saved, new Set([1]), new Set([5]))).toEqual({ 1: closeTab(view, "side:9") });
+  expect([sideChat("side:9"), sideChat("files"), sideChat("side:0")]).toEqual([9, undefined, undefined]);
 });

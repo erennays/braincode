@@ -1,8 +1,7 @@
 import { Icon } from "./Icon";
-import { Action } from "./ActionMenu";
+import { Action, PanelBridge } from "./ActionMenu";
 import { agentRequest, workspace } from "./workspaceApi";
-import { Brain } from "./Brain";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
 import type { AgentStatus, Provider, Snapshot } from "./workspaceApi";
@@ -64,8 +63,8 @@ export type Transfer = {
   source: number; destination: number; revision: number;
   session: string; source_session: string | null; source_version: number;
 };
-export function Handoff({ state, project, messages, provider, language, value, change, disabled, session, fresh, restart }: {
-  state: Snapshot; restart: () => void; project?: string; session?: AgentStatus; fresh: () => void;
+export function Handoff({ state, messages, provider, language, value, change, disabled, session, fresh, restart }: {
+  state: Snapshot; restart: () => void; session?: AgentStatus; fresh: () => void;
   messages: Snapshot["messages"]; provider: Provider; language: Language; value?: Transfer;
   change: (value?: Transfer) => void; disabled: boolean;
 }) {
@@ -103,9 +102,17 @@ export function Handoff({ state, project, messages, provider, language, value, c
       dialog.current?.showModal();
     } catch { setProblem(true); }
   }
+  const bridge = useContext(PanelBridge);
+  const latest = useRef(review);
+  latest.current = review;
+  const ready = !disabled && !!session;
+  const attached = !!value;
+  useEffect(() => {
+    bridge.register?.({ ready, attached, review: note => void latest.current(state.chat!, note) });
+    return () => bridge.register?.();
+  }, [ready, attached, bridge.register]);
   return <div className="handoff">
-    <Brain selection={selection} project={project} language={language} disabled={disabled || !session} attached={!!value}
-      review={note => void review(state.chat!, note)} />
+    {bridge.openBrain && <Action><button type="button" onClick={bridge.openBrain}><Icon name="brain" />{tr ? "İkinci Beyin" : "Second Brain"}</button></Action>}
     <Action more><button type="button" disabled={disabled || !session || (!value && !messages.some(m => m.status))}
       onClick={() => void review(value?.source ?? state.chat!, undefined, value)}><Icon name="swap" />{value ? t.attached : t.review} · {providerNames[provider]}</button></Action>
     {branches.length > 0 && <Action more><select aria-label={tr ? "Daldan geri aktar" : "Return from branch"} value="" disabled={disabled || !session || !!value}

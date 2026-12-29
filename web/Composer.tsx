@@ -1,4 +1,5 @@
-import { Action, ActionMenu, ActionSlots } from "./ActionMenu";
+import { createPortal } from "react-dom";
+import { Action, ActionMenu, ActionSlots, PanelBridge } from "./ActionMenu";
 import { Compare } from "./Compare";
 import { Objective } from "./Objective";
 import { eligible, profileKey } from "./Profiles";
@@ -9,7 +10,7 @@ import { Planning } from "./Planning";
 import { QuotaNotice } from "./QuotaNotice";
 import { quota } from "./quota";
 import { ContextUse, Handoff, type Transfer } from "./Handoff";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
 import { HeldFiles } from "./Attachments";
@@ -393,6 +394,9 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
   const notice = failure ?? (agent?.profile === key ? agent.error : undefined);
   const shownInHistory = notice && state.messages.at(-1)?.status === notice;
   const canAttach = !preparing && !unavailable && !busy && !pending && !queued;
+  const bridge = useContext(PanelBridge);
+  const subagents = <Subagents state={state} parent={parent} agent={agent} language={language} visit={visit}
+    refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />;
   return <>
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
       decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
@@ -416,8 +420,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
       void attach(event.clipboardData.files);
     }}>
     <ActionSlots value={{ plus, more: actions === undefined ? more : actions }}>
-    <Subagents state={state} parent={parent} agent={agent} language={language} visit={visit}
-      refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />
+    {bridge.agents ? createPortal(subagents, bridge.agents) : subagents}
     {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
     {agent && allowed && !waiting && !writing && <QuotaNotice request={request} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
@@ -439,7 +442,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     {!parent && <Compare state={state} language={language} profiles={agent?.profiles ?? []}
       store={store} disabled={locked || !!queued || preparing || !!waiting || writing || !!handoff}
       refresh={() => void request({ type: "status" })} />}
-    <Handoff state={state} project={state.projects.find(p => p.id === state.project)?.name} key={key} messages={state.messages} provider={choice.provider} language={language}
+    <Handoff state={state} key={key} messages={state.messages} provider={choice.provider} language={language}
         session={live?.profile === key && ready ? live : undefined}
         restart={async () => {
           if (!live) return;

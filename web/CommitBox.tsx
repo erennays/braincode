@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
@@ -23,6 +23,9 @@ const copy = {
     failed: "Git işlemi tamamlanamadı. Son durumu görmek için yenile.", timeout: "Git iki dakikada bitmedi. Tekrar denemeden önce yenile.",
   },
 };
+
+/** A message being written survives closing the tab or changing the conversation. */
+const messages = new Map<string, string>();
 
 /** Runs one Git write at a time and keeps the message Git printed when it refuses. */
 export function useGitActions(project: Project, language: Language, done: () => void) {
@@ -51,13 +54,23 @@ export function useGitActions(project: Project, language: Language, done: () => 
   return { act, busy, note };
 }
 
-export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note }: ReturnType<typeof useGitActions> & {
-  language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean;
+export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note, folder, focus, focused }: ReturnType<typeof useGitActions> & {
+  language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean; folder: string; focus: boolean; focused: () => void;
 }) {
   const t = copy[language];
   const total = paths.length;
   const review = useRef<HTMLDialogElement>(null);
-  const [message, setMessage] = useState("");
+  const [message, write] = useState(() => messages.get(folder) ?? "");
+  function setMessage(text: string) {
+    write(text);
+    if (text) messages.set(folder, text); else messages.delete(folder);
+  }
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    field.current?.focus();
+    focused();
+  }, [focus]);
   const ready = total > 0 && !conflicts && !busy && !!message.trim();
   async function commit(confirmed = false) {
     if (!ready) return;
@@ -77,7 +90,7 @@ export function CommitBox({ language, staged, paths, conflicts, ahead, publish, 
       </div>
     </dialog>
     {conflicts && <small>{t.conflict}</small>}
-    {total > 0 && <textarea rows={2} maxLength={5000} value={message} placeholder={t.placeholder} aria-label={t.placeholder}
+    {total > 0 && <textarea ref={field} rows={2} maxLength={5000} value={message} placeholder={t.placeholder} aria-label={t.placeholder}
       onChange={event => setMessage(event.target.value)}
       onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void commit(); } }} />}
     <div>

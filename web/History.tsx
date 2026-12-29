@@ -1,6 +1,6 @@
 import { ObjectiveBlock } from "./Objective";
 import { Fragment } from "react";
-import { Recovery } from "./Brain";
+import { Recovery } from "./BrainRecovery";
 import { planningCopy } from "./Planning";
 import { Checkpoint } from "./Checkpoint";
 import { useEffect, useRef, useState } from "react";

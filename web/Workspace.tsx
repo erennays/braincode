@@ -1,16 +1,20 @@
 import { NewConversation } from "./NewConversation";
 import { saveChoice, type Choice } from "./agents";
-import { menuKeys } from "./ActionMenu";
+import { menuKeys, PanelBridge } from "./ActionMenu";
+import type { Reviewer } from "./Brain";
+import { ChatActions, ContextMenu, type ChatCommand, type MenuPoint } from "./ChatMenu";
+import { MessageMatches, Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
+import { sideChat, surfaceOf, type Surface, type Tab } from "./panels";
+import { SidePanel, surfaceNames, type Reasons } from "./SidePanel";
+import { usePanel } from "./usePanel";
 import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { SkillInventory } from "./Slash";
-import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { post, searchMessages, type MessageHit, type Chat, browse, lastSelection, workspace, type Action, type Project, type Selection, type Snapshot } from "./workspaceApi";
+import { type MessageHit, type Chat, lastSelection, workspace, type Action, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { AppearanceForm, useAppearance } from "./Appearance";
-import { GitPanel } from "./GitPanel";
-import { Files } from "./Files";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
@@ -18,6 +22,7 @@ import { SidebarSettings, byActivity, useSidebarSettings, visibleProject } from 
 import { Split } from "./Split";
 import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
+import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { Usage } from "./Usage";
 import { Profiles } from "./Profiles";
@@ -30,158 +35,13 @@ import { WindowControls } from "./WindowControls";
 import "./workspace.css";
 
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
+const Files = lazy(async () => ({ default: (await import("./lazy")).Files }));
+const GitPanel = lazy(async () => ({ default: (await import("./lazy")).GitPanel }));
+const PullPanel = lazy(async () => ({ default: (await import("./lazy")).PullPanel }));
+const BrainPanel = lazy(async () => ({ default: (await import("./lazy")).BrainPanel }));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "moveChat" | "group" | "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
-function FolderField({ text, value, set, required, id = "folder" }: {
-  text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
-}) {
-  const [listing, show] = useState<Awaited<ReturnType<typeof browse>>>();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function visit(path: string) {
-    setBusy(true);
-    setFailed(false);
-    try { show(await browse(path || "~")); }
-    catch { setFailed(true); }
-    finally { setBusy(false); }
-  }
-  return <>
-    <label htmlFor={id}>{required ? text.folder : text.rootLabel}</label>
-    <div className="path-input">
-      <input required={required} id={id} placeholder={required ? text.path : text.managed}
-        value={value} onChange={e => { set(e.target.value); show(undefined); setFailed(false); }} />
-      <button type="button" className="secondary" disabled={busy} onClick={() => visit(value)}><Icon name="open" />{busy ? text.loading : text.browse}</button>
-    </div>
-    {failed && <p className="folder-error" role="alert">{text.folderError}</p>}
-    {listing && <fieldset disabled={busy} className="picker">
-      <code>{listing.path}</code>
-      <div>
-        {listing.parent && <button type="button" onClick={() => visit(listing.parent!)}><Icon name="left" />{text.up}</button>}
-        {listing.children.map(child => <button type="button" key={child}
-          onClick={() => visit(listing.path.replace(/[\\/]$/, "") + "/" + child)}>
-          <Icon name="folder" />{child}
-        </button>)}
-        {!listing.children.length && <small>{text.empty}</small>}
-      </div>
-      <button type="button" onClick={() => { set(listing.path); show(undefined); setFailed(false); }}>
-        <Icon name="check" />{text.use}
-      </button>
-    </fieldset>}
-  </>;
-}
-
-type Run = (action: Action, selection?: Selection, target?: MessageHit, step?: number) => Promise<boolean>;
-
-function MoveChat({ text, run, project, choices }: { text: Text; run: Run; project: Project; choices: Project[] }) {
-  const key = "braincode.moveTargets";
-  const [recent] = useState<number[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
-      return Array.isArray(saved) ? saved.filter(Number.isSafeInteger).slice(0, 8) : [];
-    } catch { return []; }
-  });
-  const rank = (id: number) => recent.includes(id) ? recent.indexOf(id) : 8;
-  const ordered = [...choices].sort((a,b) => rank(a.id) - rank(b.id) || b.id - a.id);
-  const [id, choose] = useState(ordered[0]?.id);
-  const target = choices.find(p => p.id === id);
-  const same = project.folder === target?.folder;
-  return <form onSubmit={async e => {
-    e.preventDefault();
-    const keep = !same && new FormData(e.currentTarget).get("folder") === "keep";
-    if (!target || !await run({ type: "moveChat", destination: target.id, keep })) return;
-    try { localStorage.setItem(key, JSON.stringify([id, ...recent.filter(n => n !== id)].slice(0, 8))); }
-    catch { /* Destination history is optional. */ }
-  }}>
-    <label htmlFor="destination">{text.projectPicker}</label>
-    <select id="destination" value={id} onChange={e => choose(Number(e.target.value))}>
-      {ordered.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </select>
-    {same ? <p>{text.same}</p> : <div key={id}>
-      <label className="sharing"><input type="radio" name="folder" value="keep" defaultChecked />{text.keep}</label>
-      <small>{project.folder}</small>
-      <label className="sharing"><input type="radio" name="folder" value="target" />{text.useTarget}</label>
-      <small>{target?.folder}</small>
-    </div>}
-    <p>{text.noFiles}</p>
-    <div className="form-buttons"><button className="primary" disabled={!target}>{text.move}</button></div>
-  </form>;
-}
-
-function ProjectForm({ kind, state, project, text, run, inline = false, busy = false }: {
-  kind: "group" | "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
-}) {
-  const group = kind === "group";
-  const editing = kind === "edit";
-  const adding = kind === "add" || kind === "createProject";
-  const nameId = inline ? "first-name" : "name";
-  const suggested = state.projects.find(item => item.shared && !item.archived);
-  const [customName, setName] = useState(editing ? project!.name : group ? "" : undefined);
-  const [folder, setFolder] = useState(kind === "root" ? state.root ?? "" : editing ? project!.folder : group && project?.shared ? project.folder : suggested?.folder ?? "");
-  useEffect(() => {
-    if (!group || suggested) return;
-    const controller = new AbortController();
-    void post<{ vault: string | null }>("brain", { action: "status" }, controller.signal)
-      .then(({ vault }) => { if (vault) setFolder(current => current || vault); })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [group, suggested]);
-  const [existing, setExisting] = useState(kind !== "createProject");
-  const [shared, setShared] = useState(editing ? project!.shared : group);
-  const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
-  const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
-  return <form className="project-form" onSubmit={e => {
-    e.preventDefault();
-    if (kind === "root") void run({ type: "root", folder: folder.trim() || null });
-    else if (editing) void run({ type: "edit", name, folder: folder.trim(), shared });
-    else void run({ type: "add", name, folder: existing ? folder.trim() : null, shared: existing && shared });
-  }}>
-    {adding && <div className="modes">
-      <button type="button" aria-pressed={existing} onClick={() => setExisting(true)}>
-        <Icon name="open" />{text.open}
-      </button>
-      <button type="button" aria-pressed={!existing} onClick={() => setExisting(false)}>
-        <Icon name="add" />{text.createProject}
-      </button>
-    </div>}
-    {existing && <FolderField text={text} value={folder} set={setFolder}
-      id={inline ? "first-folder" : "folder"} required={kind !== "root"} />}
-    {kind !== "root" && <>
-      <label htmlFor={nameId}>{group ? text.groupName : text.name}</label>
-      <input id={nameId} required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
-    </>}
-    {!existing && <small>{text.rootLabel} · {state.root ?? text.managed}</small>}
-    {group && <small>{text.badge}</small>}
-    {!group && kind !== "root" && existing && <label className="sharing">
-      <input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} />{text.shared}
-    </label>}
-    <div className="form-buttons">
-      {kind === "root" && <button type="button" onClick={() => setFolder("")}>{text.reset}</button>}
-      <button className="primary" disabled={busy}>{group ? text.createGroup : adding ? (existing ? text.add : text.create) : text.save}</button>
-    </div>
-  </form>;
-}
-
-function Modal({ title, children, close, text, locked }: {
-  locked: boolean;
-  title: string; children: ReactNode; close: () => void; text: Text;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    dialog.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus();
-    return () => dialog.close();
-  }, []);
-  return <dialog className="workspace-dialog" ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
-    <div className="row">
-      <h2 id="modal-title">{title}</h2>
-      <button className="square" aria-label={text.close} disabled={locked} onClick={close}><Icon name="close" /></button>
-    </div>
-    {children}
-  </dialog>;
-}
-
+type Dialog = "sideChat" | "moveChat" | "group" | "automation" | "child" | "split" | "usage" | "sidebarSettings" | "labels" | "projectColor" | "settings" | "add" | "edit" | "root" | "rename" | "archive" | "remove" | "delete" | "search" | "createProject";
 function checkDraft(action: Action, chat: number | null | undefined) {
   if (chat && (action.type === "moveChat" || (action.type === "archiveChat" && action.value)) && !draftReady(chat)) {
     throw new Error("unsavedDraft");
@@ -241,10 +101,21 @@ export function Workspace({ language, host, languageControl }: {
   const [modal, setModal] = useState<Dialog>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
-  const [panel, setPanel] = useState<{ project: number; kind: "git" | "files" }>();
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
-  const [info, setInfo] = useState(() => matchMedia("(min-width: 1240px)").matches);
+  /** The card stays open while the conversation has room for it. Otherwise it only peeks over the messages. */
+  const [info, setInfo] = useState(() => readDevice("info") !== false);
+  const [peek, setPeek] = useState(false);
+  const [roomy, setRoomy] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(false);
+  const [target, aim] = useState<number>();
+  const [menuPoint, setMenuPoint] = useState<MenuPoint>();
+  const [agentSlot, setAgentSlot] = useState<HTMLElement | null>(null);
+  const [reviewer, setReviewer] = useState<Reviewer>();
+  const [committing, setCommitting] = useState(false);
+  /** Counts closed dialogs, because Settings can change what an open panel shows. */
+  const [settled, settle] = useState(0);
   const [trail, setTrail] = useState<Trail>({ items: [], at: -1 });
   const [creating, setCreating] = useState<number>();
   const [firstSend, setFirstSend] = useState<number>();
@@ -254,13 +125,13 @@ export function Workspace({ language, host, languageControl }: {
   const [highlight, setHighlight] = useState<MessageHit>();
   const [showAll, setShowAll] = useState(false);
   const drawer = useRef<HTMLElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
   const restoreToggle = useRef(false);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   const firstRun = state?.projects.length === 0;
   const visible = !!state && !firstRun && (compact ? open : !collapsed);
   const hideMenu = () => { if (menu.current) menu.current.open = false; };
+  const closeModal = () => { if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
   const showSearch = () => { setQuery(""); setModal("search"); };
   const toggleSidebar = () => {
     restoreToggle.current = true;
@@ -270,14 +141,17 @@ export function Workspace({ language, host, languageControl }: {
   const chat = state?.chats.find(c => c.id === state.chat);
   const root = state?.projects.find(p => p.id === state.project);
   const project = root && chat?.folder ? { ...root, folder: chat.folder, chat: chat.id } : root;
-  const panelKind = panel && panel.project === project?.id ? panel.kind : undefined;
-  const infoShown = info && !panelKind;
-  const lastPanel = useRef<"git" | "files">("files");
-  function showPanel(kind?: "git" | "files") {
-    if (kind) lastPanel.current = kind;
-    setPanel(project && kind ? { project: project.id, kind } : undefined);
+  const panel = usePanel(chat ? String(chat.id) : root && "p" + root.id);
+  const infoShown = roomy ? info : peek;
+  function showInfo(shown: boolean) {
+    if (!roomy) return setPeek(shown);
+    setInfo(shown);
+    writeDevice("info", shown);
   }
-  const secondary = wide && !panelKind && side?.chat && side.chat !== chat?.id ? side : undefined;
+  /** One terminal view at a time: a panel tab takes it from the drawer. */
+  const drawerOpen = !!project && terminal === project.id && !panel.tabs.includes("terminal");
+  const beside = sideChat(panel.open ? panel.active : undefined);
+  const secondary = split && wide && !panel.open && side?.chat && side.chat !== chat?.id ? side : undefined;
   const activePane = secondary?.chat === focused && focused ? focused : chat?.id;
   const sameFolder = secondary?.project === project?.id &&
     secondary?.chats.find(c => c.id === activePane)?.folder === chat?.folder;
@@ -302,6 +176,7 @@ export function Workspace({ language, host, languageControl }: {
       } else if (action.type === "load" && data.chat !== firstSend) setFirstSend(undefined);
       setCreating(previous => !data.chat && data.project === previous ? previous : undefined);
       update(data);
+      forget(data);
       if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
         setSide(undefined);
         focus(undefined);
@@ -315,15 +190,12 @@ export function Workspace({ language, host, languageControl }: {
           (data.chat && labelFilter?.value && !tags.labels[data.chat]?.includes(labelFilter.value))) {
         filterBy(undefined);
       }
-      if (action.type === "removeChat" || action.type === "removeProject") {
-        const remaining = new Set(data.chats.map(chat => chat.id));
-        tags.save(Object.fromEntries(Object.entries(tags.labels).filter(([id]) => remaining.has(Number(id)))));
-      }
+      if (action.type === "removeChat" || action.type === "removeProject") forgetLabels(data);
       if (action.type === "removeProject" && project && accents[project.id]) markProject(project.id);
       setHighlight(target);
       setTrail(previous => visit(previous, data, step));
       setOpen(false);
-      setModal(undefined);
+      closeModal();
       try { localStorage.setItem("braincode.selection", JSON.stringify({ project: data.project, chat: data.chat })); }
       catch { /* Selection remains available for this session. */ }
       return true;
@@ -332,6 +204,33 @@ export function Workspace({ language, host, languageControl }: {
       return false;
     } finally { setBusy(false); }
   };
+  function forget(data: Snapshot) {
+    panel.prune(new Set(data.chats.map(item => item.id)), new Set(data.projects.map(item => item.id)));
+  }
+  function forgetLabels(data: Snapshot) {
+    const remaining = new Set(data.chats.map(item => item.id));
+    tags.save(Object.fromEntries(Object.entries(tags.labels).filter(([id]) => remaining.has(Number(id)))));
+  }
+  /** Changes another conversation without leaving the open one. */
+  async function elsewhere(item: Chat, action: Action) {
+    if (busy) return false;
+    setBusy(true);
+    setError(undefined);
+    try {
+      checkDraft(action, item.id);
+      await workspace(action, { project: item.project, chat: item.id }, state?.revision);
+      const next = await workspace({ type: "load" }, current);
+      update(next);
+      setSide(previous => previous && stillOpen(previous, next) ? shareMetadata(previous, next) : undefined);
+      forget(next);
+      if (action.type === "removeChat") forgetLabels(next);
+      closeModal();
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause : new Error());
+      return false;
+    } finally { setBusy(false); }
+  }
   async function batch(items: Chat[], action: Action) {
     const errors = new Map<number, string>();
     let revision = state?.revision;
@@ -354,16 +253,19 @@ export function Workspace({ language, host, languageControl }: {
     finally { setBusy(false); }
     return errors;
   }
-  async function openSide(next: Chat) {
+  async function openSide(next: Pick<Chat, "id" | "project">, place: "panel" | "split") {
     setBusy(true);
     try {
       const data = await workspace({ type: "load" }, { project: next.project, chat: next.id });
       if (!data.chat || !state || !stillOpen(state, data)) throw new Error("stale");
-      setPanel(undefined);
-      setInfo(false);
       setSide(data);
-      focus(next.id);
-      setModal(undefined);
+      setSplit(place === "split");
+      if (place === "panel") panel.show("side:" + next.id);
+      else {
+        focus(next.id);
+        if (panel.open) panel.hide();
+      }
+      closeModal();
       setError(undefined);
     } catch (cause) { setError(cause instanceof Error ? cause : new Error()); }
     finally { setBusy(false); }
@@ -396,6 +298,18 @@ export function Workspace({ language, host, languageControl }: {
     } finally { setBusy(false); }
   }
 
+  const loadBeside = useEffectEvent((id: number) => {
+    const next = state?.chats.find(item => item.id === id && !item.archived);
+    if (!state || !next || id === state.chat) return panel.close("side:" + id);
+    workspace({ type: "load" }, { project: next.project, chat: id }).then(data => {
+      setSplit(false);
+      setSide(data);
+    }).catch(() => setError(new Error("offline")));
+  });
+  const loaded = !!state;
+  useEffect(() => {
+    if (beside && loaded) loadBeside(beside);
+  }, [beside, chat?.id, loaded]);
   const refreshIdle = () => {
     if (state && !busy && !modal && !error && !open && !document.querySelector("dialog[open]")) void run({ type: "load" });
   };
@@ -416,9 +330,9 @@ export function Workspace({ language, host, languageControl }: {
         menu.current.querySelector("summary")?.focus();
       } else if (open) {
         toggleSidebar();
-      } else if (infoShown && !document.querySelector(":popover-open")) {
-        setInfo(false);
-      }
+      } else if (document.querySelector(":popover-open")) return;
+      else if (panel.maximized) panel.maximize(false);
+      else if (infoShown && !roomy) setPeek(false);
     }
     if (event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.preventDefault();
@@ -436,13 +350,10 @@ export function Workspace({ language, host, languageControl }: {
     wideScreen.addEventListener("change", resizeDeck);
     const media = matchMedia("(max-width: 800px)");
     const resize = () => { setCompact(media.matches); setOpen(false); };
-    const roomy = matchMedia("(min-width: 1240px)");
-    const resizeInfo = () => setInfo(roomy.matches);
-    roomy.addEventListener("change", resizeInfo);
     const click = (e: Event) => {
       const element = e.target as Element;
       if (!menu.current?.contains(element)) hideMenu();
-      if (!roomy.matches && element.closest && !element.closest(".info-card, .info-toggle")) setInfo(false);
+      if (element.closest && !element.closest(".info-card, .info-toggle")) setPeek(false);
     };
     const keydown = (e: KeyboardEvent) => shortcut(e);
     media.addEventListener("change", resize);
@@ -451,7 +362,6 @@ export function Workspace({ language, host, languageControl }: {
     document.addEventListener("focusin", click);
     return () => {
       wideScreen.removeEventListener("change", resizeDeck);
-      roomy.removeEventListener("change", resizeInfo);
       media.removeEventListener("change", resize);
       window.removeEventListener("keydown", keydown);
       document.removeEventListener("pointerdown", click);
@@ -461,9 +371,26 @@ export function Workspace({ language, host, languageControl }: {
   useLayoutEffect(() => {
     if (!restoreToggle.current) return;
     restoreToggle.current = false;
-    const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".side-toggle") : toggle.current;
+    const control = visible ? drawer.current?.querySelector<HTMLButtonElement>(".side-toggle")
+      : [...document.querySelectorAll<HTMLButtonElement>(".mobile-toggle")].find(button => button.offsetParent);
     control?.focus();
   }, [visible]);
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    // 640 px of messages, the card and its margins.
+    const observer = new ResizeObserver(() => setRoomy(element.clientWidth >= 912));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    // Closing the panel removes the focused button, so its counterpart in the header takes over.
+    if (wasOpen.current && !panel.open && document.activeElement === document.body) {
+      document.querySelector<HTMLButtonElement>(".bar .panel-toggle")?.focus();
+    }
+    wasOpen.current = panel.open;
+  }, [panel.open]);
   const select = (project: number | null, chat: number | null = null) => {
     sessionStorage.removeItem("braincode.composing");
     setCreating(undefined);
@@ -522,6 +449,7 @@ export function Workspace({ language, host, languageControl }: {
       id, name: owner.name + " / " + conversation.title,
       content: <>
         {!primary && !view.available && <div className="problem">{t.missing}</div>}
+        <PanelBridge value={primary ? bridge : {}}>
         <History boundaries={view.boundaries} chat={conversation} messages={view.messages} language={language} clock={clock}
           busy={busy} revision={view.revision} act={action => {
             if (action.type === "recall" && !emptyDraft(id)) {
@@ -535,10 +463,77 @@ export function Workspace({ language, host, languageControl }: {
           visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
+        </PanelBridge>
       </>,
     };
   }
 
+  const subject = target ? state?.chats.find(item => item.id === target) : chat;
+  const subjectRoot = subject ? state?.projects.find(item => item.id === subject.project) : root;
+  const subjectProject = subjectRoot && subject?.folder ? { ...subjectRoot, folder: subject.folder, chat: subject.id } : subjectRoot;
+  /** Dialogs opened from the sidebar menu may describe a conversation that is not open. */
+  const apply: Run = action => !subject || subject.id === chat?.id ? run(action) : elsewhere(subject, action);
+  function command(item: Chat, name: ChatCommand) {
+    hideMenu();
+    const own = item.id === chat?.id;
+    if (name === "pin" || name === "archive") {
+      const action: Action = name === "pin" ? { type: "pinChat", value: !item.pinned } : { type: "archiveChat", value: true };
+      void (own ? run(action) : elsewhere(item, action));
+      return;
+    }
+    aim(own ? undefined : item.id);
+    setModal(name);
+  }
+  const names = surfaceNames(language);
+  const others = !!chat && activeChats.some(item => item.id !== chat.id);
+  const reasons: Reasons = {
+    ...(!state?.repository && { changes: t.noGit, pull: t.noGit }),
+    ...(!chat ? { agents: t.needsChat, side: t.needsChat } : {
+      ...(!state?.chats.some(item => item.parent === chat.id) && { agents: t.noChildren }),
+      ...(!others && { side: t.noOthers }),
+    }),
+  };
+  function choose(surface: Surface) {
+    if (surface === "side") setModal("sideChat");
+    else panel.show(surface);
+  }
+  function openGit(commit = false) {
+    setCommitting(commit);
+    panel.show("changes");
+  }
+  function toggleTerminal() {
+    if (!project) return;
+    if (panel.tabs.includes("terminal")) panel.release("terminal");
+    setTerminal(drawerOpen ? undefined : project.id);
+  }
+  const openBrain = useEffectEvent(() => panel.show("brain"));
+  const register = useCallback((value?: Reviewer) => setReviewer(value), []);
+  const bridge = useMemo(() => ({ agents: agentSlot, openBrain: () => openBrain(), register }), [agentSlot]);
+  function surface(tab: Tab, visible: boolean) {
+    if (!project || !state) return null;
+    switch (surfaceOf(tab)) {
+      case "terminal": return <TerminalPanel project={project} language={language} visible={visible} attach={attach} />;
+      case "files": return <Files project={project} language={language} visible={visible} attach={attach} editor={state.editor} />;
+      case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
+        committing={committing} committed={() => setCommitting(false)} />;
+      case "pull": return <PullPanel project={project} language={language} />;
+      case "brain": return <BrainPanel selection={current} project={project.name} language={language} stamp={settled}
+        reviewer={reviewer} openSettings={() => setModal("settings")} />;
+      case "agents": return <div className="panel-agents" ref={visible ? setAgentSlot : undefined} />;
+      case "side": return visible && side?.chat && side.chat === beside ? <div className="chat-pane">{pane(side, false).content}</div> : null;
+    }
+  }
+  const leadControls = !visible && <>
+    <WindowControls language={language} />
+    <button className="square mobile-toggle" aria-label={t.sidebar} title={t.sidebar} aria-expanded="false" aria-controls="sidebar"
+      onClick={toggleSidebar}><Icon name="sidebar" /></button>
+  </>;
+  const panelTools = <>
+    <button className="square terminal-toggle" title={t.terminalPanel} aria-label={t.terminalPanel}
+      aria-expanded={drawerOpen} onClick={toggleTerminal}><Icon name="panelBottom" /></button>
+    <button className="square panel-toggle" title={t.sidePanel} aria-label={t.sidePanel} aria-expanded={panel.open}
+      onClick={panel.toggle}><Icon name="panelRight" /></button>
+  </>;
   const attach = attachmentChat ? (value: string) => {
     if (!appendDraft(attachmentChat, value)) setError(new Error("invalid"));
   } : undefined;
@@ -549,7 +544,7 @@ export function Workspace({ language, host, languageControl }: {
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
     {state && !firstRun && <Sidebar ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
-      rendered={JSON.stringify([state, secondary].flatMap(view => {
+      rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status && last.status !== "running" ? [[view.chat, last.id]] : [];
       }))}
@@ -557,40 +552,36 @@ export function Workspace({ language, host, languageControl }: {
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
-      show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
+      menu={setMenuPoint} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     <div className="surface" inert={open}>
+      <div className="workspace-content" data-max={panel.maximized}>
+      <div className="stage-column">
       <header className="bar" data-tauri-drag-region="deep">
-        {!visible && <WindowControls language={language} />}
-        {state && !firstRun && !visible && <button ref={toggle} className="square mobile-toggle" aria-label={t.sidebar}
-          title={t.sidebar} aria-expanded="false" aria-controls="sidebar" onClick={toggleSidebar}><Icon name="sidebar" /></button>}
+        {state && !firstRun ? leadControls : <WindowControls language={language} />}
         <div className="crumbs">
           {!project ? <span className={!state || firstRun ? "brand" : ""}>{!state || firstRun ? <><img src="/braincode.png" alt="" />BrainCode</> : t.home}</span> : <>
             <button aria-label={project.name} title={project.folder} onClick={() => select(project.id)}>
               <ProjectBadge id={project.id} name={project.name} color={accents[project.id]} /><span className="truncate">{project.name}</span>
             </button>
-            <Icon name="right" /><span className="truncate" title={chat?.title}>{chat?.title ?? (creating === project.id ? t.newChat : t.chats)}</span>
+            <Icon name="right" />{chat ? <button className="chat-title" title={chat.title} aria-haspopup="menu" onClick={() => {
+              if (!menu.current) return;
+              menu.current.open = !menu.current.open;
+              menu.current.querySelector("summary")?.focus();
+            }}><span className="truncate">{chat.title}</span></button>
+              : <span className="truncate">{creating === project.id ? t.newChat : t.chats}</span>}
             {chat?.folder && <span className="truncate" title={chat.folder}><Icon name="branch" /> {chat.folder.split(/[\\/]/).at(-1)}</span>}
             <details onKeyDown={menuKeys} ref={menu} className="tools">
               <summary title={t.more} aria-label={t.more} className="square"><Icon name="more" /></summary>
               <div>
                 <div ref={setActions} className="action-list" />
                 {creating !== project.id && <div onClick={hideMenu}>
-                <button onClick={() => setModal(chat ? "rename" : "edit")}><Icon name="edit" />{chat ? t.rename : t.edit}</button>
-                {chat && !chat.parent && active.length > 1 && <button onClick={() => setModal("moveChat")}><Icon name="folder" />{t.moveChat}</button>}
-                {chat && !chat.parent && <button onClick={() => setModal("child")}><Icon name="add" />{t.child}</button>}
-                {wide && chat && activeChats.length > 1 && <button className="split-open" onClick={() => setModal("split")}>
-                  <Icon name="split" />{t.split}</button>}
+                {chat ? <ChatActions chat={chat} text={t} act={name => command(chat, name)} movable={active.length > 1} splittable={wide && others} /> : <>
+                  <button onClick={() => setModal("edit")}><Icon name="edit" />{t.edit}</button>
+                  <button onClick={() => run({ type: "pin", value: !project.pinned })}><Icon name="pin" />{project.pinned ? t.unpin : t.pin}</button>
+                  <button onClick={() => run({ type: "archiveProject", value: true })}><Icon name="archive" />{t.archive}</button>
+                  <button className="destructive" onClick={() => setModal("remove")}><Icon name="trash" />{t.remove}</button>
+                </>}
                 <button className="project-color" onClick={() => setModal("projectColor")}><Icon name="contrast" />{t.projectColor}</button>
-                {!chat && <button onClick={() => run({ type: "pin", value: !project.pinned })}>
-                  <Icon name="pin" />{project.pinned ? t.unpin : t.pin}
-                </button>}
-                <button onClick={() => run({ type: chat ? "archiveChat" : "archiveProject", value: true })}>
-                  <Icon name="archive" />{t.archive}
-                </button>
-                {chat && <button className="edit-labels" onClick={() => setModal("labels")}><Icon name="tag" />{t.labels}</button>}
-                <button className="destructive" onClick={() => setModal(chat ? "delete" : "remove")}>
-                  <Icon name="trash" />{chat ? t.delete : t.remove}
-                </button>
                 </div>}
               </div>
             </details>
@@ -599,20 +590,13 @@ export function Workspace({ language, host, languageControl }: {
         <div className="bar-tools">
           {!state || firstRun ? host : <>
             <button className="square info-toggle" title={t.info} aria-label={t.info} aria-expanded={infoShown}
-              onClick={() => { setInfo(!infoShown); setPanel(undefined); }}><Icon name="info" /></button>
-            {project && <>
-              <button className="square terminal-toggle" title={t.terminalPanel} aria-label={t.terminalPanel}
-                aria-expanded={terminal === project.id} onClick={() => setTerminal(terminal === project.id ? undefined : project.id)}>
-                <Icon name="panelBottom" /></button>
-              <button className="square panel-toggle" title={t.sidePanel} aria-label={t.sidePanel} aria-expanded={!!panelKind}
-                onClick={() => showPanel(panelKind ? undefined : state.repository ? lastPanel.current : "files")}><Icon name="panelRight" /></button>
-            </>}
+              onClick={() => showInfo(!infoShown)}><Icon name="info" /></button>
+            {project && !panel.open && panelTools}
           </>}
         </div>
       </header>
       {updates.notice}
-      <div className="workspace-content">
-      <div className="stage">
+      <div className="stage" ref={stage} data-roomy={roomy}>
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
         {!state && !error && <div className="loading">{t.loading}</div>}
@@ -650,7 +634,7 @@ export function Workspace({ language, host, languageControl }: {
         {project && state && <div className="work">
           {!state.available && <div className="problem">{t.missing} {!chat?.folder && <button onClick={() => setModal("edit")}>{t.edit}</button>}</div>}
           {chat ? <Split language={language} main={pane(state, true)} second={secondary && pane(secondary, false)}
-            active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); focus(undefined); }} /> : creating === project.id ?
+            active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); setSplit(false); focus(undefined); }} /> : creating === project.id ?
             <NewConversation key={project.id} actions={actions} projects={active} select={newChat} project={project} language={language} modifier={modifier} busy={busy || !state.available}
               start={async (action, choice) => {
                 starting.current = choice;
@@ -662,7 +646,7 @@ export function Workspace({ language, host, languageControl }: {
               }} /> : <section className="conversation-list">
             <div className="project-lead">
               <div><h1>{project.name}</h1><small className="truncate" title={project.folder}>{project.folder}</small></div>
-              {state.repository && <button className="git" title={t.git} onClick={() => showPanel("git")}><Icon name="branch" />Git</button>}
+              {state.repository && <button className="git" title={t.git} onClick={() => openGit()}><Icon name="branch" />Git</button>}
             </div>
             <div className="row list-heading">
               <h2>{t.chats} <span>{chats.length}</span></h2>
@@ -685,20 +669,9 @@ export function Workspace({ language, host, languageControl }: {
       </main>
       {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={host} project={project}
         repository={state.repository} editor={state.editor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
-        openGit={() => showPanel("git")} />}
+        openGit={openGit} />}
       </div>
-      {project && state && panelKind && <div className="side-panel">
-        <div className="panel-tabs">
-          <button aria-pressed={panelKind === "files"} onClick={() => showPanel("files")}><Icon name="files" />{t.files}</button>
-          {state.repository && <button aria-pressed={panelKind === "git"} onClick={() => showPanel("git")}><Icon name="branch" />Git</button>}
-          <button className="square" title={t.close} aria-label={t.close} onClick={() => showPanel()}><Icon name="close" /></button>
-        </div>
-        {panelKind === "git" && state.repository
-          ? <GitPanel key={project.id + project.folder} project={project} language={language} changed={() => tick(n => n + 1)} />
-          : <Files key={project.id + project.folder} project={project} language={language} attach={attach} editor={state.editor} />}
-      </div>}
-      </div>
-      {project && terminal === project.id && <Suspense fallback={<small>{t.loading}</small>}>
+      {project && drawerOpen && <Suspense fallback={<small>{t.loading}</small>}>
         <TerminalPanel key={project.id + project.folder} project={project} language={language} hide={() => setTerminal(undefined)}
           attach={attach} />
       </Suspense>}
@@ -706,15 +679,26 @@ export function Workspace({ language, host, languageControl }: {
         <button onClick={() => setModal("settings")}><Icon name="gear" />{t.settings}</button>
         {languageControl}
       </footer>}
+      </div>
+      {project && state && (panel.open || panel.tabs.length > 0) && <SidePanel key={project.id + project.folder} language={language} panel={panel} reasons={reasons}
+        choose={choose} names={beside && side?.chat === beside ? { ["side:" + beside]: side.chats.find(item => item.id === beside)?.title ?? names.side } : {}}
+        lead={leadControls} tools={panelTools}>
+        {(tab, visible) => <Suspense fallback={<small className="loading">{t.loading}</small>}>{surface(tab, visible)}</Suspense>}
+      </SidePanel>}
+      </div>
     </div>
+    {menuPoint && <ContextMenu key={JSON.stringify([menuPoint.chat.id, menuPoint.x, menuPoint.y])} point={menuPoint} close={() => setMenuPoint(undefined)}>
+      <ChatActions chat={menuPoint.chat} text={t} act={name => command(menuPoint.chat, name)} movable={active.length > 1}
+        splittable={wide && !!chat && menuPoint.chat.id !== chat.id} />
+    </ContextMenu>}
     {modal && state && <Modal key={modal} text={t} title={modal === "archive" ? t.archives : t[modal]}
-      locked={updates.installing || busy} close={() => { setModal(undefined); setError(undefined); }}>
+      locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
-        {modal === "moveChat" && project && chat && <MoveChat text={t} run={run} project={project} choices={active.filter(p => p.id !== project.id)} />}
-        {modal === "split" && <div className="matches split-picker">
+        {modal === "moveChat" && subjectProject && subject && <MoveChat text={t} run={apply} project={subjectProject} choices={active.filter(p => p.id !== subjectProject.id)} />}
+        {(modal === "split" || modal === "sideChat") && <div className="matches split-picker">
           {activeChats.filter(c => c.id !== chat?.id).map(c =>
-            <button key={c.id} onClick={() => openSide(c)}>
+            <button key={c.id} onClick={() => openSide(c, modal === "split" ? "split" : "panel")}>
               <Icon name="chat" /><span className="truncate">{c.title}</span>
               <small className="truncate">{activeNames.get(c.project)}</small>
             </button>)}
@@ -724,7 +708,7 @@ export function Workspace({ language, host, languageControl }: {
         {modal === "usage" && <Usage language={language} chat={chat?.id} />}
         {modal === "automation" && <Automation language={language} projects={active} chats={activeChats}
           current={{ project: project?.id, chat: chat?.id }} open={(project, chat) => void select(project, chat)} />}
-        {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={chat?.id} {...tags} />}
+        {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={subject?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}
             onClick={() => markProject(project.id, color)}>
@@ -766,16 +750,16 @@ export function Workspace({ language, host, languageControl }: {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           const title = String(form.get("title"));
-          if (modal === "child" && chat) {
-            void run({ type: "newChat", parent: chat.id, title, checkout: checkout(form) });
+          if (modal === "child" && subject) {
+            void run({ type: "newChat", parent: subject.id, title, checkout: checkout(form) }, { project: subject.project, chat: subject.id });
             return;
           }
-          if (modal === "rename") void run({ type: modal, title });
+          if (modal === "rename") void apply({ type: modal, title });
         }}>
           <label htmlFor="title">{t.title}</label>
-          <input id="title" name="title" autoFocus required maxLength={100} defaultValue={modal === "rename" ? chat?.title : ""} />
-          {modal === "child" && root && <><small>{t.childHint}</small><Worktree project={root} language={language} /></>}
-          <div className="form-buttons"><button type="button" onClick={() => setModal(undefined)}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : t.child}</button></div>
+          <input id="title" name="title" autoFocus required maxLength={100} defaultValue={modal === "rename" ? subject?.title : ""} />
+          {modal === "child" && subjectRoot && <><small>{t.childHint}</small><Worktree project={subjectRoot} language={language} /></>}
+          <div className="form-buttons"><button type="button" onClick={() => closeModal()}>{t.cancel}</button><button className="primary" disabled={busy}>{modal === "rename" ? t.save : t.child}</button></div>
         </form>}
         {modal === "archive" && <>
           {!archived.length && !archivedChats.length && <small>{t.noArchive}</small>}
@@ -789,43 +773,15 @@ export function Workspace({ language, host, languageControl }: {
           </div>)}
         </>}
         {(modal === "remove" || modal === "delete") && <>
-          <b>{modal === "remove" ? project?.name : chat?.title}</b>
+          <b>{modal === "remove" ? project?.name : subject?.title}</b>
           <p>{modal === "remove" ? t.removeWarning : t.deleteWarning}</p>
           {modal === "remove" && <small>{t.chats} · {state.chats.filter(c => c.project === project?.id).length}</small>}
           <div className="form-buttons">
-            <button onClick={() => setModal(undefined)}>{t.cancel}</button>
-            <button className="danger" onClick={() => run({ type: modal === "remove" ? "removeProject" : "removeChat" })}>{t[modal]}</button>
+            <button onClick={() => closeModal()}>{t.cancel}</button>
+            <button className="danger" onClick={() => modal === "remove" ? run({ type: "removeProject" }) : apply({ type: "removeChat" })}>{t[modal]}</button>
           </div>
         </>}
       </fieldset>
     </Modal>}
   </div>;
-}
-
-
-function MessageMatches({ query, language, chats, empty, onSelect }: {
-  query: string; language: Language; chats: Chat[]; empty: boolean; onSelect: (hit: MessageHit) => void;
-}) {
-  const t = workspaceCopy[language];
-  const [page, setPage] = useState<Awaited<ReturnType<typeof searchMessages>> | null>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchMessages(query, language, controller.signal).then(setPage).catch(() => {
-        if (!controller.signal.aborted) setPage(null);
-      });
-    }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, language]);
-  if (page === undefined) return <p role="status">{t.loading}</p>;
-  if (!page) return <p role="alert">{t.offline}</p>;
-  if (!page.hits.length) return empty ? <p role="status">{t.noResults}</p> : null;
-  return <>
-    <h3>{t.messageResults}</h3>
-    {page.hits.map(hit => <button key={hit.id} className="message-hit" onClick={() => onSelect(hit)}>
-      <small className="truncate">{chats.find(c => c.id === hit.chat)?.title}</small>
-      <span>{hit.before}<mark>{hit.matched}</mark>{hit.after}</span>
-    </button>)}
-    {page.more && <p>{t.limited}</p>}
-  </>;
 }

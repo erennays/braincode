@@ -3,6 +3,8 @@ import { ChatActivity, useActivity } from "./ChatActivity";
 import { useEffect, useEffectEvent, useState, type Ref } from "react";
 import { ago } from "./ago";
 import { ProjectBadge } from "./Badge";
+import type { MenuPoint } from "./ChatMenu";
+import { Resizer, useWidth } from "./Resizer";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { LabelText } from "./Labels";
@@ -44,11 +46,13 @@ type Props = {
   /** Loads conversations that a scheduled message opened. */
   sync: () => void;
   toggle: () => void;
+  menu: (point: MenuPoint) => void;
 };
 
 export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show } = props;
   const t = workspaceCopy[language];
+  const size = useWidth("sidebarWidth", { min: 208, max: 440, initial: 256 });
   const activity = useActivity(props.rendered);
   const pending = Object.keys(activity).map(Number);
   const discover = useEffectEvent(() => { if (pending.some(id => !chats.some(c => c.id === id))) props.sync(); });
@@ -92,7 +96,12 @@ export function Sidebar(props: Props) {
         {filter && p.id === current.project && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={props.clearFilter}>
           <span className="truncate">#{filter}</span><Icon name="close" />
         </button>}
-        {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}>
+        {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}
+          onContextMenu={e => {
+            e.preventDefault();
+            const box = e.currentTarget.getBoundingClientRect();
+            props.menu({ chat, x: e.clientX || box.left + 36, y: e.clientY || box.bottom });
+          }}>
           {chat.pinned && <Icon name="pin" />}<span className="truncate">{chat.title}</span><LabelText values={labels[chat.id]} />
           <ChatActivity language={language} status={activity[chat.id]?.status} time={chat.activity ? ago(chat.activity, now, language) : ""} />
         </button>)}
@@ -105,7 +114,8 @@ export function Sidebar(props: Props) {
     </div>;
   }
 
-  return <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects}>
+  return <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects} style={{ "--sidebar": size.width + "px" } as React.CSSProperties}>
+    <Resizer {...size} label={t.sidebarWidth} variable="--sidebar" edge="right" />
     <div className="brand-row" data-tauri-drag-region="deep">
       <WindowControls language={language} />
       <button className="square side-toggle" title={t.sidebar} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>

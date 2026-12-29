@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { CommitBox, useGitActions } from "./CommitBox";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
-import { GitHub } from "./GitHub";
 import "./git.css";
 
 type Change = { path: string; status: string; staged: boolean };
@@ -30,7 +29,11 @@ const copy = {
   },
 };
 
-export function GitPanel({ project, language, changed }: { project: Project; language: Language; changed: () => void }) {
+export function GitPanel({ project, language, changed, visible, committing, committed }: {
+  project: Project; language: Language; changed: () => void; visible: boolean;
+  /** The information card asked to write a commit message. */
+  committing: boolean; committed: () => void;
+}) {
   const t = copy[language];
   const [mode, setMode] = useState("changes");
   const history = mode === "history";
@@ -55,6 +58,7 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
   }
 
   useEffect(() => {
+    if (!visible) return;
     const controller = new AbortController();
     const base = { project: project.id, chat: project.chat, folder: project.folder, path: file?.path };
     const request = untracked
@@ -64,7 +68,9 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
     request.then(data => { if (!controller.signal.aborted) show(data); })
       .catch(error => { if (!controller.signal.aborted) show({ error: error.message }); });
     return () => controller.abort();
-  }, [project.folder, project.id, commit, file, ignoreSpace, retry, untracked]);
+  }, [project.folder, project.id, commit, file, ignoreSpace, retry, untracked, visible]);
+  const showCommit = useEffectEvent(() => { navigate(); setMode("changes"); });
+  useEffect(() => { if (committing) showCommit(); }, [committing]);
 
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => !needle || text.toLowerCase().includes(needle);
@@ -84,15 +90,14 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
       {file && !commit && <small>{file.staged ? t.staged : t.working}</small>}
       {overview?.upstream && <small className="truncate" title={overview.upstream}>{overview.upstream} {overview.divergence}</small>}
       <button className="square git-refresh" title={t.refresh} aria-label={t.refresh}
-        onClick={() => { if (mode !== "github") show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
+        onClick={() => { show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
     </div>
     {!file && !commit && <div className="modes">
-      {(["changes", "history", "github"] as const).map(value => <button key={value} aria-pressed={mode === value}
+      {(["changes", "history"] as const).map(value => <button key={value} aria-pressed={mode === value}
         onClick={() => { setMode(value); search(""); setPage(0); }}>
-        {value === "github" ? "GitHub" : t[value]} {overview && value !== "github" && overview[value].length}
+        {t[value]} {overview && overview[value].length}
       </button>)}
     </div>}
-    {mode === "github" ? <GitHub project={project} language={language} retry={retry} /> : <>
     <div className="file-query">
       <input type="search" aria-label={filter} placeholder={filter} value={query} maxLength={128}
         onChange={event => { search(event.target.value); setPage(0); }} />
@@ -125,7 +130,7 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
         {lines.slice(start, start + limit).map((line, i) => <div key={i} data-kind={untracked ? "new" : line[0]}>{line || " "}</div>)}
       </div>}
     </div>
-    {!log && !file && !commit && overview && <CommitBox {...git} language={language}
+    {!log && !file && !commit && overview && <CommitBox {...git} language={language} folder={project.folder} focus={committing} focused={committed}
       staged={new Set(overview.changes.filter(c => c.staged).map(c => c.path)).size}
       paths={[...new Set(overview.changes.map(c => c.path))]}
       conflicts={overview.changes.some(c => c.status === "U")}
@@ -136,6 +141,5 @@ export function GitPanel({ project, language, changed }: { project: Project; lan
       <button disabled={!page} onClick={() => setPage(page - 1)}>{t.previous}</button>
       <button disabled={start + limit >= count} onClick={() => setPage(page + 1)}>{t.next}</button>
     </div>}
-    </>}
   </section>;
 }

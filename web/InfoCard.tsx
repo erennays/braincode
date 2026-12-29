@@ -4,10 +4,10 @@ import type { Language } from "./language";
 import { openEditor, post, type Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
-type Summary = { branch: string; divergence: string | null; changes: { path: string }[] };
+type Summary = { branch: string; divergence: string | null; changes: { path: string; status: string }[]; lines?: [number, number] };
 
 export function InfoCard({ language, host, project, repository, editor, stamp, openGit }: {
-  language: Language; host: ReactNode; project?: Project; repository: boolean; editor: boolean; stamp: string; openGit: () => void;
+  language: Language; host: ReactNode; project?: Project; repository: boolean; editor: boolean; stamp: string; openGit: (commit: boolean) => void;
 }) {
   const t = workspaceCopy[language];
   const [git, setGit] = useState<Summary | null>();
@@ -23,6 +23,8 @@ export function InfoCard({ language, host, project, repository, editor, stamp, o
     return () => controller.abort();
   }, [id, folder, stamp]);
 
+  const changed = git ? new Set(git.changes.map(c => c.path)).size : 0;
+  const created = git ? git.changes.filter(c => c.status === "?").length : 0;
   return <section className="info-card" aria-label={t.info}>
     {host}
     {project && <button title={copied ? t.copied : t.copyFolder} onClick={() => {
@@ -37,7 +39,13 @@ export function InfoCard({ language, host, project, repository, editor, stamp, o
     {id && git && <>
       <div><Icon name="branch" /><span className="truncate" title={git.branch}>{git.branch}</span>
         {git.divergence && git.divergence !== "+0 -0" && <small>{git.divergence}</small>}</div>
-      <button onClick={openGit}><Icon name="edit" /><span>{t.changes}</span><small>{new Set(git.changes.map(c => c.path)).size}</small></button>
+      <button disabled={!changed} onClick={() => openGit(true)}><Icon name="commit" /><span>{t.commit}</span></button>
+      <button onClick={() => openGit(false)} title={t.files + " · " + changed}><Icon name="diff" /><span>{t.changes}</span>
+        <small className="line-count">
+          {git.lines && git.lines[0] + git.lines[1] > 0 && <><span data-kind="+">+{git.lines[0]}</span> <span data-kind="-">−{git.lines[1]}</span></>}
+          {created > 0 && <span>{t.newFiles.replace("#", String(created))}</span>}
+          {!created && !git.lines?.some(Boolean) && <span>{changed}</span>}
+        </small></button>
     </>}
     {id && git === null && <div><Icon name="branch" /><small>{t.gitFailed}</small></div>}
   </section>;

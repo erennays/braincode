@@ -30,9 +30,9 @@ const copy = {
   },
 };
 
-type Props = { project: Project; language: Language; editor: boolean; attach?: (text: string) => void };
+type Props = { project: Project; language: Language; editor: boolean; visible: boolean; attach?: (text: string) => void };
 
-export function Files({ project, language, editor, attach }: Props) {
+export function Files({ project, language, editor, visible, attach }: Props) {
   const t = copy[language];
   const [directory, setDirectory] = useState(true);
   const [path, setPath] = useState("");
@@ -58,15 +58,17 @@ export function Files({ project, language, editor, attach }: Props) {
   }
 
   useEffect(() => {
+    if (!visible) return;
     const controller = new AbortController();
-    setView(undefined);
     const timer = setTimeout(() => {
       post<View>("files", { project: project.id, chat: project.chat, folder: project.folder, path, hidden, query }, controller.signal)
-        .then(result => { if (!controller.signal.aborted) setView(result); })
+        .then(result => { if (controller.signal.aborted) return;
+          // Returning to this tab reloads the view, but an unchanged one keeps its scroll position.
+          setView(old => JSON.stringify(old) === JSON.stringify(result) ? old : result); })
         .catch(() => { if (!controller.signal.aborted) setView(null); });
     }, query ? 250 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [project.id, project.folder, path, hidden, query, retry]);
+  }, [project.id, project.folder, path, hidden, query, retry, visible]);
 
   useEffect(() => {
     const box = list.current;
@@ -88,8 +90,8 @@ export function Files({ project, language, editor, attach }: Props) {
     </div>
     {directory && <div className="file-query">
       <input type="search" maxLength={128} placeholder={t.search} aria-label={t.search}
-        value={query} onChange={e => setQuery(e.target.value)} />
-      <label><input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />{t.hidden}</label>
+        value={query} onChange={e => { setQuery(e.target.value); setView(undefined); }} />
+      <label><input type="checkbox" checked={hidden} onChange={e => { setHidden(e.target.checked); setView(undefined); }} />{t.hidden}</label>
     </div>}
     <div className="file-scroll" ref={list}>
       {view === undefined && <p role="status">{t.loading}</p>}

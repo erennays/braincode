@@ -25,8 +25,9 @@ test("the built host serves the UI and rejects unknown hosts and paths", { timeo
     assert.ok(html.includes(asset));
     assert.equal((await fetch(url + asset)).status, 200);
   }
-  assert.equal((await fetch(url + "/TerminalPanel.js")).status, 200);
-  assert.equal((await fetch(url + "/Syntax.js")).status, 200);
+  const chunks = new Set((await (await fetch(url + "/app.js")).text()).match(/(?<=\.\/)\w+\.js\b/g));
+  assert.ok(chunks.size >= 4);
+  for (const chunk of chunks) assert.equal((await fetch(url + "/" + chunk)).status, 200, chunk);
   assert.equal((await fetch(url + "/Cargo.toml")).status, 404);
   const [blocked] = await once(get(url, { headers: { Host: "external.invalid" } }), "response");
   blocked.resume();

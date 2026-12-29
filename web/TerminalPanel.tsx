@@ -30,7 +30,10 @@ type Page = { bytes: number[]; cursor: number; reset: boolean; more: boolean; eo
 type Props = {
   project: Project;
   language: Language;
-  hide: () => void;
+  /** The bottom drawer has its own hide button. A panel tab does not need one. */
+  hide?: () => void;
+  /** Hidden terminals keep running on the host but stop asking for output. */
+  visible?: boolean;
   attach?: (value: string) => void;
 };
 
@@ -38,7 +41,7 @@ function call<T>(project: Project, action: object) {
   return post<T>("terminal", { project: project.id, chat: project.chat, action });
 }
 
-export default function TerminalPanel({ project, language, hide, attach }: Props) {
+export default function TerminalPanel({ project, language, hide, visible = true, attach }: Props) {
   const t = copy[language];
   const [list, setList] = useState<List>();
   const [shell, setShell] = useState("");
@@ -48,6 +51,12 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
   const [exited, setExited] = useState(false);
   const [selection, setSelection] = useState("");
   const [retry, setRetry] = useState(0);
+  const shown = useRef(visible);
+  const resume = useRef<() => void>(undefined);
+  useEffect(() => {
+    shown.current = visible;
+    if (visible) resume.current?.();
+  }, [visible]);
   const mount = useRef<HTMLDivElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
 
@@ -107,6 +116,10 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
       void writes.catch(fail);
     });
     async function read() {
+      if (!shown.current) {
+        resume.current = () => { resume.current = undefined; void read(); };
+        return;
+      }
       try {
         const page = await call<Page>(project, { type: "read", id, cursor });
         if (!active) return;
@@ -129,6 +142,7 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
     void read();
     return () => {
       active = false;
+      resume.current = undefined;
       clearTimeout(timer);
       observer.disconnect();
       colors.disconnect();
@@ -174,7 +188,7 @@ export default function TerminalPanel({ project, language, hide, attach }: Props
         <button className="square close-terminal" title={t.close} aria-label={t.close}
           disabled={pending} onClick={() => confirm.current?.showModal()}><Icon name="trash" /></button>
       </>}
-      <button className="square hide-terminal" aria-label={t.hide} title={t.hide} onClick={hide}><Icon name="down" /></button>
+      {hide && <button className="square hide-terminal" aria-label={t.hide} title={t.hide} onClick={hide}><Icon name="down" /></button>}
     </div>
     {failed && <div className="terminal-info" role="alert">{t.failed}
       <button onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t.retry}</button>
