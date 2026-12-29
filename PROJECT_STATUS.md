@@ -2,6 +2,16 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Visual foundation and everyday fixes — part 1
+
+The owner and phone pages use local Inter Variable 6.0.1 (Latin and Latin Extended). The composer groups tools under + and session actions under More actions. A new project draft lives in browser IndexedDB until submission. Submission saves the conversation, working folder choice and first draft together. Schema 30 uses the backed-up migration path from 29 and tracks first requests and read results. A draft version can be claimed only once. After a reload during connection, review the saved draft and retry manually. A local note can also start a conversation.
+
+One sidebar poll covers visible-page activity. Opening a conversation acknowledges a finished or failed reply after rendering it. Approvals and questions remain until resolved. Chrome fixture checks covered all five states, stop, restart, keyboard menus and seven first-send scenarios including double clicks and a lost response. Each successful scenario produced one conversation with one user message and one reply.
+
+Checked English and Turkish in Black, Slate and Paper with 40 conversations, a 200-message history and long paths. Owner sizes were 1440×900, 1240×740, 900×700 and 390×844. Paired management sizes were 390×844 and 820×1180. No horizontal page overflow was observed. Approval cards grow to show long commands and paths.
+
+Linux passed 39 web, 41 Rust, 70 integration and 3 desktop tests. Formatting, build, Linux and Windows GNU Clippy, notices and Debian package inspection passed. The signed-package test lacked signed inputs. Vite warned about the 590.06 kB main bundle. Physical phones and soft keyboards, native window controls, Windows runtime, real providers and live Tailscale were untested. Next step is independent review before pushing and running CI.
+
 ## Phase 5.2 — Manage from a phone or tablet
 
 Schema 29 adds an opt-in switch for each paired reader. The computer controls the switch. Management also requires phone access to be enabled. The reader exposes only send, stop, one-time decisions, answers and reconnect for existing active conversations. The agent pool serializes session selection and dispatch. An immediate SQLite transaction rechecks the grant and folder and records each send ID alongside its message or queue entry. The retry window is 30 days per device.
