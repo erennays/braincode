@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## GitHub actions — D2 C
+
+Owner requests use the validated origin and submit bodies through stdin. Merge checks the head and repository settings again before sending a SHA-guarded request. The host rejects recycled confirmation IDs for its lifetime. The device retains drafts and marks an interrupted request uncertain until the user refreshes. Checkout fetches the PR ref into a new local branch. The project-folder option holds Git's folder reservation and checks cleanliness before and after fetch. Worktree creation and opening the draft conversation are separate operations. If conversation creation fails, the checkout remains and the UI reports the path.
+
+Linux fixture checks cover dirty checkout, clean checkout, worktrees, head changes and uncertain results. Chrome exercised the two languages, two themes and three viewport sizes, 300 rows, 100 files, link confirmation, merge preview and unsent conversations. No live writes, agent prompts or schema changes. Windows runtime and live GitHub behavior await owner review.
+
 ## Shared GitHub detail — D2 B
 
 The list and Pull request panel share one detail component. The owner host requests GitHub timeline, checks and metadata through GraphQL and pages REST file changes in batches of 25. Responses remain capped at 1 MiB. Recent events, commits, checks and issue comments are limited to 100 each, inline comments to 50 per review. Viewed state uses the file blob SHA. Ignore whitespace matches corresponding lines in replacement blocks.

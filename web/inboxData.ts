@@ -48,6 +48,7 @@ export async function origins(projects: Project[], signal: AbortSignal) {
     source.projects.push(project);
     sources.set(key, source);
   });
+  for (const source of sources.values()) source.projects.sort((a,b) => a.id - b.id);
   return [...sources.values()];
 }
 

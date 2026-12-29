@@ -1,4 +1,4 @@
-import { useInbox } from "./useInbox";
+import { Conversation, useInbox } from "./useInbox";
 import { useWorkspaceState, standalone, stillOpen, shareMetadata } from "./standalone";
 import { ActionForm } from "./ProjectActions";
 import { Snooze } from "./Snooze";
@@ -43,7 +43,6 @@ import { put, Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
 import { isDesktop, WindowControls } from "./WindowControls";
 import "./workspace.css";
-
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 const Files = lazy(async () => ({ default: (await import("./lazy")).Files }));
 const GitPanel = lazy(async () => ({ default: (await import("./lazy")).GitPanel }));
@@ -107,7 +106,6 @@ export function Workspace({ language, host, languageControl }: {
   const [asks, ask] = useState(0);
   const [fileTarget, openFile] = useState<{ path: string }>();
   const [open, setOpen] = useState(false);
-  const inbox = useInbox(language, () => setOpen(false));
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [terminal, setTerminal] = useState<number>();
   const [collapsed, setCollapsed] = useState(false);
@@ -221,6 +219,7 @@ export function Workspace({ language, host, languageControl }: {
       return false;
     } finally { setBusy(false); }
   };
+  const inbox = useInbox(language, () => setOpen(false), run);
   function forget(data: Snapshot) {
     panel.prune(new Set(data.chats.map(item => item.id)), new Set(data.projects.map(item => item.id)));
   }
@@ -670,10 +669,10 @@ export function Workspace({ language, host, languageControl }: {
       menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     {palette && state && <Palette language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
         close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
-        openHit={hit => void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit)}
+        openHit={hit => { inbox.close(); void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit); }}
         openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}
-        openFile={path => { openFile({ path }); panel.show("files"); }} />}
-    <div className="surface" inert={open}>
+        openFile={path => { inbox.close(); openFile({ path }); panel.show("files"); }} />}
+    <Conversation value={{ projects: active, start: inbox.start }}><div className="surface" inert={open}>
       {inbox.render(active, leadControls) || <div className="workspace-content" data-max={panel.maximized}>
       <div className="stage-column">
       <header className="bar" data-tauri-drag-region="deep">
@@ -810,7 +809,7 @@ export function Workspace({ language, host, languageControl }: {
         {(tab, visible) => <Suspense fallback={<small className="loading">{t.loading}</small>}>{surface(tab, visible)}</Suspense>}
       </SidePanel>}
       </div>}
-    </div>
+    </div></Conversation>
     {menuPoint && <ContextMenu key={JSON.stringify([menuPoint.chat.id, menuPoint.x, menuPoint.y])} point={menuPoint} close={() => setMenuPoint(undefined)}>
       <ChatActions chat={menuPoint.chat} text={t} act={name => command(menuPoint.chat, name)} movable={active.length > 1}
         splittable={wide && !!chat && menuPoint.chat.id !== chat.id} />

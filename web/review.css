@@ -25,3 +25,11 @@
 .review-patch[data-lines=wrap] .git-patch { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
 .review-patch[data-lines=scroll] :is(.git-patch,.side-diff code) { white-space: pre; min-width: max-content; }
 .review-patch[data-lines=scroll] .side-diff > div { grid-template-columns: 38px minmax(max-content,1fr) 38px minmax(max-content,1fr); }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.review-actions details[open], .review-actions fieldset { width: 100%; min-width: 0; }
+.review-actions fieldset { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.review-actions :is(select,textarea) { max-width: 100%; padding: 7px; border: 1px solid var(--edge); background: var(--panel); border-radius: 7px; }
+.review-actions dialog { width: min(460px,94vw); padding: 18px; overflow-wrap: anywhere; }
+.review-actions dialog p { margin-block: 12px; }
+.review-actions pre { max-height: 45vh; white-space: pre-wrap; overflow: auto; }
+.review-actions dialog .review-tools { justify-content: end; gap: 14px; margin-top: 16px; }

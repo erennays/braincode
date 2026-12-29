@@ -1,3 +1,4 @@
+pub mod actions;
 pub mod detail;
 pub mod inbox;
 use crate::{
@@ -172,13 +173,17 @@ pub struct Proposal {
 }
 
 fn api(endpoint: &str, payload: serde_json::Value) -> Result<serde_json::Value> {
+    request("POST", endpoint, payload)
+}
+
+fn request(method: &str, endpoint: &str, payload: serde_json::Value) -> Result<serde_json::Value> {
     let mut cmd = cli();
     cmd.stderr(Stdio::piped()).args([
         "api",
         "--hostname",
         "github.com",
         "--method",
-        "POST",
+        method,
         endpoint,
         "--input",
         "-",

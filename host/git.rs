@@ -130,11 +130,13 @@ pub(super) fn capture_with_input(
         }
     })?;
     let diagnostic = child.stderr.take().map(|stderr| {
+        let (send, read) = mpsc::channel();
         thread::spawn(move || {
             let mut text = String::new();
             let _ = stderr.take(8192).read_to_string(&mut text);
-            text.to_ascii_lowercase()
-        })
+            let _ = send.send(text.to_ascii_lowercase());
+        });
+        read
     });
     if let Some(bytes) = input {
         let mut stdin = child.stdin.take().ok_or(Error::Git)?;
@@ -160,7 +162,12 @@ pub(super) fn capture_with_input(
                     return Ok(String::from_utf8_lossy(&bytes).into_owned());
                 }
                 Ok(Some(status)) if gh => {
-                    let message = diagnostic.and_then(|d| d.join().ok()).unwrap_or_default();
+                    let message = diagnostic
+                        .and_then(|d| {
+                            d.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                                .ok()
+                        })
+                        .unwrap_or_default();
                     return Err(
                         if status.code() == Some(4)
                             || message.contains("auth login")
@@ -559,6 +566,69 @@ fn act(root: &Path, args: &[&str]) -> Result<Outcome> {
         ok,
         output: String::from_utf8_lossy(&text).trim().to_owned(),
     })
+}
+
+pub(crate) fn checkout_pull(
+    root: &Path,
+    number: u32,
+    head: &str,
+    separate: bool,
+) -> Result<Option<String>> {
+    let _reserved = (!separate).then(|| Reserved::new(root)).transpose()?;
+    let clean = || -> Result<()> {
+        if !separate
+            && !run(
+                root,
+                &[
+                    "status",
+                    "--porcelain",
+                    "--untracked-files=all",
+                    "--ignore-submodules=none",
+                ],
+            )?
+            .is_empty()
+        {
+            return Err(Error::DirtyWorktree);
+        }
+        Ok(())
+    };
+    clean()?;
+    let reference = format!("refs/pull/{number}/head");
+    if !act(
+        root,
+        &[
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--refmap=",
+            "origin",
+            &reference,
+        ],
+    )?
+    .ok
+    {
+        return Err(Error::Git);
+    }
+    if run(root, &["rev-parse", "--verify", "FETCH_HEAD^{commit}"])?.trim() != head {
+        return Err(Error::ChangedBranch);
+    }
+    let options = crate::worktree::options(root)?;
+    let prefix = format!("pr-{number}-{}", &head[..8]);
+    let mut branch = prefix.clone();
+    let mut index = 1;
+    while options.branches.contains(&branch) {
+        index += 1;
+        branch = format!("{prefix}-{index}");
+    }
+    if separate {
+        return crate::worktree::create_at(root, &options, &branch, head).map(Some);
+    }
+    clean()?;
+    run(
+        root,
+        &["switch", "--no-overwrite-ignore", "-c", &branch, head],
+    )?;
+    Ok(None)
 }
 
 /// Whether an agent is working in this folder, from any conversation.

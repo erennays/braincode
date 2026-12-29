@@ -67,7 +67,11 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
         if (index < 0) result.push(item); else result[index] = item;
         if (!signal.aborted) update([...result]);
       });
-      if (!signal.aborted) { cache.set(key,result); update(result); }
+      if (!signal.aborted) {
+        cache.set(key,result);
+        if (cache.size > 8) cache.delete(cache.keys().next().value!);
+        update(result);
+      }
     }
     void fetchAll().catch(() => { if (!signal.aborted) fail(true); }).finally(() => { if (!signal.aborted) wait(false); });
     return () => controller.abort();
@@ -77,7 +81,10 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
   const count = Object.entries(view).filter(([k,v]) => v && k !== "sort" && k !== "search" && v !== "ALL").length;
   const unique = (values: string[]) => [...new Set(values)].sort();
   function select(key: keyof View, title: string, options: string[], raw = false) {
-    return <label>{title}<select value={view[key]} onChange={e => set({ ...view, [key]: e.target.value })}>
+    return <label>{title}<select value={view[key]} onChange={e => {
+      if (key === "state") refresh({ more:false,key });
+      set({ ...view, [key]: e.target.value });
+    }}>
       {key !== "sort" && key !== "state" && <option value="">{label("ALL")}</option>}
       {unique([...options, ...(view[key] ? [view[key]] : [])]).map(v => <option key={v} value={v}>{key === "project" ?
         projects.find(p => String(p.id) === v)?.name ?? v : raw ? v : label(v)}</option>)}
@@ -110,7 +117,7 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
         <button onClick={() => set({ ...defaults, state:"ALL", search:view.search, sort:view.sort })}>{tr ? "Temizle" : "Clear filters"}</button>
       </div>}
       {menu === "views" && <div className="inbox-options">
-        {saved.map((s,i) => <div key={i}><button onClick={() => { set(s.view); toggle(""); }}>{s.name}</button>
+        {saved.map((s,i) => <div key={i}><button onClick={() => { refresh({ more:false,key }); set(s.view); toggle(""); }}>{s.name}</button>
           <button onClick={() => { target(i); edit(s.name); }}>{tr ? "Ad değiştir" : "Rename"}</button>
           <button onClick={() => persist(saved.filter(v => v !== s))}>{tr ? "Sil" : "Delete"}</button></div>)}
         <form onSubmit={e => { e.preventDefault(); persist(rename === undefined ? [...saved,{ name:name.trim(), view }] :
@@ -140,7 +147,7 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
       })}
       {more && <button className="secondary" disabled={busy} onClick={() => refresh({ key, more:true })}>{tr ? "Daha fazla göster" : "Show more"}</button>}
     </div>
-      {selected && <ReviewPane key={selected.repo + selected.number} target={selected} language={language} close={back} />}
+      {selected && <ReviewPane key={selected.repo + selected.number} target={selected} language={language} close={back} changed={() => refresh({ key,more:false })} />}
     </div>
   </main>;
 }

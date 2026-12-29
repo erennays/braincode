@@ -439,6 +439,7 @@ async fn routes(
             post(files::write).layer(DefaultBodyLimit::max(files::MAX_WRITE)),
         )
         .route("/api/git", post(git::handle))
+        .route("/api/github/action", post(github::actions::handle))
         .route("/api/github/detail", post(github::detail::detail))
         .route("/api/github/changes", post(github::detail::changes))
         .route("/api/github/origin", post(github::inbox::origin))

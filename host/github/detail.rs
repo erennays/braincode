@@ -17,7 +17,7 @@ pub struct Detail {
 }
 
 const PULL: &str = "
-    isDraft headRefName baseRefName headRefOid changedFiles additions deletions
+    mergeStateStatus isDraft headRefName baseRefName headRefOid changedFiles additions deletions
     reviewRequests(first:100) { nodes { requestedReviewer { ... on User { login } ... on Team { name } } } }
     latestReviews(first:100) { nodes { author { login } state } }
     commits(last:100) { nodes { commit { oid messageHeadline committedDate author { name } } } }
@@ -49,6 +49,7 @@ fn read(input: Detail) -> Result<Value> {
     let doc = format!(
         "query($owner:String!, $name:String!, $number:Int!) {{
       repository(owner:$owner,name:$name) {{
+        mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed
         item:{field}(number:$number) {{
           number state title body updatedAt author {{ login }}
           labels(first:100) {{ nodes {{ name }} }} assignees(first:100) {{ nodes {{ login }} }}
@@ -58,10 +59,11 @@ fn read(input: Detail) -> Result<Value> {
     }}"
     );
     let mut data = inbox::query(&input.at, &doc, json!({"number":input.number}))?;
-    let item = data["repository"]["item"].take();
+    let mut item = data["repository"]["item"].take();
     if item["number"] != input.number.get() {
         return Err(Error::Stale);
     }
+    item["methods"] = super::actions::methods(&data["repository"]);
     Ok(item)
 }
 

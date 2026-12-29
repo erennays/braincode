@@ -376,9 +376,13 @@ Choose a staged or working-tree entry for a unified diff. Untracked text files u
 
 The change list omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
-### GitHub pull requests
+### GitHub pull requests and issues
 
 Open **Pull requests** or **Issues** from the sidebar or command palette to browse active projects together. Projects sharing a GitHub origin share one list. Search the loaded pages by title, number, @author or `label:"good first issue"`. Save named views on this device. Refresh checks all repositories again. **Show more** loads up to 50 more items per repository.
+
+Under **Actions**, preview the repository, item and message before posting a comment, submitting a review, closing or reopening. Merge requires a second confirmation. The host rechecks the head and allowed method. If the outcome is uncertain, refresh and verify it on GitHub before taking any new action. Draft comments stay on this device.
+
+**Discuss with an agent** opens a conversation with an unsent draft. For a pull request, the default checkout creates a new local branch in a separate worktree. To switch the project folder instead, stop agents there and save local changes first. Fetching uses the project's Git credentials. A branch created for review does not track the contributor's branch.
 
 With GitHub CLI (`gh`) installed and signed in on the host, open **Git → GitHub**. The host reads up to 30 open pull requests from the project's GitHub.com `origin` over the GitHub API. Use a standard HTTPS or SSH remote without embedded credentials. Git push credentials alone may not grant API access.
 

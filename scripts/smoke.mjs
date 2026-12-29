@@ -433,7 +433,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(await (await status(session)).json(), "Second");
   assert.equal((await request("device/" + device, { type: "invite" }, session)).status, 422);
   assert.equal((await request("device/" + device, { type: "view", project: 1 }, session)).status, 403);
-  for (const route of ["devices", "terminal", "files", "git", "github", "github/origin", "github/list", "github/detail", "github/changes", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
+  for (const route of ["devices", "terminal", "files", "git", "github", "github/origin", "github/list", "github/detail", "github/changes", "github/action", "github/source", "github/create", "workspace", "agent", "draft", "shelf", "checkpoint", "search", "folders"]) {
     assert.equal((await request(route, { type: "list" }, session, reader, reader)).status, 404);
   }
   assert.equal((await request("devices", { type: "list" }, session, reader, url)).status, 403);
@@ -4090,4 +4090,80 @@ test("GitHub inbox validates shared origins, pages and isolates repository error
     await call("github/list",{...input,repo:"demo/other"},409);
   }
   assert.equal(new Set(repos).size,4);
+});
+
+test("GitHub actions guard local files, pin merges and never replay uncertain comments", {
+  skip: process.platform === "win32" && "Uses POSIX fixture executables",
+}, async t => {
+  const { mkdtemp, writeFile, readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { randomUUID } = await import("node:crypto");
+  const root = await mkdtemp(resolve("target/gh-actions-"));
+  const folder = resolve(root,"repo");
+  const git = (...args) => execFileSync("git",["-C",folder,...args],{encoding:"utf8"}).trim();
+  execFileSync("git",["init","-q","-b","main",folder]);
+  git("remote","add","origin","https://github.com/demo/example.git");
+  git("-c","user.name=Test","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","commit","--allow-empty","-m","start");
+  const head = git("rev-parse","HEAD");
+  git("update-ref","refs/pull/7/head",head);
+  const log = resolve(root,"log");
+  await writeFile(log,"");
+  await writeFile(resolve(root,"git"),`#!/usr/bin/env node
+    import {spawnSync} from "node:child_process";
+    const args=process.argv.slice(2);
+    if(args.includes("fetch")) {
+      if(!args.includes("origin"))process.exit(1);
+      args[args.indexOf("origin")]=process.cwd();
+    }
+    process.exit(spawnSync("git",args,{stdio:"inherit",env:{...process.env,PATH:process.env.TEST_PATH}}).status ?? 1);
+  `,{mode:0o755});
+  await writeFile(resolve(root,"gh"),`#!/usr/bin/env node
+    import fs from "node:fs";
+    const input=JSON.parse(fs.readFileSync(0,"utf8"));
+    if(process.argv.includes("graphql")) {
+      const pullRequest={state:"OPEN",headRefOid:process.env.TEST_HEAD,isDraft:false,mergeStateStatus:"CLEAN"};
+      console.log(JSON.stringify({data:{repository:{squashMergeAllowed:true,pullRequest}}}));
+    } else {
+      fs.appendFileSync(process.env.TEST_LOG,JSON.stringify({args:process.argv.slice(2),input})+"\\n");
+      if(input.body==="uncertain") process.exit(1);
+      console.log(JSON.stringify({id:99,merged:true,state:input.state}));
+    }
+  `,{mode:0o755});
+  const {call,work} = await agentHost(t,{PATH:root+":"+process.env.PATH,TEST_PATH:process.env.PATH,TEST_HEAD:head,TEST_LOG:log});
+  await work();
+  await work({type:"add",name:"Demo",folder,shared:false});
+  const send = (action,extra={},status=200) => call("github/action",{
+    folder,repo:"demo/example",number:7,issues:false,body:"",id:randomUUID(),confirmed:true,action,head,...extra,
+  },status);
+  await writeFile(resolve(folder,"dirty"),"keep");
+  assert.equal(await send("checkout",{},409),"dirtyWorktree");
+  const checkout = await send("worktree");
+  assert.equal(await readFile(resolve(folder,"dirty"),"utf8"),"keep");
+  assert.equal(execFileSync("git",["-C",checkout.folder,"rev-parse","HEAD"],{encoding:"utf8"}).trim(),head);
+  git("add","dirty");
+  git("-c","user.name=Test","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","commit","-m","save changes");
+  assert.deepEqual(await send("checkout"),{folder:null});
+  assert.equal(git("rev-parse","HEAD"),head);
+  assert.match(git("branch","--show-current"),/^pr-7-/);
+  await send("merge",{method:"squash"},400);
+  await send("merge",{method:"merge",again:true},403);
+  assert.equal(await send("merge",{method:"squash",head:"a".repeat(40),again:true},409),"changedBranch");
+  await send("approve",{issues:true},400);
+  await send("comment",{body:"no",confirmed:false},400);
+  assert.equal(await readFile(log,"utf8"),"");
+  const pending = {id:randomUUID(),issues:true,body:"uncertain"};
+  assert.deepEqual(await send("comment",pending),{uncertain:true});
+  assert.deepEqual(await send("comment",pending),{uncertain:true});
+  const body = "--- $(echo bad)\n<script>evil()</script>";
+  for (const action of ["review","approve","changes"]) assert.deepEqual(await send(action,{body}),{uncertain:false});
+  await send("close",{issues:true});
+  await send("reopen");
+  await send("merge",{method:"squash",again:true});
+  const writes=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+  assert.equal(writes.length,7);
+  assert.equal(writes[0].args.includes("repos/demo/example/issues/7/comments"),true);
+  assert.equal(writes[1].args.includes(body),false);
+  assert.deepEqual(writes[1].input,{event:"COMMENT",body,commit_id:head});
+  assert.deepEqual(writes.at(-1).input,{sha:head,merge_method:"squash"});
 });

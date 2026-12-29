@@ -1,3 +1,4 @@
+import { ReviewActions } from "./ReviewActions";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
 import { ExternalLink } from "./ExternalLink";
@@ -18,7 +19,7 @@ type Event = { __typename?: string; author?: User; actor?: User; body?: string; 
 export type Commit = { oid: string; messageHeadline: string; committedDate: string; author?: { name: string } };
 export type Target = Source & { number: number; issues: boolean };
 export type Detail = {
-  number: number; state: string; title: string; author?: User; updatedAt: string; body: string; isDraft?: boolean;
+  methods: string[]; mergeStateStatus?: string; number: number; state: string; title: string; author?: User; updatedAt: string; body: string; isDraft?: boolean;
   headRefName: string; baseRefName: string; headRefOid: string; changedFiles: number; additions: number; deletions: number;
   labels: Nodes<{ name: string }>; assignees: Nodes<User>; reviewRequests?: Nodes<{ requestedReviewer?: { login?: string; name?: string } }>;
   latestReviews?: Nodes<{ author?: User; state: string }>; commits?: Nodes<{ commit: Commit }>;
@@ -34,7 +35,7 @@ const names: Record<string,[string,string]> = {
   ERROR:["Error","Hata"], SKIPPED:["Skipped","Atlandı"], CANCELLED:["Cancelled","İptal edildi"], QUEUED:["Queued","Sırada"],
   TIMED_OUT:["Timed out","Zaman aşımı"], NEUTRAL:["Neutral","Nötr"], ACTION_REQUIRED:["Action required","İşlem gerekli"],
 };
-type Props = { target: Target; language: Language; close: () => void; retry?: number };
+type Props = { target: Target; language: Language; close: () => void; retry?: number; changed?: () => void };
 
 export function ReviewPane(props: Props) {
   const width = useWidth("review.width",{ min:340, max:1400, initial:610 });
@@ -47,7 +48,7 @@ export function ReviewPane(props: Props) {
   </section>;
 }
 
-export function Review({ target, language, close, retry, maximize, max }: Props & { maximize?: () => void; max?: boolean }) {
+export function Review({ target, language, close, retry, maximize, max, changed }: Props & { maximize?: () => void; max?: boolean }) {
   const tr = language === "tr";
   const [data, set] = useState<Detail>();
   const [error, fail] = useState("");
@@ -90,6 +91,7 @@ export function Review({ target, language, close, retry, maximize, max }: Props 
           <div>{data.changedFiles} {tr ? "dosya" : "files"} · +{data.additions} −{data.deletions}</div>
           <code>{command}</code> <CopyText kind="code" text={command} language={language} /></>}
       </div>
+      <ReviewActions target={target} data={data} tr={tr} refresh={() => { reload(n => n+1); changed?.(); }} />
       {!issues && <div className="review-tabs">{tabs.map((name,i) => <button key={i} aria-pressed={tab === i} onClick={() => choose(i)}>{name}</button>)}</div>}
       {(issues || tab === 0) && <>
         <p>{tr ? "Etiketler" : "Labels"} · {data.labels.nodes.map(l => l.name).join(", ") || "—"}</p>
