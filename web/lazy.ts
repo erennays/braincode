@@ -6,3 +6,4 @@ export { BrainPanel } from "./Brain";
 export { Settings } from "./Settings";
 export { CloneForm } from "./CloneForm";
 export { Inbox } from "./Inbox";
+export { Usage } from "./Usage";

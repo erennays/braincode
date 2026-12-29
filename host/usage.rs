@@ -185,6 +185,7 @@ struct Total {
 pub struct Summary {
     limits: Vec<Window>,
     models: Vec<Total>,
+    daily: Vec<Day>,
     chat: Conversation,
 }
 
@@ -199,12 +200,15 @@ struct Conversation {
 }
 
 pub fn windows(db: &Connection) -> Result<Vec<Window>> {
-    // A window that has reset says nothing about current use.
+    reported_windows(db, false)
+}
+
+fn reported_windows(db: &Connection, include_expired: bool) -> Result<Vec<Window>> {
     db.prepare(
         "SELECT provider,key,name,minutes,used,resets,status,updated FROM agent_limits
-            WHERE resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
+            WHERE ? OR resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
     )?
-    .query_map([], |r| {
+    .query_map([include_expired], |r| {
         let quota: String = r.get(0)?;
         let provider = quota.split(':').next().unwrap_or_default().to_owned();
         let limit = Limit {
@@ -278,6 +282,38 @@ pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option
     Some(if unknown { None } else { remaining })
 }
 
+#[derive(Serialize)]
+struct Day {
+    date: String,
+    input: i64,
+    cached: i64,
+    output: i64,
+    turns: i64,
+    priced: i64,
+    cost_usd: Option<f64>,
+}
+
+fn daily(db: &Connection, since: i64) -> Result<Vec<Day>> {
+    db.prepare(
+        "SELECT date(created,'unixepoch','localtime'),sum(input),sum(cached),sum(output),
+         count(*),count(cost_usd),sum(cost_usd) FROM agent_usage
+         WHERE created > ? GROUP BY 1 ORDER BY 1",
+    )?
+    .query_map([since], |r| {
+        Ok(Day {
+            date: r.get(0)?,
+            input: r.get(1)?,
+            cached: r.get(2)?,
+            output: r.get(3)?,
+            turns: r.get(4)?,
+            priced: r.get(5)?,
+            cost_usd: r.get(6)?,
+        })
+    })?
+    .collect::<rusqlite::Result<_>>()
+    .map_err(Error::from)
+}
+
 fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     if !(1..=365).contains(&request.days) {
         return Err(Error::Invalid);
@@ -293,15 +329,16 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
             partial: r.get(n + 5)?,
         })
     };
-    let limits = windows(db)?;
+    let limits = reported_windows(db, true)?;
+    let since: i64 = db.query_row("SELECT unixepoch()-?*86400", [request.days], |r| r.get(0))?;
     let models = db
         .prepare(
             "SELECT provider,model,count(*),sum(input),sum(cached),sum(output),sum(reasoning),
             sum(coalesce(processed,input+output)),max(partial),profile,(SELECT name FROM profiles WHERE id=substr(profile,1,instr(profile||'@','@')-1)) FROM agent_usage
-            WHERE created > unixepoch()-?*86400 GROUP BY provider,model,profile
+            WHERE created > ? GROUP BY provider,model,profile
             ORDER BY sum(input)+sum(output) DESC LIMIT 100",
         )?
-        .query_map([request.days], |r| {
+        .query_map([since], |r| {
             Ok(Total {name:r.get(10)?,
                 profile: r.get(9)?,
                 provider: r.get(0)?,
@@ -336,6 +373,7 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     Ok(Summary {
         limits,
         models,
+        daily: daily(db, since)?,
         chat,
     })
 }
@@ -368,6 +406,29 @@ mod tests {
         assert!(!exhausted(&db, "claude", Some("claude-sonnet")).unwrap());
         assert!(exhausted(&db, "claude", Some("claude-opus-1")).unwrap());
         assert_eq!(windows(&db).unwrap().len(), 2);
+        assert_eq!(reported_windows(&db, true).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn daily_totals_split_at_local_midnight_and_preserve_missing_prices() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("usage.sql")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE messages(id INTEGER PRIMARY KEY);
+             ALTER TABLE agent_usage ADD COLUMN cost_usd REAL;
+             INSERT INTO agent_usage(provider,input,cached,output,created,cost_usd) VALUES
+             ('codex',20,10,3,unixepoch('2025-01-15 23:59:59','utc'),NULL),
+             ('codex',40,12,5,unixepoch('2025-01-16 00:00:00','utc'),0.25),
+             ('claude',10,3,2,unixepoch('2025-01-16 00:00:01','utc'),NULL);",
+        )
+        .unwrap();
+        let days = daily(&db, 0).unwrap();
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].date, "2025-01-15");
+        assert_eq!(days[0].cost_usd, None);
+        let d = &days[1];
+        assert_eq!((d.input, d.cached, d.output), (50, 15, 7));
+        assert_eq!((d.turns, d.priced, d.cost_usd), (2, 1, Some(0.25)));
     }
 
     #[test]

@@ -3,7 +3,6 @@
 .usage p { margin: 0; }
 .usage-limit { display: grid; gap: 6px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; }
 .usage-limit > div { display: flex; gap: 9px; }
-.usage-limit > div > :last-child { margin-left: auto; white-space: nowrap; }
 .usage-limit progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--hover); --fill: var(--accent); }
 .usage-limit progress::-webkit-progress-bar { background: var(--hover); }
 .usage-limit progress::-webkit-progress-value { background: var(--fill); border-radius: 3px; }
@@ -11,7 +10,7 @@
 .usage-limit[data-state="near"] progress { --fill: #d99a1c; }
 .usage-limit[data-state="reached"] { border-color: color-mix(in srgb, var(--error) 32%, var(--line)); }
 .usage-limit[data-state="reached"] strong { color: var(--error); }
-.usage-days { display: flex; gap: 4px; }
+.usage-days { display: flex; flex-wrap: wrap; gap: 4px; }
 .usage-days button { padding: 5px 11px; border-radius: 7px; font-size: 13px; color: var(--quiet); }
 .usage-days [aria-pressed="true"] { background: var(--hover); color: var(--ink); }
 .usage-table { overflow-x: auto; }
@@ -44,3 +43,29 @@
 .quota-option { display: flex; flex-wrap: wrap; text-align: start; white-space: normal; height: auto; gap: 6px; }
 .quota-option span:not(.badge) { min-width: 0; flex: 1 1 125px; }
 .quota-option span small { display: block; color: var(--quiet); }
+.workspace-dialog:has(.usage) { width: min(94vw, 650px); }
+.usage, .usage-group { grid-template-columns: minmax(0, 1fr); }
+.usage-group { display: grid; gap: 9px; }
+.usage-limit > div:first-child { align-items: center; justify-content: space-between; }
+.usage-limit > div:first-child strong { font-size: 23px; font-weight: 550; line-height: 1.3; }
+.usage-limit .pace-bar { position: relative; margin-block: 6px; }
+.pace-bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); box-shadow: 0 0 0 1px var(--panel); }
+.usage-limit[data-state=reached] progress { --fill: var(--error); }
+.usage-tabs { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.usage-tabs button { font-weight: 550; }
+.usage-tabs button[aria-pressed=true] { color: var(--accent); background: var(--selected); }
+.daily-bars { height: 112px; display: grid; grid-template-rows: 100%; align-items: stretch; gap: 3px; margin-top: 10px; border-bottom: 1px solid var(--line); }
+.daily-bars button { flex-direction: column-reverse; gap: 0; padding: 0; border-radius: 3px 3px 0 0; }
+.daily-bars button[aria-pressed=true] { background: var(--hover); }
+.daily-bars i { width: min(100%, 44px); }
+.daily-bars i:first-child, .daily-values span:first-child i { background: var(--accent); }
+.daily-bars i:nth-child(2), .daily-values span:nth-child(2) i { background: light-dark(#19785c,#71c498); }
+.daily-bars i:last-child, .daily-values span:last-child i { background: light-dark(#a75119,#f7ba78); }
+.daily-range, .daily-values, .daily-values span { display: flex; align-items: center; gap: 5px; }
+.daily-range { justify-content: space-between; }
+.daily-values { flex-wrap: wrap; gap: 3px 14px; font-size: 12px; margin-top: 7px; }
+.daily-values i { width: 9px; height: 9px; border-radius: 2px; }
+@media (max-width: 550px) {
+  .usage th, .usage td { padding-inline: 2px; font-size: 11px; }
+  .usage thead th { font-size: 11px; white-space: normal; }
+}

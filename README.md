@@ -416,6 +416,10 @@ The information card and Files open the project in VS Code, Cursor, Windsurf, Ze
 
 The meter button at the bottom of the sidebar shows the subscription limits reported by Codex and Claude, and the tokens used by replies in BrainCode. Codex reports its limits when it connects. Claude reports them while it answers and may leave out the percentage. ACP agents do not report token use. Records stay in the local database, including after a conversation is deleted.
 
+The bar shows what is left and the marker shows how much of the period is left. A bar that ends before the marker means you are ahead of pace. A projection uses the average through the last report, only within 15 minutes of that report and when both the window duration and reset time are known. After a reset, wait for a new agent report. Refresh reads the local database only.
+
+Choose a period and focus a day to read its counts. Days use the host’s local calendar within the rolling period. The chart splits cached and uncached input. The table includes cached tokens in input. Cost totals include only reported USD amounts and show how many usage records lack a price.
+
 The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
 
 Choose **Switch agent** to compare eligible profiles. Profiles sharing the current quota source are excluded. For each other source, BrainCode compares the smallest remaining percentage across applicable windows. Known values come before unknown values. The first section suggests profiles of the same provider. Select another provider manually in the second section. No profile is switched automatically.

@@ -35,7 +35,6 @@ import { History } from "./History";
 import { choices, colorKey, colors, projectColors, type Color } from "./projectColors";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
-import { Usage } from "./Usage";
 import { InfoCard } from "./InfoCard";
 import { chosenEditor, editorName, openIn } from "./editors";
 import { ProjectBadge } from "./Badge";
@@ -43,6 +42,7 @@ import { put, Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
 import { isDesktop, WindowControls } from "./WindowControls";
 import "./workspace.css";
+const Usage = lazy(async () => ({ default: (await import("./lazy")).Usage }));
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
 const Files = lazy(async () => ({ default: (await import("./lazy")).Files }));
 const GitPanel = lazy(async () => ({ default: (await import("./lazy")).GitPanel }));
@@ -822,7 +822,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "action" && <ActionForm key={editing?.id} language={language} action={editing} run={run} busy={busy} />}
         {modal === "snooze" && <Snooze language={language} choose={until => void apply({ type: "shelve", kind: "snoozed", until })} />}
-        {modal === "usage" && <Usage language={language} chat={chat?.id} />}
+        {modal === "usage" && <Suspense><Usage language={language} chat={chat?.id} /></Suspense>}
         {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={subject?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}

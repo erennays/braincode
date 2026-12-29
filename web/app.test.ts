@@ -1,3 +1,4 @@
+import { countdown, pace } from "./pace";
 import { builtins, contrast, derive, fields, importTheme, repair } from "./themes";
 import { fresh } from "./Alerts";
 import { mentionAt, mentionText } from "./Mention";
@@ -474,4 +475,22 @@ test("themes accept only a complete bounded hex palette and derive every surface
   expect(contrast("#000000", "#ffffff")).toBe(21);
   const fixed = repair({ ...colors, ink: colors.canvas, rail: "#ffffff" });
   for (const bg of [fixed.rail, fixed.canvas, fixed.panel]) expect(contrast(bg, fixed.ink)).toBeGreaterThanOrEqual(4.5);
+});
+
+test("window pace uses the report time and stops projecting stale or incomplete data", () => {
+  const window = { used: 50, minutes: 60, resets: 4000, updated: 1300, status: null };
+  expect(pace(window, 1300)).toEqual({ state: "ahead", used: 50, elapsed: 25, estimate: 2200 });
+  expect(pace(window, 1360).estimate).toBe(2200);
+  expect(pace({ ...window, used: 10 }, 1300).state).toBe("onPace");
+  expect(pace({ ...window, used: 80 }, 1300).state).toBe("near");
+  expect(pace({ ...window, used: null, status: "rejected" }, 1300).state).toBe("reached");
+  expect(pace(window, 4000)).toEqual({ state: "waiting" });
+  for (const patch of [{ used: null }, { used: 100 }, { minutes: null }, { resets: null }, { updated: 400 }, { updated: 1400 }]) {
+    expect(pace({ ...window, ...patch }, 1300).estimate).toBeUndefined();
+  }
+  expect(pace({ ...window, used: 30 }, 2201).estimate).toBeUndefined();
+  expect(countdown(8040, "en")).toBe("2 h 14 min");
+  expect(countdown(1, "tr")).toBe("1 dk");
+  expect(countdown(384900, "tr")).toBe("4 gün 10 sa");
+  expect(countdown(-1, "en")).toBe("0 min");
 });
