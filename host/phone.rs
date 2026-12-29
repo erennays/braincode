@@ -17,6 +17,8 @@ type Failure = &'static str;
 const EXIT: Failure = "unexpectedExit";
 const DENIED: Failure = "notPermitted";
 const BUSY: Failure = "portBusy";
+// The owner may be away from the computer when Tailscale restarts or wakes up.
+const RETRY: Duration = Duration::from_secs(60);
 const OFFLINE: Failure = "notRunning";
 
 struct Process {
@@ -364,15 +366,20 @@ impl Access {
             if enabled() == Ok(true) {
                 let _ = worker.change(reader, Action::Open, &mut status);
             }
+            let mut tried = Instant::now();
             loop {
                 match requests.recv_timeout(Duration::from_secs(2)) {
                     Ok((action, reply)) => {
                         let _ = reply.send(worker.change(reader, action, &mut status));
                     }
-                    Err(mpsc::RecvTimeoutError::Timeout) => {
-                        let _ = worker.host();
-                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+                if worker.host().is_some() {
+                    tried = Instant::now();
+                } else if status.enabled && tried.elapsed() >= RETRY {
+                    let _ = worker.change(reader, Action::Open, &mut status);
+                    tried = Instant::now();
                 }
             }
         });
