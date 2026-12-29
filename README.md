@@ -196,9 +196,20 @@ With a conversation open and at least two active conversations, choose **More ac
 
 Use **Swap panes** to reverse the layout. Drag the divider or focus it and use the left and right arrow keys. Home and End choose 28% and 72%. Enter or a double-click restores equal widths. The device remembers the width. **Close second pane** leaves the other conversation and running agents intact. Refreshing the workspace removes an archived or deleted second conversation from the layout.
 
+## Watch from a phone or tablet
+
+A paired phone or tablet can read projects and conversations and follow a reply while the agent works. It cannot send messages, approve requests or reach files, the terminal or settings. This uses your own [Tailscale](https://tailscale.com) network. There is no BrainCode account or server, and the address is not on the public internet.
+
+1. Install Tailscale on both devices, sign in with the same account and enable HTTPS certificates for the network.
+2. Select **Local host → Device pairing → Open to phone**. Enter a device name and choose **Create invitation**.
+3. Scan the QR code with the phone. To pair in the browser, choose **Pair this browser**.
+4. To use a home-screen app, choose **Copy invitation** first, add the page to the home screen, open it there, paste the invitation and pair. iPhone and iPad can keep a home-screen app's session separate from Safari.
+
+The page refreshes while visible, about every two seconds during a reply. The computer must stay awake with BrainCode and Tailscale running. The address uses port 8443, or 8444 or 8445 if taken, and leaves other Tailscale Serve entries alone. It closes with **Close phone access** or when BrainCode stops. The choice is remembered, so it reopens the next time BrainCode starts. If the connection drops, BrainCode tries again about once a minute. Being on the Tailscale network is not enough: each device needs an invitation, and **Revoke access** ends it.
+
 ## Test device pairing locally
 
-This step tests the invitation and session lifecycle on one computer. The host still listens on loopback only. The reader runs on a separate, automatically assigned loopback port. Only pairing, reading and disconnection are available there. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
+Without phone access, invitations use a local link to test the lifecycle on one computer. The host listens on loopback only. The reader runs on a separate, automatically assigned loopback port. Only pairing, reading and disconnection are available there. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
 
 1. Select **Local host → Device pairing**. Enter a device name. Leave **Read active projects, conversations and their messages** checked for read-only access or clear it for connection status only. Choose **Create invitation**.
 2. Copy the link before refreshing or closing the dialog. It is shown once, works once and expires after ten minutes. Keep it private.
@@ -207,7 +218,7 @@ This step tests the invitation and session lifecycle on one computer. The host s
 
 Read access covers all active projects and conversations, including their full saved message text. That text may contain sensitive information. The reader excludes archived items, folder metadata, files, drafts, terminal access and workspace changes. Previously issued invitations and sessions keep their original status-only access. Create a new invitation to grant read access.
 
-The reader port can change when the host restarts. To reopen a saved session in the paired browser, open the host address followed by `/pair#device=` and the same device ID from the paired page address. The device ID alone does not authorize access. A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
+The reader port can change when the host restarts. The paired browser remembers its device ID, so opening `/pair` at the same address resumes the session. For a local link whose port changed, open the new address followed by `/pair#device=` and the same device ID. The device ID alone does not authorize access. A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
 
 ## Appearance
 

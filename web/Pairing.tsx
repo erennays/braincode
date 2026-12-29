@@ -1,12 +1,21 @@
 import { Reply } from "./Reply";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post } from "./workspaceApi";
 import "./pairing.css";
 
+const InvitationCode = lazy(() => import("./InvitationCode"));
+
 const copy = {
   en: {
+    openPhone: "Open to phone", closePhone: "Close phone access", open: "Phone access is open", closed: "Phone access is closed",
+    retry: "Retry", qr: "Scan to open this invitation, or use the link below.",
+    awake: "Keep this computer awake and BrainCode open. Run Tailscale on both devices.",
+    notInstalled: "Install Tailscale on this computer.", notRunning: "Start Tailscale and sign in.",
+    noCertificates: "Enable HTTPS certificates for your Tailscale network.",
+    portBusy: "Tailscale ports 8443–8445 are in use.", notPermitted: "This user cannot configure Tailscale Serve.",
+    unexpectedExit: "Tailscale Serve stopped unexpectedly. Check Tailscale and retry.",
     paste: "Invitation link or code", badLink: "Paste a valid invitation from this host.",
     copyInvitation: "Copy invitation", homeHint: "Copy the invitation, add BrainCode to your home screen, then open it there and paste before pairing.",
     offline: "Disconnected · Reconnecting…", working: "Working", approval: "Waiting for approval", question: "Waiting for an answer",
@@ -25,6 +34,13 @@ const copy = {
     failed: "Could not reach the host. Check the connection and retry.", loading: "Checking connection…",
   },
   tr: {
+    openPhone: "Telefona aç", closePhone: "Telefon erişimini kapat", open: "Telefon erişimi açık", closed: "Telefon erişimi kapalı",
+    retry: "Tekrar dene", qr: "Daveti açmak için kodu tara veya aşağıdaki bağlantıyı kullan.",
+    awake: "Bilgisayar uyanık, BrainCode açık kalsın. İki cihazda da Tailscale çalışsın.",
+    notInstalled: "Bu bilgisayara Tailscale kur.", notRunning: "Tailscale’i başlat ve oturum aç.",
+    noCertificates: "Tailscale ağında HTTPS sertifikalarını etkinleştir.",
+    portBusy: "Tailscale’de 8443–8445 bağlantı noktaları kullanımda.", notPermitted: "Bu kullanıcının Tailscale Serve ayarlarını değiştirme yetkisi yok.",
+    unexpectedExit: "Tailscale Serve beklenmedik şekilde durdu. Tailscale’i kontrol edip tekrar dene.",
     paste: "Davet bağlantısı veya kodu", badLink: "Bu sunucuya ait geçerli bir davet yapıştır.",
     copyInvitation: "Daveti kopyala", homeHint: "Daveti kopyala, BrainCode’u ana ekrana ekle. Sonra oradan açıp eşleştirmeden önce daveti yapıştır.",
     offline: "Bağlantı kesildi · Yeniden bağlanılıyor…", working: "Çalışıyor", approval: "Onay bekliyor", question: "Yanıt bekliyor",
@@ -44,6 +60,10 @@ const copy = {
   },
 };
 
+type Phone = {
+  enabled: boolean; address: string | null;
+  error: "notInstalled" | "notRunning" | "noCertificates" | "portBusy" | "notPermitted" | "unexpectedExit" | null;
+};
 type Grant = { id: string; name: string; pending: boolean; readable: boolean; updated: number; expires: number };
 type Inventory = { port: number; grants: Grant[]; invitation: string | null };
 type Action = { type: "list" } | { type: "invite"; name: string; readable: boolean } | { type: "revoke"; id: string };
@@ -59,19 +79,40 @@ export function Devices({ language }: { language: Language }) {
   const [failure, setFailure] = useState(false);
   const [message, notify] = useState("");
   const sequence = useRef(0);
+  const [phone, setPhone] = useState<Phone>();
+  const status = (type: "status" | "open" | "close") => post<Phone>("phone", { type }, undefined, 20000);
 
-  async function manage(action: Action) {
+  useEffect(() => {
+    if (!phone || busy) return;
+    const current = sequence.current;
+    const timer = setTimeout(async () => {
+      try {
+        const next = await status("status");
+        if (current !== sequence.current) return;
+        if (next.address !== phone.address) setLink("");
+        setPhone(next);
+      } catch { if (current === sequence.current) setFailure(true); }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [phone, busy]);
+
+  async function manage(action: Action | { type: "open" | "close" }) {
     const current = ++sequence.current;
     setBusy(true);
     setLink("");
     notify("");
     setFailure(false);
     try {
+      const change = action.type === "open" || action.type === "close";
+      const next = await status(change ? action.type : "status");
+      if (current !== sequence.current) return;
+      setPhone(next);
+      if (change) return;
       const data = await post<Inventory>("devices", action);
       if (current !== sequence.current) return;
       list(data.grants);
       if (data.invitation) {
-        setLink("http://127.0.0.1:" + data.port + "/pair#invite=" + data.invitation);
+        setLink((next.address ?? "http://127.0.0.1:" + data.port) + "/pair#invite=" + data.invitation);
         setName("");
       }
     } catch { if (current === sequence.current) setFailure(true); }
@@ -91,6 +132,7 @@ export function Devices({ language }: { language: Language }) {
     }}><Icon name="lock" />{t.devices}</button>
     <dialog className="device-dialog" ref={dialog} aria-labelledby="devices-title" onClose={() => {
       sequence.current++;
+      setPhone(undefined);
       setLink("");
       setName("");
       list([]);
@@ -99,7 +141,19 @@ export function Devices({ language }: { language: Language }) {
         <h2 id="devices-title">{t.devices}</h2>
         <button className="square" aria-label={t.close} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
       </div>
-      <p>{t.local}</p>
+      <div className="phone-access">
+        <div className="row">
+          <strong role="status">{!phone ? t.loading : phone.address ? t.open : t.closed}</strong>
+          {phone && !phone.address && <button className="secondary" disabled={busy} onClick={() => manage({ type: "open" })}>
+            {phone.error ? t.retry : t.openPhone}
+          </button>}
+          {phone?.enabled && <button className="secondary" disabled={busy} onClick={() => manage({ type: "close" })}>{t.closePhone}</button>}
+        </div>
+        {phone?.error && <p role="alert">{t[phone.error]}</p>}
+        {phone?.address && <code>{phone.address}/pair</code>}
+        <p>{t.awake}</p>
+      </div>
+      {phone && !phone.address && <p>{t.local}</p>}
       <small>{t.scope}</small>
       <form onSubmit={event => { event.preventDefault(); void manage({ type: "invite", name: name.trim(), readable }); }}>
         <label htmlFor="device-name">{t.name}</label>
@@ -114,6 +168,7 @@ export function Devices({ language }: { language: Language }) {
       </form>
       {failure && <p role="alert">{t.failed}</p>}
       {link && <div className="invitation">
+        {phone?.address && <Suspense fallback={null}><InvitationCode link={link} alt={t.qr} /></Suspense>}
         <label htmlFor="device-link">{t.link}</label>
         <input id="device-link" readOnly value={link} onFocus={event => event.target.select()} />
         <button className="secondary" onClick={async () => {

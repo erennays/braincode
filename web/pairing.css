@@ -49,3 +49,10 @@
 .reader header [role=alert], .pair-page [role=alert] { color: var(--error); }
 .reader section { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
 .reader header .row, .pair-page .row { flex-wrap: wrap; }
+.phone-access { padding: 14px; border-radius: 8px; background: var(--field); }
+.phone-access .row { flex-wrap: wrap; gap: 8px; }
+.phone-access strong { font-size: 13px; }
+.phone-access code { display: block; margin-top: 10px; color: var(--accent); user-select: all; }
+.phone-access p:last-child { margin-bottom: 0; font-size: 13px; }
+.phone-access [role=alert] { color: var(--error); }
+.invitation-code { display: block; margin: 0 auto 14px; width: min(100%, 244px); background: white; image-rendering: pixelated; }

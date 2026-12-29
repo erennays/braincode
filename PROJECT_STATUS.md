@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 5.1 — Watch from a phone
+
+Schema 28 stores whether phone access is on and its port. `host/phone.rs` runs `tailscale serve` in the foreground for the paired reader port only. The process dies with the host through a parent-death signal on Linux and a job object on Windows, which closes the address. Never use `--bg`, `reset` or `funnel`, because other Serve entries on the computer belong to the user. The reader accepts the exact Tailscale Host and `https://` Origin only while that process lives. The owner router never does. The reader page is an installable web app that polls while visible and receives no body when the revision is unchanged. After a lost connection the host retries once a minute.
+
+Linux passed 38 web, 41 Rust, 67 integration and 3 desktop tests. The signed-package test lacked signed inputs. Clippy also passed for the Windows GNU target. A live check used a real Tailscale address and a real Claude reply: the reply grew on the reader, owner routes returned 404, a foreign Origin 403, a reused invitation 401 and a revoked device 401. SIGKILL of the host closed the address and left the existing Serve configuration unchanged. Browser checks covered the dialog and reader in both languages at phone and tablet widths. A real iPhone, iPad or Android device, real Tailscale on Windows and native desktop interaction remain unverified.
+
+Next: 5.2 sending, approving and stopping from the phone, then 5.3 push notifications. A BrainCode account with a relay waits until other people use the app. Each needs its own approval.
+
 ## Phase 4.7 — Project skill switches
 
 Schema 27 stores disabled names and explicit project overrides. The project wins across worktrees. Reset removes even overrides absent from the current checkout. The local owner API validates the checkout and inventory before setting a name. Project removal cascades. The menu uses the effective state. All Codex starts share one connection path. With disabled names it lists skills in the session folder and passes matching non-system paths, including personal matches, in ephemeral thread configuration. A failed list stops connection. Existing sessions stay unchanged. Other agents only see a menu change. File access remains possible.

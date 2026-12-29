@@ -537,6 +537,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | npm | picocolors | 1.1.1 | ISC |
 | npm | picomatch | 4.0.7 | MIT |
 | npm | postcss | 8.5.35 | MIT |
+| npm | qrcode-generator | 2.0.4 | MIT |
 | npm | react | 19.3.1 | MIT |
 | npm | react-dom | 19.3.1 | MIT |
 | npm | rolldown | 1.6.0 | MIT |
@@ -555,6 +556,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | System | copilot CLI (optional, not bundled) | Host installation | Provider terms (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features) |
 | System | claude CLI (optional, not bundled) | Host installation | Provider terms (https://code.claude.com/docs/en/legal-and-compliance) |
 | System | codex CLI (optional, not bundled) | Host installation | Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE) |
+| System | Tailscale CLI (optional, not bundled) | Host installation | BSD-3-Clause (https://github.com/tailscale/tailscale/blob/main/LICENSE) |
 | System | Git (optional, not bundled) | Host installation | GPL-2.0-only (https://git-scm.com/about) |
 | System | libwebkit2gtk-4.1-dev | 4.1 API | LGPL and BSD (https://webkit.org/licensing-webkit/) |
 | System | NSIS (Windows installer) | Downloaded by Tauri CLI | Zlib with bzip2 and CPL-1.0 compression modules (https://nsis.sourceforge.io/License) |

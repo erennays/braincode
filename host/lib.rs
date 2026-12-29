@@ -332,6 +332,15 @@ async fn routes(
     let app = assets
         .route("/", get(async || Html(include_str!("../dist/index.html"))))
         .route(
+            "/InvitationCode.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../dist/InvitationCode.js"),
+                )
+            }),
+        )
+        .route(
             "/TerminalPanel.js",
             get(async || {
                 (

@@ -20,6 +20,14 @@ function add(source, name, version, license, directory) {
   if (!directory) return;
   const files = readdirSync(directory).filter(file => /^(licen[cs]e|notice|copying|unlicense)/i.test(file));
   if (!files.length) {
+    // This npm release carries the MIT notice in source headers only.
+    if (source === "npm" && name === "qrcode-generator" && version === "2.0.4" && license === "MIT") {
+      const mit = readFileSync("LICENSE", "utf8").replaceAll("\r\n", "\n").split("Permission is hereby granted")[1];
+      const copyright = ["qrcode.mjs", "qrcode.d.ts"].map(file =>
+        readFileSync(join(directory, "dist", file), "utf8").match(/Copyright \(c\) \d+ Kazuhiko Arase/)[0]);
+      notices.set("MIT License\n\n" + copyright.join("\n") + "\n\nPermission is hereby granted" + mit.trimEnd(), [name + " " + version]);
+      return;
+    }
     if (source !== "Cargo") throw Error("Missing notice for " + name);
     const details = `Declared license: ${license}\nPackage: https://crates.io/crates/${name}/${version}`;
     notices.set(details, [name + " " + version]);
@@ -44,6 +52,7 @@ add("System", "agy CLI (optional, not bundled)", "Host installation", "Provider 
 add("System", "copilot CLI (optional, not bundled)", "Host installation", "Provider terms (https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)");
 add("System", "claude CLI (optional, not bundled)", "Host installation", "Provider terms (https://code.claude.com/docs/en/legal-and-compliance)");
 add("System", "codex CLI (optional, not bundled)", "Host installation", "Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE)");
+add("System", "Tailscale CLI (optional, not bundled)", "Host installation", "BSD-3-Clause (https://github.com/tailscale/tailscale/blob/main/LICENSE)");
 add("System", "Git (optional, not bundled)", "Host installation", "GPL-2.0-only (https://git-scm.com/about)");
 add("System", "libwebkit2gtk-4.1-dev", "4.1 API", "LGPL and BSD (https://webkit.org/licensing-webkit/)");
 add("System", "NSIS (Windows installer)", "Downloaded by Tauri CLI", "Zlib with bzip2 and CPL-1.0 compression modules (https://nsis.sourceforge.io/License)");
