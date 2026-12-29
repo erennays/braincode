@@ -658,7 +658,7 @@ export function Workspace({ language, host, languageControl }: {
                 } finally { starting.current = undefined; }
               }} /> : <section className="conversation-list">
             <div className="project-lead">
-              <div><h1>{project.name}</h1><small>{project.folder}</small></div>
+              <div><h1>{project.name}</h1><small className="truncate" title={project.folder}>{project.folder}</small></div>
               {state.repository && <button className="git" title={t.git} onClick={() => showPanel("git")}><Icon name="branch" />Git</button>}
             </div>
             <div className="row list-heading">

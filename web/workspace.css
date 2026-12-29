@@ -127,8 +127,9 @@ main > .problem, .work > .problem { margin: 12px auto; width: min(92%, 640px); }
 .recent b { font-weight: 500; }
 .work { width: 100%; flex: 1; min-height: min(435px, 100%); display: flex; flex-direction: column; }
 .project-lead { display: flex; gap: 16px; align-items: center; overflow-wrap: anywhere; margin-bottom: 36px; }
+.project-lead > div { min-width: 0; }
 .project-lead small { font: 13px/1.6 var(--mono); display: block; margin-top: 5px; }
-.git { display: inline-flex; gap: 6px; color: var(--muted); font-size: 12px; margin-left: auto; }
+.git { flex: none; white-space: nowrap; display: inline-flex; gap: 6px; color: var(--muted); font-size: 12px; margin-left: auto; }
 .no-chats { padding-block: 18px; font-size: 13px; }
 .history {
   flex: 1; min-height: 110px; overflow: auto; display: flex; flex-direction: column;
@@ -184,7 +185,7 @@ textarea:focus-visible { outline: none; }
 @media (max-width: 510px) {
   .crumbs { gap: 3px; }
   .crumbs > button { width: 40px; justify-content: center; }
-  .crumbs > button .truncate, .git { display: none; }
+  .crumbs > button .truncate { display: none; }
   .tools > div { position: fixed; inset: calc(50px + env(safe-area-inset-top)) 10px auto auto; }
   .start-actions button { padding-inline: 10px; gap: 6px; }
   .recent:first-child > button { display: grid; grid-template-columns: 17px 1fr; gap: 3px 10px; }
