@@ -4,3 +4,4 @@ export { GitPanel } from "./GitPanel";
 export { PullPanel } from "./GitHub";
 export { BrainPanel } from "./Brain";
 export { Settings } from "./Settings";
+export { CloneForm } from "./CloneForm";

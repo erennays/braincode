@@ -3932,3 +3932,64 @@ test("the conversation's agent suggests a name and a commit message without touc
   await other.settle();
   assert.equal(await other.call("brief", { kind: "title", folder: place }, 403), "forbidden");
 });
+
+test("cloning publishes only a complete checkout and never replaces a folder", { skip: process.platform === "win32", timeout: 20000 }, async t => {
+  const { mkdtemp, writeFile, mkdir, readdir, readFile, rm } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const base = await mkdtemp(resolve("target/clone-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: base });
+  git("init", "-q", "-b", "main", "seed");
+  await writeFile(resolve(base, "seed/readme"), "ok");
+  git("-C", "seed", "add", "readme");
+  git("-C", "seed", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "base");
+  git("clone", "-q", "--bare", "seed", "bare");
+  await writeFile(resolve(base, "git"), `#!/bin/sh
+test "$5" = -- && test "$GIT_TERMINAL_PROMPT" = 0 || exit 1
+case "$6" in
+  */slow) sleep 2 ;;
+  */missing) echo "repository not found" >&2; exit 1 ;;
+esac
+export PATH="$ORIGINAL_PATH" GIT_ALLOW_PROTOCOL=file
+exec git clone -q -- "$BASE/bare" "$7"
+`, { mode: 0o755 });
+  await writeFile(resolve(base, "gh"), "#!/bin/sh\necho owner/demo\n", { mode: 0o755 });
+  const env = { PATH: base + ":" + process.env.PATH, ORIGINAL_PATH: process.env.PATH, BASE: base };
+  let host = await agentHost(t, env);
+  const clone = (type, args, status) => host.call("clone", { type, ...args }, status);
+  const { root: folder, repos } = await clone("options");
+  assert.deepEqual(repos, ["owner/demo"]);
+  const start = (address, name = "demo", status) => clone("start", { address, name, folder }, status);
+  for (const address of ["ext::x", "-x/y", "file:///tmp/a", "./a", "/abc", "../a", "https://x:y@host/a", "https://token@host/a", "ssh://git:token@host/a", "https://host/a?token=x"])
+    assert.equal(await start(address, "demo", 400), "invalid");
+  const done = async () => {
+    for (;;) {
+      const { result } = await clone("status");
+      if (result) return result;
+      await delay(25);
+    }
+  };
+  const slow = await start("git@host:org/slow");
+  await clone("cancel", slow);
+  assert.deepEqual(await done(), { error: "cancelled" });
+  assert.deepEqual(await readdir(folder), []);
+  await start("ssh://git@host/org/missing");
+  assert.deepEqual(await done(), { error: "missing" });
+  assert.deepEqual(await readdir(folder), []);
+  await start("owner/demo");
+  const { project } = await done();
+  assert.ok(project);
+  assert.equal(await readFile(resolve(folder, "demo/readme"), "utf8"), "ok");
+  assert.equal(await start("owner/demo", "demo", 409), "duplicate");
+  await start("owner/slow", "race");
+  await mkdir(resolve(folder, "race"));
+  assert.deepEqual(await done(), { error: "duplicate" });
+  assert.deepEqual(await readdir(resolve(folder, "race")), []);
+  await start("owner/slow", "interrupted");
+  await host.crash();
+  const data = host.data;
+  host = await agentHost(t, { ...env, BRAINCODE_DATA_DIR: data });
+  assert.deepEqual((await host.call("workspace", { action: { type: "load" } })).projects.map(p => p.id), [project]);
+});

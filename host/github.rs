@@ -69,7 +69,7 @@ fn github_repo(url: &str) -> Option<&str> {
     (valid(owner) && valid(repo)).then_some(path)
 }
 
-fn cli() -> Command {
+pub(crate) fn cli() -> Command {
     let mut cmd = Command::new("gh");
     cmd.env("GH_PROMPT_DISABLED", "1")
         .env("GH_NO_UPDATE_NOTIFIER", "1")

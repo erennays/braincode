@@ -7,6 +7,7 @@ mod brain;
 mod catalog;
 mod checkpoint;
 mod claude;
+mod cloning;
 mod codex;
 mod editor;
 mod files;
@@ -447,6 +448,7 @@ async fn routes(
         .route("/api/preferences", post(awake::handle))
         .route("/api/usage", post(usage::handle))
         .route("/api/search", post(search::messages))
+        .route("/api/clone", post(cloning::handle))
         .route("/api/folders", post(workspace::browse))
         .route("/notices.txt", get(async || include_str!("../NOTICES.txt")))
         .layer(middleware::from_fn(move |request, next| {

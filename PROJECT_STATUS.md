@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Repository cloning — part D1, slice A
+
+One owner-only job runs at a time. Git runs in a private process group or Windows job. A successful checkout is published by exclusive rename, then the database transaction commits. A host crash can leave an unregistered hidden sibling. The host never sweeps unknown folders on startup. The browser tracks the job in memory. GitHub CLI discovery is optional.
+
+A local bare repository covered completion, refusal, cancellation, a racing destination and restart. Chrome exercised the welcome form with fixtures, both languages and themes at three sizes. Windows runtime and real remote authentication remain untested. Next up is starting without a project.
+
 ## Fixes from the review of parts 1 to 3
 
 An independent review of `cbd99a0..1ef6c57` led to these rules:

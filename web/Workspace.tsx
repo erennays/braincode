@@ -23,6 +23,7 @@ import { workspaceCopy } from "./workspaceCopy";
 import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
 import { briefFailure, shorten, wantsTitle } from "./brief";
+import { Download } from "./CloneStatus";
 import { Welcome } from "./Welcome";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
@@ -180,7 +181,6 @@ export function Workspace({ language, host, languageControl }: {
     secondary?.chats.find(c => c.id === activePane)?.folder === chat?.folder;
   const attachmentChat = activePane === chat?.id || sameFolder ? activePane : undefined;
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
-
   const run: Run = async (action, selection = current, target, step) => {
     if (busy) return false;
     setBusy(true);
@@ -656,6 +656,7 @@ export function Workspace({ language, host, languageControl }: {
     if (!appendDraft(attachmentChat, value)) setError(new Error("invalid"));
   } : undefined;
   return <div className={firstRun ? "workspace first-run" : "workspace"}>
+    <Download text={t} run={run} />
     {!open && <a className="skip" href="#content" onClick={event => {
       event.preventDefault();
       document.getElementById("content")?.focus();

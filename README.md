@@ -23,6 +23,8 @@ The build compiles the web assets first and embeds them into the Rust executable
 
 Choose **Open folder** to register an existing folder or **New project** to create one. When you choose an existing folder, you can edit the suggested project name. **Default folder** changes where new projects are created. You can enter an absolute path or a home-relative path such as `~/Projects`. Reusing a folder requires an explicit sharing choice. Each project keeps its own conversations.
 
+Choose **Clone a repository** and paste an HTTPS address, SSH address or GitHub owner/name. Signed-in GitHub CLI users can also pick from up to 1,000 repositories. Review the parent folder and name. Only clone trusted repositories. You can close the dialog while Git runs, cancel, or retry a failed download. The completed project opens automatically.
+
 Select a project and choose **New conversation**. Write your first message, choose the folder and permissions below the composer and select **Send**. Before submission, the browser keeps a separate draft for each project, including prepared attachments. Leaving the screen creates no conversation or worktree. The first submission creates both the conversation and any requested worktree. The first nonempty line or attachment name becomes the title. Use **More actions → Rename** to change it.
 
 If the connection fails or the page reloads while connecting, reopen the conversation and review its draft before trying again. BrainCode does not automatically replay a request on reload. Choose **More actions → Save as a local note** to keep text on this computer without sending it to a provider.

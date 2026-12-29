@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { browse, post, type Action, type MessageHit, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
 type Text = typeof workspaceCopy.en;
 
-function FolderField({ text, value, set, required, id = "folder" }: {
+const CloneForm = lazy(async () => ({ default: (await import("./lazy")).CloneForm }));
+
+export function FolderField({ text, value, set, required, id = "folder" }: {
   text: Text; value: string; set: (value: string) => void; required: boolean; id?: string;
 }) {
   const [listing, show] = useState<Awaited<ReturnType<typeof browse>>>();
@@ -102,20 +104,23 @@ export function ProjectForm({ kind, state, project, text, run, inline = false, b
   const [shared, setShared] = useState(editing ? project!.shared : group);
   const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
   const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
-  return <form className="project-form" data-draft={kind === "root" && folder.trim() !== (state.root ?? "")} onSubmit={e => {
+  const [clone, cloning] = useState(false);
+  return <div className="project-form">
+    {adding && <div className="modes">
+      <button type="button" aria-pressed={!clone && existing} onClick={() => { cloning(false); setExisting(true); }}>
+        <Icon name="open" />{text.open}
+      </button>
+      <button type="button" aria-pressed={!clone && !existing} onClick={() => { cloning(false); setExisting(false); }}>
+        <Icon name="add" />{text.createProject}
+      </button>
+      <button type="button" aria-pressed={clone} onClick={() => cloning(true)}><Icon name="download" />{text.clone}</button>
+    </div>}
+    {clone ? <Suspense><CloneForm text={text} run={run} /></Suspense> : <form className="project-form" data-draft={kind === "root" && folder.trim() !== (state.root ?? "")} onSubmit={e => {
     e.preventDefault();
     if (kind === "root") void run({ type: "root", folder: folder.trim() || null });
     else if (editing) void run({ type: "edit", name, folder: folder.trim(), shared });
     else void run({ type: "add", name, folder: existing ? folder.trim() : null, shared: existing && shared });
   }}>
-    {adding && <div className="modes">
-      <button type="button" aria-pressed={existing} onClick={() => setExisting(true)}>
-        <Icon name="open" />{text.open}
-      </button>
-      <button type="button" aria-pressed={!existing} onClick={() => setExisting(false)}>
-        <Icon name="add" />{text.createProject}
-      </button>
-    </div>}
     {existing && <FolderField text={text} value={folder} set={setFolder}
       id={inline ? "first-folder" : "folder"} required={kind !== "root"} />}
     {kind !== "root" && <>
@@ -131,7 +136,7 @@ export function ProjectForm({ kind, state, project, text, run, inline = false, b
       {kind === "root" && <button type="button" onClick={() => setFolder("")}>{text.reset}</button>}
       <button className="primary" disabled={busy}>{group ? text.createGroup : adding ? (existing ? text.add : text.create) : text.save}</button>
     </div>
-  </form>;
+  </form>} </div>;
 }
 
 export function Modal({ title, children, close, text, locked }: {

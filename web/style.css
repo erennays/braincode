@@ -180,3 +180,9 @@ dialog .problem { margin-bottom: 12px; }
   --hover: #ece6db; --line: #e3dccf; --edge: #c8c1b4; --selected: #e8ddca; --accent: #174eb4;
 }
 [data-reduce] *, [data-reduce] *::before, [data-reduce] *::after { transition: none !important; }
+.project-form .modes { flex-wrap: wrap; gap: 4px 15px; }
+.clone-path, .download span { overflow-wrap: anywhere; }
+.download { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px; }
+.download progress { width: 70px; accent-color: var(--accent); }
+.download.floating { position: fixed; bottom: 16px; right: 16px; z-index: 15; max-width: min(390px, 92vw); border: 1px solid var(--edge); border-radius: 12px; background: var(--field); }
+.workspace:has(.project-form .download) .floating { display: none; }
