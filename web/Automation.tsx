@@ -1,6 +1,6 @@
 import { eligible, listProfiles, profileKey, type Profile } from "./Profiles";
 import { useEffect, useEffectEvent, useState } from "react";
-import { agentCopy, agentNotice } from "./agentCopy";
+import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
 import { accessLevels, knownModels, loadChoice, providerNames } from "./agents";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
@@ -157,7 +157,7 @@ function PlanForm({ profiles, initial, language, projects, chats, busy, save, ca
   const models = knownModels(plan.profile ?? plan.provider) ?? [];
   const known = models.some(m => m.id === plan.model);
   const targets = chats.filter(c => c.project === plan.project && !c.parent);
-  const help = plan.provider === "codex" && plan.access === "edit" ? a.codexEdit : a.levelHelp[plan.access];
+  const help = accessHelp(language, plan.provider, plan.access);
   return <form className="automation-form" onSubmit={event => { event.preventDefault(); save(plan); }}>
     <label htmlFor="plan-name">{t.name}</label>
     <input id="plan-name" required maxLength={100} value={plan.name} onChange={e => change({ name: e.target.value })} />

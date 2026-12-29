@@ -2,6 +2,16 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 4.5 — Objectives, supervision and stopping
+
+Before the fix, a fixture grandchild wrote 12 more heartbeats in the 350 ms after cancellation. Stop now ends the provider process group on Linux and the session job on Windows. Force stop is available during the interrupt wait and checks the session and profile. Tests retain partial output, drafts and paused follow-ups without replay. On Linux, a tool that leaves its process group can escape cleanup. Windows job assignment and process resumption still need CI verification.
+
+Codex and Claude children default to Read. Ask requires a registered worktree separate from project roots and other active chats. The host rechecks on connect, prompt, resume and automatic advancement. Edit is unavailable. The parent shows each child's folder and review card. Tests cover concurrent decisions, stale answers, loss of worktree exclusivity, cancellation and child history. The three permission descriptions now reflect adapter behavior in the model picker and schedules.
+
+Schema 25 stores an optional 2,000-character objective per top-level chat and separate message and queue snapshots. Active objectives accompany interactive prompts only. Pause and Clear apply to new requests. No automatic turns or completion decisions. Tests verify the schema 24 backup, restart, queue, schedule and exact provider input using fixtures.
+
+Linux passed 38 web, 41 Rust, 57 integration and 3 desktop tests. One signed-package test lacked signed inputs. Formatting, build, Debian packaging and package inspection, Clippy, notice regeneration with an isolated Cargo cache and diff checks passed. The main bundle warning remains at 551.49 kB. English and Turkish browser checks included simultaneous child requests, decisions, objectives, supervision and force stop at 360px. Live providers, native desktop interaction, installation and Windows remain unverified. No new dependencies, push or publication. Claude reviews before pushing and checking both CI platforms.
+
 ## Phase 4.4 — Context continuity and session boundaries
 
 Schema 24 adds a persistent divider after the last saved message when closing an idle session or connecting a fresh one. Restart closes and immediately reconnects with the same profile and access. New session leaves the chat offline. Both retain drafts, queues and saved history. Restricted ACP crash recovery remains separate. No adapter here has verified native compaction. Codex estimates usage, ACP peers can report it directly and Claude has no window measurement. Short excerpts remain local.

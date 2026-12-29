@@ -59,9 +59,9 @@ Reopen the conversation to return to the same folder. If it has moved, restore t
 
 ## Run parallel subagents
 
-Open a conversation and choose **More actions → New subagent**. Name the task and check the working folder. The default is the project folder even when the parent uses a worktree. Select an existing or new worktree to use a different checkout. Pick Codex or Claude, choose a model and send instructions in the child conversation. No parent messages are copied. The host requires read-only agent permissions. Local tools such as the terminal remain under your control.
+Open a conversation and choose **More actions → New subagent**. Name the task and check the working folder. The default is the project folder even when the parent uses a worktree. Select an existing or new worktree to use a different checkout. Pick Codex or Claude, choose a model and send instructions in the child conversation. No parent messages are copied. Subagents start with **Read-only**. **Ask first** requires a registered Git worktree separate from project roots and other active chats. The host checks it again for each prompt and queue continuation. **Allow edits** is unavailable. Local tools such as the terminal remain under your control.
 
-Choose **Parent** to return while the task runs. Repeat to start another task. In **Subagents**, answer supported questions, stop individual tasks or open a task for its full history and follow-ups. Stopping a running parent also stops its active children. **Stop all subagents** leaves the parent running.
+Choose **Parent** to return while the task runs. Repeat to start another task. In **Subagents**, review the task name, folder and requested operation before allowing or declining it. Decisions appear in the child history. You can also answer supported questions, stop individual tasks or open a task for its full history and follow-ups. Stopping a running parent also stops its active children. **Stop all subagents** leaves the parent running.
 
 A completed reply shows its first 400 characters. Choose **Add excerpt to draft** to review the text before sending it to the parent agent. Each task keeps its own conversation and provider session. Children cannot create further children. Finish or stop running tasks before archiving or deleting the parent. Restore an archived parent to resume its tasks. Deleting the parent leaves the children as independent conversations.
 
@@ -215,13 +215,21 @@ Renaming keeps the profile identity. Disabling, revoking project access or chang
 
 The button beside **Send** shows the current agent, model and reasoning effort. Open it to switch between agents, search models or star favorites. In the desktop app, Ctrl+1 to Ctrl+9 pick a listed model while the menu is open. The first time you use an agent in a folder, BrainCode asks whether you trust that folder. After that, sending a message connects the agent when needed. Model lists come from each CLI after its first connection. A new session does not know earlier messages. The host records the connected profile. Device preferences include model choices, favorites and folder trust scoped to the profile configuration and project.
 
-Each new conversation starts with **Ask first**. Model preferences carry over, but permission changes only apply to the current conversation. The permission selector has three levels:
+Each new top-level conversation starts with **Ask first**. Model preferences carry over, but permission changes only apply to the current conversation. The permission selector has three levels:
 
 - **Read-only**: the agent gets no editing or command tools where the CLI supports that, and BrainCode declines every request.
-- **Ask first** (default): edits and commands wait for your answer. The request shows the full command or change. Requests too large to show in full are declined. Commands that only read may run without asking.
-- **Allow edits**: edits inside the project folder pass, except in `.git` or through links that leave the folder. Other actions still ask. Codex also runs commands inside its own sandbox without asking.
+- **Ask first** (default): review supported requests the agent submits. ACP agents may perform actions without sending a request. The request shows the full command or change. Requests too large to show in full are declined. Commands that only read may run without asking.
+- **Allow edits**: Claude and ACP can receive automatic approval for eligible file edits inside the folder. Other supported requests still ask. Codex can run commands and edits within its workspace sandbox without asking.
+
+**Stop** interrupts the agent. If it is still stopping, choose **Force stop** to skip the rest of the interrupt wait. Both paths close the provider session, keep saved partial output and leave the draft and remaining queue available for manual continuation. Linux stops the session process group. A tool that creates a separate process group can escape it. Windows uses a separate job for each provider process tree. Stopping does not undo file changes.
 
 Entering or leaving **Read-only** starts a new session, except with Codex. Each reply lists the commands, edits and searches the agent reported. Select one to see its output or change. BrainCode does not undo edits, so keep important work in Git.
+
+## Conversation objective
+
+Choose **Objective** above the message box to set up to 2,000 characters. Select the current text to edit it. While active, the host appends a separate block headed **Objective** to each request you send, including Plan requests. History shows the saved block alongside that message. **Pause** suspends inclusion, **Resume** restores it and **Clear** removes the current objective. Earlier messages and queued entries keep their original copies. Check the objective on a queued entry before resuming it.
+
+An objective never starts a turn or marks work complete. It does not accompany local notes, scheduled runs or subagent messages. A connected agent may remember previous requests even after Clear.
 
 ## Attach images and files
 

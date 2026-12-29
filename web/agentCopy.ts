@@ -1,3 +1,4 @@
+import type { Access, Provider } from "./workspaceApi";
 import type { Language } from "./language";
 
 export const agentCopy = {
@@ -18,11 +19,17 @@ export const agentCopy = {
     noImages: "This agent does not accept images. Remove them or choose another agent.",
     access: "Permissions", levels: { read: "Read-only", ask: "Ask first", edit: "Allow edits" },
     levelHelp: {
-      read: "BrainCode declines approvals. Read commands may still run under the CLI’s own rules.",
-      ask: "Edits and commands wait for your answer. Commands that only read may run without asking.",
-      edit: "Edits in this folder happen without asking. Other actions still ask.",
+      read: "BrainCode declines permission requests. The agent may still act under its own rules.",
+      ask: "Review each supported one-time permission request the agent sends to BrainCode.",
+      edit: "BrainCode allows eligible edits in this folder and asks about other supported requests.",
     },
-    codexEdit: "Edits in this folder and sandboxed commands run without asking. Leaving the sandbox asks.",
+    codexRead: "Commands can run in a read-only sandbox with network access off. BrainCode declines escalation.",
+    codexAsk: "Commands can run in the read-only sandbox. Review requests to edit files or leave the sandbox.",
+    codexEdit: "Commands and edits can run in the workspace sandbox. Review requests to leave it.",
+    claudeRead: "Claude can use only Read, Glob and Grep. Bash and editing tools are disabled.",
+    claudeAsk: "Review Claude’s requests to edit, write or run Bash. Read and search tools may run without asking.",
+    copilotRead: "Copilot can only view and search. Shell and write tools are disabled.",
+    childLimit: "Ask first requires a dedicated Git worktree. Subagents cannot use Allow edits.",
     approval: "Approval needed", allow: "Allow", refuse: "Decline",
     asks: { command: "Wants to run a command", edit: "Wants to change files", read: "Wants to read", search: "Wants to search", other: "Wants permission" },
     steps: { allowed: "Allowed", running: "Running", done: "Done", failed: "Failed", declined: "Declined", stopped: "Stopped", blocked: "Kept out of Brain", moved: "Moved out of Brain" }, stepCount: "# actions",
@@ -79,11 +86,17 @@ export const agentCopy = {
     noImages: "Bu ajan resim kabul etmiyor. Resmi kaldır veya başka bir ajan seç.",
     access: "İzinler", levels: { read: "Salt okunur", ask: "Önce sor", edit: "Düzenleme serbest" },
     levelHelp: {
-      read: "BrainCode izin isteklerini reddeder. Aracın kendi kuralları okuma komutlarına izin verebilir.",
-      ask: "Değişiklikler ve komutlar senin cevabını bekler. Yalnızca okuyan komutlar sorulmadan çalışabilir.",
-      edit: "Bu klasördeki dosyaları sormadan düzenler. Diğer işlemlerde yine sorar.",
+      read: "BrainCode izin isteklerini reddeder. Ajan kendi kuralları kapsamında işlem yapabilir.",
+      ask: "Ajanın BrainCode’a gönderdiği desteklenen tek seferlik izin isteklerini sen değerlendirirsin.",
+      edit: "BrainCode bu klasörde uygun düzenlemelere izin verir, desteklenen diğer isteklerde sana sorar.",
     },
-    codexEdit: "Bu klasörü sormadan düzenler, komutları korumalı alanda çalıştırır. Dışına çıkacaksa sorar.",
+    codexRead: "Komutlar ağ erişimi kapalı, salt okunur alanda çalışabilir. BrainCode ek yetki isteklerini reddeder.",
+    codexAsk: "Komutlar salt okunur alanda çalışabilir. Dosya düzenleme ve korumalı alanın dışına çıkma isteklerini sen değerlendirirsin.",
+    codexEdit: "Komutlar ve düzenlemeler korumalı çalışma alanında çalışabilir. Alanın dışına çıkmak için izin gerekir.",
+    claudeRead: "Claude yalnızca Read, Glob ve Grep kullanabilir. Bash ve düzenleme araçları kapalıdır.",
+    claudeAsk: "Claude’un düzenleme, yazma ve Bash isteklerini sen değerlendirirsin. Okuma ve arama araçları sormadan çalışabilir.",
+    copilotRead: "Copilot yalnızca dosya görüntüleyebilir ve arama yapabilir. Kabuk ve yazma araçları kapalıdır.",
+    childLimit: "Önce sor için alt ajana özel bir Git çalışma ağacı gerekir. Alt ajanlarda Düzenleme serbest kullanılamaz.",
     approval: "Onay gerekiyor", allow: "İzin ver", refuse: "Reddet",
     asks: { command: "Komut çalıştırmak istiyor", edit: "Dosya değiştirmek istiyor", read: "Okumak istiyor", search: "Aramak istiyor", other: "İzin istiyor" },
     steps: { allowed: "İzin verildi", running: "Çalışıyor", done: "Bitti", failed: "Başarısız", declined: "Reddedildi", stopped: "Durduruldu", blocked: "İkinci Beyin korudu", moved: "İkinci Beyin dışına taşındı" }, stepCount: "# işlem",
@@ -128,4 +141,12 @@ export const agentCopy = {
 export function agentNotice(language: Language, key: string) {
   const text = agentCopy[language][key as keyof typeof agentCopy.en];
   return typeof text === "string" ? text : agentCopy[language].failed;
+}
+
+export function accessHelp(language: Language, provider: Provider, access: Access) {
+  const t = agentCopy[language];
+  if (provider === "codex") return access === "read" ? t.codexRead : access === "ask" ? t.codexAsk : t.codexEdit;
+  if (provider === "claude" && access !== "edit") return access === "read" ? t.claudeRead : t.claudeAsk;
+  if (provider === "copilot" && access === "read") return t.copilotRead;
+  return t.levelHelp[access];
 }

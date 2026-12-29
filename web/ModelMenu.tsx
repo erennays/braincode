@@ -1,6 +1,6 @@
 import { eligible, profileKey } from "./Profiles";
 import { useId, useRef, useState, type RefObject } from "react";
-import { agentCopy, agentNotice } from "./agentCopy";
+import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
 import {
   accessLevels, favoriteKey, foldModels, favoritesKey, isTrusted, knownModels, loadFavorites, parseFavorite,
   providerCapabilities, providerNames, providerReadiness, providers, subagentSupported, type Choice, type Model,
@@ -203,7 +203,7 @@ export function ModelMenu(props: Props) {
                 <b>{a.trustFolder}</b>
                 <code>{folder}</code>
                 {launcher?.executable && <code>{launcher.executable}</code>}
-                <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {a.levelHelp[choice.access]}</p>
+                <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {accessHelp(language, provider, choice.access)}</p>
               </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
                 {ask ? sending ? a.trustSend : a.trustConnect : known ? a.refreshModels : a.fetchModels}
@@ -222,11 +222,11 @@ export function ModelMenu(props: Props) {
       <div className="model-foot">
         <div className="access" role="group" aria-label={a.access}>
           {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || (level !== "read" && (!!choice.plan || (props.child && (!props.ownTree || level === "edit"))))}
-            title={a.levelHelp[level]} onClick={() => props.pick({ ...choice, access: level })}>
+            title={accessHelp(language, choice.provider, level)} onClick={() => props.pick({ ...choice, access: level })}>
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>
         {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{a.disconnect}</button>}
-        <small>{providerCapabilities(agent, choice.provider)?.switchAccessLive && choice.access === "edit" ? a.codexEdit : a.levelHelp[choice.access]}{" "}
+        <small>{props.child && a.childLimit + " "}{accessHelp(language, choice.provider, choice.access)}{" "}
           {providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "partial" ? a.cliRules
             : providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "unsupported" ? a.limits
               : a.readerLimits}
