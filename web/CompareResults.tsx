@@ -40,8 +40,50 @@ function Answer({ state, child, language, disabled }: Context & { child: Child }
   </>;
 }
 
-export function CompareResults({ runs, render, stop, ...context }: Context & {
-  runs: Child[]; render: (child: Child) => ReactNode; stop: (runs: Child[]) => void;
+function Cleanup({ child, state, language, disabled, refresh }: Context & { child: Child; refresh: () => void }) {
+  const tr = language === "tr";
+  const [confirm, ask] = useState(false);
+  const [busy, lock] = useState(false);
+  const [notice, report] = useState("");
+  const run = child.comparison!;
+  async function remove() {
+    lock(true);
+    try {
+      const result = await post<{ branchRemoved: boolean }>("compare", { project: state.project, chat: state.chat,
+        type: "clean", child: child.id, comparison: run.id, confirm: true }, undefined, 60000);
+      report(result.branchRemoved ? "" : (tr ? "Worktree kaldırıldı. Git dalı korudu." : "Worktree removed. Git kept the branch."));
+      refresh();
+    } catch (e) {
+      const errors: Record<string, string> = {
+        terminalOpen: tr ? "Önce bu klasörün terminalini kapat." : "Close this folder’s terminal first.",
+        running: tr ? "Ajan hâlâ çalışıyor." : "The agent is still running.",
+        dirtyWorktree: tr ? "Değişiklikler veya izlenmeyen dosyalar var. Yok sayılan dosyaları da kontrol et." :
+          "Check modified, untracked and ignored files before removing this worktree.",
+        changedBranch: tr ? "Dal değişmiş veya yeni commit var." : "The branch changed or has new commits.",
+      };
+      report(errors[e instanceof Error ? e.message : ""] ?? (tr ? "Worktree kaydını ve başka sohbetlerde kullanılıp kullanılmadığını kontrol et." :
+        "Check the Git registration and whether another conversation uses this worktree."));
+    } finally { lock(false); ask(false); }
+  }
+  if (run.cleaned) return <p>{notice || (tr ? "Worktree kaldırıldı." : "Worktree removed.")}</p>;
+  return <div className="compare-clean">
+    {confirm ? <>
+      <p>{tr ? "Bu worktree ve dalı kaldırılsın mı? Sohbet geçmişi kalır." :
+        "Remove this worktree and its branch? Conversation history stays."}</p>
+      <bdi dir="ltr">{child.folder}</bdi>
+      <div>
+        <button type="button" disabled={busy} onClick={() => ask(false)}>{tr ? "Vazgeç" : "Cancel"}</button>
+        <button type="button" className="danger" disabled={busy || disabled} onClick={remove}>{tr ? "Kaldır" : "Remove"}</button>
+      </div>
+    </> : <button type="button" className="secondary" disabled={disabled || activeRun(child)} onClick={() => { report(""); ask(true); }}>
+      {tr ? "Temizle" : "Clean up"}
+    </button>}
+    {notice && <p role="alert">{notice}</p>}
+  </div>;
+}
+
+export function CompareResults({ runs, render, stop, refresh, ...context }: Context & {
+  refresh: () => void; runs: Child[]; render: (child: Child) => ReactNode; stop: (runs: Child[]) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, show] = useState(false);
@@ -58,11 +100,12 @@ export function CompareResults({ runs, render, stop, ...context }: Context & {
         {render(child)}
         <small>{run.model}{run.effort && " · " + run.effort} · {run.elapsed} {tr ? "sn" : "s"}
           {run.tokens != null && " · " + run.tokens.toLocaleString(context.language) + (tr ? " token" : " tokens")}</small>
+        {full && <Cleanup child={child} refresh={refresh} {...context} />}
         {full && <Answer key={run.message} child={child} {...context} />}
       </article>;
     })}</div>;
   }
-  return <div>
+  return <div className="compare-group">
     <strong>{title}</strong>
     <button type="button" className="secondary" onClick={() => { show(true); dialog.current?.showModal(); }}>
       {tr ? "Sonuçları karşılaştır" : "Compare results"}

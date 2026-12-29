@@ -23,6 +23,8 @@ pub enum Error {
     Terminal,
     Git,
     Worktree,
+    DirtyWorktree,
+    ChangedBranch,
     GitLimit,
     GitTimeout,
     Editor,
@@ -57,6 +59,8 @@ impl IntoResponse for Error {
                 StatusCode::BAD_REQUEST
             }
             Self::Worktree
+            | Self::DirtyWorktree
+            | Self::ChangedBranch
             | Self::TerminalOpen
             | Self::LinkedChat
             | Self::PendingDrafts

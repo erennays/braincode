@@ -2976,6 +2976,7 @@ async function comparison(t, mode = "compare", body = "Compare this") {
     { provider: "claude", profile: "claude", model: "default" },
   ];
   const launch = { type: "launch", revision, version, base: "main", access: "read", rows };
+  await call("compare", { type: "eligible" }, 400);
   await call("compare", launch, 400);
   git(folder, "init", "-q", "-b", "main");
   await writeFile(resolve(folder, "tracked"), "base");
@@ -2999,10 +3000,18 @@ test("comparison pins three worktrees, sends once, rejects stale and ineligible 
   const db = new DatabaseSync(resolve(data, "workspace.sqlite3"));
   t.after(() => db.close());
   db.prepare("UPDATE settings SET brain=?").run(folder);
+  await call("compare", { type: "eligible" }, 403);
   await call("compare", { type: "options" }, 403);
   await call("compare", launch, 403);
   db.exec("UPDATE settings SET brain=NULL");
+  assert.equal(await call("compare", { type: "eligible" }), true);
   await call("compare", { ...launch, access: "edit" }, 400);
+  const attached = await call("draft", { folder, version: launch.version, body: "Compare this",
+    files: [{ name: "note.txt", mime: "text/plain", data: "private" }] });
+  await call("compare", { ...launch, version: attached.version }, 400);
+  const saved = await call("draft", { folder, version: attached.version, body: "Compare this", files: [] });
+  await call("compare", launch, 409);
+  launch.version = saved.version;
   await call("compare", { ...launch, rows: launch.rows.slice(0, 1) }, 400);
   await call("compare", { ...launch, rows: [...launch.rows.slice(0, 2), { ...launch.rows[2], profile: "missing" }] }, 403);
   assert.equal(git(folder, "worktree", "list").split("\n").length, 1);
@@ -3022,7 +3031,9 @@ test("comparison pins three worktrees, sends once, rejects stale and ineligible 
     assert.equal(git(row.folder, "rev-parse", "HEAD"), git(folder, "rev-parse", "HEAD"));
     assert.match(git(row.folder, "branch", "--show-current"), /^compare\//);
     assert.equal((await call("draft", { chat: row.id, folder: row.folder })).body, "");
-    await call("compare", { type: "options", chat: row.id }, 403);
+    await call("compare", { type: "eligible", chat: row.id }, 403);
+    const { revision } = await call("workspace", { action: { type: "load" } });
+    await call("compare", { ...launch, revision, chat: row.id }, 403);
   }
   assert.equal((await call("draft", { folder })).body, "");
   assert.deepEqual((await requests()).sort(), rows.map(r => [r.folder, "Compare this"]).sort());
@@ -3060,6 +3071,7 @@ test("comparison keeps approvals separate and stops all runs including detached 
   await call("compare", { ...launch, access: "ask" });
   const rows = await wait(c => c.approvals.length);
   const [one, two] = rows.filter(c => c.profile === "codex");
+  assert.equal(await call("compare", { type: "clean", child: one.id, comparison: one.comparison.id, confirm: true }, 409), "running");
   const answer = { chat: one.id, profile: one.profile, id: one.approvals[0].id, allow: false };
   await agent("decide", { ...answer, chat: two.id }, 409);
   await agent("decide", answer);
@@ -3088,4 +3100,33 @@ test("comparison pauses an unavailable live model without a fallback send", { ti
   assert.equal(unavailable.phase, "modelUnavailable");
   assert.equal((await call("draft", { chat: unavailable.id, folder: unavailable.folder })).body, "Compare this");
   assert.equal((await requests()).length, 2);
+});
+
+test("comparison cleanup rechecks ownership, terminal, files and commits and keeps replies", { timeout: 25000 }, async t => {
+  const { call, launch, wait, folder, git } = await comparison(t);
+  const { resolve } = await import("node:path");
+  const { writeFile, stat } = await import("node:fs/promises");
+  await call("compare", launch);
+  const [first, second, third] = await wait(c => c.phase === "complete");
+  const clean = c => ({ type: "clean", child: c.id, comparison: c.comparison.id, confirm: true });
+  await call("compare", { ...clean(first), comparison: "other" }, 409);
+  await call("compare", { ...clean(first), confirm: false }, 400);
+  await writeFile(resolve(first.folder, "tracked"), "edited");
+  assert.equal(await call("compare", clean(first), 409), "dirtyWorktree");
+  git(first.folder, "add", "tracked");
+  git(first.folder, "commit", "-qm", "work");
+  assert.equal(await call("compare", clean(first), 409), "changedBranch");
+  await writeFile(resolve(second.folder, "untracked"), "work");
+  assert.equal(await call("compare", clean(second), 409), "dirtyWorktree");
+  const terminal = action => call("terminal", { chat: third.id, action });
+  const { id } = await terminal({ type: "open", shell: process.platform === "win32" ? "cmd" : "sh", folder: third.folder });
+  assert.equal(await call("compare", clean(third), 409), "terminalOpen");
+  await terminal({ type: "close", id });
+  const branch = git(third.folder, "branch", "--show-current");
+  assert.deepEqual(await call("compare", clean(third)), { branchRemoved: true });
+  await assert.rejects(stat(third.folder), { code: "ENOENT" });
+  assert.equal(git(folder, "branch", "--list", branch), "");
+  assert.ok((await call("compare", { type: "result", child: third.id, message: third.comparison.message })).body);
+  await call("compare", clean(third), 409);
+  assert.ok((await stat(first.folder)).isDirectory() && (await stat(second.folder)).isDirectory());
 });

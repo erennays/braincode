@@ -71,7 +71,7 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
       onClick={() => act(active, { type: "cancel" })}>{t.stop}</button>}
     {error && <span role="alert">{a.failed}</span>}
     {Array.from(groups, ([id, runs]) => <CompareResults key={id} runs={runs} state={state} language={language}
-      disabled={locked} render={card} stop={targets => act(targets, { type: "cancel" })} />)}
+      refresh={refresh} disabled={locked} render={card} stop={targets => act(targets, { type: "cancel" })} />)}
     {children.filter(child => !child.comparison).map(card)}
 
   </section>;

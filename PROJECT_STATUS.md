@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 4.6 — Compare models on one prompt
+
+Schema 26 adds comparison groups and links each child to its original reply. The host checks the workspace revision, draft version, project, profile grants, available catalogs, quota and session capacity before creating worktrees at one pinned local commit. Two or three Codex or Claude runs share Read or Ask. The launch transaction saves child drafts and clears the parent. Each worker claims its draft in the message transaction. No startup worker replays unsent comparisons. Model IDs can be entered without a cached catalog and are checked against the live list before sending.
+
+The parent groups approvals, questions and stop controls. Full Markdown and current Ask file counts load on demand. Confirmed cleanup verifies ownership, exclusive use, agent and terminal state, branch, base and Git status. It uses non-forced removal and keeps conversation history. Git and SQLite cannot commit atomically. Inspect partial Git changes manually after failure. External file or reference changes can race the Git checks. Avoid other writers during cleanup.
+
+Linux passed 38 web, 41 Rust, 63 integration and 3 desktop tests. One signed-package test was ignored without signed inputs. Formatting, build, Clippy, Debian packaging and inspection, isolated notice regeneration and diff checks passed. Vite warned about the 561.75 kB main bundle. English and Turkish browser checks with fixture agents included three columns, stacking at 360px, Ask, Stop all, full insertion, draft overflow, cleanup confirmation and hidden entry points. No dependency changes, live prompts, push or publication. Windows CI, native desktop interaction and real provider compatibility remain unverified. Claude reviews and performs a short live check before pushing.
+
 ## Phase 4.5 — Objectives, supervision and stopping
 
 Before the fix, a fixture grandchild wrote 12 more heartbeats in the 350 ms after cancellation. Stop now ends the provider process group on Linux and the session job on Windows. Force stop is available during the interrupt wait and checks the session and profile. Tests retain partial output, drafts and paused follow-ups without replay. [Windows and Linux CI](https://github.com/erennays/braincode/actions/runs/52472089408) passed on f058dfe. A live run then showed that Claude Code starts each command in its own session, so a running command survived Stop. The host now also ends every process carrying a per-session environment marker on Linux. The tree fixture covers both cases. A tool that clears its environment and leaves the group can still escape.

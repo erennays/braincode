@@ -1064,6 +1064,7 @@ fn dispatch_with_session(
             state.launching.remove(&id?);
         }
     }
+    // Reserve capacity even before the comparison workers reach Connect.
     let reserved = state
         .launching
         .iter()
@@ -2005,6 +2006,15 @@ impl Pool {
         {
             return Err("modelUnavailable");
         }
+        if let Some(effort) = task.effort
+            && !status
+                .models
+                .choices
+                .iter()
+                .any(|m| Some(m.id.as_str()) == model && m.efforts.iter().any(|e| e == effort))
+        {
+            return Err("effortUnavailable");
+        }
         let path = crate::profiles::path(&db, task.profile).map_err(reason)?;
         if usage::exhausted(
             &db,
@@ -2114,7 +2124,8 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
         max(0,CASE WHEN original.status='running' AND original.updated>=unixepoch()-30 THEN unixepoch()
           ELSE coalesce(original.updated,cr.ended,g.started) END - g.started),
         (SELECT sum(coalesce(processed,input+output)) FROM agent_usage WHERE message=cr.message AND (processed IS NOT NULL OR input+output>0)),
-        CASE WHEN original.status!='running' THEN cr.message END,g.ask,cr.cleaned
+        CASE WHEN original.status!='running' OR original.updated<unixepoch()-30 THEN cr.message END,
+        g.ask,cr.cleaned
         FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN comparison_runs cr ON cr.chat=c.id
         LEFT JOIN comparisons g ON g.id=cr.comparison
         LEFT JOIN agent_replies original ON original.message=cr.message

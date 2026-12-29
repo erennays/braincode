@@ -382,3 +382,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .compare-grid article > small { display: block; color: var(--quiet); margin: 6px 0; }
 .compare-grid article button:not(.primary,.danger) { color: var(--accent); padding: 4px; }
 .compare-results .compare-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); font-size: 1rem; }
+.compare-clean { margin-block: 8px; font-size: .85rem; }
+.compare-group > strong { display: block; margin-bottom: 6px; }
+.compare-grid article > div > small { display: block; margin: 4px; }
+.compare fieldset input:not([type=checkbox]) { margin: 0; }

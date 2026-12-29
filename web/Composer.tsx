@@ -172,7 +172,7 @@ export function Composer({ visit, state, folder, language, busy, modifier, save,
         }
         if (next.phase === "offline") setQueued(undefined);
       }
-      const changed = next.children?.some((child, i) => child.phase !== agent?.children?.[i]?.phase);
+      const changed = next.children?.some((child, i) => child.phase !== agent?.children?.[i]?.phase || child.comparison?.cleaned !== agent?.children?.[i]?.comparison?.cleaned);
       if (action.type === "fresh" || action.type === "connect" || (agent && changed) || action.type === "prompt" || next.phase === "running" || writing || agent?.phase === "running") {
         const data = await workspace({ type: "load" }, { project: state.project, chat: state.chat });
         if (sequence === generation.current) refresh(data);

@@ -16,6 +16,7 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
 }) {
   const { project, chat } = state;
   const dialog = useRef<HTMLDialogElement>(null);
+  const [available, setAvailable] = useState(false);
   const [options, setOptions] = useState<Options>();
   const [base, setBase] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
@@ -30,13 +31,15 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
   const draft = store.read();
   useEffect(() => {
     const controller = new AbortController();
-    post<Options>("compare", { type: "options", project, chat }, controller.signal)
-      .then(setOptions).catch(() => {});
+    post<boolean>("compare", { type: "eligible", project, chat }, controller.signal)
+      .then(setAvailable).catch(() => { if (!controller.signal.aborted) setAvailable(false); });
     return () => controller.abort();
   }, [project, chat]);
-  if (!options?.branches.length) return null;
+  if (!available) return null;
   async function open() {
     fail("");
+    setOptions(undefined);
+    setBase("");
     setAccess("read");
     const first = choices[0];
     const second = choices.find(p => p.provider !== first?.provider) ?? choices[1] ?? first;
@@ -62,22 +65,32 @@ export function Compare({ state, language, profiles, store, disabled, refresh }:
       })) });
       dialog.current?.close();
       refresh();
-    } catch (e) { fail(agentNotice(language, e instanceof Error ? e.message : "failed")); }
+    } catch (e) {
+      const key = e instanceof Error ? e.message : "failed";
+      const messages: Record<string, string> = {
+        running: tr ? "Yeterli boş oturum yok. Kullanmadığın bağlantıları kapat." : "Not enough session slots. Disconnect unused sessions.",
+        worktree: tr ? "Git worktree oluşturulamadı. Tekrar denemeden önce dalları ve klasörleri kontrol et." :
+          "Could not create worktrees. Check branches and folders before trying again.",
+        invalid: tr ? "Mesajı, modeli ve çaba düzeyini kontrol et." : "Check the prompt, model and effort.",
+      };
+      fail(messages[key] ?? agentNotice(language, key));
+      refresh();
+    }
     finally { setBusy(false); }
   }
   return <>
-    <button type="button" disabled={disabled} onClick={open}>{label}</button>
+    <button type="button" disabled={disabled || !profiles.length} onClick={open}>{label}</button>
     <dialog className="compare" ref={dialog} aria-label={label} onCancel={e => { if (busy) e.preventDefault(); }}
-      onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); e.stopPropagation(); }}>
+      onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); e.stopPropagation(); }}>
       <h2>{label}</h2>
       <p className="compare-prompt">{draft.body || (tr ? "Önce bir mesaj yaz." : "Write a message first.")}</p>
       {!!draft.files.length && <p role="alert">{tr ? "Karşılaştırmak için ekleri kaldır." : "Remove attachments to compare."}</p>}
       <label>{tr ? "Başlangıç dalı" : "Base branch"}
         <select value={base} onChange={e => setBase(e.target.value)}>
-          {options.branches.map(b => <option key={b}>{b}</option>)}
+          {options?.branches.map(b => <option key={b}>{b}</option>)}
         </select>
       </label>
-      {options.dirty && <p role="alert">{tr ? "Commit edilmemiş değişikliklerin var. Ajanlar bunları görmeyecek." : "Agents won’t see your uncommitted changes."}</p>}
+      {options?.dirty && <p role="alert">{tr ? "Commit edilmemiş değişikliklerin var. Ajanlar bunları görmeyecek." : "Agents won’t see your uncommitted changes."}</p>}
       <label>{a.access}<select value={access} onChange={e => setAccess(e.target.value === "ask" ? "ask" : "read")}>
         <option value="read">{a.levels.read}</option><option value="ask">{a.levels.ask}</option>
       </select></label>

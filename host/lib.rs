@@ -309,7 +309,7 @@ async fn routes(
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(
             "/api/compare",
-            post(agent::compare::handle).with_state(agents.clone()),
+            post(agent::compare::handle).with_state((agents.clone(), terminals.clone())),
         )
         .route(
             "/api/agent",

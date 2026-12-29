@@ -24,6 +24,12 @@ pub(crate) struct Request {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Options,
+    Eligible,
+    Clean {
+        child: i64,
+        comparison: String,
+        confirm: bool,
+    },
     Result {
         child: i64,
         message: i64,
@@ -58,22 +64,52 @@ fn roots(db: &Connection, project: i64, chat: i64) -> Result<(PathBuf, PathBuf)>
     Ok((root, folder))
 }
 
-fn run(pool: Pool, request: Request) -> Result<Value> {
+fn run(pool: Pool, terminals: crate::terminal::Pool, request: Request) -> Result<Value> {
     let Request {
         project,
         chat,
         action,
     } = request;
     let mut db = workspace::connection(&folders::data_dir()?)?;
+    if let Action::Clean {
+        child,
+        comparison,
+        confirm,
+    } = action
+    {
+        if !confirm {
+            return Err(Error::Invalid);
+        }
+        return clean(
+            &mut db,
+            &pool,
+            &terminals,
+            project,
+            chat,
+            child,
+            &comparison,
+        );
+    }
+    if matches!(action, Action::Eligible) {
+        let (root, _) = roots(&db, project, chat)?;
+        return Ok(json!(!worktree::options(&root)?.branches.is_empty()));
+    }
     if let Action::Result { child, message } = action {
-        let (body,ask,path,oid):(String,bool,String,String)=db.query_row(
+        let (body, ask, path, oid): (String, bool, String, String) = db.query_row(
             "SELECT m.body,g.ask,w.folder,w.base FROM comparison_runs r
              JOIN comparisons g ON g.id=r.comparison JOIN chats c ON c.id=r.chat
              JOIN checkouts w ON w.chat=c.id JOIN messages m ON m.id=r.message AND m.chat=c.id
              JOIN agent_replies a ON a.message=m.id
-             WHERE c.project=? AND g.parent=? AND c.parent=g.parent AND r.chat=? AND r.message=? AND a.status!='running'",
-            params![project,chat,child,message],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
-        let changed = ask.then(|| changed_files(&path, &oid).ok()).flatten();
+             WHERE c.project=? AND g.parent=? AND c.parent=g.parent AND r.chat=? AND r.message=?
+             AND (a.status!='running' OR a.updated<unixepoch()-30)",
+            params![project, chat, child, message],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
+        let changed = if ask {
+            changed_files(&path, &oid).ok()
+        } else {
+            None
+        };
         return Ok(json!({"body":body,"changed":changed}));
     }
     let Action::Launch {
@@ -109,12 +145,13 @@ fn run(pool: Pool, request: Request) -> Result<Value> {
         return Err(Error::Stale);
     }
     let (root, folder) = roots(&tx, project, chat)?;
-    let body: String = tx.query_row(
-        "SELECT body FROM drafts WHERE chat=? AND version=? AND folder=? AND files='[]'",
+    let (body, empty_files): (String, bool) = tx.query_row(
+        "SELECT body,files='[]' FROM drafts WHERE chat=? AND version=? AND folder=?",
         params![chat, version, folders::printable(&folder)?],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    if body.trim().is_empty()
+    if !empty_files
+        || body.trim().is_empty()
         || body.chars().count() > 120_000
         || !(2..=3).contains(&rows.len())
         || access == Access::Edit
@@ -188,7 +225,8 @@ fn run(pool: Pool, request: Request) -> Result<Value> {
     let mut jobs = vec![];
     for (i, row) in rows.into_iter().enumerate() {
         let branch = format!("compare/{id}-{}", i + 1);
-        let path = worktree::create_at(&root, &options, &branch, &oid)?;
+        let path =
+            worktree::create_at(&root, &options, &branch, &oid).map_err(|_| Error::Worktree)?;
         tx.execute(
             "INSERT INTO chats(project,title,parent,profile) VALUES(?,?,?,?)",
             params![
@@ -257,10 +295,10 @@ fn run(pool: Pool, request: Request) -> Result<Value> {
 }
 
 pub(crate) async fn handle(
-    State(pool): State<Pool>,
+    State((pool, terminals)): State<(Pool, crate::terminal::Pool)>,
     Json(request): Json<Request>,
 ) -> Result<Json<Value>> {
-    tokio::task::spawn_blocking(move || run(pool, request).map(Json))
+    tokio::task::spawn_blocking(move || run(pool, terminals, request).map(Json))
         .await
         .map_err(|_| Error::Agent)?
 }
@@ -274,4 +312,55 @@ fn changed_files(path: &str, oid: &str) -> Result<usize> {
         .chain(new.split_terminator('\0'))
         .collect::<std::collections::HashSet<_>>()
         .len())
+}
+
+fn clean(
+    db: &mut Connection,
+    pool: &Pool,
+    terminals: &crate::terminal::Pool,
+    project: i64,
+    chat: i64,
+    child: i64,
+    comparison: &str,
+) -> Result<Value> {
+    let _lease = crate::maintenance::work(db)?;
+    let folder = workspace::effective_folder(db, project, Some(child))?;
+    terminals.while_closed(project, Some(&folder), || {
+        let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+        if state.launching.contains(&child)
+            || state
+                .sessions
+                .values()
+                .any(|s| s.folder == folder && matches!(s.status.phase, "connecting" | "running"))
+        {
+            return Err(Error::Running);
+        }
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (root, _) = roots(&tx, project, chat)?;
+        let (base, branch): (String, String) = tx.query_row(
+            "SELECT w.base,w.branch FROM comparison_runs r JOIN comparisons g ON g.id=r.comparison
+             JOIN chats c ON c.id=r.chat JOIN checkouts w ON w.chat=c.id
+             WHERE c.project=? AND g.parent=? AND c.parent=g.parent AND c.id=?
+             AND g.id=? AND w.folder=? AND r.cleaned=0",
+            params![project, chat, child, comparison, folder],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        workspace::ensure_idle(&tx, project, Some(child))?;
+        if !branch.starts_with(&format!("compare/{comparison}-"))
+            || !worktree::exclusive(&tx, project, child, &folder)?
+        {
+            return Err(Error::Worktree);
+        }
+        let path = folders::resolve(&folder)?;
+        if folders::printable(&path)? != folder || Guard::find(&tx, &path)?.is_some() {
+            return Err(Error::Worktree);
+        }
+        let removed = worktree::remove_comparison(&root, &path, &branch, &base, || {
+            state.sessions.remove(&child);
+        })?;
+        tx.execute("UPDATE comparison_runs SET cleaned=1 WHERE chat=?", [child])?;
+        tx.execute("UPDATE settings SET revision=revision+1", [])?;
+        tx.commit()?;
+        Ok(json!({"branchRemoved":removed}))
+    })
 }

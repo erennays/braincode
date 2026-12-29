@@ -197,3 +197,44 @@ pub fn exclusive(db: &Connection, project: i64, chat: i64, folder: &str) -> Resu
             && common_dir(&root)? == common_dir(&path)?,
     )
 }
+
+pub(crate) fn remove_comparison(
+    root: &Path,
+    path: &Path,
+    branch: &str,
+    base: &str,
+    disconnect: impl FnOnce(),
+) -> Result<bool> {
+    if git::run(path, &["symbolic-ref", "HEAD"])?.trim() != format!("refs/heads/{branch}")
+        || base_commit(root, branch)? != base
+    {
+        return Err(Error::ChangedBranch);
+    }
+    // Git can discard ignored files and overlook skip-worktree or assume-unchanged entries.
+    if !git::run(
+        path,
+        &[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--ignored",
+            "--ignore-submodules=none",
+        ],
+    )?
+    .is_empty()
+        || git::run(path, &["ls-files", "-v", "-z"])?
+            .split_terminator('\0')
+            .any(|line| !line.starts_with("H "))
+    {
+        return Err(Error::DirtyWorktree);
+    }
+    disconnect();
+    git::run(
+        root,
+        &["worktree", "remove", "--", &folders::printable(path)?],
+    )
+    .map_err(|_| Error::Worktree)?;
+    // The branch can move or be unmerged in the main checkout. Leave it for manual review.
+    Ok(base_commit(root, branch).is_ok_and(|oid| oid == base)
+        && git::run(root, &["branch", "-d", "--", branch]).is_ok())
+}

@@ -55,7 +55,7 @@ Open a trusted Git repository with at least one commit. In **New conversation**,
 
 The new branch starts at the selected local commit. BrainCode does not fetch or copy uncommitted changes. The agent, terminal, files, editor, project skills and Git panel use the conversation's folder. The worktree shares Git history and configuration with the original repository. Only use trusted repositories because Git can run filters and checkout hooks.
 
-Reopen the conversation to return to the same folder. If it has moved, restore the worktree at its recorded path. Removing the conversation leaves its branch and files in place. Close any open worktree terminals before archiving or removing the conversation. Manage worktree cleanup separately with Git.
+Reopen the conversation to return to the same folder. If it has moved, restore the worktree at its recorded path. Removing the conversation leaves its branch and files in place. Close any open worktree terminals before archiving or removing the conversation. Manage ordinary worktree cleanup separately with Git. Comparison runs have a separate cleanup command.
 
 ## Run parallel subagents
 
@@ -64,6 +64,16 @@ Open a conversation and choose **More actions → New subagent**. Name the task 
 Choose **Parent** to return while the task runs. Repeat to start another task. In **Subagents**, review the task name, folder and requested operation before allowing or declining it. Decisions appear in the child history. You can also answer supported questions, stop individual tasks or open a task for its full history and follow-ups. Stopping a running parent also stops its active children. **Stop all subagents** leaves the parent running.
 
 A completed reply shows its first 400 characters. Choose **Add excerpt to draft** to review the text before sending it to the parent agent. Each task keeps its own conversation and provider session. Children cannot create further children. Finish or stop running tasks before archiving or deleting the parent. Restore an archived parent to resume its tasks. Deleting the parent leaves the children as independent conversations.
+
+## Compare models on one prompt
+
+In a top-level conversation for a trusted Git project, write a text draft without attachments and choose **Compare** beside **Plan**. Choose a local base branch and two or three Codex or Claude profiles and models. You can reuse a profile with another model. Enter a model ID or pick one from the last list saved on this device. Leave effort empty to use the model default. Opening this dialog does not connect an agent.
+
+All runs use **Read-only** unless you select **Ask first** for the group. Check the run count before choosing **Start**. Each run uses its own allowance, and profiles may share a subscription. Each child gets the same prompt and a separate worktree at the same commit. Uncommitted files, parent history and the parent objective stay behind. This feature is unavailable inside the connected Brain folder.
+
+Review approvals and questions in **Subagents**. **Stop all** within a group targets just that comparison. Open **Compare results** to read the full replies and see reported token usage. For Ask runs, the changed file count includes current differences from the base and non-ignored untracked files. **Add to draft** copies the model name and reply for review without sending it. A failed connection or missing model leaves the prompt in the child draft. After a host restart, open any paused child and review its profile, model and permissions before sending manually.
+
+Choose **Clean up** in the results and confirm the folder to remove that worktree and its branch. History stays available. Finish running work and close the integrated terminal first. Changed branches, extra commits, modified files, untracked or ignored files and shared folders block cleanup. Git may keep a branch it cannot safely delete. If Git fails during creation or cleanup, inspect the repository before retrying. No automatic cleanup or merge runs.
 
 ## Revisit an earlier message
 
