@@ -438,16 +438,16 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal((await read({})).status, 401);
 });
 
-async function connectLocal(t, mode) {
+async function connectLocal(t, mode, provider = "codex") {
   const { resolve } = await import("node:path");
   const peer = await agentHost(t, {
-    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), mode]),
+    ["BRAINCODE_" + provider.toUpperCase()]: JSON.stringify([process.execPath, resolve(`scripts/fixture-${provider}.mjs`), mode]),
   });
   await peer.work();
   await peer.work({ type: "add", name: "Demo", folder: null, shared: false });
   await peer.work({ type: "newChat", title: "Local CLI" });
-  assert.equal((await peer.agent("status")).codex, null);
-  await peer.agent("connect", { provider: "codex" });
+  assert.equal((await peer.agent("status"))[provider], null);
+  await peer.agent("connect", { provider });
   return peer;
 }
 
@@ -872,6 +872,50 @@ test("follow-ups drain in order once and remain paused after cancellation and ho
   const final = await peer.work();
   assert.deepEqual(final.filter(m => !m.status).map(m => m.body), ["One", "Priority", "Two"]);
   assert.equal(final.at(-2).attachments[0].name, "note.txt");
+});
+
+test("a queued message joins the running turn, and stays queued when the agent refuses or finishes first", { timeout: 25000 }, async t => {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const until = async (agent, ready) => {
+    for (;;) {
+      const state = await agent("status");
+      if (ready(state)) return state;
+      await delay(25);
+    }
+  };
+  const notes = reply => (reply.steps ?? []).filter(step => step.kind === "message").map(step => [step.detail, step.at]);
+  const { work, agent, settle } = await connectLocal(t, "session");
+  await settle();
+  await agent("prompt", { body: "wait" });
+  await until(agent, state => state.phase === "running");
+  await agent("enqueue", { body: "First", steer: true });
+  await until(agent, state => !state.queue.length);
+  const [plain] = (await agent("enqueue", { body: "Refuse" })).queue;
+  assert.deepEqual((await agent("status")).steering, []);
+  await agent("changeQueue", { id: plain.id, operation: "steer" });
+  assert.deepEqual((await until(agent, state => !state.steering.length)).queue.map(row => row.body), ["Refuse"]);
+  await agent("changeQueue", { id: plain.id, operation: "remove" });
+  const [command] = (await agent("enqueue", { body: "/review", steer: true })).queue;
+  assert.deepEqual((await agent("status")).steering, []);
+  await agent("changeQueue", { id: command.id, operation: "steer" }, 400);
+  await agent("changeQueue", { id: command.id, operation: "remove" });
+  await agent("enqueue", { body: "Late", steer: true });
+  await until(agent, state => state.phase === "ready" && !state.queue.length);
+  const rows = await work();
+  assert.deepEqual(rows.filter(row => !row.status).map(row => row.body), ["wait", "Late"]);
+  assert.match(rows[1].body, /Heard First$/);
+  assert.deepEqual(notes(rows[1]), [["First", rows[1].body.indexOf("\n\nHeard")]]);
+
+  const claude = await connectLocal(t, "session", "claude");
+  await claude.settle();
+  await claude.agent("prompt", { body: "wait" });
+  await claude.agent("enqueue", { body: "First", steer: true });
+  await until(claude.agent, state => !state.queue.length);
+  await claude.agent("enqueue", { body: "Late", steer: true });
+  assert.deepEqual((await claude.settle()).queue, []);
+  const [, reply] = await claude.work();
+  assert.equal(reply.body, "default/null\n\nHeard First\n\nHeard Late");
+  assert.deepEqual(notes(reply).map(([text]) => text), ["First", "Late"]);
 });
 
 test("reviewed history goes to the chosen provider once, separately from saved requests", { timeout: 20000 }, async t => {

@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Steering a running turn — part 3, second slice
+
+A message meant for the running turn is always queued first. `Control` carries its row ID to the adapter, and the row is deleted only after the agent accepts it and the reply that shows it is stored. A refusal, a late arrival or a crash therefore leaves it in the queue. Codex uses `turn/steer` with the expected turn ID. Claude gets another stream-json user message with a UUID and confirms it through `--replay-user-messages`. If a result arrives before that confirmation, the CLI starts another turn, so the adapter keeps reading. After 20 silent seconds it cancels the message. Joined messages are reply steps of kind `message`: handoffs include them, search and the phone reader do not.
+
+Only fixture agents were used. A real Claude or Codex turn has not been steered yet.
+
 ## Conversation and Git gaps — part 3, first slice
 
 Text size and width are CSS variables on the root element. `files::replace` is the only way the host overwrites a project file: it checks the expected text again right before the rename, and both the file editor and restore points use it. The browser sends the text it opened, so a file that changed on disk is never overwritten. Unsaved text stays in session storage per folder and path. Files that mix line endings cannot be edited, because a text area would normalize lines nobody touched.

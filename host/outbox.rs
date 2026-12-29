@@ -1,5 +1,5 @@
 use crate::{
-    activity::Access,
+    activity::{Access, MAX_DETAIL},
     attachments::{self, Attachment},
     folders,
     workspace::{self, Error, Result},
@@ -268,6 +268,20 @@ pub fn next(db: &Connection, chat: i64, folder: &str) -> Result<(i64, Pending)> 
             files: decode(&row.get::<_, String>(8)?)?,
         },
     ))
+}
+
+/// The text of a queued message that can still join the running turn.
+pub fn steerable(db: &Connection, chat: i64, id: i64, batch: i64, profile: &str) -> Result<String> {
+    db.query_row(
+        "SELECT body FROM followups WHERE chat=? AND id=? AND batch=? AND profile=? AND plan=0 AND file_count=0",
+        params![chat, id, batch, profile],
+        |r| r.get(0),
+    )
+    .optional()?
+    .filter(|body: &String| {
+        !body.trim().is_empty() && !body.starts_with('/') && body.len() <= MAX_DETAIL
+    })
+    .ok_or(Error::Invalid)
 }
 
 pub fn change(

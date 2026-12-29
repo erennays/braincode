@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
-for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) {
+for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--replay-user-messages", "--no-session-persistence"]) {
   assert.ok(process.argv.includes(flag));
 }
 const flag = name => process.argv[process.argv.indexOf(name) + 1];
@@ -26,8 +26,9 @@ const send = packet => console.log(JSON.stringify(packet));
 const mode = process.argv.includes("--mode") ? process.argv[process.argv.indexOf("--mode") + 1] : null;
 let model = "default";
 let effort;
+let busy = false;
 for await (const line of createInterface({ input: process.stdin })) {
-  const { type, request, request_id, message, response: answer } = JSON.parse(line);
+  const { type, request, request_id, message, uuid, response: answer } = JSON.parse(line);
   if (type === "control_response") {
     const id = answer.request_id;
     const allowed = answer.response.behavior === "allow";
@@ -77,6 +78,22 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else {
     assert.equal(type, "user");
     assert.equal(message.role, "user");
+    if (busy) {
+      assert.match(uuid, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+      const [{ text }] = message.content;
+      const usage = { input_tokens: 10, output_tokens: 5 };
+      const end = () => send({ type: "result", subtype: "success", is_error: false, usage });
+      if (text === "Late") end();
+      send({ type: "user", parent_tool_use_id: null, isReplay: true, uuid, message });
+      send({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
+      send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Heard " + text } } });
+      if (text === "Late") {
+        end();
+        busy = false;
+      }
+      continue;
+    }
+    busy = message.content[0].text === "wait";
     if (process.env.COMPARE_LOG) appendFileSync(process.env.COMPARE_LOG, JSON.stringify([process.cwd(), message.content[0].text]) + "\n");
     if (message.content[0].text === "compare-stop") {
       // Each Claude shell command starts in a new session.

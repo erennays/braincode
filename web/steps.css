@@ -43,3 +43,5 @@ div.step, .step > summary { display: flex; align-items: center; gap: 9px; min-he
 .checkpoint > pre { margin-top: 12px; }
 .checkpoint details { font-size: 13px; color: var(--quiet); }
 .checkpoint .form-buttons { flex-wrap: wrap; }
+.joined { margin: 14px 0; }
+.joined > .message-body { max-width: min(88%, var(--measure)); }

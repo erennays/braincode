@@ -182,7 +182,9 @@ Press Up in an empty message box to recall a sent request and its attachments. C
 
 Open **+ → Saved drafts** and choose **Save for later** after the draft finishes saving. The host holds up to 100 entries across projects, separately from the original conversations. Restore one into an empty message box to move it out of the list. Attachments expire 24 hours after saving. Confirm to restore only the text and select replacement files. Nothing is sent automatically.
 
-While an agent is working, type a follow-up and choose **Queue message** or press Enter. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's profile, launch revision, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
+With Codex and Claude a message you send during a turn joins the running work. It appears inside the reply. **Ctrl+Enter** queues it instead, and **Settings → Conversation** swaps the two. A message stays in the queue if the agent finishes first or does not accept it. Commands, attachments, very long messages and other agents always use the queue. **Send now** on a waiting message sends it to the running turn.
+
+To queue a follow-up, choose **Queue** while the agent works. You can edit the text, move an entry to the front or remove it without disturbing the current draft. Up to 100 entries can wait per conversation. Entries keep the running turn's profile, launch revision, model, effort and permissions. Each successful reply starts the next entry in the same batch, including when you are viewing another conversation. Each submission may consume provider quota.
 
 Stopping a turn, a failed response or a host restart leaves the remaining entries paused. Choose the same profile and permissions and select **Resume queue** to continue. A fresh agent session does not inherit earlier messages. Refreshing the browser alone does not stop a running host.
 

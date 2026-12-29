@@ -49,7 +49,10 @@ export function handoffText(messages: Snapshot["messages"], brief = false) {
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i];
     if (row === task) continue;
-    const part = (row.status ? "Agent" : "User") + "\n" + excerpt(safeExcerpt(row.body), false, max);
+    // A message that joined the reply lives in its steps.
+    const joined = row.steps?.filter(step => step.kind === "message" && step.detail)
+      .map(step => "User\n" + excerpt(safeExcerpt(step.detail!), false, max) + "\n\n").join("") ?? "";
+    const part = joined + (row.status ? "Agent" : "User") + "\n" + excerpt(safeExcerpt(row.body), false, max);
     size += part.length + 2;
     if (size > limit) break;
     recent.push(part);

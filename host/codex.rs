@@ -534,6 +534,8 @@ impl Client {
         let mut start = Instant::now();
         let mut last = start;
         let mut cancelling = None;
+        let mut steers = Vec::new();
+        let mut done: Option<(Instant, Result<()>)> = None;
         loop {
             if start.elapsed() > Duration::from_secs(1800) {
                 return Err("timeout");
@@ -581,9 +583,36 @@ impl Client {
                 self.io
                     .send(json!({"id":token["id"],"result":{"decision":decision}}))?;
             }
+            // The turn can end before the agent answers a message that was sent to it.
+            if let Some((at, result)) = &done
+                && (steers.is_empty() || at.elapsed() > Duration::from_secs(2))
+            {
+                return *result;
+            }
+            if done.is_none() && cancelling.is_none() {
+                for steer in self.control.steers() {
+                    self.send(
+                        "turn/steer",
+                        json!({"threadId":self.thread,"expectedTurnId":turn,
+                            "input":[{"type":"text","text":steer.body}]}),
+                    )?;
+                    steers.push((self.next, steer));
+                }
+            }
             let Some(packet) = self.receive()? else {
                 continue;
             };
+            if packet.get("method").is_none()
+                && let Some(index) = steers.iter().position(|(id, _)| packet["id"] == *id)
+            {
+                let (_, steer) = steers.remove(index);
+                if packet.get("result").is_some() {
+                    self.control.join(&steer, reply);
+                } else {
+                    self.control.unsteer(steer.row);
+                }
+                continue;
+            }
             if packet.get("id").is_some() && packet.get("method").is_some() {
                 self.review(&packet, turn, options.access, &edits, options.guard, reply)?;
                 continue;
@@ -600,7 +629,7 @@ impl Client {
                     if cancelling.is_some() {
                         return Err("cancelled");
                     }
-                    return match p["turn"]["status"].as_str() {
+                    let result = match p["turn"]["status"].as_str() {
                         Some("completed") => Ok(()),
                         Some("interrupted") => Err("cancelled"),
                         _ => Err(codex_error(
@@ -608,6 +637,11 @@ impl Client {
                             "interrupted",
                         )),
                     };
+                    if result.is_err() || steers.is_empty() {
+                        return result;
+                    }
+                    done = Some((Instant::now(), result));
+                    continue;
                 }
                 Some("serverRequest/resolved") => {
                     self.control.withdraw(|token| token["id"] == p["requestId"]);

@@ -67,6 +67,9 @@ enum Action {
         body: String,
         #[serde(default)]
         files: Vec<Attachment>,
+        /// Joins the running turn when the agent allows it.
+        #[serde(default)]
+        steer: bool,
     },
     ChangeQueue {
         id: i64,
@@ -186,6 +189,7 @@ pub enum InstallState {
 pub struct Capabilities {
     pub verified_read_only: Support,
     pub plan: Support,
+    pub steering: Support,
     pub switch_access_live: bool,
     pub subagents: bool,
     pub models: Support,
@@ -276,6 +280,10 @@ fn base_capabilities(provider: Provider) -> Capabilities {
             Provider::Codex | Provider::Claude => Support::Supported,
             Provider::Copilot => Support::Unknown,
             Provider::Antigravity | Provider::Acp => Support::Unsupported,
+        },
+        steering: match provider {
+            Provider::Codex | Provider::Claude => Support::Supported,
+            _ => Support::Unsupported,
         },
         switch_access_live: provider == Provider::Codex,
         subagents: matches!(provider, Provider::Codex | Provider::Claude),
@@ -516,6 +524,8 @@ pub struct Status {
     stopping: bool,
     approvals: Vec<Approval>,
     question: Option<crate::questions::Form>,
+    /// Queued messages on their way into the running turn.
+    steering: Vec<i64>,
     /// Whether the connected agent accepts images.
     images: bool,
     effort: Option<String>,
@@ -575,6 +585,7 @@ impl Status {
             stopping: false,
             approvals: Vec::new(),
             question: None,
+            steering: Vec::new(),
             images: false,
             effort: None,
             acp: discovery.acp,
@@ -632,6 +643,7 @@ impl Session {
             stopping: self.status.phase == "running" && self.control.cancelled(),
             approvals: self.control.waiting(),
             question: self.control.form(),
+            steering: self.control.steering(),
             ..self.status.clone()
         };
         status.apply_discovery(discovery);
@@ -1354,7 +1366,7 @@ fn dispatch_locked(
         Action::SelectFallback { .. } | Action::Resume { .. } | Action::Advance { .. } => {
             unreachable!()
         }
-        Action::Enqueue { body, files } => {
+        Action::Enqueue { body, files, steer } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "running" || s.status.planning || s.control.cancelled() {
                 return Err(Error::Stale);
@@ -1393,7 +1405,14 @@ fn dispatch_locked(
                     files: files.clone(),
                 },
             )?;
+            let row = tx.last_insert_rowid();
+            let joins = *steer
+                && s.status.capabilities.steering == Support::Supported
+                && outbox::steerable(&tx, chat, row, s.batch, &s.status.profile).is_ok();
             tx.commit()?;
+            if joins {
+                s.control.steer(row, body.clone());
+            }
             Ok(s.view(discovery))
         }
         Action::ChangeQueue {
@@ -1401,6 +1420,23 @@ fn dispatch_locked(
             operation,
             body,
         } => {
+            let sent = |s: &&mut Session| s.control.steering().contains(id);
+            if entry.as_ref().is_some_and(sent) {
+                return Err(Error::Stale);
+            }
+            if operation == "steer" {
+                let s = entry.ok_or(Error::Stale)?;
+                if s.status.phase != "running"
+                    || s.status.planning
+                    || s.control.cancelled()
+                    || s.status.capabilities.steering != Support::Supported
+                {
+                    return Err(Error::Stale);
+                }
+                let body = outbox::steerable(&db, chat, *id, s.batch, &s.status.profile)?;
+                s.control.steer(*id, body);
+                return Ok(s.view(discovery));
+            }
             outbox::change(&db, chat, *id, operation, body.as_deref())?;
             Ok(entry
                 .map(|s| s.view(discovery))
@@ -1846,6 +1882,17 @@ fn dispatch_locked(
             drop(state);
             thread::spawn(move || {
                 let _lease = lease;
+                // Only after the reply that holds the message is stored.
+                let unqueue = |db: &Connection, control: &Control| {
+                    for row in control.joined() {
+                        if db
+                            .execute("DELETE FROM followups WHERE id=?", [row])
+                            .is_ok()
+                        {
+                            control.settle(row);
+                        }
+                    }
+                };
                 let mut reply = Reply::default();
                 let mut saved_version = 0;
                 let mut last = Instant::now();
@@ -1897,6 +1944,7 @@ fn dispatch_locked(
                         last = Instant::now();
                         if store(&mut db, id, current, "running", None).is_ok() {
                             saved_version = current.version;
+                            unqueue(&db, &control);
                             true
                         } else {
                             false
@@ -1953,6 +2001,7 @@ fn dispatch_locked(
                 {
                     Err("interrupted")
                 } else {
+                    unqueue(&db, &control);
                     result.and_then(|_| client.ok_or("interrupted"))
                 };
                 let advance =

@@ -12,7 +12,7 @@ use std::{
 };
 
 const MAX_STEPS: usize = 200;
-const MAX_DETAIL: usize = 8 * 1024;
+pub const MAX_DETAIL: usize = 8 * 1024;
 const MAX_DETAILS: usize = 128 * 1024;
 const MAX_REVIEW: usize = 128 * 1024;
 
@@ -41,8 +41,18 @@ pub struct Approval {
     pub token: Value,
 }
 
+/// A queued message that should join the running turn instead of waiting for the next one.
+pub struct Steer {
+    pub row: i64,
+    pub body: String,
+}
+
 #[derive(Default)]
 struct Desk {
+    steers: Vec<Steer>,
+    /// Queue rows that the agent has not answered yet, or that still have to leave the queue.
+    steering: Vec<i64>,
+    joined: Vec<i64>,
     forms: Vec<Form>,
     submissions: Vec<Submission>,
     waiting: Vec<Approval>,
@@ -151,6 +161,35 @@ impl Control {
         std::mem::take(&mut self.desk().submissions)
     }
 
+    /// The queue row stays until the agent takes the message, so a refusal or a crash loses nothing.
+    pub fn steer(&self, row: i64, body: String) {
+        let mut desk = self.desk();
+        if !desk.steering.contains(&row) {
+            desk.steering.push(row);
+            desk.steers.push(Steer { row, body });
+        }
+    }
+    pub fn steers(&self) -> Vec<Steer> {
+        std::mem::take(&mut self.desk().steers)
+    }
+    pub fn steering(&self) -> Vec<i64> {
+        self.desk().steering.clone()
+    }
+    pub fn unsteer(&self, row: i64) {
+        self.desk().steering.retain(|id| *id != row);
+    }
+    pub fn join(&self, steer: &Steer, reply: &mut Reply) {
+        reply.note(&steer.body);
+        self.desk().joined.push(steer.row);
+    }
+    pub fn joined(&self) -> Vec<i64> {
+        self.desk().joined.clone()
+    }
+    pub fn settle(&self, row: i64) {
+        self.desk().joined.retain(|id| *id != row);
+        self.unsteer(row);
+    }
+
     pub fn needs_approval(&self) -> bool {
         !self.desk().waiting.is_empty()
     }
@@ -213,6 +252,9 @@ impl Control {
         desk.waiting.clear();
         desk.answers.clear();
         desk.reviews.clear();
+        desk.steers.clear();
+        desk.steering.clear();
+        desk.joined.clear();
     }
 }
 
@@ -236,6 +278,8 @@ pub struct Reply {
     pub answer_files: Vec<crate::attachments::Attachment>,
     pub version: u64,
     gap: bool,
+    /// A user message at the end that waits for the agent to finish its paragraph.
+    floating: Option<usize>,
 }
 
 pub fn clip(text: &str, max: usize) -> String {
@@ -260,6 +304,7 @@ impl Reply {
     /// Starts a new paragraph unless the text is already at one.
     pub fn section(&mut self) {
         self.gap = false;
+        self.floating = None;
         if !self.text.is_empty() && !self.text.ends_with("\n\n") {
             self.text.push_str("\n\n");
         }
@@ -273,6 +318,9 @@ impl Reply {
             return Err("tooLarge");
         }
         self.text.push_str(chunk);
+        if let Some(index) = self.floating {
+            self.steps[index].at = self.text.encode_utf16().count();
+        }
         self.version += 1;
         Ok(())
     }
@@ -283,7 +331,12 @@ impl Reply {
     }
 
     fn budget(&self) -> usize {
-        let used: usize = self.steps.iter().map(|s| s.detail.len()).sum();
+        let used: usize = self
+            .steps
+            .iter()
+            .filter(|s| s.kind != "message")
+            .map(|s| s.detail.len())
+            .sum();
         MAX_DETAIL.min(MAX_DETAILS.saturating_sub(used))
     }
 
@@ -301,6 +354,21 @@ impl Reply {
             at: self.text.encode_utf16().count(),
         });
         self.gap = true;
+        self.floating = None;
+        self.version += 1;
+    }
+
+    /// Records a user message that joined the running turn.
+    pub fn note(&mut self, body: &str) {
+        self.steps.push(Step {
+            id: String::new(),
+            kind: "message",
+            title: String::new(),
+            detail: clip(body, MAX_DETAIL),
+            status: "done",
+            at: self.text.encode_utf16().count(),
+        });
+        self.floating = Some(self.steps.len() - 1);
         self.version += 1;
     }
 
@@ -463,6 +531,26 @@ mod tests {
         reply.begin("2", "command", "long", "");
         reply.extend("2", &"é".repeat(MAX_DETAIL));
         assert!(reply.steps[1].detail.len() <= MAX_DETAIL + 8);
+    }
+
+    #[test]
+    fn a_joined_message_waits_for_the_end_of_the_paragraph() {
+        let mut reply = Reply::default();
+        reply.append("Half").unwrap();
+        reply.note("Use tabs");
+        reply.append(" done").unwrap();
+        reply.section();
+        reply.append("Next").unwrap();
+        assert_eq!(reply.text, "Half done\n\nNext");
+        assert_eq!((reply.steps[0].kind, reply.steps[0].at), ("message", 9));
+        let control = Control::default();
+        control.steer(4, "a".into());
+        control.steer(4, "a".into());
+        let [steer] = control.steers().try_into().ok().unwrap();
+        control.join(&steer, &mut reply);
+        assert_eq!((control.steering(), control.joined()), (vec![4], vec![4]));
+        control.settle(4);
+        assert!(control.steering().is_empty() && control.joined().is_empty());
     }
 
     #[test]

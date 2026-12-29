@@ -23,7 +23,7 @@ const copy = {
     discard: "Close settings and lose what you typed?", local: "These choices apply to this device.", reset: "Restore defaults",
     system: "System", dark: "Dark", light: "Light", paper: "Paper", linen: "Linen", black: "Black", charcoal: "Charcoal", slate: "Slate",
     mono: "Monospace", auto: "Automatic", h12: "12 hours", h24: "24 hours", empty: "Empty projects", show: "Show", hide: "Hide", usual: "Default",
-    normal: "Normal", wide: "Wide", full: "Full width",
+    normal: "Normal", wide: "Wide", full: "Full width", steer: "Join the work", queue: "Wait in the queue",
     project: "Open a project first to see its skills.",
   },
   tr: {
@@ -31,7 +31,7 @@ const copy = {
     discard: "Ayarlar kapansın mı? Yazdıkların kaybolacak.", local: "Bu seçimler yalnızca bu cihazda geçerli.", reset: "Varsayılanlara dön",
     system: "Sistem", dark: "Koyu", light: "Açık", paper: "Kâğıt", linen: "Keten", black: "Siyah", charcoal: "Kömür", slate: "Arduvaz",
     mono: "Eş aralıklı", auto: "Otomatik", h12: "12 saat", h24: "24 saat", empty: "Boş projeler", show: "Göster", hide: "Gizle", usual: "Varsayılan",
-    normal: "Normal", wide: "Geniş", full: "Tam genişlik",
+    normal: "Normal", wide: "Geniş", full: "Tam genişlik", steer: "İşe katılsın", queue: "Sırada beklesin",
     project: "Becerileri görmek için önce bir proje aç.",
   },
 };
@@ -97,7 +97,7 @@ export function Settings(props: SettingsProps) {
     if (locked || (dialog.current?.querySelector("[data-draft=true]") && !confirm(t.discard))) return;
     close();
   }
-  function select(name: "mode" | "dark" | "light" | "font" | "clock" | "size" | "measure", options: [value: string, label: string][]) {
+  function select(name: "mode" | "dark" | "light" | "font" | "clock" | "size" | "measure" | "follow", options: [value: string, label: string][]) {
     return <Row id={name} language={language}>
       <select id={"input-" + name} name={name} value={appearance.settings[name]} onChange={e => appearance.change({ [name]: e.target.value })}>
         {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -160,6 +160,7 @@ export function Settings(props: SettingsProps) {
       case "chat": return <div className="set-group">
         {select("size", ["13", "14", "15", "16", "18"].map(value => [value, value + " px" + (value === defaults.size ? " · " + t.usual : "")]))}
         {select("measure", [["normal", t.normal], ["wide", t.wide], ["full", t.full]])}
+        {select("follow", [["steer", t.steer], ["queue", t.queue]])}
         {toggle("wrap")}
       </div>;
       case "shortcuts": return <Block id="shortcuts" language={language}><div className="set-group shortcut-list">

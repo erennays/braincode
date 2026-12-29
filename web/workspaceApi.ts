@@ -12,7 +12,7 @@ export type Chat = { branch_of?: number | null; pinned?: boolean; exempt?: boole
 export type Selection = { project: number | null; chat: number | null };
 type Kind = "command" | "edit" | "read" | "search" | "other";
 export type Step = {
-  kind: Kind; title: string; detail?: string; at: number;
+  kind: Kind | "message"; title: string; detail?: string; at: number;
   status: "allowed" | "running" | "done" | "failed" | "declined" | "stopped" | "blocked" | "moved";
 };
 export type AttachmentInfo = { id: number; name: string; mime: string };
@@ -97,6 +97,7 @@ export type Capabilities = {
   verifiedReadOnly: Support;
   plan: Support;
   switchAccessLive: boolean;
+  steering: Support;
   subagents: boolean;
   models: Support;
   effort: Support;
@@ -144,6 +145,7 @@ export type AgentStatus = {
   provider: Provider;
   access: Access;
   stopping?: boolean;
+  steering?: number[];
   approvals: Approval[];
   images: boolean;
   acp: string | null;
@@ -162,8 +164,8 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "inspect"; model: string | null }
   | { type: "selectFallback"; model: string | null; expected: number; target: Alternative }
   | { type: "answer"; id: number; answers: Answer[] }
-  | { type: "enqueue"; body: string; files: Attachment[] }
-  | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove"; body?: string }
+  | { type: "enqueue"; body: string; files: Attachment[]; steer?: boolean }
+  | { type: "changeQueue"; id: number; operation: "first" | "edit" | "remove" | "steer"; body?: string }
   | { type: "resume"; id: number; handoff?: import("./Handoff").Transfer }
   | { type: "forceStop"; session: string }
   | { type: "fresh"; session?: string | null }

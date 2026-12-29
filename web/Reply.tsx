@@ -121,13 +121,14 @@ export function Reply({ body, language, steps, turn, live = false }: {
   const [source, toggle] = useState(false);
   const [open, expand] = useState(false);
   const t = labels[language];
-  const summary = !live && turn && steps?.length;
+  const summary = !live && turn && steps?.some(step => step.kind !== "message") && steps;
   const parts = steps?.length ? timeline(body, steps) : [body];
   return <>
     {live && turn && <LiveTurn created={turn.created} language={language} />}
-    {summary && <TurnSummary turn={turn} steps={steps} open={open} toggle={() => expand(!open)} language={language} />}
+    {summary && <TurnSummary turn={turn} steps={summary} open={open} toggle={() => expand(!open)} language={language} />}
     {source ? <div className="message-body">{body}</div> : parts.map((part, i) => typeof part === "string"
       ? <Markdown key={i} body={part} language={language} />
+      : part[0].kind === "message" ? <div key={i} className="joined"><div className="message-body">{part[0].detail}</div></div>
       : (!summary || open) && <StepGroup key={i} steps={part} language={language} />)}
     {body && !live && <div className="reply-actions">
       <CopyText text={body} language={language} kind="source" />

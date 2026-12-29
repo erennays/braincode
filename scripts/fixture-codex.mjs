@@ -187,6 +187,18 @@ for await (const line of createInterface({ input: process.stdin })) {
     send({ method: "item/completed", params: { threadId, turnId: pending.turnId,
       item: { id: "a", type: "agentMessage", text: pending.prefix + (mode === "compare" ? "Long reply ".repeat(60) : "") + "✓" } } });
     send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
+  } else if (method === "turn/steer") {
+    const [{ text }] = params.input;
+    assert.deepEqual(params, { threadId, expectedTurnId: pending.turnId, input: [{ type: "text", text }] });
+    const end = () => send({ method: "turn/completed", params: { threadId, turn: { id: pending.turnId, status: "completed" } } });
+    if (text === "Late") end();
+    if (text === "Refuse" || text === "Late") {
+      send({ id, error: { code: -32600, message: "no active turn to steer" } });
+      continue;
+    }
+    reply({ turnId: pending.turnId });
+    send({ method: "item/completed", params: { ...pending, item: { id: "steer" + id, type: "agentMessage", text: "Heard " + text } } });
+    if (text === "Finish") end();
   } else if (method === "turn/interrupt") {
     assert.deepEqual(params, { threadId, turnId: pending.turnId });
     reply({});

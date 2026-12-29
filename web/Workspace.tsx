@@ -468,7 +468,7 @@ export function Workspace({ language, host, languageControl }: {
           }}
           quote={text => { if (!appendDraft(id, text)) setError(new Error("invalid")); }}
           highlight={primary ? highlight : undefined} />
-        <Composer firstSend={firstSend === id} consumed={() => setFirstSend(undefined)} actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
+        <Composer firstSend={firstSend === id} consumed={() => setFirstSend(undefined)} actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} follow={appearance.settings.follow} busy={busy}
           visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />

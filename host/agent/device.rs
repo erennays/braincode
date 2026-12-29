@@ -237,6 +237,7 @@ impl Pool {
                     "running" => super::Action::Enqueue {
                         body,
                         files: vec![],
+                        steer: false,
                     },
                     "ready" => super::Action::Prompt {
                         draft_version: None,

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { Approval, Step } from "./workspaceApi";
 import "./steps.css";
 
-const icons = { command: "terminal", edit: "edit", read: "file", search: "search", other: "sliders" } as const;
+const icons = { command: "terminal", edit: "edit", read: "file", search: "search", other: "sliders", message: "chat" } as const;
 
 /** Direction controls could make a command read differently from what runs. */
 export function reveal(text: string) {
@@ -19,7 +19,7 @@ function Detail({ text, patch }: { text: string; patch: boolean }) {
   </pre>;
 }
 
-/** Splits a reply at the points where the agent used a tool. */
+/** Splits a reply where the agent used a tool or the user joined in. A user message is always a part of its own. */
 export function timeline(body: string, steps: Step[]) {
   const parts: (string | Step[])[] = [];
   const segment = (start: number, end: number) => {
@@ -39,7 +39,7 @@ export function timeline(body: string, steps: Step[]) {
     if (text) parts.push(text);
     from = Math.max(from, step.at);
     const last = parts.at(-1);
-    if (Array.isArray(last)) last.push(step);
+    if (Array.isArray(last) && step.kind !== "message" && last[0].kind !== "message") last.push(step);
     else parts.push([step]);
   }
   const rest = segment(from, body.length);

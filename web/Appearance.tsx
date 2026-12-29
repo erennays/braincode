@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 const key = "braincode.appearance";
 export const defaults = {
-  mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system", size: "14", measure: "normal",
+  mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system", size: "14", measure: "normal", follow: "steer",
   wrap: false, compact: false, reduce: false,
 };
 type Appearance = typeof defaults;
@@ -19,6 +19,7 @@ export function parseAppearance(raw: string | null): Appearance {
       font: value.font === "mono" ? "mono" : defaults.font,
       size: ["13", "15", "16", "18"].includes(value.size) ? value.size : defaults.size,
       measure: value.measure === "wide" || value.measure === "full" ? value.measure : defaults.measure,
+      follow: value.follow === "queue" ? "queue" : defaults.follow,
       wrap: value.wrap === true, compact: value.compact === true, reduce: value.reduce === true,
     };
   } catch { return defaults; }

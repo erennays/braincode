@@ -1,14 +1,30 @@
 use crate::{
-    activity::{Access, Approval, Control, Reply, diff, inside, short},
+    activity::{Access, Approval, Control, Reply, Steer, diff, inside, short},
     guard::Guard,
     transport::{self, Model, Models, Result, Transport, Turn},
     usage::{Report, Tokens},
 };
 use serde_json::{Value, json};
+use std::fmt::Write;
 use std::{
     sync::mpsc::RecvTimeoutError,
     time::{Duration, Instant},
 };
+
+fn uuid() -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|_| "protocol")?;
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let mut text = String::new();
+    for (i, byte) in bytes.iter().enumerate() {
+        if matches!(i, 4 | 6 | 8 | 10) {
+            text.push('-');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    Ok(text)
+}
 
 fn claude_error(packet: &Value, fallback: &'static str) -> &'static str {
     let code = packet["error_code"]
@@ -38,6 +54,7 @@ pub fn command(path: Option<&str>) -> Result<Vec<String>> {
             "stream-json",
             "--verbose",
             "--include-partial-messages",
+            "--replay-user-messages",
             "--no-session-persistence",
             "--safe-mode",
             "--restricted",
@@ -364,6 +381,9 @@ impl Client {
         let mut start = Instant::now();
         let mut last = start;
         let mut cancelling = None;
+        let mut steers: Vec<(String, Steer)> = Vec::new();
+        let mut done: Option<Instant> = None;
+        let mut earlier: Option<Tokens> = None;
         loop {
             if start.elapsed() > Duration::from_secs(1800) {
                 return Err("timeout");
@@ -415,9 +435,26 @@ impl Client {
                     self.deny(&token["id"])?;
                 }
             }
+            // The CLI starts another turn for a message that arrived too late for this one. Without
+            // any sign of that, the message goes back to the queue.
+            if done.is_some_and(|at| at.elapsed() > Duration::from_secs(20)) {
+                for (uuid, _) in &steers {
+                    self.request(json!({"subtype":"cancel_async_message","message_uuid":uuid}))?;
+                }
+                return Ok(());
+            }
+            if done.is_none() && cancelling.is_none() {
+                for steer in self.control.steers() {
+                    let uuid = uuid()?;
+                    self.io.send(json!({"type":"user","session_id":"","parent_tool_use_id":null,
+                        "uuid":uuid,"message":{"role":"user","content":[{"type":"text","text":steer.body}]}}))?;
+                    steers.push((uuid, steer));
+                }
+            }
             let Some(packet) = self.receive()? else {
                 continue;
             };
+            done = done.map(|_| Instant::now());
             if packet["type"] == "control_request" {
                 let request = &packet["request"];
                 if turn.access != Access::Read
@@ -474,6 +511,12 @@ impl Client {
                         }
                     }
                 }
+                Some("user") if packet["isReplay"] == true => {
+                    if let Some(index) = steers.iter().position(|(id, _)| packet["uuid"] == **id) {
+                        self.control.join(&steers.remove(index).1, reply);
+                        done = None;
+                    }
+                }
                 Some("user") => {
                     for block in packet["message"]["content"]
                         .as_array()
@@ -496,7 +539,7 @@ impl Client {
                     if packet["usage"].is_object() {
                         let count = |key: &str| packet["usage"][key].as_u64().unwrap_or_default();
                         let cached = count("cache_read_input_tokens");
-                        self.report.tokens = Some(Tokens {
+                        let tokens = Tokens {
                             input: count("input_tokens")
                                 + count("cache_creation_input_tokens")
                                 + cached,
@@ -506,7 +549,23 @@ impl Client {
                             processed: packet["usage"]["total_tokens"].as_u64(),
                             partial: packet["usage"]["input_tokens"].as_u64().is_none()
                                 || packet["usage"]["output_tokens"].as_u64().is_none(),
+                        };
+                        // Each result counts only its own turn.
+                        self.report.tokens = Some(match earlier {
+                            None => tokens,
+                            Some(first) => Tokens {
+                                input: first.input + tokens.input,
+                                cached: first.cached + tokens.cached,
+                                output: first.output + tokens.output,
+                                reasoning: None,
+                                processed: first
+                                    .processed
+                                    .zip(tokens.processed)
+                                    .map(|(a, b)| a + b),
+                                partial: first.partial || tokens.partial,
+                            },
                         });
+                        earlier = self.report.tokens;
                     }
                     let success = packet["subtype"] == "success" && packet["is_error"] != true;
                     // The result repeats only the last text block, so streamed text wins.
@@ -518,6 +577,16 @@ impl Client {
                     }
                     if cancelling.is_some() {
                         return Err("cancelled");
+                    }
+                    if success && !steers.is_empty() {
+                        if done.is_none() {
+                            done = Some(Instant::now());
+                            continue;
+                        }
+                        // A second turn ran without naming the message that started it.
+                        for (_, steer) in steers.drain(..) {
+                            self.control.join(&steer, reply);
+                        }
                     }
                     return if success {
                         Ok(())

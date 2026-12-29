@@ -16,7 +16,7 @@ import { ModelMenu } from "./ModelMenu";
 import { HeldFiles } from "./Attachments";
 import { SavedPrompts, useRecall } from "./SavedPrompts";
 import { useDraft } from "./drafts";
-import { Followups, queueCopy } from "./Followups";
+import { Followups, queueCopy, steerable } from "./Followups";
 import { maxFiles, prepare, type Held } from "./fileData";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
@@ -38,11 +38,12 @@ type Props = {
   language: Language;
   busy: boolean;
   modifier: string;
+  follow: string;
   save: (body: string) => Promise<boolean>;
   refresh: (state: Snapshot) => void;
 };
 
-export function Composer({ firstSend, consumed, actions, visit, state, folder, language, busy, modifier, save, refresh }: Props) {
+export function Composer({ firstSend, consumed, actions, visit, state, folder, language, busy, modifier, follow, save, refresh }: Props) {
   const [plus, setPlus] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState<HTMLDivElement | null>(null);
   const t = workspaceCopy[language];
@@ -108,6 +109,9 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
   const canSubmit = (!choice.plan || supported) && !locked && !preparing && !unavailable && !queued && (!!draft.trim() || files.length > 0);
   const canWrite = canSubmit && !waiting && !writing;
   const canQueue = allowed && !agent?.stopping && live?.profile === key && !agent?.planning && !choice.plan && canSubmit && waiting === "running";
+
+  const canSteer = canQueue && agent?.capabilities.steering === "supported" && !files.length && steerable(draft);
+  const joins = canSteer && follow === "steer";
 
   async function request(action: AgentAction): Promise<AgentStatus | undefined> {
     if (action.type === "status" && inFlight.current) return undefined;
@@ -324,11 +328,11 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     }
   }
 
-  function send() {
+  function send(other = false) {
     if (canQueue) {
       const runningModel = agent?.models.choices.find(item => item.id === agent.models.current);
       if (!(runningModel?.images ?? agent?.images) && files.some(file => file.mime !== "text/plain")) return setFailure("noImages");
-      void request({ type: "enqueue", profile:key, body: draft, files });
+      void request({ type: "enqueue", profile:key, body: draft, files, steer: canSteer && joins !== other });
       return;
     }
     if (!canWrite || !agent || !allowed) return;
@@ -461,9 +465,11 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
         if (slash.keyDown(event)) return;
         if (!unavailable && !locked && !queued && !preparing) history.recall(event);
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-        if (!(event.ctrlKey || event.metaKey) && !matchMedia("(pointer: fine)").matches) return;
+        const other = event.ctrlKey || event.metaKey;
+        const keyboard = matchMedia("(pointer: fine)").matches;
+        if (!other && !keyboard) return;
         event.preventDefault();
-        send();
+        send(other && keyboard);
       }} />
     {state.messages.at(-1)?.status === "interrupted" && !waiting && <div className="agent-notice" role="status">
       {ready ? (language === "tr" ? "Oturum hazır. Yeni mesajını yazabilirsin." : "Session ready. Write your next message.")
@@ -517,7 +523,8 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
             void connect(provider, sending);
           }}
           disconnect={() => request({ type: "disconnect", profile: liveProfile ?? key })} />
-        {canQueue && <button className="queue-add" type="submit" aria-label={q.add} title={q.add}><Icon name="up" />{q.add}</button>}
+        {canQueue && <button className="queue-add" type="submit" title={canSteer ? q.other.replace("#", modifier) + (joins ? q.add : q.join) : undefined}>
+          <Icon name={joins ? "enter" : "up"} />{joins ? q.join : q.add}</button>}
         {waiting && agent?.stopping && agent.session ? <button className="force-stop" type="button" disabled={pending}
           onClick={() => void request({ type: "forceStop", profile: liveProfile, session: agent.session! })}>{a.forceStop}</button>
           : waiting ? <button className="send stop" type="button" title={a.stop} aria-label={a.stop} disabled={pending}

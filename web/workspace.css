@@ -280,7 +280,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 
 
 .history .mine { align-self: flex-end; max-width: min(88%, var(--measure)); }
-:is(.history, .reader) .mine .message-body { width: fit-content; max-width: 100%; margin-left: auto; padding: 8px 14px; border-radius: 18px; background: var(--hover); }
+:is(.history .mine, .reader .mine, .joined) .message-body { width: fit-content; max-width: 100%; margin-left: auto; padding: 8px 14px; border-radius: 18px; background: var(--hover); }
 
 .followups { max-height: min(25vh, 168px); overflow: auto; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 12px; }
 .followups > div { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 4px; }

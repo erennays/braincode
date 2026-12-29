@@ -140,6 +140,8 @@ test("a reply is split where tools ran and hidden direction marks become visible
   const blocked: Step = { ...step(0), status: "blocked" };
   const moved: Step = { ...step(0), status: "moved" };
   expect(timeline("", [blocked, blocked, moved, moved])).toEqual([[blocked, moved, moved]]);
+  const said: Step = { kind: "message", title: "", detail: "Use tabs", status: "done", at: 4 };
+  expect(timeline("Önce\n\nSonra", [step(4), said, step(4)])).toEqual(["Önce", [step(4)], [said], [step(4)], "Sonra"]);
   expect(reveal("rm \u202etxt")).toBe("rm \\u202etxt");
 });
 
@@ -266,7 +268,7 @@ test("bulk actions count only applicable conversations", () => {
 });
 
 const baseCaps: Capabilities = {
-  verifiedReadOnly: "supported", plan: "supported", switchAccessLive: false, subagents: false,
+  verifiedReadOnly: "supported", plan: "supported", steering: "unsupported", switchAccessLive: false, subagents: false,
   models: "unknown", effort: "unknown", images: "unknown", commands: "unknown",
   questions: "unsupported", asyncQuestions: "unsupported", contextWindow: "unknown",
   usage: "unsupported", sessionResume: "unsupported",
