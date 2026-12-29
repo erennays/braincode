@@ -1412,6 +1412,8 @@ test("worktree conversations retain their checkout and leave the source untouche
   await first.call("git", { folder: source, revision: undefined }, 409);
   assert.equal((await first.call("files", { folder, path: "sample", hidden: false })).text, "base");
   await first.call("files", { folder, chat: original.chat, path: "sample", hidden: false }, 409);
+  const names = async query => (await first.call("files", { folder, path: "", hidden: false, query, names: true })).entries.map(item => item.path);
+  assert.deepEqual([await names("SAM"), await names("base"), await names("sam zz")], [["sample"], [], []]);
   await first.call("draft", { folder, version: 0, body: "Local", files: [] });
   await first.agent("connect");
   assert.equal((await first.settle()).phase, "ready");

@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Command palette, shortcuts and find
+
+`web/shortcuts.ts` is the only table of key combinations: the key handler, tooltips, palette and Settings read it. AltGr combinations are left alone because Windows reports them as Ctrl+Alt. The terminal lets only the two shortcuts that leave it reach the workspace. The palette is part of the main bundle on purpose, since a late chunk lost the first typed letters.
+
+Find in conversation uses the CSS Custom Highlight API, so React's message markup stays untouched. Older webviews without it still scroll to the match but do not color it. The files endpoint gained a `names` mode that ranks paths and never reads contents.
+
+Chrome checks covered every shortcut, focus return, keys typed inside a shell, and both views at the four sizes used for part 2. Sidebar numbers (Ctrl+1 to Ctrl+9) work only in the desktop app and were not checked in its window.
+
 ## Side panel, settings and turn summary — part 2
 
 The side panel opens on a list of surfaces and keeps them as tabs (`web/panels.ts` holds the pure state, `web/usePanel.ts` stores it per conversation in local storage). Hidden tabs stay mounted so drafts and terminals survive, and they stop polling. The terminal has one owner at a time: the panel or the drawer. Subagents render through a portal from the composer, which keeps one source of state.

@@ -4,6 +4,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Icon } from "./Icon";
 import { post, type Project } from "./workspaceApi";
 import type { Language } from "./language";
+import { shortcutOf } from "./shortcuts";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
 
@@ -40,6 +41,8 @@ type Props = {
 function call<T>(project: Project, action: object) {
   return post<T>("terminal", { project: project.id, chat: project.chat, action });
 }
+
+const leaves = (event: Parameters<typeof shortcutOf>[0]) => ["terminal", "panel"].includes(String(shortcutOf(event)));
 
 export default function TerminalPanel({ project, language, hide, visible = true, attach }: Props) {
   const t = copy[language];
@@ -97,6 +100,8 @@ export default function TerminalPanel({ project, language, hide, visible = true,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // These two leave the terminal, so the shell must not receive them.
+    term.attachCustomKeyEventHandler(event => !leaves(event));
     term.open(element);
     const colors = new MutationObserver(() => { term.options.theme = palette(); });
     colors.observe(document.documentElement, { attributeFilter: ["data-theme"] });
@@ -197,7 +202,7 @@ export default function TerminalPanel({ project, language, hide, visible = true,
       <code>{project.folder}</code><p>{t.start}</p>
       <button className="secondary" disabled={pending} onClick={() => change("open")}><Icon name="terminal" />{t.open}</button>
     </div>}
-    {id && <div ref={mount} className="terminal-view" onKeyDown={e => e.stopPropagation()} />}
+    {id && <div ref={mount} className="terminal-view" onKeyDown={e => { if (!leaves(e)) e.stopPropagation(); }} />}
     {id && exited && <small role="status">{t.exit}</small>}
     {id && attach && selection && <button className="attach-output" onClick={() => attach(selection)}>{t.attach}</button>}
     <dialog ref={confirm} aria-labelledby="close-terminal">

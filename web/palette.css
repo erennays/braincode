@@ -1,0 +1,27 @@
+.palette { width: min(640px, calc(100vw - 24px)); max-width: none; margin-top: min(12vh, 110px); padding: 0; border-radius: 14px; overflow: hidden; }
+.palette-box { display: flex; flex-direction: column; max-height: min(520px, 76dvh); }
+.palette-input { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.palette-input .icon { width: 16px; color: var(--muted); }
+.palette .palette-input input { flex: 1; min-width: 0; margin: 0; padding: 14px 0; border: 0; background: none; outline: none; font-size: 15px; }
+.palette .palette-input input:focus, .find-bar input:focus { outline: none; box-shadow: none; }
+.palette-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
+.palette-list p { margin: 10px 8px 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.palette-list [role=option] { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.palette-list [role=option] > span { flex: 1; min-width: 0; }
+.palette-list [role=option] small { flex: 0 1 auto; max-width: 45%; color: var(--muted); }
+.palette-list [aria-selected=true] { background: var(--selected); }
+.palette-list mark { background: none; color: var(--accent); text-decoration: underline; }
+.palette-list kbd, .shortcut-list kbd { flex: none; margin: 0; padding: 0 6px; font-size: 12px; line-height: 20px; color: var(--quiet); background: var(--hover); border-color: var(--edge); }
+.shortcut-list .set-row { padding-block: 9px; min-height: 0; }
+.find-bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.find-bar > .icon { width: 15px; color: var(--muted); }
+.find-bar input { flex: 1; min-width: 0; margin: 0; padding: 6px; border: 0; background: none; outline: none; }
+.find-bar small { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+::highlight(found) { background-color: color-mix(in srgb, #e2a336 35%, transparent); }
+::highlight(found-now) { background-color: #e2a336; color: #111; }
+@media (max-width: 720px) {
+  .palette { margin-top: calc(8px + env(safe-area-inset-top)); }
+  .palette-box { max-height: 60dvh; }
+  .palette-list [role=option] { min-height: 44px; }
+  .palette-list kbd { display: none; }
+}

@@ -30,9 +30,9 @@ const copy = {
   },
 };
 
-type Props = { project: Project; language: Language; editor: boolean; visible: boolean; attach?: (text: string) => void };
+type Props = { project: Project; language: Language; editor: boolean; visible: boolean; target?: { path: string }; attach?: (text: string) => void };
 
-export function Files({ project, language, editor, visible, attach }: Props) {
+export function Files({ project, language, editor, visible, target, attach }: Props) {
   const t = copy[language];
   const [directory, setDirectory] = useState(true);
   const [path, setPath] = useState("");
@@ -55,6 +55,12 @@ export function Files({ project, language, editor, visible, attach }: Props) {
     select(line ? [line, line] : undefined);
     setPage(line ? Math.floor((line - 1) / pageSize) : 0);
     setPath(next);
+  }
+
+  const [seen, see] = useState<object>();
+  if (target && target !== seen) {
+    see(target);
+    navigate(target.path, false);
   }
 
   useEffect(() => {

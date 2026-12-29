@@ -7,6 +7,7 @@ import type { MenuPoint } from "./ChatMenu";
 import { Resizer, useWidth } from "./Resizer";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
+import { keysOf, withKeys } from "./shortcuts";
 import { LabelText } from "./Labels";
 import type { Language } from "./language";
 import type { Color } from "./projectColors";
@@ -98,7 +99,7 @@ export function Sidebar(props: Props) {
         {filter && p.id === current.project && <button className="clear-filter" title={t.clearFilter} aria-label={t.clearFilter} onClick={props.clearFilter}>
           <span className="truncate">#{filter}</span><Icon name="close" />
         </button>}
-        {visible.map(chat => <button key={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}
+        {visible.map(chat => <button key={chat.id} data-chat={chat.id} title={chat.title} aria-current={chat.id === current.chat} onClick={() => select(p.id, chat.id)}
           onContextMenu={e => {
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
@@ -120,17 +121,17 @@ export function Sidebar(props: Props) {
     <Resizer {...size} label={t.sidebarWidth} variable="--sidebar" edge="right" />
     <div className="brand-row" data-tauri-drag-region="deep">
       <WindowControls language={language} />
-      <button className="square side-toggle" title={t.sidebar} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>
+      <button className="square side-toggle" title={withKeys(t.sidebar, "sidebar")} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>
         <Icon name={compact ? "close" : "sidebar"} />
       </button>
       <button className="brand" aria-label="BrainCode" title={t.home} onClick={() => select(null)}><img src="/braincode.png" alt="" /><span>BrainCode</span></button>
-      <button className="square travel" title={t.goBack} aria-label={t.goBack} disabled={busy || !canGo.back} onClick={() => props.travel(-1)}><Icon name="back" /></button>
-      <button className="square travel" title={t.goForward} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
+      <button className="square travel" title={withKeys(t.goBack, "back")} aria-label={t.goBack} disabled={busy || !canGo.back} onClick={() => props.travel(-1)}><Icon name="back" /></button>
+      <button className="square travel" title={withKeys(t.goForward, "forward")} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
     </div>
     <div className="search-row">
-      <button className="search" onClick={() => show("search")}><Icon name="search" />{t.search}<kbd>{props.modifier} K</kbd></button>
+      <button className="search" onClick={() => show("search")}><Icon name="search" />{t.search}<kbd>{keysOf("palette")}</kbd></button>
       <button className="square add-project" title={t.add} aria-label={t.add} disabled={busy} onClick={() => show("add")}><Icon name="open" /></button>
-      <button className="square new-chat" title={t.newChat} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
+      <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
     <div className="side-heading">
       <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
@@ -143,7 +144,7 @@ export function Sidebar(props: Props) {
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}
     </nav>
     <div className="side-bottom">
-      <button className="square settings" title={t.settings} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
+      <button className="square settings" title={withKeys(t.settings, "settings")} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
       <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => settings("automation")}><Icon name="clock" /></button>
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => settings("archive")}><Icon name="archive" /></button>

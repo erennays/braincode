@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
-import type { Language } from "./language";
-import { browse, post, searchMessages, type Action, type Chat, type MessageHit, type Project, type Selection, type Snapshot } from "./workspaceApi";
+import { browse, post, type Action, type MessageHit, type Project, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
 type Text = typeof workspaceCopy.en;
@@ -153,31 +152,4 @@ export function Modal({ title, children, close, text, locked }: {
     </div>
     {children}
   </dialog>;
-}
-
-export function MessageMatches({ query, language, chats, empty, onSelect }: {
-  query: string; language: Language; chats: Chat[]; empty: boolean; onSelect: (hit: MessageHit) => void;
-}) {
-  const t = workspaceCopy[language];
-  const [page, setPage] = useState<Awaited<ReturnType<typeof searchMessages>> | null>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchMessages(query, language, controller.signal).then(setPage).catch(() => {
-        if (!controller.signal.aborted) setPage(null);
-      });
-    }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, language]);
-  if (page === undefined) return <p role="status">{t.loading}</p>;
-  if (!page) return <p role="alert">{t.offline}</p>;
-  if (!page.hits.length) return empty ? <p role="status">{t.noResults}</p> : null;
-  return <>
-    <h3>{t.messageResults}</h3>
-    {page.hits.map(hit => <button key={hit.id} className="message-hit" onClick={() => onSelect(hit)}>
-      <small className="truncate">{chats.find(c => c.id === hit.chat)?.title}</small>
-      <span>{hit.before}<mark>{hit.matched}</mark>{hit.after}</span>
-    </button>)}
-    {page.more && <p>{t.limited}</p>}
-  </>;
 }

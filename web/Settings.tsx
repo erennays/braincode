@@ -9,6 +9,7 @@ import type { Language } from "./language";
 import { DevicePanel } from "./Pairing";
 import { Profiles } from "./Profiles";
 import { searchSettings, sections, settings, type Section, type Setting } from "./settingsIndex";
+import { keysOf, shortcutList, shortcutNames } from "./shortcuts";
 import type { useSidebarSettings } from "./SidebarSettings";
 import { SkillInventory } from "./Slash";
 import type { Action, Chat, Project, Selection, Snapshot } from "./workspaceApi";
@@ -33,7 +34,7 @@ const copy = {
 };
 
 export type SettingsProps = {
-  language: Language; initial?: Section; close: () => void; locked: boolean; alert: ReactNode;
+  language: Language; initial?: Section; target?: Setting; close: () => void; locked: boolean; alert: ReactNode;
   languageControl: ReactNode; updates: ReactNode;
   appearance: ReturnType<typeof useAppearance>; sidebar: ReturnType<typeof useSidebarSettings>;
   state: Snapshot; project?: Project; projects: Project[]; chats: Chat[]; emptyProjects: Project[];
@@ -56,7 +57,7 @@ export function Settings(props: SettingsProps) {
   const [section, go] = useState(props.initial);
   const [visited, visit] = useState<Section[]>([]);
   const [query, setQuery] = useState("");
-  const [found, find] = useState<Setting>();
+  const [found, find] = useState(props.target);
   const shown = section ?? "general";
   if (!visited.includes(shown)) visit([...visited, shown]);
   const selection: Selection = { project: project?.id ?? null, chat: state.chat };
@@ -148,6 +149,10 @@ export function Settings(props: SettingsProps) {
         </div></>}
       </>;
       case "chat": return <div className="set-group">{toggle("wrap")}</div>;
+      case "shortcuts": return <Block id="shortcuts" language={language}><div className="set-group shortcut-list">
+        {[...shortcutList, "jump" as const].map(name => <div className="set-row" key={name}>
+          <span>{shortcutNames[language][name]}</span><kbd>{keysOf(name)}</kbd></div>)}
+      </div></Block>;
       case "accounts": return <Block id="profiles" language={language}><Profiles language={language} projects={projects} /></Block>;
       case "skills": return <Block id="skills" language={language}>{project
         ? <SkillInventory key={project.id + project.folder} project={project} language={language} /> : <p>{t.project}</p>}</Block>;

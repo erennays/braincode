@@ -31,7 +31,7 @@ The sidebar shows work in progress, approvals, questions and unread results. Ope
 
 Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
-Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Use Ctrl+K to search active project names, conversation titles and saved messages. Select a message to jump to the matching text. Message results show the latest 40 matches. Use Ctrl+B to toggle the sidebar and Alt+Left or Alt+Right to go back and forward. Enter sends a message and Shift+Enter adds a line. On macOS, use Command in place of Ctrl.
+Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Enter sends a message and Shift+Enter adds a line. On macOS, use Command in place of Ctrl.
 
 Use **Sidebar settings** beside **Projects**, or **Settings → Sidebar**, to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
 
@@ -239,6 +239,14 @@ The reader port can change when the host restarts. The paired browser remembers 
 ## Side panel
 
 The button at the right end of the header opens the side panel. It asks what to open: Terminal, Files, Changes, Pull request, Second Brain, Subagents or another conversation as a side chat. Press the letter beside an entry to open it. Each one becomes a tab, and **+** adds more. Every conversation remembers its own tabs on this device. Drag the edge of the panel to resize it, or maximize it and press Escape to return. The terminal can sit in the side panel or below the conversation.
+
+## Command palette and shortcuts
+
+Press Ctrl+K to search actions, conversations, projects, settings and saved messages in one place. Choose a result with the arrow keys and Enter. Selecting a message jumps to the matching text. Message results show the latest 40 matches.
+
+Press Ctrl+P to open a file of the current project by name. Separate parts of the path with spaces. Hidden and build folders are left out. Press Ctrl+F to find text in the open conversation. Case, accents and the difference between dotted and dotless i are ignored. Folded steps are not searched.
+
+Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the desktop app, Ctrl+1 to Ctrl+9 open the conversations of the sidebar in the order shown. While the terminal has the focus, keys go to the shell, except Ctrl+J and Ctrl+Alt+B.
 
 ## Settings
 

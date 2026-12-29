@@ -1,3 +1,5 @@
+import { positions } from "./find";
+import { shortcutOf } from "./shortcuts";
 import { searchSettings } from "./settingsIndex";
 import { closed, closeTab, openTab, parsePanels, prunePanels, sideChat } from "./panels";
 import { eligible } from "./Bulk";
@@ -360,4 +362,28 @@ test("settings search covers both languages and either kind of i", () => {
   expect(searchSettings("arsiv")).toContain("archive");
   expect(searchSettings("qr")).toEqual(["devices"]);
   expect([searchSettings("  "), searchSettings("zzz")]).toEqual([[], []]);
+});
+
+test("shortcuts read letters by meaning, ignore AltGr and leave plain typing alone", () => {
+  const press = (key: string, code: string, held: string[] = [], apple = false) => shortcutOf({ key, code,
+    ctrlKey: held.includes("ctrl"), metaKey: held.includes("meta"), altKey: held.includes("alt"), shiftKey: held.includes("shift"),
+    getModifierState: name => held.includes(name) }, apple);
+  expect(press("k", "KeyK", ["ctrl"])).toBe("palette");
+  expect(press("k", "KeyK", ["meta"], true)).toBe("palette");
+  expect(press("k", "KeyK", ["ctrl"], true)).toBeUndefined();
+  expect(press("˜", "KeyN", ["alt"], true)).toBe("newChat");
+  expect(press("/", "Digit7", ["ctrl", "shift"])).toBe("shortcuts");
+  expect(press("b", "KeyB", ["ctrl", "alt"])).toBe("panel");
+  expect(press("b", "KeyB", ["ctrl", "alt", "AltGraph"])).toBeUndefined();
+  expect(press("ArrowUp", "ArrowUp", ["alt"])).toBe("previous");
+  expect(press("3", "Digit3", ["ctrl"])).toBe(3);
+  expect([press("k", "KeyK"), press("k", "KeyK", ["ctrl", "shift"]), press("3", "Digit3", ["ctrl", "alt"])]).toEqual([undefined, undefined, undefined]);
+});
+
+test("find keeps offsets in the original text", () => {
+  const text = "Işık İSTANBUL café ışık 🙂 ISIK";
+  expect(positions(text, "ışık")).toEqual([0, 19, 27]);
+  expect(positions(text, "istanbul")).toEqual([5]);
+  expect(text.slice(...[positions(text, "cafe")[0], 18] as [number, number])).toBe("café");
+  expect([positions(text, " "), positions("aaaa", "aa"), positions("aaaa", "a", 2)]).toEqual([[], [0, 2], [0, 1]]);
 });

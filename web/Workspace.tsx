@@ -3,8 +3,12 @@ import { saveChoice, type Choice } from "./agents";
 import { menuKeys, PanelBridge } from "./ActionMenu";
 import type { Reviewer } from "./Brain";
 import { ChatActions, ContextMenu, type ChatCommand, type MenuPoint } from "./ChatMenu";
-import type { Section } from "./settingsIndex";
-import { MessageMatches, Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
+import { settings, type Section, type Setting } from "./settingsIndex";
+// Not lazy: a chunk that arrives late would lose the first letters typed after the shortcut.
+import { Palette, type Command } from "./Palette";
+import { FindBar } from "./FindBar";
+import { shortcutNames, shortcutOf, withKeys } from "./shortcuts";
+import { Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
 import { sideChat, surfaceOf, type Surface, type Tab } from "./panels";
 import { SidePanel, surfaceNames, type Reasons } from "./SidePanel";
 import { usePanel } from "./usePanel";
@@ -12,7 +16,7 @@ import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
-import { type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
+import { openEditor, type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
@@ -29,7 +33,7 @@ import { InfoCard } from "./InfoCard";
 import { ProjectBadge } from "./Badge";
 import { Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
-import { WindowControls } from "./WindowControls";
+import { isDesktop, WindowControls } from "./WindowControls";
 import "./workspace.css";
 
 const TerminalPanel = lazy(() => import("./TerminalPanel"));
@@ -40,7 +44,7 @@ const Settings = lazy(async () => ({ default: (await import("./lazy")).Settings 
 const BrainPanel = lazy(async () => ({ default: (await import("./lazy")).BrainPanel }));
 
 type Text = typeof workspaceCopy.en;
-type Dialog = "sideChat" | "moveChat" | "group" | "child" | "split" | "usage" | "labels" | "projectColor" | "settings" | "add" | "edit" | "rename" | "remove" | "delete" | "search" | "createProject";
+type Dialog = "sideChat" | "moveChat" | "group" | "child" | "split" | "usage" | "labels" | "projectColor" | "settings" | "add" | "edit" | "rename" | "remove" | "delete" | "createProject";
 function checkDraft(action: Action, chat: number | null | undefined) {
   if (chat && (action.type === "moveChat" || (action.type === "archiveChat" && action.value)) && !draftReady(chat)) {
     throw new Error("unsavedDraft");
@@ -55,6 +59,7 @@ function failure(error: unknown, t: Text) {
   if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
+  if (key === "editor") return t.editorFailed;
   if (key === "newerDatabase" || key === "backupFailed" || key === "upgradeFailed") return t[key];
   if (key === "folder") return t.folderError;
   if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale" || key === "forbidden") return t[key];
@@ -98,7 +103,11 @@ export function Workspace({ language, host, languageControl }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
   const [modal, setModal] = useState<Dialog>();
-  const [section, aimSettings] = useState<Section>();
+  const [section, aimSettings] = useState<{ section?: Section; setting?: Setting }>({});
+  const [palette, showPalette] = useState<"all" | "files">();
+  /** Counts requests to search the open conversation. Zero closes the bar. */
+  const [asks, ask] = useState(0);
+  const [fileTarget, openFile] = useState<{ path: string }>();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [terminal, setTerminal] = useState<number>();
@@ -121,7 +130,6 @@ export function Workspace({ language, host, languageControl }: {
   const [firstSend, setFirstSend] = useState<number>();
   const starting = useRef<Choice>(undefined);
   const [ticks, tick] = useState(0);
-  const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState<MessageHit>();
   const [showAll, setShowAll] = useState(false);
   const drawer = useRef<HTMLElement>(null);
@@ -132,9 +140,9 @@ export function Workspace({ language, host, languageControl }: {
   const visible = !!state && !firstRun && (compact ? open : !collapsed);
   const hideMenu = () => { if (menu.current) menu.current.open = false; };
   const closeModal = () => { if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
-  const openSettings = (at?: Section) => { aimSettings(at); setModal("settings"); };
+  const openSettings = (at?: Section) => { aimSettings({ section: at }); setModal("settings"); };
   const hostMenu = host(() => openSettings("phone"));
-  const showSearch = () => { setQuery(""); setModal("search"); };
+  const showSearch = () => { if (!busy) showPalette("all"); };
   const toggleSidebar = () => {
     restoreToggle.current = true;
     if (compact) setOpen(!open);
@@ -325,7 +333,7 @@ export function Workspace({ language, host, languageControl }: {
     return () => window.removeEventListener("focus", refresh);
   }, []);
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || !state || firstRun || modal || document.querySelector("dialog[open]")) return;
+    if (event.defaultPrevented || !state || firstRun || modal || palette || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") {
       if (menu.current?.open) {
         hideMenu();
@@ -336,15 +344,15 @@ export function Workspace({ language, host, languageControl }: {
       else if (panel.maximized) panel.maximize(false);
       else if (infoShown && !roomy) setPeek(false);
     }
-    if (event.altKey && !event.ctrlKey && !event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-      event.preventDefault();
-      travel(event.key === "ArrowLeft" ? -1 : 1);
-    }
-    if (event.ctrlKey || event.metaKey) {
-      const key = event.key.toLowerCase();
-      if (key === "k" && state && !busy) { event.preventDefault(); showSearch(); }
-      if (key === "b" && !event.repeat) { event.preventDefault(); toggleSidebar(); }
-    }
+    const name = shortcutOf(event);
+    if (name === undefined || (typeof name === "number" && !isDesktop())) return;
+    // The browser keeps its own search where there is no conversation to search.
+    if ((name === "find" && !chat) || (name === "file" && !project)) return;
+    if ((name === "previous" || name === "next") && event.target instanceof HTMLSelectElement) return;
+    event.preventDefault();
+    if (event.repeat && !["previous", "next", "back", "forward"].includes(String(name))) return;
+    if (typeof name === "number") return void sidebarChats()[name - 1]?.click();
+    commands[name]();
   });
   useEffect(() => {
     const wideScreen = matchMedia("(min-width: 1050px)");
@@ -431,12 +439,6 @@ export function Workspace({ language, host, languageControl }: {
   const alert = error && <div className="problem" role="alert">
     {failure(error, t)} <button onClick={() => run({ type: "load" })}>{t.refresh}</button>
   </div>;
-  const matches = modal === "search" ? [
-    ...active.map(p => ({ key: "p" + p.id, project: p.id, chat: null, name: p.name, detail: p.folder })),
-    ...activeChats.map(c => ({
-      key: "c" + c.id, project: c.project, chat: c.id, name: c.title, detail: activeNames.get(c.project)!,
-    })),
-  ].filter(item => item.name.toLocaleLowerCase(language).includes(query.trim().toLocaleLowerCase(language))) : [];
   const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
   const addChat = <button className="primary" disabled={!state?.available || busy} onClick={() => newChat()}>
     <Icon name="add" />{t.newChat}
@@ -486,6 +488,28 @@ export function Workspace({ language, host, languageControl }: {
     aim(own ? undefined : item.id);
     setModal(name);
   }
+  /** The rows in the order they have on screen. Folded projects stay out. */
+  const sidebarChats = () => [...document.querySelectorAll<HTMLButtonElement>("#sidebar [data-chat]")];
+  function neighbor(step: number) {
+    const rows = sidebarChats();
+    const at = rows.findIndex(row => row.getAttribute("aria-current") === "true");
+    (at < 0 ? rows.at(step < 0 ? -1 : 0) : rows[at + step])?.click();
+  }
+  function toComposer(selector: string, act: (element: HTMLElement) => void) {
+    if (panel.open && (compact || panel.maximized)) panel.hide();
+    setTimeout(() => {
+      const element = [...document.querySelectorAll<HTMLElement>("main " + selector)].find(item => item.offsetParent && !item.closest("dialog"));
+      if (element) act(element);
+    });
+  }
+  const commands = {
+    palette: showSearch, file: () => { if (!busy) showPalette("files"); }, find: () => { if (panel.maximized) panel.maximize(false); ask(asks + 1); },
+    newChat: () => newChat(), sidebar: () => toggleSidebar(), panel: () => { if (project) panel.toggle(); }, terminal: () => toggleTerminal(),
+    maximize: () => { if (panel.open) panel.maximize(!panel.maximized); },
+    previous: () => neighbor(-1), next: () => neighbor(1), back: () => travel(-1), forward: () => travel(1),
+    model: () => toComposer(".model-button", element => element.click()), composer: () => toComposer(".composer textarea", element => element.focus()),
+    settings: () => openSettings(), shortcuts: () => openSettings("shortcuts"),
+  };
   const names = surfaceNames(language);
   const others = !!chat && activeChats.some(item => item.id !== chat.id);
   const reasons: Reasons = {
@@ -508,6 +532,41 @@ export function Workspace({ language, host, languageControl }: {
     if (panel.tabs.includes("terminal")) panel.release("terminal");
     setTerminal(drawerOpen ? undefined : project.id);
   }
+  function paletteCommands(): Command[] {
+    const label = shortcutNames[language];
+    const turkish = language === "tr";
+    const light = document.documentElement.dataset.theme === "paper" || document.documentElement.dataset.theme === "linen";
+    return [
+      ...(sidebarProjects.length ? [{ id: "new", name: label.newChat, words: "new conversation", keys: "newChat" as const, run: commands.newChat }] : []),
+      ...(project ? [
+        { id: "file", name: label.file, words: "find file dosya ara", keys: "file" as const, run: commands.file },
+        { id: "terminal", name: drawerOpen ? (turkish ? "Terminali kapat" : "Close terminal") : turkish ? "Terminali aç" : "Open terminal", words: "shell console komut", keys: "terminal" as const, run: commands.terminal },
+        { id: "panel", name: panel.open ? (turkish ? "Yan paneli kapat" : "Close side panel") : turkish ? "Yan paneli aç" : "Open side panel", words: "sağ right", keys: "panel" as const, run: commands.panel },
+        ...(["files", "changes", "pull", "brain", "agents", "side"] as const).filter(name => !reasons[name])
+          .map(name => ({ id: name, name: names[name], words: name + " panel git diff", run: () => choose(name) })),
+        ...(state?.repository ? [{ id: "commit", name: t.commit, words: "git kaydet", run: () => openGit(true) }] : []),
+        ...(state?.editor ? [{ id: "editor", name: t.editor, run: () => { openEditor(project).catch(() => setError(new Error("editor"))); } }] : []),
+      ] : []),
+      ...(chat ? [
+        { id: "find", name: label.find, words: "search ara", keys: "find" as const, run: commands.find },
+        { id: "rename", name: t.rename, words: "title başlık sohbet", run: () => command(chat, "rename") },
+        { id: "pin", name: chat.pinned ? t.unpinChat : t.pinChat, words: "pin", run: () => command(chat, "pin") },
+        { id: "archive", name: turkish ? "Sohbeti arşivle" : "Archive conversation", run: () => command(chat, "archive") },
+        ...(!chat.parent ? [{ id: "child", name: t.child, words: "agent", run: () => command(chat, "child") }] : []),
+      ] : []),
+      { id: "theme", name: turkish ? (light ? "Koyu temaya geç" : "Açık temaya geç") : light ? "Switch to dark mode" : "Switch to light mode",
+        words: "tema theme dark light koyu açık", run: () => appearance.change({ mode: light ? "dark" : "light" }) },
+      { id: "sidebar", name: turkish ? "Kenar çubuğunu aç veya kapat" : "Show or hide the sidebar", keys: "sidebar" as const, run: commands.sidebar },
+      { id: "phone", name: turkish ? "Telefon veya tablet eşleştir" : "Pair a phone or tablet", words: "qr device cihaz", run: () => openSettings("phone") },
+      { id: "add", name: t.open, words: "project proje ekle add", run: () => setModal("add") },
+      { id: "create", name: t.createProject, words: "add ekle", run: () => setModal("createProject") },
+      { id: "group", name: t.group, run: () => setModal("group") },
+      { id: "labels", name: t.labels, words: "etiket label toplu bulk", run: () => setModal("labels") },
+      { id: "usage", name: t.usage, words: "kota quota limit token", run: () => setModal("usage") },
+      { id: "settings", name: label.settings, words: "preferences tercih", keys: "settings" as const, run: commands.settings },
+      { id: "shortcuts", name: label.shortcuts, words: "keyboard klavye tuş", keys: "shortcuts" as const, run: commands.shortcuts },
+    ];
+  }
   const openBrain = useEffectEvent(() => panel.show("brain"));
   const register = useCallback((value?: Reviewer) => setReviewer(value), []);
   const bridge = useMemo(() => ({ agents: agentSlot, openBrain: () => openBrain(), register }), [agentSlot]);
@@ -515,7 +574,7 @@ export function Workspace({ language, host, languageControl }: {
     if (!project || !state) return null;
     switch (surfaceOf(tab)) {
       case "terminal": return <TerminalPanel project={project} language={language} visible={visible} attach={attach} />;
-      case "files": return <Files project={project} language={language} visible={visible} attach={attach} editor={state.editor} />;
+      case "files": return <Files project={project} language={language} visible={visible} attach={attach} editor={state.editor} target={fileTarget} />;
       case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
         committing={committing} committed={() => setCommitting(false)} />;
       case "pull": return <PullPanel project={project} language={language} />;
@@ -531,9 +590,9 @@ export function Workspace({ language, host, languageControl }: {
       onClick={toggleSidebar}><Icon name="sidebar" /></button>
   </>;
   const panelTools = <>
-    <button className="square terminal-toggle" title={t.terminalPanel} aria-label={t.terminalPanel}
+    <button className="square terminal-toggle" title={withKeys(t.terminalPanel, "terminal")} aria-label={t.terminalPanel}
       aria-expanded={drawerOpen} onClick={toggleTerminal}><Icon name="panelBottom" /></button>
-    <button className="square panel-toggle" title={t.sidePanel} aria-label={t.sidePanel} aria-expanded={panel.open}
+    <button className="square panel-toggle" title={withKeys(t.sidePanel, "panel")} aria-label={t.sidePanel} aria-expanded={panel.open}
       onClick={panel.toggle}><Icon name="panelRight" /></button>
   </>;
   const attach = attachmentChat ? (value: string) => {
@@ -555,6 +614,11 @@ export function Workspace({ language, host, languageControl }: {
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
       menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
+    {palette && state && <Palette language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
+        close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
+        openHit={hit => void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit)}
+        openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}
+        openFile={path => { openFile({ path }); panel.show("files"); }} />}
     <div className="surface" inert={open}>
       <div className="workspace-content" data-max={panel.maximized}>
       <div className="stage-column">
@@ -598,6 +662,7 @@ export function Workspace({ language, host, languageControl }: {
         </div>
       </header>
       {updates.notice}
+      {asks > 0 && chat && <FindBar language={language} chat={chat.id} asks={asks} close={() => ask(0)} />}
       <div className="stage" ref={stage} data-roomy={roomy}>
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
@@ -694,7 +759,7 @@ export function Workspace({ language, host, languageControl }: {
         splittable={wide && !!chat && menuPoint.chat.id !== chat.id} />
     </ContextMenu>}
     {modal === "settings" && state && <Suspense>
-      <Settings language={language} initial={section} close={() => { closeModal(); setError(undefined); }} locked={updates.installing || busy} alert={alert}
+      <Settings language={language} initial={section.section} target={section.setting} close={() => { closeModal(); setError(undefined); }} locked={updates.installing || busy} alert={alert}
         languageControl={languageControl} updates={updates.settings} appearance={appearance} sidebar={sidebar}
         state={state} project={project} projects={active} chats={activeChats} emptyProjects={active.filter(p => !populated.has(p.id))}
         archived={archived} archivedChats={archivedChats} run={run} restore={(target, action) => void elsewhere(target, action)}
@@ -723,23 +788,6 @@ export function Workspace({ language, host, languageControl }: {
             <Icon name="folder" />{t.reset}{!accents[project.id] && <Icon name="check" />}
           </button>
         </div>}
-        {modal === "search" && <>
-          <input type="search" maxLength={256} aria-label={t.find} placeholder={t.find} value={query} onChange={e => setQuery(e.target.value)} />
-          <div className="matches">
-            {!query.trim() && matches.length === 0 && <p>{t.noResults}</p>}
-            {matches.map(result => <button key={result.key} onClick={() => select(result.project, result.chat)}>
-              <Icon name={result.chat ? "chat" : "folder"} />
-              <span className="truncate">{result.name}</span>
-              <small className={result.chat ? "truncate" : "truncate folder-path"}>
-                <bdi dir="ltr">{result.detail}</bdi>
-              </small>
-            </button>)}
-            {query.trim() && <MessageMatches key={language + query} query={query.trim()} language={language}
-              chats={activeChats} empty={!matches.length} onSelect={hit =>
-                run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit)
-              } />}
-          </div>
-        </>}
         {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit") &&
           <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
         {(modal === "child" || modal === "rename") && <form onSubmit={e => {

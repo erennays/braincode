@@ -12,6 +12,7 @@ use std::{
 
 const PREVIEW_LIMIT: u64 = 256 * 1024;
 const ENTRY_LIMIT: usize = 2000;
+const NAME_LIMIT: usize = 60;
 
 #[derive(Deserialize)]
 pub struct Request {
@@ -21,6 +22,9 @@ pub struct Request {
     path: String,
     hidden: bool,
     query: Option<String>,
+    /// Finds files by path and leaves their contents alone.
+    #[serde(default)]
+    names: bool,
 }
 
 #[derive(Serialize)]
@@ -101,6 +105,23 @@ fn preview(file: &Path) -> Result<View> {
     })
 }
 
+/// Matches in the file name come before matches in its folders, then shorter paths win.
+fn rank(path: &str, words: &[&str]) -> Option<(u8, usize)> {
+    let path = path.to_lowercase();
+    let name = path.rsplit('/').next()?;
+    if !words.iter().all(|word| path.contains(word)) {
+        return None;
+    }
+    let place = if words.first().is_some_and(|word| name.starts_with(word)) {
+        0
+    } else if words.iter().any(|word| name.contains(word)) {
+        1
+    } else {
+        2
+    };
+    Some((place, path.len()))
+}
+
 fn view(input: Request) -> Result<View> {
     let root = project_root(input.project, input.chat, &input.folder)?;
     let file = resolve(&root, &input.path)?;
@@ -115,9 +136,12 @@ fn view(input: Request) -> Result<View> {
     let mut entries = Vec::new();
     let mut remaining = if query.is_empty() {
         ENTRY_LIMIT
+    } else if input.names {
+        50_000
     } else {
         10_000
     };
+    let words: Vec<_> = query.split_whitespace().collect();
     let mut budget = 16_u64 * 1024 * 1024;
     let mut limited = false;
     'walk: while let Some((dir, prefix)) = todo.pop() {
@@ -160,7 +184,11 @@ fn view(input: Request) -> Result<View> {
                 {
                     todo.push((child, path.clone()));
                 }
-                if !name.to_lowercase().contains(&query) {
+                if input.names {
+                    if !kind.is_file() || rank(&path, &words).is_none() {
+                        continue;
+                    }
+                } else if !name.to_lowercase().contains(&query) {
                     if !kind.is_file() {
                         continue;
                     }
@@ -194,6 +222,12 @@ fn view(input: Request) -> Result<View> {
                 line,
             });
         }
+    }
+    if input.names {
+        entries.sort_by_cached_key(|entry| (rank(&entry.path, &words), entry.path.clone()));
+        limited |= entries.len() > NAME_LIMIT;
+        entries.truncate(NAME_LIMIT);
+        return Ok(View::List { entries, limited });
     }
     entries.sort_by(|a, b| {
         b.directory
