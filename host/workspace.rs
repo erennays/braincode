@@ -1097,8 +1097,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             seen INTEGER NOT NULL DEFAULT 0
         );
         INSERT OR IGNORE INTO chat_activity(chat,seen)
-        SELECT m.chat,max(m.id) FROM messages m JOIN agent_replies a ON a.message=m.id
-        WHERE a.status!='running' GROUP BY m.chat",
+        SELECT chat,max(id) FROM messages GROUP BY chat",
     )?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
