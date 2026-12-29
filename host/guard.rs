@@ -320,7 +320,8 @@ impl Guard {
                 folder: folder.into(),
             }));
         }
-        if root.starts_with(folder) {
+        // A missing vault keeps its saved spelling, which differs from a canonical Windows path.
+        if root.starts_with(folder) || Path::new(&vault).starts_with(folders::printable(folder)?) {
             return Err(Error::Forbidden);
         }
         Ok(None)
