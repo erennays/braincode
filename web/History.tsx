@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { ObjectiveBlock } from "./Objective";
 import { Fragment } from "react";
 import { Recovery } from "./BrainRecovery";
@@ -131,7 +132,7 @@ export function History({ boundaries, language, clock, chat, messages, highlight
             <button className="square" title={t.rewind} aria-label={t.rewind} disabled={disabled} onClick={() => preview(i, true)}><Icon name="edit" /></button>
             <button className="square" title={t.resend} aria-label={t.resend} disabled={disabled} onClick={() => act({ type: "recall", message: m.id, latest: messages.at(-1)!.id, rewind: false })}><Icon name="refresh" /></button>
           </>}
-          <button className="square" title={t.fork} aria-label={t.fork} disabled={disabled} onClick={() => preview(i, false)}><Icon name="branch" /></button>
+          {chat.project !== standalone && <button className="square" title={t.fork} aria-label={t.fork} disabled={disabled} onClick={() => preview(i, false)}><Icon name="branch" /></button>}
           <button className="square message-pin" aria-pressed={pins.has(m.id)}
             title={pins.has(m.id) ? t.unpinMessage : t.pinMessage}
             aria-label={pins.has(m.id) ? t.unpinMessage : t.pinMessage} onClick={() => toggle(m.id)}>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { workspaceCopy } from "./workspaceCopy";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
 import { ProviderLogo } from "./Logo";
@@ -13,7 +14,7 @@ const copy = {
     none: "En az bir ajan kur, terminalde oturum aç ve yeniden bak.", project: "Bir proje klasörüyle başla" },
 };
 
-export function Welcome({ language }: { language: Language }) {
+export function Welcome({ language, start }: { language: Language; start: () => void }) {
   const t = copy[language];
   const [found, set] = useState<ProviderReadiness[] | null>();
   function check() {
@@ -29,6 +30,6 @@ export function Welcome({ language }: { language: Language }) {
     <ul>{agents?.map(({ id, install }) => <li key={id} data-found={install === "installed"}><ProviderLogo provider={id} />{providerNames[id]}
       <small>{install === "installed" ? t.ready : t.missing}</small></li>)}</ul>
     {agents && !agents.some(item => item.install === "installed") && <p>{t.none}</p>}
-    <h2>{t.project}</h2>
+    <div className="row"><h2>{t.project}</h2><button className="standalone" onClick={start}>{workspaceCopy[language].standalone}</button></div>
   </div>;
 }

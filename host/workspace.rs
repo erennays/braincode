@@ -1,4 +1,8 @@
-use crate::{agent::Pool, attachments, folders};
+use crate::{
+    agent::Pool,
+    attachments, folders,
+    standalone::{self, GROUP},
+};
 use axum::extract::State;
 use axum::{
     Json,
@@ -285,7 +289,9 @@ pub(crate) fn title(input: &str) -> Result<&str> {
 }
 
 fn check_folder(db: &Connection, path: &str, shared: bool, except: Option<i64>) -> Result<String> {
-    let folder = folders::printable(&folders::resolve(path)?)?;
+    let resolved = folders::resolve(path)?;
+    standalone::separate(&resolved)?;
+    let folder = folders::printable(&resolved)?;
     if !shared
         && db.query_row(
             "SELECT EXISTS(SELECT 1 FROM projects WHERE folder=? AND id IS NOT ?)",
@@ -299,6 +305,9 @@ fn check_folder(db: &Connection, path: &str, shared: bool, except: Option<i64>) 
 }
 
 pub(crate) fn current_folder(db: &Connection, id: i64) -> Result<String> {
+    if id == GROUP {
+        return Err(Error::Stale);
+    }
     Ok(db.query_row(
         "SELECT folder FROM projects WHERE id=? AND archived=0",
         [id],
@@ -310,11 +319,15 @@ pub(crate) fn effective_folder(db: &Connection, project: i64, chat: Option<i64>)
     let Some(chat) = chat else {
         return current_folder(db, project);
     };
-    Ok(db.query_row(
+    let folder: String = db.query_row(
         "SELECT folder FROM chat_folders WHERE project=? AND chat=?",
         params![project, chat],
         |r| r.get(0),
-    )?)
+    )?;
+    if project == GROUP {
+        standalone::check(db, &folder)?;
+    }
+    Ok(folder)
 }
 
 pub(crate) fn ensure_idle(db: &Connection, project: i64, chat: Option<i64>) -> Result<()> {
@@ -416,6 +429,21 @@ fn fork(db: &Connection, project: i64, chat: i64, message: i64, name: &str) -> R
 fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
     let project = request.project.unwrap_or_default();
     let chat = request.chat.unwrap_or_default();
+    if project == GROUP
+        && matches!(
+            request.action,
+            Action::Edit { .. }
+                | Action::ArchiveProject { .. }
+                | Action::Pin { .. }
+                | Action::RemoveProject
+                | Action::SaveCommand { .. }
+                | Action::RemoveCommand { .. }
+                | Action::Fork { .. }
+                | Action::MoveChat { keep: true, .. }
+        )
+    {
+        return Err(Error::Forbidden);
+    }
     match request.action {
         Action::RemoveProject | Action::ArchiveProject { .. } | Action::Edit { .. } => {
             ensure_idle(db, project, None)?;
@@ -461,6 +489,9 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                     None => data.join("projects"),
                 };
                 crate::brain::outside(db, &base)?;
+                if base.exists() {
+                    standalone::separate(&fs::canonicalize(&base).map_err(|_| Error::Folder)?)?;
+                }
                 folders::create(&base, name)?
             };
             db.execute(
@@ -535,8 +566,17 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                 )?) {
                 return Err(Error::Invalid);
             }
-            let source = current_folder(db, project)?;
-            folders::resolve(&source)?;
+            let source = if project == GROUP {
+                if checkout.is_some() || parent.is_some() || first.is_none() {
+                    return Err(Error::Invalid);
+                }
+                db.execute("INSERT OR IGNORE INTO projects(id,name,folder,shared) VALUES(?,'Without a project','',0)",[GROUP])?;
+                None
+            } else {
+                let path = current_folder(db, project)?;
+                folders::resolve(&path)?;
+                Some(path)
+            };
             let initial = first
                 .as_ref()
                 .map(|draft| {
@@ -561,8 +601,10 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                 params![project, title(name)?, parent],
             )?;
             let id = db.last_insert_rowid();
-            if let Some(choice) = checkout {
-                crate::worktree::assign(db, id, &source, choice)?;
+            if project == GROUP {
+                standalone::create(db, data, id)?;
+            } else if let Some(choice) = checkout {
+                crate::worktree::assign(db, id, source.as_deref().ok_or(Error::Invalid)?, choice)?;
             }
             if let (Some(draft), Some(files)) = (first, initial) {
                 let folder = effective_folder(db, project, Some(id))?;
@@ -776,7 +818,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
     let (revision, root) = db.query_row("SELECT revision,project_root FROM settings", [], |r| {
         Ok((r.get(0)?, r.get(1)?))
     })?;
-    let projects = db
+    let mut projects = db
         .prepare(
             "SELECT id,name,folder,shared,pinned,archived
              FROM projects ORDER BY pinned DESC,id DESC",
@@ -825,6 +867,16 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if request.project == Some(GROUP) && !projects.iter().any(|p| p.id == GROUP) {
+        projects.push(Project {
+            id: GROUP,
+            name: "Without a project".into(),
+            folder: String::new(),
+            shared: false,
+            pinned: false,
+            archived: false,
+        });
+    }
     let selected = projects
         .iter()
         .find(|p| Some(p.id) == request.project && !p.archived);
@@ -913,9 +965,9 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         chats,
         project,
         chat,
-        available: folder.is_some(),
+        available: folder.is_some() || (project == Some(GROUP) && chat.is_none()),
         editors: crate::editor::available(),
-        repository: folder.is_some_and(|p| p.join(".git").exists()),
+        repository: project != Some(GROUP) && folder.is_some_and(|p| p.join(".git").exists()),
         messages,
     })
 }
@@ -953,6 +1005,15 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
             return Err(Error::Stale);
         }
         apply(&tx, data, &mut request)?;
+        if matches!(request.action, Action::RemoveChat | Action::MoveChat { .. })
+            && tx.execute(
+                "DELETE FROM projects WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM chats WHERE project=?1)",
+                [GROUP],
+            )? == 1
+            && request.project == Some(GROUP)
+        {
+            request.project = None;
+        }
     }
     let result = snapshot(&tx, &request)?;
     tx.commit()?;
@@ -1240,10 +1301,12 @@ pub async fn workspace(
                 | Action::RemoveProject
                 | Action::Edit { .. }
         );
-        let closing_folder: Option<String> = if matches!(
-            request.action,
-            Action::RemoveChat | Action::ArchiveChat { value: true }
-        ) {
+        let closing_folder: Option<String> = if (request.project == Some(GROUP)
+            && matches!(request.action, Action::MoveChat { .. }))
+            || matches!(
+                request.action,
+                Action::RemoveChat | Action::ArchiveChat { value: true }
+            ) {
             db.query_row(
                 "SELECT folder FROM checkouts WHERE chat=?",
                 [request.chat],
@@ -1253,6 +1316,14 @@ pub async fn workspace(
         } else {
             None
         };
+        let cleanup =
+            if request.project == Some(GROUP) && matches!(request.action, Action::RemoveChat) {
+                closing_folder
+                    .as_deref()
+                    .and_then(|folder| standalone::check(&db, folder).ok())
+            } else {
+                None
+            };
         let invalidate = matches!(
             request.action,
             Action::MoveChat { .. }
@@ -1275,6 +1346,9 @@ pub async fn workspace(
         } else {
             run(&mut db, &dir, request)?
         };
+        if let Some(path) = cleanup {
+            let _ = fs::remove_dir(path);
+        }
         if invalidate {
             pool.prune(&db);
         }

@@ -156,6 +156,7 @@ pub fn assign(db: &Connection, chat: i64, source: &str, choice: &Choice) -> Resu
     let (folder, base, branch) = match choice {
         Choice::Existing { folder } if choices.folders.contains(folder) => {
             let path = folders::resolve(folder)?;
+            crate::standalone::separate(&path)?;
             if common_dir(&path)? != common_dir(&root)? {
                 return Err(Error::Worktree);
             }

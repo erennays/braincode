@@ -31,6 +31,8 @@ If the connection fails or the page reloads while connecting, reopen the convers
 
 The sidebar shows work in progress, approvals, questions and unread results. Opening a conversation clears a finished or failed result when the reply appears. An approval or question stays until resolved. Stopped work returns to the relative time.
 
+Choose **Without a project** on the welcome screen, in the command palette or in the project selector of a new conversation. Sending the first message creates a separate folder under the data directory. You can use agents, attachments, files, @ mentions and the terminal there. Git, pull requests, worktrees and project commands require a project. **Move conversation** switches to the destination folder and leaves files behind. Deleting the conversation removes only an empty folder. The confirmation shows where any files will remain.
+
 Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
 Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Enter sends a message and Shift+Enter adds a line. On macOS, use Command in place of Ctrl.

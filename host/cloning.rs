@@ -270,6 +270,7 @@ fn process(request: Request) -> Result<Value> {
             let parent = folders::resolve(&folder)?;
             brain::outside(&db, &parent)?;
             let dest = parent.join(&name);
+            crate::standalone::separate(&dest)?;
             if dest.symlink_metadata().is_ok() {
                 return Err(Error::Duplicate);
             }

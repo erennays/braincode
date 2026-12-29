@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { useEffect, useRef } from "react";
 import { stepFocus } from "./ActionMenu";
 import { Icon } from "./Icon";
@@ -19,7 +20,7 @@ export function ChatActions({ chat, text: t, act, movable, splittable }: {
       {chat.shelf === "settled" || chat.shelf === "snoozed" ? t.unsettle : t.settle}</button>
     {chat.shelf !== "snoozed" && <button onClick={() => act("snooze")}><Icon name="clock" />{t.snooze}</button>}
     {!chat.parent && movable && <button onClick={() => act("moveChat")}><Icon name="folder" />{t.moveChat}</button>}
-    {!chat.parent && <button onClick={() => act("child")}><Icon name="add" />{t.child}</button>}
+    {!chat.parent && chat.project !== standalone && <button onClick={() => act("child")}><Icon name="add" />{t.child}</button>}
     {splittable && <button className="split-open" onClick={() => act("split")}><Icon name="split" />{t.split}</button>}
     <button className="edit-labels" onClick={() => act("labels")}><Icon name="tag" />{t.labels}</button>
     <button onClick={() => act("archive")}><Icon name="archive" />{t.archive}</button>

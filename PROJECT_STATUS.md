@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Conversations without a project — part D1, slice B
+
+Schema 32 already supports per-chat folders. Project ID -1 is reserved for the group. Its empty root cannot serve a folder request. Selecting it before the first send only adds a virtual choice to the snapshot. The first message creates a private checkout under the data directory and the last move or deletion removes the empty group. Moves use the destination folder. Deletion uses nonrecursive directory removal after commit.
+
+The fixture smoke test covers first send with an attachment, retry, file access, restart, move, folder isolation and both deletion outcomes. The browser matrix uses English and Turkish in dark and light modes. Windows runtime and real agent sessions remain untested. Next step is owner review.
+
 ## Repository cloning — part D1, slice A
 
 One owner-only job runs at a time. Git runs in a private process group or Windows job. A successful checkout is published by exclusive rename, then the database transaction commits. A host crash can leave an unregistered hidden sibling. The host never sweeps unknown folders on startup. The browser tracks the job in memory. GitHub CLI discovery is optional.

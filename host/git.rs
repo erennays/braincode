@@ -222,6 +222,9 @@ fn status(root: &Path) -> Result<String> {
 }
 
 pub(super) fn repository(project: i64, chat: Option<i64>, folder: &str) -> Result<PathBuf> {
+    if project == crate::standalone::GROUP {
+        return Err(Error::Forbidden);
+    }
     let root = files::project_root(project, chat, folder)?;
     root.join(".git")
         .symlink_metadata()

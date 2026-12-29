@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { useState } from "react";
 import type { Action, Chat, Project } from "./workspaceApi";
 import type { Language } from "./language";
@@ -34,13 +35,13 @@ export function Bulk({ language, items, projects, apply, select }: {
   const [keep, setKeep] = useState(true);
   const [result, report] = useState<string[]>();
   const sources = new Set(items.map(c => c.project));
-  const targets = projects.filter(p => sources.size !== 1 || !sources.has(p.id));
+  const targets = projects.filter(p => p.id !== standalone && (sources.size !== 1 || !sources.has(p.id)));
   const target = targets.find(p => p.id === destination) ?? targets[0];
   const applicable = eligible(items, kind, target?.id);
   const folders = new Map(projects.map(p => [p.id, p.folder]));
   const same = applicable.every(c => (c.folder ?? folders.get(c.project)) === target?.folder);
   async function submit() {
-    const action: Action = kind === "move" ? { type: "moveChat", destination: target.id, bulk: true, keep: !same && keep }
+    const action: Action = kind === "move" ? { type: "moveChat", destination: target.id, bulk: true, keep: !sources.has(standalone) && !same && keep }
       : kind === "archive" ? { type: "archiveChat", value: true }
       : kind === "pin" || kind === "unpin" ? { type: "pinChat", value: kind === "pin" }
       : { type: "completionException", value: kind === "exempt" };
@@ -58,7 +59,7 @@ export function Bulk({ language, items, projects, apply, select }: {
       <select aria-label={t.projectPicker} value={target.id} onChange={e => { setDestination(Number(e.target.value)); setKeep(true); }}>
         {targets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
-      {!applicable.length ? null : same ? <small>{t.same}</small> : <>
+      {!applicable.length ? null : sources.has(standalone) ? <small>{t.useTarget} · {target.folder}</small> : same ? <small>{t.same}</small> : <>
         <label><input type="radio" checked={keep} onChange={() => setKeep(true)} />{t.keep}</label>
         <label><input type="radio" checked={!keep} onChange={() => setKeep(false)} />{t.useTarget}</label>
         <small>{target.folder}</small>

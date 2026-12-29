@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { useEffect, useRef, useState } from "react";
 import { Action as MenuAction, ActionMenu, ActionSlots } from "./ActionMenu";
 import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
@@ -95,10 +96,10 @@ export function NewConversation({ actions, projects, select, project, language, 
     } catch (cause) { fail(agentNotice(language, cause instanceof Error ? cause.message : "fileUnsupported")); }
     finally { setReading(false); }
   }
-  const mention = useMention({ project: project.id, folder: project.folder, language, draft: draft?.body ?? "", enabled: !!draft && !locked, edit: body => edit({ body }) });
+  const mention = useMention({ project: project.id, folder: project.folder, language, draft: draft?.body ?? "", enabled: project.id !== standalone && !!draft && !locked, edit: body => edit({ body }) });
   const title = firstTitle(draft?.body ?? "", draft?.files[0]?.name);
   return <section className="new-conversation">
-    <h1>{tr ? project.name + " projesinde ne yapalım?" : "What shall we do in " + project.name + "?"}</h1>
+    <h1>{project.id === standalone ? (tr ? "Ne yapalım?" : "What shall we do?") : tr ? project.name + " projesinde ne yapalım?" : "What shall we do in " + project.name + "?"}</h1>
     <form ref={form} onSubmit={async event => {
       event.preventDefault();
       const note = (event.nativeEvent as SubmitEvent).submitter === local.current;
@@ -173,11 +174,12 @@ export function NewConversation({ actions, projects, select, project, language, 
       </div>
       <button hidden type="submit" ref={local} />
       <div className="first-options">
-        {projects.length > 1 && <select value={project.id} aria-label={t.projectPicker} disabled={locked}
+        {(projects.length > 1 || project.id !== standalone) && <select value={project.id} aria-label={t.projectPicker} disabled={locked}
           onChange={event => select(Number(event.target.value))}>
+          {!projects.some(p => p.id === standalone) && <option value={standalone}>{t.standalone}</option>}
           {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>}
-        <Worktree project={project} language={language} showFolder />
+        {project.id === standalone ? <small>{t.requiresProject}</small> : <Worktree project={project} language={language} showFolder />}
         <select aria-label={a.access} value={choice.access} title={accessHelp(language, choice.provider, choice.access)}
           disabled={locked || choice.plan} onChange={e => choose({ ...choice, access: e.target.value as Choice["access"] })}>
           {accessLevels.map(level => <option key={level} value={level}>{a.levels[level]}</option>)}

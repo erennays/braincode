@@ -26,6 +26,7 @@ mod reader;
 mod relocate;
 mod schedule;
 mod search;
+mod standalone;
 mod terminal;
 mod transport;
 mod usage;

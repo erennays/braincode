@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { useEffect, useState, type ReactNode } from "react";
 import { Branches } from "./Branches";
 import { editorName, openIn } from "./editors";
@@ -62,7 +63,8 @@ export function InfoCard({ language, host, project, repository, editors, editor,
       <button title={item.command} onClick={() => start(item)}><Icon name={actionIcon(item.icon)} /><span className="truncate">{item.name}</span></button>
       <button className="square" title={t.edit + " · " + item.name} aria-label={t.edit + " · " + item.name} onClick={() => edit(item)}><Icon name="edit" /></button>
     </div>)}
-    {project && commands.length < 20 && <button className="add-action" onClick={() => edit()}><Icon name="add" /><span className="truncate">{t.addAction}</span></button>}
+    {project?.id === standalone && <small>{t.requiresProject}</small>}
+    {project && project.id !== standalone && commands.length < 20 && <button className="add-action" onClick={() => edit()}><Icon name="add" /><span className="truncate">{t.addAction}</span></button>}
     {id && project && git && <>
       <div className="card-split">
         <button title={git.branch} aria-expanded={menu === "branches"} onClick={() => open(menu === "branches" ? undefined : "branches")}>

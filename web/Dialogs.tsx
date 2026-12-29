@@ -1,3 +1,4 @@
+import { standalone } from "./standalone";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { browse, post, type Action, type MessageHit, type Project, type Selection, type Snapshot } from "./workspaceApi";
@@ -71,7 +72,7 @@ export function MoveChat({ text, run, project, choices }: { text: Text; run: Run
     <select id="destination" value={id} onChange={e => choose(Number(e.target.value))}>
       {ordered.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
-    {same ? <p>{text.same}</p> : <div key={id}>
+    {project.id === standalone ? <small>{target?.folder}</small> : same ? <p>{text.same}</p> : <div key={id}>
       <label className="sharing"><input type="radio" name="folder" value="keep" defaultChecked />{text.keep}</label>
       <small>{project.folder}</small>
       <label className="sharing"><input type="radio" name="folder" value="target" />{text.useTarget}</label>

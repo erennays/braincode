@@ -7,5 +7,5 @@ export function initials(name: string) {
 }
 
 export function ProjectBadge({ id, name, color }: { id: number; name: string; color?: Color }) {
-  return <span className="badge" data-accent={color ?? choices[id % choices.length]} aria-hidden="true">{initials(name)}</span>;
+  return <span className="badge" data-accent={color ?? choices[Math.abs(id) % choices.length]} aria-hidden="true">{initials(name)}</span>;
 }
