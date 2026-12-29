@@ -10,6 +10,7 @@ const InvitationCode = lazy(() => import("./InvitationCode"));
 
 const copy = {
   en: {
+    risk: "Anyone holding this phone can direct the agent and approve commands on this computer.",
     managing: "Can manage", openPhone: "Open to phone", closePhone: "Close phone access", open: "Phone access is open", closed: "Phone access is closed",
     needInvite: "To get a QR code, enter a device name and create an invitation. Each code is shown once.",
     retry: "Retry", qr: "Scan to open this invitation, or use the link below.",
@@ -36,6 +37,7 @@ const copy = {
     failed: "Could not reach the host. Check the connection and retry.", loading: "Checking connection…",
   },
   tr: {
+    risk: "Telefonu elinde tutan kişi ajanı yönlendirebilir ve bu bilgisayarda komutların çalıştırılmasını onaylayabilir.",
     managing: "Yönetebilir", openPhone: "Telefona aç", closePhone: "Telefon erişimini kapat", open: "Telefon erişimi açık", closed: "Telefon erişimi kapalı",
     needInvite: "QR kod için cihaz adını yazıp davet oluştur. Her kod yalnızca bir kez gösterilir.",
     retry: "Tekrar dene", qr: "Daveti açmak için kodu tara veya aşağıdaki bağlantıyı kullan.",
@@ -67,9 +69,10 @@ type Phone = {
   enabled: boolean; address: string | null;
   error: "notInstalled" | "notRunning" | "noCertificates" | "portBusy" | "notPermitted" | "unexpectedExit" | null;
 };
-type Grant = { id: string; name: string; pending: boolean; readable: boolean; updated: number; expires: number };
+type Grant = { id: string; name: string; pending: boolean; readable: boolean; manageable: boolean; updated: number; expires: number };
 type Inventory = { port: number; grants: Grant[]; invitation: string | null };
-type Action = { type: "list" } | { type: "invite"; name: string; readable: boolean } | { type: "revoke"; id: string };
+type Action = { type: "list" } | { type: "invite"; name: string; readable: boolean }
+  | { type: "manage"; id: string; enabled: boolean } | { type: "revoke"; id: string };
 
 export function Devices({ language }: { language: Language }) {
   const t = copy[language];
@@ -191,9 +194,18 @@ export function Devices({ language }: { language: Language }) {
       {!grants.length && !busy && !failure && <p>{t.empty}</p>}
       {grants.map(grant => <div className="grant row" key={grant.id} data-pending={grant.pending}>
         <div><bdi>{grant.name}</bdi>
-          <small>{grant.readable ? t.readOnly : t.status}</small>
+          <small>{grant.manageable ? t.managing : grant.readable ? t.readOnly : t.status}</small>
           <small>{grant.pending ? t.pending : t.active} · {new Date((grant.pending ? grant.expires : grant.updated) * 1000)
             .toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</small>
+          {grant.readable && !grant.pending && <>
+            <label className="sharing">
+              <input type="checkbox" role="switch" checked={grant.manageable} disabled={busy}
+                aria-describedby={"risk-" + grant.id} aria-label={t.managing + " · " + grant.name}
+                onChange={event => manage({ type: "manage", id: grant.id, enabled: event.target.checked })} />
+              {t.managing}
+            </label>
+            <small id={"risk-" + grant.id}>{t.risk}</small>
+          </>}
         </div>
         <button className="secondary" disabled={busy} onClick={() => manage({ type: "revoke", id: grant.id })}>
           {grant.pending ? t.cancel : t.revoke}

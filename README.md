@@ -35,7 +35,7 @@ Use the same dialog to add and remove labels. New labels are lowercase, use hyph
 
 Use the pin icon beside a message to save its position on this device. The pinned message list above the conversation jumps to the original text. Its arrows cycle through pins in conversation order. Unpin the last message to hide the list.
 
-Agent replies format Markdown, tables, lists and fenced code blocks with lazy-loaded syntax highlighting for labeled languages, in both the main workspace and the paired read-only reader. Raw HTML and remote images are never rendered as active content. Use **Copy table** for tab-separated spreadsheet data. Formula-like cells are prefixed with an apostrophe. Each code block has a **Copy code** button, and completed replies offer **Copy Markdown** and **Show source**. Blocks over 32,768 UTF-16 units skip highlighting. Reply segments over 131,072 units use plain text. When clipboard access is blocked, a selection dialog opens so you can copy manually. In the desktop app, links in replies offer **Copy link** instead of opening an external window.
+Agent replies format Markdown, tables, lists and fenced code blocks with lazy-loaded syntax highlighting for labeled languages, in both the main workspace and the paired reader. Raw HTML and remote images are never rendered as active content. Use **Copy table** for tab-separated spreadsheet data. Formula-like cells are prefixed with an apostrophe. Each code block has a **Copy code** button, and completed replies offer **Copy Markdown** and **Show source**. Blocks over 32,768 UTF-16 units skip highlighting. Reply segments over 131,072 units use plain text. When clipboard access is blocked, a selection dialog opens so you can copy manually. In the desktop app, links in replies offer **Copy link** instead of opening an external window.
 
 Open the **More actions** menu in a project or conversation to rename or archive it. **Archived** lets you restore projects and conversations. Removing a project permanently removes its conversations from the database and leaves the working folder untouched.
 
@@ -196,9 +196,9 @@ With a conversation open and at least two active conversations, choose **More ac
 
 Use **Swap panes** to reverse the layout. Drag the divider or focus it and use the left and right arrow keys. Home and End choose 28% and 72%. Enter or a double-click restores equal widths. The device remembers the width. **Close second pane** leaves the other conversation and running agents intact. Refreshing the workspace removes an archived or deleted second conversation from the layout.
 
-## Watch from a phone or tablet
+## Watch and manage from a phone or tablet
 
-A paired phone or tablet can read projects and conversations and follow a reply while the agent works. It cannot send messages, approve requests or reach files, the terminal or settings. This uses your own [Tailscale](https://tailscale.com) network. There is no BrainCode account or server, and the address is not on the public internet.
+A paired phone or tablet can read projects and conversations and follow a reply while the agent works. Management is off by default, including for existing devices. Files, the terminal and settings stay on the computer. This uses your own [Tailscale](https://tailscale.com) network. There is no BrainCode account or server, and the address is not on the public internet.
 
 1. Install Tailscale on both devices, sign in with the same account and enable HTTPS certificates for the network.
 2. Select **Local host → Device pairing → Open to phone**. Enter a device name and choose **Create invitation**.
@@ -207,16 +207,26 @@ A paired phone or tablet can read projects and conversations and follow a reply 
 
 The page refreshes while visible, about every two seconds during a reply. The computer must stay awake with BrainCode and Tailscale running. The address uses port 8443, or 8444 or 8445 if taken, and leaves other Tailscale Serve entries alone. It closes with **Close phone access** or when BrainCode stops. The choice is remembered, so it reopens the next time BrainCode starts. If the connection drops, BrainCode tries again about once a minute. Being on the Tailscale network is not enough: each device needs an invitation, and **Revoke access** ends it.
 
+### Continue work from your phone
+
+On the computer, refresh **Device pairing** after pairing. Turn on **Can manage** for a device with read access. Anyone holding that phone can direct the agent and approve commands on your computer. This applies to every active conversation in every active project. Turn the switch off to return to read-only access without pairing again. Closing phone access blocks management until you reopen it. Revoking a device ends its session. These changes do not undo accepted actions or stop work already running.
+
+Open an existing conversation and go to its newest messages. **Send** uses the live agent, model, effort and permissions. During a run, **Add to queue** saves a follow-up. **Stop** leaves queued work paused. Review the entire request, scrolling inside long details, before choosing **Allow** or **Decline**. Each choice applies once. Answer questions with the available choices or text.
+
+**Reconnect agent** starts a new session with the last connected profile in the same project and folder. Read stays Read. Ask and Edit reconnect with Ask. If the host has no record of a successful interactive connection here, connect on the computer first. A fresh session may lack earlier context.
+
+Unsent message text stays in this browser's storage, separate from the computer's draft, even after revocation. Clear site data on a shared device. If a response is lost, retry without editing the message. The host remembers send IDs for 30 days per device. Editing creates a new ID. Check the conversation before retrying after pairing again or changing browsers.
+
 ## Test device pairing locally
 
-Without phone access, invitations use a local link to test the lifecycle on one computer. The host listens on loopback only. The reader runs on a separate, automatically assigned loopback port. Only pairing, reading and disconnection are available there. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
+Without phone access, invitations use a local link to test the lifecycle on one computer. The host listens on loopback only. The reader runs on a separate, automatically assigned loopback port. With phone access closed, the reader allows only pairing, reading and disconnection. The regular local owner interface remains accessible independently of pairing. This does not isolate other users of the same computer.
 
 1. Select **Local host → Device pairing**. Enter a device name. Leave **Read active projects, conversations and their messages** checked for read-only access or clear it for connection status only. Choose **Create invitation**.
 2. Copy the link before refreshing or closing the dialog. It is shown once, works once and expires after ten minutes. Keep it private.
 3. Open it in a second browser profile on the same computer and choose **Pair this browser**. The browser must accept secure cookies on loopback. Choose a project and a conversation to read saved messages. Use **Older messages** and **Newer messages** to page through long conversations. Refresh to check for updates.
 4. On the host, refresh the device list. Choose **Revoke access** and refresh the paired page to verify that the session no longer works. You can also cancel unused invitations or disconnect from the paired page.
 
-Read access covers all active projects and conversations, including their full saved message text. That text may contain sensitive information. The reader excludes archived items, folder metadata, files, drafts, terminal access and workspace changes. Previously issued invitations and sessions keep their original status-only access. Create a new invitation to grant read access.
+Read access covers all active projects and conversations, including their full saved message text. That text may contain sensitive information. The reader excludes archived items, folder metadata, files, drafts, terminal access and workspace changes. Status-only invitations and sessions keep their original access. Create a new invitation to grant read access.
 
 The reader port can change when the host restarts. The paired browser remembers its device ID, so opening `/pair` at the same address resumes the session. For a local link whose port changed, open the new address followed by `/pair#device=` and the same device ID. The device ID alone does not authorize access. A session expires after 30 days of inactivity. The host stores SHA-256 digests of the credentials. Revocation clears the verifier immediately. Expired records are removed the next time the device list is accessed. Changing the data directory selects a different set of grants.
 

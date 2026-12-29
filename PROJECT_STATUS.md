@@ -2,13 +2,23 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Phase 5.2 — Manage from a phone or tablet
+
+Schema 29 adds an opt-in switch for each paired reader. The computer controls the switch. Management also requires phone access to be enabled. The reader exposes only send, stop, one-time decisions, answers and reconnect for existing active conversations. The agent pool serializes session selection and dispatch. An immediate SQLite transaction rechecks the grant and folder and records each send ID alongside its message or queue entry. The retry window is 30 days per device.
+
+A live prompt inherits the session settings. Browser trust is local, so the host records a successful interactive connection for the exact profile, project and working folder. Reconnect requires that match and caps access at Ask. Older conversations may need a connection on the computer first. Drafts stay in the phone browser, including after revocation. The page shows one approval at a time and delays decisions for 800 ms on each new card. The host refuses oversized approval details.
+
+Linux passed 38 web, 41 Rust, 68 integration and 3 desktop tests. Fixtures covered the verified schema 28 backup, read-only isolation, requests in flight during revocation, concurrent and restarted retries, child and Brain restrictions, stale decisions, queue order and stop. Browser checks covered English and Turkish at 360×780 and 820×1180, including the owner switch, a long command, two questions and polling while typing. Formatting, build, Clippy, Debian package inspection, notices and diff checks passed. Vite warned about the 577.34 kB main bundle. The signed-package test lacked signed inputs.
+
+Next, review and verify on a real tailnet before pushing. Real providers, physical phones and tablets, software keyboards, native desktop interaction and Windows remain unverified for this slice. Push notifications are deferred to 5.3.
+
 ## Phase 5.1 — Watch from a phone
 
 Schema 28 stores whether phone access is on and its port. `host/phone.rs` runs `tailscale serve` in the foreground for the paired reader port only. The process dies with the host through a parent-death signal on Linux and a job object on Windows, which closes the address. Never use `--bg`, `reset` or `funnel`, because other Serve entries on the computer belong to the user. The reader accepts the exact Tailscale Host and `https://` Origin only while that process lives. The owner router never does. The reader page is an installable web app that polls while visible and receives no body when the revision is unchanged. After a lost connection the host retries once a minute.
 
 Linux passed 38 web, 41 Rust, 67 integration and 3 desktop tests. The signed-package test lacked signed inputs. Clippy also passed for the Windows GNU target. A live check used a real Tailscale address and a real Claude reply: the reply grew on the reader, owner routes returned 404, a foreign Origin 403, a reused invitation 401 and a revoked device 401. SIGKILL of the host closed the address and left the existing Serve configuration unchanged. Browser checks covered the dialog and reader in both languages at phone and tablet widths. A real iPhone, iPad or Android device, real Tailscale on Windows and native desktop interaction remain unverified.
 
-Next: 5.2 sending, approving and stopping from the phone, then 5.3 push notifications. A BrainCode account with a relay waits until other people use the app. Each needs its own approval.
+A BrainCode account with a relay waits until other people use the app and needs separate approval.
 
 ## Phase 4.7 — Project skill switches
 
