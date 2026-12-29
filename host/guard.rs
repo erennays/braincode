@@ -6,7 +6,7 @@ use crate::{
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env, fs, io,
     path::{Component, Path, PathBuf},
 };
@@ -54,7 +54,7 @@ pub enum Place {
 #[derive(Default)]
 pub struct Watch {
     seen: HashSet<PathBuf>,
-    failed: HashSet<PathBuf>,
+    failed: HashMap<PathBuf, u8>,
     holding: Option<PathBuf>,
 }
 
@@ -638,7 +638,10 @@ impl Guard {
         if !last {
             // An editor saves a note through a short-lived file beside it. Wait for a second look.
             let seen = std::mem::replace(&mut watch.seen, found.iter().cloned().collect());
-            found.retain(|rest| seen.contains(rest) && !watch.failed.contains(rest));
+            // A scanner or indexer can lock a new file briefly. Leave lasting failures to the final pass.
+            found.retain(|rest| {
+                seen.contains(rest) && watch.failed.get(rest).is_none_or(|tries| *tries < 3)
+            });
         }
         found
             .into_iter()
@@ -658,7 +661,7 @@ impl Guard {
                     watch.holding = Some(root);
                 }
                 if moved.is_none() {
-                    watch.failed.insert(rest);
+                    *watch.failed.entry(rest).or_default() += 1;
                 }
                 (shown, moved)
             })
@@ -1144,6 +1147,11 @@ mod tests {
                 .sweep(&db, &base, 7, &known, &mut watch, false)
                 .is_empty()
         );
+        // Another program can hold a new file for a moment.
+        db.execute("DELETE FROM messages", []).unwrap();
+        let failed = guard.sweep(&db, &base, 7, &known, &mut watch, false);
+        assert!(failed.len() == 6 && failed.iter().all(|(_, target)| target.is_none()));
+        db.execute("INSERT INTO messages VALUES(7,2)", []).unwrap();
         let mut names: Vec<_> = guard
             .sweep(&db, &base, 7, &known, &mut watch, false)
             .into_iter()

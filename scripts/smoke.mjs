@@ -1571,7 +1571,11 @@ elif args[0] == "note-edit":
   for (const path of kept) await writeFile(resolve(vault, path), "original");
   const { setTimeout: delay } = await import("node:timers/promises");
   let held;
-  while (!(held = (await brain("status")).moved.find(m => m.path === "during.bin"))) await delay(50);
+  const limit = Date.now() + 10000;
+  while (!(held = (await brain("status")).moved.find(m => m.path === "during.bin"))) {
+    assert.ok(Date.now() < limit, "during.bin was not moved: " + JSON.stringify(await agent("status")));
+    await delay(50);
+  }
   assert.equal((await agent("status")).phase, "running");
   for (const path of kept) assert.equal(await readFile(resolve(vault, path), "utf8"), "original");
   assert.equal(await restore(held, 409), "running");
