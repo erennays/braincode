@@ -30,7 +30,7 @@ export const agentCopy = {
     claudeAsk: "Review Claude’s requests to edit, write or run Bash. Read and search tools may run without asking.",
     copilotRead: "Copilot can only view and search. Shell and write tools are disabled.",
     childLimit: "Ask first requires a dedicated Git worktree. Subagents cannot use Allow edits.",
-    approval: "Approval needed", allow: "Allow", refuse: "Decline",
+    approval: "Approval needed", allow: "Allow", always: "Allow for this session", alwaysHint: "Allows exactly this command without asking until the agent session ends.", refuse: "Decline",
     asks: { command: "Wants to run a command", edit: "Wants to change files", read: "Wants to read", search: "Wants to search", other: "Wants permission" },
     steps: { allowed: "Allowed", running: "Running", done: "Done", failed: "Failed", declined: "Declined", stopped: "Stopped", blocked: "Kept out of Brain", moved: "Moved out of Brain" }, stepCount: "# actions",
     turn: {
@@ -105,7 +105,7 @@ export const agentCopy = {
     claudeAsk: "Claude’un düzenleme, yazma ve Bash isteklerini sen değerlendirirsin. Okuma ve arama araçları sormadan çalışabilir.",
     copilotRead: "Copilot yalnızca dosya görüntüleyebilir ve arama yapabilir. Kabuk ve yazma araçları kapalıdır.",
     childLimit: "Önce sor için alt ajana özel bir Git çalışma ağacı gerekir. Alt ajanlarda Düzenleme serbest kullanılamaz.",
-    approval: "Onay gerekiyor", allow: "İzin ver", refuse: "Reddet",
+    approval: "Onay gerekiyor", allow: "İzin ver", always: "Bu oturumda hep izin ver", alwaysHint: "Ajan oturumu bitene kadar yalnız bu komuta, aynısı tekrar gelince sormadan izin verir.", refuse: "Reddet",
     asks: { command: "Komut çalıştırmak istiyor", edit: "Dosya değiştirmek istiyor", read: "Okumak istiyor", search: "Aramak istiyor", other: "İzin istiyor" },
     steps: { allowed: "İzin verildi", running: "Çalışıyor", done: "Bitti", failed: "Başarısız", declined: "Reddedildi", stopped: "Durduruldu", blocked: "İkinci Beyin korudu", moved: "İkinci Beyin dışına taşındı" }, stepCount: "# işlem",
     turn: {

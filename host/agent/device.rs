@@ -265,7 +265,11 @@ impl Pool {
                 if s.control.waiting().first().map(|a| a.id) != Some(id) {
                     return Err(Error::Stale);
                 }
-                super::Action::Decide { id, allow }
+                super::Action::Decide {
+                    id,
+                    allow,
+                    always: false,
+                }
             }
             Action::Answer {
                 session,

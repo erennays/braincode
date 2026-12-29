@@ -1,3 +1,5 @@
+import { fresh } from "./Alerts";
+import { mentionAt, mentionText } from "./Mention";
 import { diffRows } from "./SideDiff";
 import { fileEdit } from "./fileEdit";
 import { quoted } from "./Quote";
@@ -412,4 +414,18 @@ test("editing a file keeps its line endings", () => {
 
 test("quoted text stays one block and leaves room for an answer", () => {
   expect(quoted(" first\n\nsecond ")).toBe("> first\n>\n> second\n\n");
+});
+
+test("a file name is offered only right after an @ that starts a word", () => {
+  expect(mentionAt("fix @src/ma", 11)).toEqual({ start: 4, query: "src/ma" });
+  expect(mentionAt("@", 1)).toEqual({ start: 0, query: "" });
+  expect(mentionAt("mail me@home", 12)).toBeUndefined();
+  expect(mentionAt("@done next", 10)).toBeUndefined();
+  expect(mentionText("my notes.md")).toBe('@"my notes.md" ');
+});
+
+test("only news from other conversations raises an alert", () => {
+  const before = { 1: { message: 4, status: "working" }, 2: { message: 6, status: "finished" } } as const;
+  expect(fresh(before, { 1: { message: 4, status: "finished" }, 2: { message: 6, status: "finished" } })).toEqual([1]);
+  expect(fresh(before, { 1: { message: 4, status: "working" }, 2: { message: 9, status: "finished" } })).toEqual([2]);
 });

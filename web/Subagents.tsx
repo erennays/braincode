@@ -49,7 +49,7 @@ export function Subagents({ state, parent, agent, language, visit, refresh, disa
       {!!child.approvals.length && <>
         <div dir="ltr">{child.folder}</div>
         <ApprovalCard approvals={child.approvals} busy={locked} language={language}
-          decide={(id, allow) => act([child], { type: "decide", id, allow })} />
+          repeats decide={(id, allow, always) => act([child], { type: "decide", id, allow, always })} />
       </>}
       {child.question && <Questions key={child.question.id} form={child.question} language={language} busy={locked}
         send={answers => act([child], { type: "answer", id: child.question!.id, answers })} />}

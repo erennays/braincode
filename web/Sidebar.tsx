@@ -1,4 +1,5 @@
 import { QuestionBadge } from "./Questions";
+import { Alerts } from "./Alerts";
 import { ChatActivity, useActivity } from "./ChatActivity";
 import { useEffect, useEffectEvent, useState, type Ref } from "react";
 import { ago } from "./ago";
@@ -35,7 +36,7 @@ type Props = {
   projects: Project[];
   hidden: number;
   chats: Chat[];
-  rendered: string;
+  alerts: boolean; open: number[]; rendered: string;
   current: { project?: number; chat?: number };
   filter: string;
   clearFilter: () => void;
@@ -58,10 +59,11 @@ export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show, settings } = props;
   const t = workspaceCopy[language];
   const size = useWidth("sidebarWidth", { min: 208, max: 440, initial: 256 });
-  const activity = useActivity(props.rendered);
+  const polled = useActivity(props.rendered);
+  const activity = polled ?? {};
   const pending = Object.keys(activity).map(Number);
   const discover = useEffectEvent(() => { if (pending.some(id => !chats.some(c => c.id === id))) props.sync(); });
-  useEffect(() => discover(), [activity]);
+  useEffect(() => discover(), [polled]);
   const [folded, setFolded] = useState(storedFolds);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const [shelves, setShelves] = useState<ReadonlySet<number>>(new Set());
@@ -134,7 +136,9 @@ export function Sidebar(props: Props) {
     </div>;
   }
 
-  return <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects} style={{ "--sidebar": size.width + "px" } as React.CSSProperties}>
+  return <>
+    {props.alerts && <Alerts activity={polled} chats={chats} open={props.open} language={language} select={select} />}
+    <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects} style={{ "--sidebar": size.width + "px" } as React.CSSProperties}>
     <Resizer {...size} label={t.sidebarWidth} variable="--sidebar" edge="right" />
     <div className="brand-row" data-tauri-drag-region="deep">
       <WindowControls language={language} />
@@ -167,5 +171,5 @@ export function Sidebar(props: Props) {
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => settings("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
     </div>
-  </aside>;
+  </aside></>;
 }

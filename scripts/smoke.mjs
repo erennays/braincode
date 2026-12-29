@@ -616,6 +616,30 @@ test("supervised sessions wait for each answer and record what happened", { time
     assert.deepEqual(reply.steps.map(step => [step.kind, step.status]), [["command", "done"], ["edit", "declined"]]);
     assert.match(reply.steps[0].detail, /2 passed/);
 
+    // A command allowed for the session passes in later turns. Edits never offer that.
+    if (provider !== "copilot") {
+      await agent("prompt", { body: "work", access: "ask" });
+      const again = await approval();
+      assert.equal(again.repeats, true);
+      await agent("decide", { id: again.id, allow: false, always: true }, 409);
+      await agent("decide", { id: again.id, allow: true, always: true });
+      const change = await approval();
+      assert.equal(change.repeats, false);
+      await agent("decide", { id: change.id, allow: true, always: true }, 409);
+      await agent("decide", { id: change.id, allow: false });
+      await settle();
+      await work();
+      await agent("prompt", { body: "work", access: "ask" });
+      const next = await approval();
+      assert.equal(next.kind, "edit");
+      await agent("decide", { id: next.id, allow: false });
+      await settle();
+      assert.match((await work()).at(-1).body, /accept,decline$/);
+      await agent("disconnect");
+      await agent("connect", { provider, access: "ask" });
+      await settle();
+    }
+
     // Edits inside the project pass on their own. Codex leaves that to its sandbox, so it still asks here.
     await agent("prompt", { body: "work", access: "edit" });
     await agent("decide", { id: (await approval()).id, allow: false });

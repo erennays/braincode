@@ -36,6 +36,8 @@ pub struct Approval {
     pub title: String,
     pub detail: String,
     pub reason: Option<String>,
+    /// The same request can be allowed for the rest of the session.
+    pub repeats: bool,
     /// Private data the adapter needs for its reply.
     #[serde(skip)]
     pub token: Value,
@@ -56,12 +58,20 @@ struct Desk {
     forms: Vec<Form>,
     submissions: Vec<Submission>,
     waiting: Vec<Approval>,
+    /// Requests that the user allowed until the session ends. New turns keep them.
+    allowed: Vec<(String, String)>,
     track_reviews: bool,
     reviews: Vec<Step>,
     answers: Vec<(Value, bool)>,
 }
 
 impl Desk {
+    fn allows(&self, approval: &Approval) -> bool {
+        self.allowed
+            .iter()
+            .any(|(title, detail)| *title == approval.title && *detail == approval.detail)
+    }
+
     fn record(&mut self, approval: Approval, allow: bool) {
         if self.track_reviews {
             self.reviews.push(Step {
@@ -120,7 +130,11 @@ impl Control {
         if desk.waiting.iter().any(|a| a.id == approval.id) {
             return false;
         }
-        desk.waiting.push(approval);
+        if approval.repeats && desk.allows(&approval) {
+            desk.record(approval, true);
+        } else {
+            desk.waiting.push(approval);
+        }
         true
     }
 
@@ -198,12 +212,19 @@ impl Control {
         self.desk().waiting.clone()
     }
 
-    pub fn decide(&self, id: u64, allow: bool) -> bool {
+    pub fn decide(&self, id: u64, allow: bool, always: bool) -> bool {
         let mut desk = self.desk();
         let Some(index) = desk.waiting.iter().position(|a| a.id == id) else {
             return false;
         };
+        if always && !(allow && desk.waiting[index].repeats) {
+            return false;
+        }
         let approval = desk.waiting.remove(index);
+        if always {
+            let request = (approval.title.clone(), approval.detail.clone());
+            desk.allowed.push(request);
+        }
         desk.record(approval, allow);
         true
     }
@@ -501,6 +522,7 @@ mod tests {
             title: "Run".into(),
             detail: detail.into(),
             reason: None,
+            repeats: false,
             token: json!({"id": detail}),
         }
     }
@@ -510,8 +532,8 @@ mod tests {
         let control = Control::default();
         assert!(control.ask(request("a")) && control.ask(request("b")));
         let ids: Vec<_> = control.waiting().iter().map(|a| a.id).collect();
-        assert!(control.decide(ids[1], true));
-        assert!(!control.decide(ids[1], true));
+        assert!(control.decide(ids[1], true, false));
+        assert!(!control.decide(ids[1], true, false));
         assert_eq!(control.answers(), vec![(json!({"id": "b"}), true)]);
         control.refuse_all();
         assert_eq!(control.answers(), vec![(json!({"id": "a"}), false)]);

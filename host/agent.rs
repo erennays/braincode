@@ -97,6 +97,8 @@ enum Action {
     Decide {
         id: u64,
         allow: bool,
+        #[serde(default)]
+        always: bool,
     },
     Fresh {
         session: Option<String>,
@@ -1479,14 +1481,14 @@ fn dispatch_locked(
             s.control.submit(*id, answers)?;
             Ok(s.view(discovery))
         }
-        Action::Decide { id, allow } => {
+        Action::Decide { id, allow, always } => {
             let s = entry.ok_or(Error::Stale)?;
             if request
                 .profile
                 .as_deref()
                 .unwrap_or(s.status.provider.name())
                 != s.status.profile
-                || !s.control.decide(*id, *allow)
+                || !s.control.decide(*id, *allow, *always)
             {
                 return Err(Error::Stale);
             }

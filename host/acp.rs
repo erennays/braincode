@@ -599,6 +599,7 @@ impl Client {
             title: call["title"].as_str().unwrap_or_default().into(),
             detail,
             reason: (!paths.is_empty()).then(|| paths.join("\n")),
+            repeats: kind(call) == "command" && input["command"].is_string() && paths.is_empty(),
             token: json!({"id":id,"allow":allow,"reject":option(params, "reject_once"),
                 "step":call["toolCallId"]}),
         });

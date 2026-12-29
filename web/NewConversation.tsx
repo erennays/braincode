@@ -7,6 +7,7 @@ import { maxFiles, prepare } from "./fileData";
 import { firstTitle, projectDrafts, type FirstDraft } from "./firstDraft";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
+import { useMention } from "./Mention";
 import { ModelMenu } from "./ModelMenu";
 import { eligible, profileKey } from "./Profiles";
 import { checkout, Worktree } from "./Worktree";
@@ -94,6 +95,7 @@ export function NewConversation({ actions, projects, select, project, language, 
     } catch (cause) { fail(agentNotice(language, cause instanceof Error ? cause.message : "fileUnsupported")); }
     finally { setReading(false); }
   }
+  const mention = useMention({ project: project.id, folder: project.folder, language, draft: draft?.body ?? "", enabled: !!draft && !locked, edit: body => edit({ body }) });
   const title = firstTitle(draft?.body ?? "", draft?.files[0]?.name);
   return <section className="new-conversation">
     <h1>{tr ? project.name + " projesinde ne yapalım?" : "What shall we do in " + project.name + "?"}</h1>
@@ -119,10 +121,12 @@ export function NewConversation({ actions, projects, select, project, language, 
       <div className="composer" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
         {!!draft?.files.length && <HeldFiles files={draft.files} language={language}
           remove={locked ? undefined : key => edit({ files: draft.files.filter(f => f.key !== key) })} />}
-        <textarea autoFocus ref={input} aria-label={t.message} placeholder={t.message} maxLength={120000}
-          readOnly={locked} value={draft?.body ?? ""} onChange={e => edit({ body: e.target.value })}
+        {mention.menu}
+        <textarea autoFocus ref={input} {...mention.input} onSelect={mention.select} onBlur={mention.leave} aria-label={t.message} placeholder={t.message} maxLength={120000}
+          readOnly={locked} value={draft?.body ?? ""} onChange={e => { mention.change(); edit({ body: e.target.value }); }}
           onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void attach(e.clipboardData.files); } }}
           onKeyDown={e => {
+            if (mention.keyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey || matchMedia("(pointer: fine)").matches)) {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();

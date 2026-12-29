@@ -24,6 +24,7 @@ import {
   readOnlyUnverified, rememberModels, resolveChoice, resumeRoute, saveChoice, subagentSupported, trust, type Choice,
 } from "./agents";
 import type { Language } from "./language";
+import { useMention } from "./Mention";
 import { ApprovalCard } from "./Steps";
 import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provider, type Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -389,6 +390,8 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     edit: body => store.edit({ body }), plan: plan => pick({ ...choice, plan, access: "read" }),
     model: () => menu.current?.showPopover(),
   });
+  const mention = useMention({ project: state.project!, chat: state.chat!, folder, language, draft,
+    enabled: !locked && !unavailable && !queued && !preparing, edit: body => store.edit({ body }) });
   const refreshCommands = useEffectEvent(() => {
     if (session?.phase === "ready" && !pending && !queued) check();
   });
@@ -403,7 +406,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     refresh={() => void request({ type: "status" })} disabled={pending || busy || !!queued} />;
   return <>
     {!!live?.approvals.length && <ApprovalCard approvals={live.approvals} busy={pending} language={language}
-      decide={(id, allow) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow }); }} />}
+      repeats decide={(id, allow, always) => { void request({ type: "decide", profile: live.profile ?? live.provider, id, allow, always }); }} />}
     <form className="composer" data-drop={dropping} onSubmit={event => { event.preventDefault(); send(); }}
     onDragOver={event => {
       if (!canAttach || !event.dataTransfer.types.includes("Files")) return;
@@ -458,11 +461,11 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     </div>
     {!!files.length && <HeldFiles files={files} language={language}
       remove={canAttach ? key => keep(files.filter(file => file.key !== key)) : undefined} />}
-    {slash.menu}
-    <textarea {...slash.input} value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
-      readOnly={unavailable || busy || pending || queued === "connect"} onBlur={() => { slash.input.onBlur(); store.flush(); }}
+    {slash.menu || mention.menu}
+    <textarea {...slash.input} {...mention.input} onSelect={mention.select} onChange={event => { mention.change(); slash.input.onChange(event); }} value={draft} maxLength={120000} placeholder={t.message} aria-label={t.message}
+      readOnly={unavailable || busy || pending || queued === "connect"} onBlur={() => { slash.input.onBlur(); mention.leave(); store.flush(); }}
       onKeyDown={event => {
-        if (slash.keyDown(event)) return;
+        if (slash.keyDown(event) || mention.keyDown(event)) return;
         if (!unavailable && !locked && !queued && !preparing) history.recall(event);
         if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
         const other = event.ctrlKey || event.metaKey;

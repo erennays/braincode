@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post } from "./workspaceApi";
 
-const labels = {
+export const labels = {
   working: { en: "Working", tr: "Çalışıyor", icon: "clock" },
   approval: { en: "Approval", tr: "Onay", icon: "lock" },
   question: { en: "Question", tr: "Soru", icon: "chat" },
@@ -13,10 +13,10 @@ const labels = {
   failed: { en: "Failed", tr: "Hata", icon: "close" },
 } as const;
 type Status = keyof typeof labels;
-type Activity = Record<number, { message: number; status: Status }>;
+export type Activity = Record<number, { message: number; status: Status }>;
 
 export function useActivity(rendered: string) {
-  const [activity, set] = useState<Activity>({});
+  const [activity, set] = useState<Activity>();
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;

@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Session approvals, file names, alerts and the welcome screen — part 3, fifth slice
+
+**Allow for this session** is decided by the host, not by the agent's own permission memory, so it means the same for every provider: exactly the same command in the same folder, until the agent session ends. `Approval.repeats` marks the requests that offer it. Edits, network requests and ACP commands that name paths never do. The guard still runs before it.
+
+`web/Mention.tsx` completes a path after `@` and inserts plain text, which each agent resolves itself. `web/Alerts.tsx` compares consecutive activity answers and shows a note for conversations that are not open. It is not an operating system notification. The welcome screen uses the same discovery scan as the model menu and sends nothing to a provider.
+
 ## Continuing after a limit and staying awake — part 3, fourth slice
 
 A turn that ends with a usage limit no longer closes its agent when the reset time is known and at most a day away. The session stays `ready` with the error `quota` and `renews`, so the agent still has the work it did. `Pool::renew` resumes the queue head after the reset, only for sessions the user marked with `renew` or through the **Continue when the limit resets** setting (off by default, since it spends allowance). It checks every other window of the account first and stops after three continuations without a finished turn. The agent gets a note that its previous turn was interrupted; the stored message stays as written. Subagents, scheduled runs and restarts keep the old behavior: the queue stays paused.

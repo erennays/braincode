@@ -439,6 +439,8 @@ impl Client {
                             title: p["cwd"].as_str().unwrap_or(&self.folder).into(),
                             detail: command.into(),
                             reason: (!reason.is_empty()).then(|| reason.join("\n")),
+                            // Network access is asked separately and stays a one-time answer.
+                            repeats: host.is_none(),
                             token: json!({"id":packet["id"],"step":item}),
                         })
                 }
@@ -450,6 +452,7 @@ impl Client {
                             title: p["grantRoot"].as_str().unwrap_or(title).into(),
                             detail: detail.clone(),
                             reason: p["reason"].as_str().map(str::to_owned),
+                            repeats: false,
                             token: json!({"id":packet["id"],"step":item}),
                         })
                     })

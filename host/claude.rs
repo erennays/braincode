@@ -297,6 +297,7 @@ impl Client {
             title,
             detail,
             reason: (!reason.is_empty()).then(|| reason.join("\n")),
+            repeats: kind == "command",
             token: json!({"id":id,"input":input,"step":request["tool_use_id"]}),
         }) {
             Ok(())

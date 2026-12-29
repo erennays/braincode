@@ -113,8 +113,8 @@ export function StepGroup({ steps, language }: { steps: Step[]; language: Langua
   </details>;
 }
 
-export function ApprovalCard({ approvals, busy, language, decide }: {
-  approvals: Approval[]; busy: boolean; language: Language; decide: (id: number, allow: boolean) => void;
+export function ApprovalCard({ approvals, busy, language, decide, repeats }: {
+  approvals: Approval[]; busy: boolean; language: Language; decide: (id: number, allow: boolean, always?: boolean) => void; repeats?: boolean;
 }) {
   const a = agentCopy[language];
   const [first] = approvals;
@@ -126,6 +126,7 @@ export function ApprovalCard({ approvals, busy, language, decide }: {
     {first.reason && <p>{reveal(first.reason)}</p>}
     <div key={"answer" + first.id} className="form-buttons">
       <button type="button" disabled={busy} onClick={() => decide(first.id, false)}>{a.refuse}</button>
+      {repeats && first.repeats && <button type="button" disabled={busy} title={a.alwaysHint} onClick={() => decide(first.id, true, true)}>{a.always}</button>}
       <button type="button" className="primary" disabled={busy} onClick={() => decide(first.id, true)}>{a.allow}</button>
     </div>
   </section>;

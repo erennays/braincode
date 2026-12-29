@@ -19,7 +19,7 @@ export type Step = {
 };
 export type AttachmentInfo = { id: number; name: string; mime: string };
 export type Attachment = { name: string; mime: string; data: string };
-export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null };
+export type Approval = { id: number; kind: Kind; title: string; detail: string; reason: string | null; repeats?: boolean };
 export type Access = "read" | "ask" | "edit";
 export type Snapshot = Selection & {
   objective?: { text: string; paused: boolean } | null;
@@ -181,7 +181,7 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "fresh"; session?: string | null }
   | { type: "status" | "rescan" | "disconnect" | "cancel" }
   | { type: "connect"; provider: Provider; access: Access }
-  | { type: "decide"; id: number; allow: boolean }
+  | { type: "decide"; id: number; allow: boolean; always?: boolean }
   | { type: "prompt"; draft_version?: number; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>

@@ -22,6 +22,7 @@ import { openEditor, post, type ProjectAction, type MessageHit, type Chat, lastS
 import { workspaceCopy } from "./workspaceCopy";
 import { useAppearance } from "./Appearance";
 import { appendDraft, draftReady, emptyDraft, reloadDraft } from "./drafts";
+import { Welcome } from "./Welcome";
 import { Composer } from "./Composer";
 import { LabelEditor, LabelText, labelChoices, useLabels } from "./Labels";
 import { byActivity, useSidebarSettings, visibleProject } from "./SidebarSettings";
@@ -648,6 +649,7 @@ export function Workspace({ language, host, languageControl }: {
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
+      alerts={appearance.settings.alerts} open={[state, secondary, beside ? side : undefined].flatMap(view => view?.chat ? [view.chat] : [])}
       menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
     {palette && state && <Palette language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
         close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
@@ -703,6 +705,7 @@ export function Workspace({ language, host, languageControl }: {
         {!modal && alert}
         {!state && !error && <div className="loading">{t.loading}</div>}
         {firstRun && <section className="setup" aria-label={t.add}>
+          <Welcome language={language} />
           <ProjectForm kind="add" text={t} state={state} run={run} inline busy={busy} />
         </section>}
         {!firstRun && !project && state && <div className="start">
