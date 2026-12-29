@@ -4,7 +4,7 @@ import { diffRows } from "./SideDiff";
 import { fileEdit } from "./fileEdit";
 import { quoted } from "./Quote";
 import { positions } from "./find";
-import { shortcutOf } from "./shortcuts";
+import { applies, combination, conflicts, original, parseBindings, replaceBindings, shortcutOf } from "./shortcuts";
 import { searchSettings } from "./settingsIndex";
 import { closed, closeTab, openTab, parsePanels, prunePanels, sideChat } from "./panels";
 import { eligible } from "./Bulk";
@@ -431,4 +431,26 @@ test("only news from other conversations raises an alert", () => {
   const before = { 1: { message: 4, status: "working" }, 2: { message: 6, status: "finished" } } as const;
   expect(fresh(before, { 1: { message: 4, status: "finished" }, 2: { message: 6, status: "finished" } })).toEqual([1]);
   expect(fresh(before, { 1: { message: 4, status: "working" }, 2: { message: 9, status: "finished" } })).toEqual([2]);
+});
+
+test("device bindings reject damaged maps, move keys, respect focus and reset", () => {
+  const key = { key: "F8", code: "F8", ctrlKey: false, altKey: false, metaKey: false, shiftKey: false };
+  const binding = { id: "usage", keys: "F8", when: "idle" } as const;
+  const composer = { ...binding, id: "theme", when: "composer" } as const;
+  expect(conflicts(binding, composer)).toBe(false);
+  expect(conflicts(binding, { ...composer, when: "panel" })).toBe(true);
+  expect(applies("composer", { composer: true, typing: true, terminal: false, panel: false })).toBe(true);
+  expect(applies("idle", { composer: false, typing: true, terminal: true, panel: true })).toBe(false);
+  for (const rows of [null, [binding, binding], [{ ...binding, keys: "a" }], [{ ...binding, when: "unknown" }]]) {
+    expect(parseBindings({ version: 1, rows })).toBe(original);
+  }
+  expect(parseBindings({ rows: [] })).toBe(original);
+  expect(combination({ ...key, key: "ş", ctrlKey: true }, false)).toBe("Mod Ş");
+  try {
+    replaceBindings(parseBindings({ version: 1, rows: [binding, composer] }));
+    expect(shortcutOf(key)).toBe("usage");
+    replaceBindings([{ ...binding, id: "palette" }]);
+    expect(shortcutOf(key)).toBe("palette");
+  } finally { replaceBindings(original); }
+  expect(shortcutOf(key)).toBeUndefined();
 });

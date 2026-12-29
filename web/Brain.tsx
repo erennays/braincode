@@ -1,3 +1,4 @@
+import { shortcutOf, withKeys } from "./shortcuts";
 import { useEffect, useRef, useState } from "react";
 import { restoreError, type Moved } from "./BrainRecovery";
 import { Icon } from "./Icon";
@@ -204,7 +205,7 @@ export function BrainPanel({ selection, project, language, stamp, reviewer, open
     });
   }
   return <section className="brain brain-panel" onKeyDown={e => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+    if (shortcutOf(e) === "save") { e.preventDefault(); save(); }
   }}>
     <fieldset disabled={busy}>
       {vault === null && <Connection selection={selection} language={language} brain={brain} />}
@@ -233,7 +234,7 @@ export function BrainPanel({ selection, project, language, stamp, reviewer, open
                 setNote({ ...note, text: v.content! }); setPreview(false); setMessage(t.git);
               });
             }}>{t.restore}</button>}
-            <button type="button" disabled={!dirty} onClick={save}>{t.save}</button>
+            <button type="button" title={withKeys(t.save, "save")} disabled={!dirty} onClick={save}>{t.save}</button>
             <button type="button" className="primary" disabled={!reviewer?.ready || !note.text.trim()} title={reviewer?.ready ? undefined : t.ready} onClick={() => {
               if (reviewer?.attached && !confirm(t.replace)) return;
               reviewer?.review(note.text);

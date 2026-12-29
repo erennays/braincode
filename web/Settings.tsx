@@ -11,7 +11,8 @@ import { DevicePanel } from "./Pairing";
 import { HostPreferences } from "./Preferences";
 import { Profiles } from "./Profiles";
 import { searchSettings, sections, settings, type Section, type Setting } from "./settingsIndex";
-import { keysOf, shortcutList, shortcutNames } from "./shortcuts";
+import { ShortcutEditor } from "./ShortcutEditor";
+import type { Command } from "./Palette";
 import type { useSidebarSettings } from "./SidebarSettings";
 import { SkillInventory } from "./Slash";
 import type { Action, Chat, Project, Selection, Snapshot } from "./workspaceApi";
@@ -38,6 +39,7 @@ const copy = {
 };
 
 export type SettingsProps = {
+  commands: Command[];
   language: Language; initial?: Section; target?: Setting; close: () => void; locked: boolean; alert: ReactNode;
   editors: string[]; editor?: string; chooseEditor: (id: string) => void;
   languageControl: ReactNode; updates: ReactNode;
@@ -165,10 +167,7 @@ export function Settings(props: SettingsProps) {
         {select("follow", [["steer", t.steer], ["queue", t.queue]])}
         {toggle("wrap")}{toggle("alerts")}{toggle("titles")}
       </div>;
-      case "shortcuts": return <Block id="shortcuts" language={language}><div className="set-group shortcut-list">
-        {[...shortcutList, "jump" as const].map(name => <div className="set-row" key={name}>
-          <span>{shortcutNames[language][name]}</span><kbd>{keysOf(name)}</kbd></div>)}
-      </div></Block>;
+      case "shortcuts": return <Block id="shortcuts" language={language}><ShortcutEditor commands={props.commands} language={language} /></Block>;
       case "accounts": return <Block id="profiles" language={language}><Profiles language={language} projects={projects} /></Block>;
       case "skills": return <Block id="skills" language={language}>{project
         ? <SkillInventory key={project.id + project.folder} project={project} language={language} /> : <p>{t.project}</p>}</Block>;

@@ -73,3 +73,18 @@
 .set-block .settings-form { gap: 14px; }
 .set-block .settings-form > button { justify-self: start; }
 .set-block .set-group { margin: 0; }
+.binding-tools, .binding, .binding-options > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.binding-tools { margin-bottom: 12px; }
+.settings-view .binding-tools input { margin: 0; flex: 1; }
+.bindings button { padding: 5px 7px; font-size: 13px; border-radius: 6px; }
+.binding > span { min-width: min(155px, 100%); }
+.binding-options { display: grid; justify-items: end; }
+.binding-options button { flex-wrap: wrap; }
+.binding-options button:last-child { font-size: 18px; color: var(--muted); }
+.recording { flex-basis: 100%; background: var(--panel); border-radius: 8px; padding: 12px; margin: 0; }
+.recording small { flex-basis: 100%; color: var(--error); }
+@media (max-width: 720px) {
+  .binding > span { flex-basis: 100%; }
+  .binding-options { justify-items: start; }
+  .binding-options:empty { display: none; }
+}

@@ -44,7 +44,7 @@ function call<T>(project: Project, action: object) {
   return post<T>("terminal", { project: project.id, chat: project.chat, action });
 }
 
-const leaves = (event: Parameters<typeof shortcutOf>[0]) => ["terminal", "panel"].includes(String(shortcutOf(event)));
+const leaves = (event: Parameters<typeof shortcutOf>[0]) => shortcutOf(event) !== undefined;
 
 
 /** Remembers which terminals a project shows, for this window only. */
@@ -93,7 +93,6 @@ function View({ project, id, language, visible, focused, focus, fail, attach }: 
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    // These two leave the terminal, so the shell must not receive them.
     term.attachCustomKeyEventHandler(event => !leaves(event));
     term.open(element);
     const colors = new MutationObserver(() => { term.options.theme = palette(); });

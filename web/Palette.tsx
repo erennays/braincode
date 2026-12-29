@@ -21,7 +21,7 @@ const copy = {
 };
 
 export type Command = { id: string; name: string; words?: string; keys?: Shortcut; run: () => void };
-type Item = { id: string; label: ReactNode; detail?: string; keys?: Shortcut; run: () => void };
+type Item = { id: string; label: ReactNode; detail?: string; keys?: string; run: () => void };
 type Found = { files: boolean; query: string } & ({ items: Item[]; more: boolean } | { failed: true });
 
 export type PaletteProps = {
@@ -90,7 +90,7 @@ export function Palette(props: PaletteProps) {
   const groups: { name: string; items: Item[] }[] = [];
   if (files) groups.push({ name: t.files, items: needle ? results : [] });
   else {
-    const actions = { name: t.actions, items: pick(commands, item => item.name, item => item.words ?? "").map(item => ({ ...item, label: item.name })) };
+    const actions = { name: t.actions, items: pick(commands, item => item.name, item => item.words ?? "").map(item => ({ ...item, keys: item.keys ?? item.id, label: item.name })) };
     const recent = [...chats].sort((a, b) => b.activity - a.activity || b.id - a.id);
     if (!needle) groups.push({ name: t.recent, items: recent.filter(chat => chat.id !== props.current).slice(0, 5).map(chatItem) }, actions);
     else groups.push(actions, { name: t.chats, items: pick(recent, chat => chat.title).slice(0, 8).map(chatItem) },
@@ -147,7 +147,7 @@ export function Palette(props: PaletteProps) {
               onPointerMove={() => { if (place !== active) move(place); }} onClick={() => run(item)}>
               <span className="truncate">{item.label}</span>
               {item.detail && <small className="truncate">{item.detail}</small>}
-              {item.keys && <kbd>{keysOf(item.keys)}</kbd>}
+              {item.keys && keysOf(item.keys) && <kbd>{keysOf(item.keys)}</kbd>}
             </div>;
           })}
         </div>)}

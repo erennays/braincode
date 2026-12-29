@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import { openIn } from "./editors";
 import { fileEdit } from "./fileEdit";
 import { Markdown } from "./Reply";
-import { shortcutOf } from "./shortcuts";
+import { shortcutOf, withKeys } from "./shortcuts";
 import { openEditor, post, type Project } from "./workspaceApi";
 import "./files.css";
 
@@ -161,7 +161,7 @@ export function Files({ project, language, editor, visible, target, attach, save
       <textarea className="file-edit" autoFocus spellCheck={false} dir="ltr" aria-label={path} value={edit.text} readOnly={saving}
         onChange={event => change({ ...edit, text: event.target.value })}
         onKeyDown={event => {
-          if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+          if (shortcutOf(event) === "save") {
             event.preventDefault();
             void save();
           } else if (event.key === "Escape" && !shortcutOf(event)) {
@@ -174,7 +174,7 @@ export function Files({ project, language, editor, visible, target, attach, save
       <div className="file-bar file-foot">
         <small className="truncate">{edit.text !== fileEdit(edit.before).text ? t.unsaved : ""}</small>
         <button className="secondary" disabled={saving} onClick={leave}>{t.cancel}</button>
-        <button className="primary" disabled={saving || edit.text === fileEdit(edit.before).text} title="Ctrl S" onClick={() => void save()}>{t.save}</button>
+        <button className="primary" disabled={saving || edit.text === fileEdit(edit.before).text} title={withKeys(t.save, "save")} onClick={() => void save()}>{t.save}</button>
       </div>
     </>}
     <div className="file-scroll" ref={list} hidden={!!edit}>

@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Device shortcuts — D3 A
+
+Settings shares the available palette actions. Versioned bindings include local save and desktop jumps. Default shell passthrough is explicit. Changing a project command invalidates its binding because action IDs can be reused. No schema change. Next is theme creation.
+
 ## GitHub review corrections — D2
 
 A definite refusal by GitHub (403, 404, 405, 409, 410, 422, missing sign-in or rate limit) is reported as refused, not uncertain. Only failures that may have reached GitHub stay uncertain. Descriptions and comments hide HTML comments outside code. The list, detail, timeline and code views were read in Chrome against a public repository. No live write was made. Next is part D3: shortcuts, themes and usage.

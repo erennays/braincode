@@ -122,3 +122,18 @@ export const workspaceCopy = {
     missing: "Klasöre erişilemiyor. Proje klasörünü düzenle veya klasörü geri getirdikten sonra yenile.",
   },
 };
+
+export function failure(error: unknown, t: typeof workspaceCopy.en, program = "") {
+  const key = error instanceof Error ? error.message : "";
+  if (key === "worktree") return t.worktree;
+  if (key === "linkedChat") return t.linked;
+  if (key === "unsavedDraft") return t.unsavedDraft;
+  if (key === "pendingDrafts") return t.pendingDrafts;
+  if (key === "terminalOpen") return t.terminalOpen;
+  if (key === "running") return t.running;
+  if (key === "editor") return t.editorFailed.replace("#", program);
+  if (key === "newerDatabase" || key === "backupFailed" || key === "upgradeFailed") return t[key];
+  if (key === "folder") return t.folderError;
+  if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale" || key === "forbidden") return t[key];
+  return t.offline;
+}

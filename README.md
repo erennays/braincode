@@ -260,7 +260,7 @@ Press Ctrl+K to search actions, conversations, projects, settings and saved mess
 
 Press Ctrl+P to open a file of the current project by name. Separate parts of the path with spaces. Hidden and build folders are left out. Press Ctrl+F to find text in the open conversation. Case, accents and the difference between dotted and dotless i are ignored. Folded steps are not searched.
 
-Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the desktop app, Ctrl+1 to Ctrl+9 open the conversations of the sidebar in the order shown. While the terminal has the focus, keys go to the shell, except Ctrl+J and Ctrl+Alt+B.
+Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the desktop app, Ctrl+1 to Ctrl+9 open the conversations of the sidebar in the order shown. These are defaults. Search by action or press a combination in the filter. Select a binding or Add, press new keys, choose when it applies and save. Escape cancels. Moving a conflict removes the overlapping assignment. Reset a row or restore all defaults on this device. By default only the terminal and panel toggles leave the shell. Use Terminal focused for other shell overrides. The browser or operating system may reserve keys.
 
 ## Read and answer a conversation
 
