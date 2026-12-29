@@ -6,7 +6,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::Read,
+    io::{Read, Write as _},
     path::{Path, PathBuf},
 };
 
@@ -235,6 +235,79 @@ fn view(input: Request) -> Result<View> {
             .then_with(|| a.path.cmp(&b.path))
     });
     Ok(View::List { entries, limited })
+}
+
+/// Two copies of the largest file, with room for JSON escapes.
+pub const MAX_WRITE: usize = 4 * 1024 * 1024;
+
+#[derive(Deserialize)]
+pub struct Write {
+    project: i64,
+    chat: Option<i64>,
+    folder: String,
+    path: String,
+    /// What the editor showed first. A file that no longer matches is left alone.
+    before: String,
+    text: String,
+}
+
+fn save(input: Write) -> Result<()> {
+    let root = project_root(input.project, input.chat, &input.folder)?;
+    let file = resolve(&root, &input.path)?;
+    if input.text.len() as u64 > PREVIEW_LIMIT || input.text.contains('\0') {
+        return Err(Error::Invalid);
+    }
+    let same = || matches!(preview(&file), Ok(View::Text { text }) if text == input.before);
+    if !same() {
+        return Err(Error::Stale);
+    }
+    replace(&file, &input.text, || Ok(same()))
+}
+
+/// Writes a finished copy beside the file, so a full disk cannot leave half of it.
+/// `unchanged` runs again right before the copy takes the place of the file.
+pub(crate) fn replace(
+    target: &Path,
+    text: &str,
+    unchanged: impl FnOnce() -> Result<bool>,
+) -> Result<()> {
+    let permissions = target.metadata().map_err(|_| Error::Folder)?.permissions();
+    if permissions.readonly() {
+        return Err(Error::Forbidden);
+    }
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let temp = target.with_file_name(format!(
+        ".braincode-{:016x}.tmp",
+        getrandom::u64().map_err(|_| Error::Storage)?
+    ));
+    let mut file = options.open(&temp).map_err(|_| Error::Folder)?;
+    let result = (|| {
+        file.write_all(text.as_bytes())
+            .and_then(|_| file.set_permissions(permissions))
+            .and_then(|_| file.sync_all())
+            .map_err(|_| Error::Storage)?;
+        drop(file);
+        if !unchanged()? {
+            return Err(Error::Stale);
+        }
+        fs::rename(&temp, target).map_err(|_| Error::Folder)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
+}
+
+pub async fn write(Json(input): Json<Write>) -> Result<Json<bool>> {
+    tokio::task::spawn_blocking(move || save(input).map(|()| Json(true)))
+        .await
+        .map_err(|_| Error::Storage)?
 }
 
 pub async fn handle(Json(input): Json<Request>) -> Result<Json<View>> {

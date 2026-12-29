@@ -30,6 +30,7 @@ import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { Usage } from "./Usage";
 import { InfoCard } from "./InfoCard";
+import { chosenEditor, editorName, openIn } from "./editors";
 import { ProjectBadge } from "./Badge";
 import { Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
@@ -51,7 +52,7 @@ function checkDraft(action: Action, chat: number | null | undefined) {
   }
 }
 
-function failure(error: unknown, t: Text) {
+function failure(error: unknown, t: Text, program = "") {
   const key = error instanceof Error ? error.message : "";
   if (key === "worktree") return t.worktree;
   if (key === "linkedChat") return t.linked;
@@ -59,7 +60,7 @@ function failure(error: unknown, t: Text) {
   if (key === "pendingDrafts") return t.pendingDrafts;
   if (key === "terminalOpen") return t.terminalOpen;
   if (key === "running") return t.running;
-  if (key === "editor") return t.editorFailed;
+  if (key === "editor") return t.editorFailed.replace("#", program);
   if (key === "newerDatabase" || key === "backupFailed" || key === "upgradeFailed") return t[key];
   if (key === "folder") return t.folderError;
   if (key === "invalid" || key === "storage" || key === "duplicate" || key === "stale" || key === "forbidden") return t[key];
@@ -125,6 +126,7 @@ export function Workspace({ language, host, languageControl }: {
   const [committing, setCommitting] = useState(false);
   /** Counts closed dialogs, because Settings can change what an open panel shows. */
   const [settled, settle] = useState(0);
+  const [editorChoice, setEditorChoice] = useState(() => readDevice("editor"));
   const [trail, setTrail] = useState<Trail>({ items: [], at: -1 });
   const [creating, setCreating] = useState<number>();
   const [firstSend, setFirstSend] = useState<number>();
@@ -152,6 +154,8 @@ export function Workspace({ language, host, languageControl }: {
   const root = state?.projects.find(p => p.id === state.project);
   const project = root && chat?.folder ? { ...root, folder: chat.folder, chat: chat.id } : root;
   const panel = usePanel(chat ? String(chat.id) : root && "p" + root.id);
+  const editor = chosenEditor(state?.editors ?? [], editorChoice);
+  const chooseEditor = (id: string) => { setEditorChoice(id); writeDevice("editor", id); };
   const infoShown = roomy ? info : peek;
   function showInfo(shown: boolean) {
     if (!roomy) return setPeek(shown);
@@ -437,7 +441,7 @@ export function Workspace({ language, host, languageControl }: {
     ? labelFilter.value : "";
   const chats = filter ? projectChats.filter(c => tags.labels[c.id]?.includes(filter)) : projectChats;
   const alert = error && <div className="problem" role="alert">
-    {failure(error, t)} <button onClick={() => run({ type: "load" })}>{t.refresh}</button>
+    {failure(error, t, editor && editorName(editor, language))} <button onClick={() => run({ type: "load" })}>{t.refresh}</button>
   </div>;
   const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
   const addChat = <button className="primary" disabled={!state?.available || busy} onClick={() => newChat()}>
@@ -462,6 +466,7 @@ export function Workspace({ language, host, languageControl }: {
             }
             void run(action, { project: owner.id, chat: id });
           }}
+          quote={text => { if (!appendDraft(id, text)) setError(new Error("invalid")); }}
           highlight={primary ? highlight : undefined} />
         <Composer firstSend={firstSend === id} consumed={() => setFirstSend(undefined)} actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} busy={busy}
           visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
@@ -545,7 +550,9 @@ export function Workspace({ language, host, languageControl }: {
         ...(["files", "changes", "pull", "brain", "agents", "side"] as const).filter(name => !reasons[name])
           .map(name => ({ id: name, name: names[name], words: name + " panel git diff", run: () => choose(name) })),
         ...(state?.repository ? [{ id: "commit", name: t.commit, words: "git kaydet", run: () => openGit(true) }] : []),
-        ...(state?.editor ? [{ id: "editor", name: t.editor, run: () => { openEditor(project).catch(() => setError(new Error("editor"))); } }] : []),
+        ...(state?.editors ?? []).map(id => ({ id: "editor-" + id, name: openIn(id, language), words: "editor düzenleyici klasör folder", run: () => {
+          openEditor(project, id).catch(() => setError(new Error("editor")));
+        } })),
       ] : []),
       ...(chat ? [
         { id: "find", name: label.find, words: "search ara", keys: "find" as const, run: commands.find },
@@ -574,7 +581,7 @@ export function Workspace({ language, host, languageControl }: {
     if (!project || !state) return null;
     switch (surfaceOf(tab)) {
       case "terminal": return <TerminalPanel project={project} language={language} visible={visible} attach={attach} />;
-      case "files": return <Files project={project} language={language} visible={visible} attach={attach} editor={state.editor} target={fileTarget} />;
+      case "files": return <Files project={project} language={language} visible={visible} attach={attach} saved={() => tick(n => n + 1)} editor={editor} target={fileTarget} />;
       case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
         committing={committing} committed={() => setCommitting(false)} />;
       case "pull": return <PullPanel project={project} language={language} />;
@@ -735,8 +742,8 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
       </main>
       {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} project={project}
-        repository={state.repository} editor={state.editor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
-        openGit={openGit} />}
+        repository={state.repository} editors={state.editors} editor={editor} chooseEditor={chooseEditor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
+        openGit={openGit} changed={() => void refreshIdle()} />}
       </div>
       {project && drawerOpen && <Suspense fallback={<small>{t.loading}</small>}>
         <TerminalPanel key={project.id + project.folder} project={project} language={language} hide={() => setTerminal(undefined)}
@@ -760,6 +767,7 @@ export function Workspace({ language, host, languageControl }: {
     </ContextMenu>}
     {modal === "settings" && state && <Suspense>
       <Settings language={language} initial={section.section} target={section.setting} close={() => { closeModal(); setError(undefined); }} locked={updates.installing || busy} alert={alert}
+        editors={state.editors} editor={editor} chooseEditor={chooseEditor}
         languageControl={languageControl} updates={updates.settings} appearance={appearance} sidebar={sidebar}
         state={state} project={project} projects={active} chats={activeChats} emptyProjects={active.filter(p => !populated.has(p.id))}
         archived={archived} archivedChats={archivedChats} run={run} restore={(target, action) => void elsewhere(target, action)}

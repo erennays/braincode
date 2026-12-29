@@ -4,6 +4,7 @@ import { defaults, type useAppearance } from "./Appearance";
 import { Automation } from "./Automation";
 import { BrainSettings } from "./Brain";
 import { ProjectForm, type Run } from "./Dialogs";
+import { editorName } from "./editors";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { DevicePanel } from "./Pairing";
@@ -22,6 +23,7 @@ const copy = {
     discard: "Close settings and lose what you typed?", local: "These choices apply to this device.", reset: "Restore defaults",
     system: "System", dark: "Dark", light: "Light", paper: "Paper", linen: "Linen", black: "Black", charcoal: "Charcoal", slate: "Slate",
     mono: "Monospace", auto: "Automatic", h12: "12 hours", h24: "24 hours", empty: "Empty projects", show: "Show", hide: "Hide", usual: "Default",
+    normal: "Normal", wide: "Wide", full: "Full width",
     project: "Open a project first to see its skills.",
   },
   tr: {
@@ -29,12 +31,14 @@ const copy = {
     discard: "Ayarlar kapansın mı? Yazdıkların kaybolacak.", local: "Bu seçimler yalnızca bu cihazda geçerli.", reset: "Varsayılanlara dön",
     system: "Sistem", dark: "Koyu", light: "Açık", paper: "Kâğıt", linen: "Keten", black: "Siyah", charcoal: "Kömür", slate: "Arduvaz",
     mono: "Eş aralıklı", auto: "Otomatik", h12: "12 saat", h24: "24 saat", empty: "Boş projeler", show: "Göster", hide: "Gizle", usual: "Varsayılan",
+    normal: "Normal", wide: "Geniş", full: "Tam genişlik",
     project: "Becerileri görmek için önce bir proje aç.",
   },
 };
 
 export type SettingsProps = {
   language: Language; initial?: Section; target?: Setting; close: () => void; locked: boolean; alert: ReactNode;
+  editors: string[]; editor?: string; chooseEditor: (id: string) => void;
   languageControl: ReactNode; updates: ReactNode;
   appearance: ReturnType<typeof useAppearance>; sidebar: ReturnType<typeof useSidebarSettings>;
   state: Snapshot; project?: Project; projects: Project[]; chats: Chat[]; emptyProjects: Project[];
@@ -93,7 +97,7 @@ export function Settings(props: SettingsProps) {
     if (locked || (dialog.current?.querySelector("[data-draft=true]") && !confirm(t.discard))) return;
     close();
   }
-  function select(name: "mode" | "dark" | "light" | "font" | "clock", options: [value: string, label: string][]) {
+  function select(name: "mode" | "dark" | "light" | "font" | "clock" | "size" | "measure", options: [value: string, label: string][]) {
     return <Row id={name} language={language}>
       <select id={"input-" + name} name={name} value={appearance.settings[name]} onChange={e => appearance.change({ [name]: e.target.value })}>
         {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -114,6 +118,11 @@ export function Settings(props: SettingsProps) {
         <div className="set-group">
           <Row id="language" language={language}>{props.languageControl}</Row>
           {select("clock", [["auto", t.auto], ["12", t.h12], ["24", t.h24]])}
+          {!!props.editors.length && <Row id="editor" language={language}>
+            <select id="input-editor" value={props.editor} onChange={e => props.chooseEditor(e.target.value)}>
+              {props.editors.map(id => <option key={id} value={id}>{editorName(id, language)}</option>)}
+            </select>
+          </Row>}
         </div>
         <div className="set-group"><Row id="root" language={language} wide>
           <ProjectForm key={state.root} kind="root" text={w} state={state} run={run} /></Row></div>
@@ -148,7 +157,11 @@ export function Settings(props: SettingsProps) {
           </div>)}
         </div></>}
       </>;
-      case "chat": return <div className="set-group">{toggle("wrap")}</div>;
+      case "chat": return <div className="set-group">
+        {select("size", ["13", "14", "15", "16", "18"].map(value => [value, value + " px" + (value === defaults.size ? " · " + t.usual : "")]))}
+        {select("measure", [["normal", t.normal], ["wide", t.wide], ["full", t.full]])}
+        {toggle("wrap")}
+      </div>;
       case "shortcuts": return <Block id="shortcuts" language={language}><div className="set-group shortcut-list">
         {[...shortcutList, "jump" as const].map(name => <div className="set-row" key={name}>
           <span>{shortcutNames[language][name]}</span><kbd>{keysOf(name)}</kbd></div>)}

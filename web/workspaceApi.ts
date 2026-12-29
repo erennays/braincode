@@ -28,7 +28,7 @@ export type Snapshot = Selection & {
   chats: Chat[];
   available: boolean;
   repository: boolean;
-  editor: boolean;
+  editors: string[];
   messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; seconds?: number; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
@@ -74,8 +74,8 @@ export function lastSelection(): Selection {
   return { project: null, chat: null };
 }
 
-export const openEditor = (project: Project, path?: string) =>
-  post<true>("editor", { project: project.id, chat: project.chat, folder: project.folder, path });
+export const openEditor = (project: Project, editor: string, path?: string) =>
+  post<true>("editor", { project: project.id, chat: project.chat, folder: project.folder, editor, path });
 
 export type MessageHit = {
   id: number;

@@ -429,6 +429,10 @@ async fn routes(
         )
         .route("/api/brain", post(brain::handle))
         .route("/api/files", post(files::handle))
+        .route(
+            "/api/files/write",
+            post(files::write).layer(DefaultBodyLimit::max(files::MAX_WRITE)),
+        )
         .route("/api/git", post(git::handle))
         .route("/api/github", post(github::handle))
         .route("/api/github/source", post(github::source))

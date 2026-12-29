@@ -27,3 +27,13 @@
 [data-wrap] .source-lines { min-width: 0; }
 [data-wrap] .source-lines button { flex: none; align-items: start; }
 [data-wrap] .source-lines code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.file-panel [hidden] { display: none; }
+.file-bar [aria-pressed=true] { color: var(--accent); }
+.file-edit { flex: 1; min-height: 0; max-height: none; resize: none; field-sizing: fixed; padding: 10px 14px; font: 13px/1.65 var(--mono); tab-size: 4; white-space: pre; overflow: auto; }
+[data-wrap] .file-edit { white-space: pre-wrap; }
+.file-foot :is(.primary, .secondary) { flex: none; min-height: 32px; padding: 0 13px; border-radius: 8px; }
+.file-problem { padding: 8px 14px; color: var(--error); font-size: 13px; }
+.file-problem button { text-decoration: underline; padding-inline: 6px; }
+.file-markdown { padding: 8px 14px 24px; }
+.file-markdown p { padding: 0; }
+@media (max-width: 800px) { .file-edit { font-size: 16px; } }

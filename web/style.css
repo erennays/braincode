@@ -34,6 +34,8 @@
   --error: #ffaaa7;
   --primary: #2a5bd0;
   --primary-hover: #214fbf;
+  --text: 14px;
+  --measure: 640px;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", monospace;
   color: var(--ink);
   background: var(--canvas);

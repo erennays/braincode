@@ -248,6 +248,10 @@ Press Ctrl+P to open a file of the current project by name. Separate parts of th
 
 Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the desktop app, Ctrl+1 to Ctrl+9 open the conversations of the sidebar in the order shown. While the terminal has the focus, keys go to the shell, except Ctrl+J and Ctrl+Alt+B.
 
+## Read and answer a conversation
+
+Select text in a reply and choose **Quote** to add it to your message. In a wide window, short lines at the left edge stand for the messages you sent. Hover to read one and select it to jump there. Text size and conversation width are in **Settings → Conversation**.
+
 ## Settings
 
 Open **Settings** from the sidebar or the welcome screen. Sections are listed on the left. Search covers every setting by name and description in English and Turkish. Settings asks before it closes with text you have not saved.
@@ -340,7 +344,9 @@ Only connect trusted executables to trusted projects. The agent starts in the se
 
 Open the side panel from the header and choose **Files** to browse the active folder. Search matches file names and the first matching line of eligible text files beneath the displayed folder. Hidden entries and common build folders are optional. The viewer skips symbolic links and version control metadata. It previews UTF-8 text up to 256 KiB per file. Searches scan up to 10,000 entries and 16 MiB of eligible contents, with up to 2,000 results.
 
-Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached. The viewer is read-only.
+Choose a line number, then Shift-click another to select a range. In a conversation, **Add to draft** inserts a relative file reference and line numbers. File contents are not automatically attached.
+
+Markdown files open formatted, with a button for the source. Choose the pencil to edit a text file and Ctrl+S to save. If the file changed on disk after you opened it, BrainCode keeps your text and does not overwrite the file. Unsaved text survives a reload of the window. Files that mix Windows and Unix line endings open read-only.
 
 Choose **More actions → Project color** to mark a project folder in the sidebar. Choose **Use default** to clear the color. Projects sharing a folder keep independent colors on this device.
 
@@ -348,7 +354,7 @@ Choose **More actions → Project color** to mark a project folder in the sideba
 
 Open a trusted repository root and choose **Changes** in the side panel. The optional Git executable must be on the host's PATH. BrainCode uses local Git configuration, which can include custom filters. Only inspect repositories you trust.
 
-Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
+Choose a staged or working-tree entry for a unified diff. Untracked text files use the file preview. Select **History** to inspect up to 100 local commits against their first parent. Filter by file, subject or commit ID, search lines in a patch, or ignore whitespace changes. The split button shows removed and added lines side by side. **Refresh** reads the selected view again. The upstream counts reflect local tracking information.
 
 The change list omits submodules and displays renames as separate deletions and additions. Each Git command has a four-second timeout and a 1 MiB output limit.
 
@@ -366,9 +372,13 @@ Choose **Review** to check the repository, branches, source commit, draft settin
 
 Open **Changes** in the side panel. Use **+** and **−** to choose what goes into the next commit, or review the full file list and explicitly confirm **Commit everything** when nothing is staged. A changed path list requires a new review. **Push** sends commits to the branch's upstream; **Publish branch** creates one. Git runs with your own identity, hooks and credentials, and its message is shown when it refuses. BrainCode never commits or pushes on its own.
 
-### Open in VS Code
+### Branches and pull
 
-If the `code` command is on `PATH`, the workspace details card and the file preview offer **Open in VS Code**. Set `BRAINCODE_EDITOR` to a JSON array with an absolute executable path to use another location.
+The information card shows the current branch. Choose it to search local and remote branches, switch, or type a new name to create a branch from the current commit. The arrow beside it pulls from the remote. BrainCode only fast-forwards: when both sides have new commits, Git's message appears and nothing changes. An up arrow appears when there are commits to push. Switching and pulling wait until no agent works in the folder. Git refuses a switch that would overwrite your changes.
+
+### Open in an editor
+
+The information card and Files open the project in VS Code, Cursor, Windsurf, Zed, VSCodium, Sublime Text, IntelliJ IDEA or the file manager. Only programs found on `PATH` are offered. Set `BRAINCODE_EDITOR` to a JSON array with an absolute executable path to use another location for VS Code. Choose another one with the arrow beside the button or in **Settings → General**. The choice stays on this device.
 
 ## Usage
 

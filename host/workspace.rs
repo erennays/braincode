@@ -246,8 +246,7 @@ pub struct Snapshot {
     chat: Option<i64>,
     available: bool,
     repository: bool,
-    /// Whether this computer can open a project in VS Code.
-    editor: bool,
+    editors: Vec<&'static str>,
     messages: Vec<Message>,
 }
 
@@ -808,7 +807,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         project,
         chat,
         available: folder.is_some(),
-        editor: crate::editor::available(),
+        editors: crate::editor::available(),
         repository: folder.is_some_and(|p| p.join(".git").exists()),
         messages,
     })

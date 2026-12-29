@@ -730,6 +730,34 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   assert.ok((await act({ type: "push" })).ok);
   assert.equal(git("--git-dir", resolve(base, "remote.git"), "log", "--all", "-1", "--format=%s"), "third");
 
+  const first = git("symbolic-ref", "--short", "HEAD");
+  assert.ok((await act({ type: "switch", branch: "feature/new", create: true })).ok);
+  assert.equal((await view()).branch, "feature/new");
+  await act({ type: "pull" }, 400);
+  await act({ type: "switch", branch: "bad..name", create: true }, 400);
+  await act({ type: "switch", branch: "-f", create: true }, 400);
+  await act({ type: "switch", branch: "missing" }, 409);
+  git("push", "origin", "HEAD:refs/heads/elsewhere");
+  git("fetch", "origin");
+  assert.deepEqual(await call("git", { folder: root, revision: undefined, branches: true }), { local: ["feature/new", first].sort(), remote: ["origin/elsewhere"] });
+  assert.ok((await act({ type: "switch", branch: "origin/elsewhere" })).ok);
+  assert.deepEqual([(await view()).branch, (await view()).upstream], ["elsewhere", "origin/elsewhere"]);
+  await writeFile(resolve(folder, "a.txt"), "from elsewhere\n");
+  await act({ type: "commit", message: "fourth", all: true, reviewed: ["a.txt"] });
+  git("push", "origin", "HEAD:refs/heads/" + first);
+  assert.ok((await act({ type: "switch", branch: first })).ok);
+  assert.ok((await act({ type: "pull" })).ok);
+  assert.equal(git("log", "-1", "--format=%s"), "fourth");
+
+  const save = (patch, status) => call("files/write", { folder: root, path: "a.txt", before: "from elsewhere\n", text: "saved\r\n", ...patch }, status);
+  await save({ path: "../outside" }, 400);
+  await save({ path: ".git/config" }, 400);
+  await save({ before: "old" }, 409);
+  await save({ text: "a\0b" }, 400);
+  assert.equal(await save(), true);
+  assert.equal(await readFile(resolve(folder, "a.txt"), "utf8"), "saved\r\n");
+  assert.deepEqual((await view()).changes.map(c => c.path), ["a.txt"]);
+
   await call("editor", { folder: root, path: "../outside" }, 400);
   assert.equal(await call("editor", { folder: root, path: "a.txt" }), true);
   let args;

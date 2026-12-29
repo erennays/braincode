@@ -21,6 +21,7 @@ export type Section = typeof sections[number]["id"];
 export const settings = {
   language: { in: "general", name: { en: "Language", tr: "Dil" }, help: { en: "The language of the app.", tr: "Uygulamadaki yazıların dili." } },
   clock: { in: "general", name: { en: "Time format", tr: "Saat biçimi" }, help: { en: "The time next to messages.", tr: "Mesajların yanındaki saat." } },
+  editor: { in: "general", name: { en: "Open projects in", tr: "Projeyi açan program" }, help: { en: "The program that the information card and Files use.", tr: "Bilgi kartının ve Dosyalar’ın kullandığı program." } },
   root: { in: "general", name: { en: "Default folder", tr: "Varsayılan klasör" }, help: { en: "New projects are created inside this folder.", tr: "Yeni projeler bu klasörün içinde oluşturulur." } },
   mode: { in: "appearance", name: { en: "Mode", tr: "Mod" }, help: { en: "Dark, light or the same as the system.", tr: "Koyu, açık ya da sistemle aynı." } },
   dark: { in: "appearance", name: { en: "Dark theme", tr: "Koyu tema" }, help: { en: "Colors used in dark mode.", tr: "Koyu moddaki renkler." } },
@@ -30,6 +31,8 @@ export const settings = {
   compact: { in: "sidebar", name: { en: "Compact rows", tr: "Sıkışık satırlar" }, help: { en: "Fits more conversations on the screen.", tr: "Ekrana daha çok sohbet sığar." } },
   recent: { in: "sidebar", name: { en: "Most recent first", tr: "Son kullanılan üstte" }, help: { en: "The conversation you used last moves to the top.", tr: "En son yazdığın sohbet başa gelir." } },
   hideEmpty: { in: "sidebar", name: { en: "Hide empty projects", tr: "Boş projeleri gizle" }, help: { en: "Projects with active conversations always appear. The Projects page shows all of them.", tr: "Aktif sohbeti olan projeler hep görünür. Projeler sayfası hepsini gösterir." } },
+  size: { in: "chat", name: { en: "Text size", tr: "Yazı boyutu" }, help: { en: "The size of messages and the message box.", tr: "Mesajların ve yazma kutusunun yazı boyutu." } },
+  measure: { in: "chat", name: { en: "Conversation width", tr: "Sohbet genişliği" }, help: { en: "How much of a large screen the messages use.", tr: "Mesajların geniş ekranda ne kadar yer kapladığı." } },
   wrap: { in: "chat", name: { en: "Wrap long code lines", tr: "Uzun kod satırlarını kaydır" }, help: { en: "In messages, files and changes. Each code block can also switch it.", tr: "Mesajlarda, dosyalarda ve değişikliklerde. Her kod kutusunda ayrıca değiştirilebilir." } },
   shortcuts: { in: "shortcuts", name: { en: "Keyboard shortcuts", tr: "Klavye kısayolları" }, help: { en: "Everything you can do with a key combination.", tr: "Tuşlarla yapabileceğin her şey." } },
   profiles: { in: "accounts", name: { en: "Agent profiles", tr: "Ajan profilleri" }, help: { en: "Codex, Claude and other agents, where they can work and what replaces them.", tr: "Codex, Claude ve diğer ajanlar, hangi projede çalışacakları ve yedekleri." } },

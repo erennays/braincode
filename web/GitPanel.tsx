@@ -1,5 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { CommitBox, useGitActions } from "./CommitBox";
+import { CommitBox } from "./CommitBox";
+import { readDevice, writeDevice } from "./device";
+import { useGitActions } from "./gitActions";
+import { diffRows, SideDiff } from "./SideDiff";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post, type Project } from "./workspaceApi";
@@ -17,7 +20,7 @@ const copy = {
     filterHistory: "Find a commit", back: "Back", refresh: "Refresh", loading: "Loading…",
     failed: "Could not read this repository. Check that Git is installed and the project is accessible.",
     large: "The Git output exceeds 1 MiB.", unavailable: "No text preview available.", none: "No matches.",
-    noDiff: "No visible differences.", next: "Next", previous: "Previous", search: "Find lines", stage: "Stage", unstage: "Unstage", stageAll: "Stage all", unstageAll: "Unstage all",
+    noDiff: "No visible differences.", next: "Next", previous: "Previous", search: "Find lines", stage: "Stage", unstage: "Unstage", stageAll: "Stage all", beside: "Side by side", unstageAll: "Unstage all",
   },
   tr: {
     changes: "Değişiklikler", history: "Geçmiş", clean: "Bekleyen değişiklik yok.", empty: "Henüz commit yok.",
@@ -25,7 +28,7 @@ const copy = {
     filterHistory: "Commit ara", back: "Geri", refresh: "Yenile", loading: "Yükleniyor…",
     failed: "Depo okunamadı. Git’in kurulu olduğunu ve proje klasörüne erişimi kontrol et.",
     large: "Git çıktısı 1 MiB sınırını aşıyor.", unavailable: "Metin önizlemesi yok.", none: "Eşleşme yok.",
-    noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara", stage: "Hazırla", unstage: "Hazırlıktan çıkar", stageAll: "Hepsini hazırla", unstageAll: "Hepsini çıkar",
+    noDiff: "Görüntülenecek fark yok.", next: "Sonraki", previous: "Önceki", search: "Satırlarda ara", stage: "Hazırla", unstage: "Hazırlıktan çıkar", stageAll: "Hepsini hazırla", beside: "Yan yana göster", unstageAll: "Hepsini çıkar",
   },
 };
 
@@ -41,6 +44,7 @@ export function GitPanel({ project, language, changed, visible, committing, comm
   const [file, selectFile] = useState<Change>();
   const [ignoreSpace, ignore] = useState(false);
   const [result, show] = useState<Result>();
+  const [beside, showBeside] = useState(() => readDevice("sideDiff") === true);
   const [query, search] = useState("");
   const [page, setPage] = useState(0);
   const [retry, refresh] = useState(0);
@@ -78,7 +82,8 @@ export function GitPanel({ project, language, changed, visible, committing, comm
   const commits = log ? overview?.history.filter(c => matches(c.id + " " + c.subject)) ?? [] : [];
   const changes = !log ? overview?.changes.filter(c => matches(c.path)).sort((a, b) => Number(b.staged) - Number(a.staged)) ?? [] : [];
   const lines = result && "patch" in result && result.patch ? result.patch.split(/\r?\n/).filter(matches) : [];
-  const count = lines.length + changes.length + commits.length;
+  const rows = beside && !needle && !untracked && lines.length ? diffRows(lines) : undefined;
+  const count = (rows ?? lines).length + changes.length + commits.length;
   const start = page * limit;
   const title = file?.path || commit?.subject || overview?.branch || project.name;
 
@@ -89,6 +94,8 @@ export function GitPanel({ project, language, changed, visible, committing, comm
       <b className="truncate" title={title}><bdi dir="ltr">{title}</bdi></b>
       {file && !commit && <small>{file.staged ? t.staged : t.working}</small>}
       {overview?.upstream && <small className="truncate" title={overview.upstream}>{overview.upstream} {overview.divergence}</small>}
+      {file && !untracked && <button className="square side-toggle-diff" title={t.beside} aria-label={t.beside} aria-pressed={beside}
+        onClick={() => { showBeside(!beside); writeDevice("sideDiff", !beside); setPage(0); }}><Icon name="split" /></button>}
       <button className="square git-refresh" title={t.refresh} aria-label={t.refresh}
         onClick={() => { show(undefined); setPage(0); refresh(retry + 1); }}><Icon name="refresh" /></button>
     </div>
@@ -126,7 +133,7 @@ export function GitPanel({ project, language, changed, visible, committing, comm
           </div>)}
         </div>;
       })}
-      {lines.length > 0 && <div className="git-patch">
+      {rows ? <SideDiff rows={rows.slice(start, start + limit)} /> : lines.length > 0 && <div className="git-patch">
         {lines.slice(start, start + limit).map((line, i) => <div key={i} data-kind={untracked ? "new" : line[0]}>{line || " "}</div>)}
       </div>}
     </div>

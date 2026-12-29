@@ -1,0 +1,24 @@
+.history-frame { position: relative; flex: 1; min-height: 110px; display: flex; flex-direction: column; container-type: inline-size; }
+/* Contains the hidden labels inside messages. Otherwise they stretch the page. */
+.history-frame > .history { position: relative; min-height: 0; }
+.quote-button {
+  position: absolute; z-index: 2; transform: translateX(-50%); min-height: 34px; padding: 0 12px; gap: 6px; white-space: nowrap; font-size: 13px;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 24px #0006;
+}
+.quote-button .icon { width: 14px; height: 14px; }
+.jumps { position: absolute; overflow: visible; padding: 0; flex: none; left: 6px; top: 50%; transform: translateY(-50%); max-height: calc(100% - 32px); display: none; flex-direction: column; z-index: 1; }
+.jumps button { position: relative; flex: 0 1 14px; min-height: 3px; height: 14px; width: 30px; padding: 0 6px; border-radius: 0; background: none; }
+.jumps button::before { content: ""; width: 12px; height: 2px; border-radius: 1px; background: var(--muted); opacity: .55; }
+.jumps button:is(:hover, :focus-visible)::before { width: 18px; background: var(--ink); opacity: 1; }
+.jumps button[aria-current]::before { width: 18px; background: var(--accent); opacity: 1; }
+.jumps button:hover:enabled, .jumps button:active:enabled { background: none; }
+.jumps span {
+  display: none; position: absolute; left: 34px; top: 50%; transform: translateY(-50%); width: max-content; max-width: 280px; padding: 7px 11px;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 24px #0006; color: var(--ink); font-size: 13px;
+  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 2;
+}
+.jumps button:is(:hover, :focus-visible) span { display: block; }
+/* The lines need an empty margin beside the messages. */
+@container (min-width: 740px) { .jumps { display: flex; } }
+@container (max-width: 1000px) { [data-measure=wide] .jumps, [data-measure=full] .jumps { display: none; } }
+@media (max-height: 525px) { .history-frame { min-height: 72px; } }

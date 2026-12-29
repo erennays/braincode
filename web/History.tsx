@@ -7,11 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import { CopyText } from "./CopyText";
 import { Icon } from "./Icon";
 import { SentFile } from "./Attachments";
+import { Jumps } from "./Jumps";
+import { Quote } from "./Quote";
 import { Reply } from "./Reply";
 import { workspaceCopy } from "./workspaceCopy";
 import { agentCopy, agentNotice } from "./agentCopy";
 import type { Language } from "./language";
 import type { Action, Chat, MessageHit, Snapshot } from "./workspaceApi";
+import "./navigate.css";
 
 export function loadPins(chat: number): Set<number> {
   try {
@@ -31,9 +34,10 @@ type Props = {
   busy: boolean;
   revision: number;
   act: (action: Extract<Action, { type: "recall" | "fork" }>) => void;
+  quote: (text: string) => void;
 };
 
-export function History({ boundaries, language, clock, chat, messages, highlight, busy, revision, act }: Props) {
+export function History({ boundaries, language, clock, chat, messages, highlight, busy, revision, act, quote }: Props) {
   const t = workspaceCopy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<{ id: number; revision: number; latest: number; rewind: boolean; count: number }>();
@@ -45,6 +49,8 @@ export function History({ boundaries, language, clock, chat, messages, highlight
     dialog.current?.showModal();
   }
   const end = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const own = messages.filter(message => !message.status).map(message => ({ id: message.id, text: message.body.slice(0, 120).trim() || message.attachments?.[0]?.name || t.you }));
   const [pins, setPins] = useState(() => loadPins(chat.id));
   const [selected, select] = useState<number>();
   const retained = messages.filter(message => pins.has(message.id));
@@ -100,6 +106,7 @@ export function History({ boundaries, language, clock, chat, messages, highlight
         <Icon name="right" />
       </button>
     </div>}
+    <div className="history-frame" ref={frame}>
     <div className="history">
       {!messages.length && <div className="empty">
         <h1>{chat.title}</h1>
@@ -157,6 +164,9 @@ export function History({ boundaries, language, clock, chat, messages, highlight
           </footer>
         </>}
       </dialog>
+    </div>
+    {own.length > 2 && <Jumps frame={frame} items={own} language={language} jump={jump} />}
+    <Quote frame={frame} language={language} add={quote} />
     </div>
   </>;
 }

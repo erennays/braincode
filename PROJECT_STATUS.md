@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Conversation and Git gaps — part 3, first slice
+
+Text size and width are CSS variables on the root element. `files::replace` is the only way the host overwrites a project file: it checks the expected text again right before the rename, and both the file editor and restore points use it. The browser sends the text it opened, so a file that changed on disk is never overwritten. Unsaved text stays in session storage per folder and path. Files that mix line endings cannot be edited, because a text area would normalize lines nobody touched.
+
+`git/write` gained `pull` (fast-forward only) and `switch`. Both are refused while an agent works in the same folder. `editor.rs` finds programs on `PATH`; on Windows it looks for the program above the batch file. Windows editors other than VS Code were not tried on a real machine.
+
 ## Command palette, shortcuts and find
 
 `web/shortcuts.ts` is the only table of key combinations: the key handler, tooltips, palette and Settings read it. AltGr combinations are left alone because Windows reports them as Ctrl+Alt. The terminal lets only the two shortcuts that leave it reach the workspace. The palette is part of the main bundle on purpose, since a late chunk lost the first typed letters.

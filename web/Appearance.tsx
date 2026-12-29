@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 const key = "braincode.appearance";
 export const defaults = {
-  mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system",
+  mode: "dark", light: "paper", dark: "black", clock: "auto", font: "system", size: "14", measure: "normal",
   wrap: false, compact: false, reduce: false,
 };
 type Appearance = typeof defaults;
@@ -17,6 +17,8 @@ export function parseAppearance(raw: string | null): Appearance {
       dark: value.dark === "slate" || value.dark === "charcoal" ? value.dark : defaults.dark,
       clock: value.clock === "12" || value.clock === "24" ? value.clock : defaults.clock,
       font: value.font === "mono" ? "mono" : defaults.font,
+      size: ["13", "15", "16", "18"].includes(value.size) ? value.size : defaults.size,
+      measure: value.measure === "wide" || value.measure === "full" ? value.measure : defaults.measure,
       wrap: value.wrap === true, compact: value.compact === true, reduce: value.reduce === true,
     };
   } catch { return defaults; }
@@ -34,6 +36,8 @@ export function useAppearance() {
       const root = document.documentElement;
       root.dataset.theme = light ? settings.light : settings.dark;
       root.dataset.font = settings.font;
+      root.dataset.measure = settings.measure;
+      root.style.setProperty("--text", settings.size + "px");
       for (const name of ["compact", "reduce", "wrap"] as const) {
         root.toggleAttribute("data-" + name, settings[name]);
       }

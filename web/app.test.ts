@@ -1,3 +1,6 @@
+import { diffRows } from "./SideDiff";
+import { fileEdit } from "./fileEdit";
+import { quoted } from "./Quote";
 import { positions } from "./find";
 import { shortcutOf } from "./shortcuts";
 import { searchSettings } from "./settingsIndex";
@@ -386,4 +389,25 @@ test("find keeps offsets in the original text", () => {
   expect(positions(text, "istanbul")).toEqual([5]);
   expect(text.slice(...[positions(text, "cafe")[0], 18] as [number, number])).toBe("café");
   expect([positions(text, " "), positions("aaaa", "aa"), positions("aaaa", "a", 2)]).toEqual([[], [0, 2], [0, 1]]);
+});
+
+test("a side-by-side change pairs removed and added lines", () => {
+  const rows = diffRows(["diff --git a/x b/x", "--- a/x", "+++ b/x", "@@ -3,4 +3,3 @@ fn", " same", "--- old", "-gone", "+new", " end", "\\ No newline at end of file"]);
+  expect(rows.slice(4)).toEqual([
+    { left: { n: 3, text: "same", kind: " " }, right: { n: 3, text: "same", kind: " " } },
+    { left: { n: 4, text: "-- old", kind: "-" }, right: { n: 4, text: "new", kind: "+" } },
+    { left: { n: 5, text: "gone", kind: "-" }, right: undefined },
+    { left: { n: 6, text: "end", kind: " " }, right: { n: 5, text: "end", kind: " " } },
+  ]);
+});
+
+test("editing a file keeps its line endings", () => {
+  const edit = fileEdit("a\r\nb\r\n");
+  expect([edit.text, edit.possible, edit.restore("a\nc\n")]).toEqual(["a\nb\n", true, "a\r\nc\r\n"]);
+  expect(fileEdit("a\nb").restore("a\nc")).toBe("a\nc");
+  expect(fileEdit("a\r\nb\nc").possible).toBe(false);
+});
+
+test("quoted text stays one block and leaves room for an answer", () => {
+  expect(quoted(" first\n\nsecond ")).toBe("> first\n>\n> second\n\n");
 });

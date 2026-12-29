@@ -1,8 +1,9 @@
 use crate::{
-    files,
-    workspace::{Error, Result},
+    files, folders,
+    workspace::{self, Error, Result},
 };
 use axum::Json;
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::{
     io::{Read, Write as _},
@@ -25,6 +26,8 @@ pub struct Request {
     staged: bool,
     #[serde(default)]
     ignore_space: bool,
+    #[serde(default)]
+    branches: bool,
 }
 
 #[derive(Serialize, Default)]
@@ -57,7 +60,14 @@ struct Commit {
 #[serde(untagged)]
 pub enum View {
     Summary(Overview),
-    Patch { patch: String },
+    Patch {
+        patch: String,
+    },
+    Branches {
+        local: Vec<String>,
+        /// Remote branches without a local branch of the same name.
+        remote: Vec<String>,
+    },
 }
 
 pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
@@ -232,6 +242,10 @@ fn totals(numstat: &str) -> [u64; 2] {
 
 fn inspect(input: Request) -> Result<View> {
     let root = repository(input.project, input.chat, &input.folder)?;
+    if input.branches {
+        let (local, remote) = branches(&root)?;
+        return Ok(View::Branches { local, remote });
+    }
     let revision = match input.revision {
         Some(id) if matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
             Some(format!("{id}^{{commit}}"))
@@ -306,6 +320,31 @@ fn inspect(input: Request) -> Result<View> {
     Ok(View::Summary(view))
 }
 
+/// The most recently used branch comes first.
+fn branches(root: &Path) -> Result<(Vec<String>, Vec<String>)> {
+    let refs = |space: &str| -> Result<Vec<String>> {
+        Ok(run(
+            root,
+            &[
+                "for-each-ref",
+                "--sort=-committerdate",
+                "--format=%(refname:lstrip=2)",
+                space,
+            ],
+        )?
+        .lines()
+        .map(str::to_owned)
+        .collect())
+    };
+    let local = refs("refs/heads/")?;
+    let mut remote = refs("refs/remotes/")?;
+    remote.retain(|name| {
+        name.split_once('/')
+            .is_some_and(|(_, short)| short != "HEAD" && !local.iter().any(|b| b == short))
+    });
+    Ok((local, remote))
+}
+
 /// Prefers `origin`, as a plain clone does.
 fn remote(root: &Path) -> Result<Option<String>> {
     let names = run(root, &["remote"])?;
@@ -341,6 +380,13 @@ enum Action {
         reviewed: Option<Vec<String>>,
     },
     Push,
+    /// Never merges: it only moves forward to what the remote has.
+    Pull,
+    Switch {
+        branch: String,
+        #[serde(default)]
+        create: bool,
+    },
 }
 
 #[derive(Serialize)]
@@ -420,8 +466,23 @@ fn act(root: &Path, args: &[&str]) -> Result<Outcome> {
     })
 }
 
+/// Whether an agent is working in this folder, from any conversation.
+fn occupied(root: &Path) -> Result<bool> {
+    let db = workspace::connection(&folders::data_dir()?)?;
+    Ok(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM agent_replies r JOIN messages m ON m.id=r.message
+         JOIN chat_folders f ON f.chat=m.chat
+         WHERE r.status='running' AND r.updated >= unixepoch()-30 AND f.folder=?)",
+        params![folders::printable(root)?],
+        |r| r.get(0),
+    )?)
+}
+
 fn change(input: Write) -> Result<Outcome> {
     let root = repository(input.project, input.chat, &input.folder)?;
+    if matches!(input.action, Action::Pull | Action::Switch { .. }) && occupied(&root)? {
+        return Err(Error::Running);
+    }
     match &input.action {
         Action::Stage { path } | Action::Unstage { path } => {
             let mut args = if matches!(input.action, Action::Stage { .. }) {
@@ -468,6 +529,30 @@ fn change(input: Write) -> Result<Outcome> {
             }
             let remote = remote(&root)?.ok_or(Error::Invalid)?;
             act(&root, &["push", "--set-upstream", &remote, "HEAD"])
+        }
+        Action::Pull => {
+            if summary(&status(&root)?)?.upstream.is_none() {
+                return Err(Error::Invalid);
+            }
+            act(&root, &["pull", "--ff-only"])
+        }
+        Action::Switch { branch, create } => {
+            let (local, remote) = branches(&root)?;
+            if *create {
+                if branch.starts_with('-') || local.contains(branch) || branch.len() > 160 {
+                    return Err(Error::Invalid);
+                }
+                run(&root, &["check-ref-format", "--branch", branch])
+                    .map_err(|_| Error::Invalid)?;
+                return act(&root, &["switch", "--create", branch]);
+            }
+            if local.contains(branch) {
+                return act(&root, &["switch", "--no-guess", branch]);
+            }
+            if !remote.contains(branch) {
+                return Err(Error::Stale);
+            }
+            act(&root, &["switch", "--track", branch])
         }
     }
 }

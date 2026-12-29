@@ -341,31 +341,7 @@ fn restore(
             .map_err(|_| Error::Storage);
     };
     let target = files::resolve(root, path)?;
-    let permissions = target.metadata().map_err(|_| Error::Folder)?.permissions();
-    if permissions.readonly() {
-        return Err(Error::Forbidden);
-    }
-    // Stage the replacement beside the target, then recheck immediately before the atomic rename.
-    let temp = target.with_file_name(format!(
-        ".braincode-{:016x}.tmp",
-        getrandom::u64().map_err(|_| Error::Storage)?
-    ));
-    let mut file = options.open(&temp).map_err(|_| Error::Folder)?;
-    let result = (|| {
-        file.write_all(original.as_bytes())
-            .and_then(|_| file.set_permissions(permissions))
-            .and_then(|_| file.sync_all())
-            .map_err(|_| Error::Storage)?;
-        drop(file);
-        if read(root, path)?.0 != expected {
-            return Err(Error::Stale);
-        }
-        fs::rename(&temp, target).map_err(|_| Error::Folder)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(temp);
-    }
-    result
+    files::replace(&target, original, || Ok(read(root, path)?.0 == expected))
 }
 
 pub async fn handle(Json(input): Json<Request>) -> Result<Json<Value>> {

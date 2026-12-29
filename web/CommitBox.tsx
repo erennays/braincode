@@ -1,58 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
-import { post, type Project } from "./workspaceApi";
-
-export type GitAction =
-  | { type: "stage" | "unstage"; path?: string }
-  | { type: "commit"; message: string; all: boolean; reviewed?: string[] }
-  | { type: "push" };
-type Outcome = { ok: boolean; output: string };
+import type { useGitActions } from "./gitActions";
 
 const copy = {
   en: {
     review: "Commit all changes?", cancel: "Cancel", reviewHint: "No files were staged. This includes untracked files and files hidden by the filter.",
     placeholder: "What changed?", commit: "Commit staged", commitAll: "Commit everything", push: "Push", publish: "Publish branch",
-    busy: "Working…", committed: "Committed.", pushed: "Pushed.", conflict: "Resolve conflicts and stage those files first.",
-    failed: "Git could not finish. Refresh to see the current state.", timeout: "Git did not finish in two minutes. Refresh before trying again.",
+    busy: "Working…", conflict: "Resolve conflicts and stage those files first.",
   },
   tr: {
     review: "Tüm değişiklikler commit’lensin mi?", cancel: "Vazgeç", reviewHint: "Dosya seçmedin. Takip edilmeyen dosyalar ve filtreyle gizlenenler de dahil edilecek.",
     placeholder: "Ne değişti?", commit: "Hazırlananları commit’le", commitAll: "Hepsini commit’le", push: "Gönder", publish: "Dalı yayınla",
-    busy: "Çalışıyor…", committed: "Commit atıldı.", pushed: "Gönderildi.", conflict: "Önce çakışmaları çöz ve o dosyaları hazırla.",
-    failed: "Git işlemi tamamlanamadı. Son durumu görmek için yenile.", timeout: "Git iki dakikada bitmedi. Tekrar denemeden önce yenile.",
+    busy: "Çalışıyor…", conflict: "Önce çakışmaları çöz ve o dosyaları hazırla.",
   },
 };
 
 /** A message being written survives closing the tab or changing the conversation. */
 const messages = new Map<string, string>();
-
-/** Runs one Git write at a time and keeps the message Git printed when it refuses. */
-export function useGitActions(project: Project, language: Language, done: () => void) {
-  const t = copy[language];
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ ok: boolean; text: string }>();
-  async function act(action: GitAction) {
-    if (busy) return false;
-    setBusy(true);
-    setNote(undefined);
-    let ok = false;
-    try {
-      const result = await post<Outcome>("git/write", { project: project.id, chat: project.chat, folder: project.folder, action }, undefined, 130_000);
-      ok = result.ok;
-      if (!ok) setNote({ ok, text: result.output || t.failed });
-      else if (action.type === "commit") setNote({ ok, text: t.committed });
-      else if (action.type === "push") setNote({ ok, text: t.pushed });
-    } catch (error) {
-      const code = (error as Error).message;
-      setNote({ ok: false, text: code === "gitTimeout" ? t.timeout : t.failed });
-    }
-    setBusy(false);
-    done();
-    return ok;
-  }
-  return { act, busy, note };
-}
 
 export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note, folder, focus, focused }: ReturnType<typeof useGitActions> & {
   language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean; folder: string; focus: boolean; focused: () => void;
