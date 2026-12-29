@@ -61,15 +61,22 @@ export function NewConversation({ actions, projects, select, project, language, 
       tx.oncomplete = () => {
         if (!disposed) setDraft({ id: crypto.randomUUID(), body: "", ...text.result, files: files.result ?? text.result?.files ?? [] });
       };
-      tx.onabort = () => storage(true);
-    }).catch(() => storage(true));
+      tx.onabort = unsaved;
+    }).catch(unsaved);
+    // Blocked browser storage must not block the conversation itself.
+    function unsaved() {
+      if (disposed) return;
+      storage(true);
+      setDraft(current => current ?? { id: crypto.randomUUID(), body: "", files: [] });
+    }
     return () => { disposed = true; db.current?.close(); };
   }, [project.id]);
   function edit(change: Partial<FirstDraft>) {
     if (!draft) return;
     const next = { ...draft, ...change };
     setDraft(next);
-    const tx = db.current!.transaction("projects", "readwrite");
+    if (!db.current) return;
+    const tx = db.current.transaction("projects", "readwrite");
     const store = tx.objectStore("projects");
     // Keep large attachments out of the per-keystroke write.
     store.put({ id: next.id, body: next.body, objective: next.objective }, project.id);
@@ -95,10 +102,10 @@ export function NewConversation({ actions, projects, select, project, language, 
       const note = (event.nativeEvent as SubmitEvent).submitter === local.current;
       if (!draft || !title || locked || (note ? draft.files.length : !allowed) || submitting.current) return;
       submitting.current = true;
-      const database = db.current!;
+      const database = db.current;
       const action = { type: "newChat" as const, title, first: { ...draft, note }, checkout: checkout(new FormData(event.currentTarget)) };
       try {
-        if (await start(action, choice)) {
+        if (await start(action, choice) && database) {
           const store = database.transaction("projects", "readwrite").objectStore("projects");
           const saved = store.get(project.id);
           saved.onsuccess = () => {
