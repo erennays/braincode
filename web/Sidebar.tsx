@@ -8,6 +8,7 @@ import type { MenuPoint } from "./ChatMenu";
 import { Resizer, useWidth } from "./Resizer";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
+import { network } from "./network";
 import { keysOf, withKeys } from "./shortcuts";
 import { LabelText } from "./Labels";
 import type { Language } from "./language";
@@ -142,6 +143,7 @@ export function Sidebar(props: Props) {
     <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects} style={{ "--sidebar": size.width + "px" } as React.CSSProperties}>
     <Resizer {...size} label={t.sidebarWidth} variable="--sidebar" edge="right" />
     <div className="brand-row" data-tauri-drag-region="deep">
+      <canvas ref={network} aria-hidden="true" />
       <WindowControls language={language} />
       <button className="square side-toggle" title={withKeys(t.sidebar, "sidebar")} aria-label={t.sidebar} aria-expanded="true" aria-controls="sidebar" onClick={props.toggle}>
         <Icon name={compact ? "close" : "sidebar"} />

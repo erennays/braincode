@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Title strip network — owner approved
+
+The blue strip above the sidebar draws a white dot network behind its buttons (`web/network.ts`). It follows the mouse and stops its frame loop once settled. Touch and the system's reduced-motion setting keep it still. The canvas ignores pointer events, so buttons and window dragging are unaffected.
+
 ## Turkish terms — owner approved
 
 Turkish text now keeps the established English terms listed in AGENTS.md. Old Turkish words still find Pull requests and Issues in the palette. No behavior change. The terminal smoke test failed once on Windows and passed on a rerun of the same commit. It now waits longer there and prints the terminal output on failure.
