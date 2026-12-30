@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Project navigation and conversation groups
+
+The folder beside Search opens a searchable project filter with edit and pin actions. The group form suggests distinct active folders and the connected Brain location. Sharing defaults on and the accent is local to this device. The filter lasts until cleared, a project is added or the page reloads.
+
+Verified with 57 web, 50 Rust and 81 smoke tests, both Clippy targets, TypeScript and isolated WebKitGTK at 390/900/1440 px. Chromium verified filtering and saved color. Windows runtime, signed packaging and CI remain unverified. Next is host-side idle completion.
+
 ## MCP servers and Skills settings
 
 Settings → MCP uses the same compact availability rows as Skills. Schema 33 stores server settings and project overrides through the verified backup migration. Imports are opt-in. Environment and header values are hidden unless they are references. Literal storage and backups are unencrypted. Read-only and Brain sessions get no BrainCode servers. The host limits each session to 32 servers.

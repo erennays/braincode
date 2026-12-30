@@ -65,6 +65,7 @@ export function Workspace({ language, host, languageControl }: {
   const appearance = useAppearance();
   const tags = useLabels();
   const sidebar = useSidebarSettings();
+  const [only, filterProject] = useState<number>();
   const [labelFilter, filterBy] = useState<{ project: number; value: string }>();
   const [accents, setAccents] = useState(projectColors);
   function markProject(id: number, color?: Color) {
@@ -160,7 +161,7 @@ export function Workspace({ language, host, languageControl }: {
     secondary?.chats.find(c => c.id === activePane)?.folder === chat?.folder;
   const attachmentChat = activePane === chat?.id || sameFolder ? activePane : undefined;
   const current = { project: project?.id ?? null, chat: chat?.id ?? null };
-  const run: Run = async (action, selection = current, target, step) => {
+  const run: Run = async (action, selection = current, target, step, created) => {
     if (busy) return false;
     setBusy(true);
     setError(undefined);
@@ -177,6 +178,7 @@ export function Workspace({ language, host, languageControl }: {
         if (!data.messages.length) setFirstSend(data.chat);
       } else if (action.type === "load" && data.chat !== firstSend) setFirstSend(undefined);
       setCreating(previous => !data.chat && data.project === previous ? previous : undefined);
+      if (action.type === "add") { filterProject(undefined); if (data.project) created?.(data.project); }
       update(data);
       forget(data);
       if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
@@ -425,7 +427,8 @@ export function Workspace({ language, host, languageControl }: {
   activeChats.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
   const populated = new Set(activeChats.map(c => c.project));
   const groups = active.filter(p => p.id !== standalone || populated.has(p.id));
-  const sidebarProjects = groups.filter(p => visibleProject(p.id, populated, sidebar.settings));
+  const selected = groups.find(p => p.id === only);
+  const sidebarProjects = selected ? [selected] : groups.filter(p => visibleProject(p.id, populated, sidebar.settings));
   const projectChats = activeChats.filter(c => c.project === project?.id);
   const availableLabels = labelChoices(projectChats, tags.labels);
   const filter = labelFilter && labelFilter.project === project?.id && availableLabels.includes(labelFilter.value)
@@ -650,7 +653,9 @@ export function Workspace({ language, host, languageControl }: {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
       }))}
-      modifier={modifier} projects={sidebarProjects} hidden={groups.length - sidebarProjects.length} chats={activeChats}
+      modifier={modifier} projects={sidebarProjects} hidden={selected ? 0 : groups.length - sidebarProjects.length}
+      projectMenu={{ projects: groups, selected, choose: filterProject, edit: id => void select(id).then(ok => { if (ok) setModal("edit"); }),
+        pin: p => void elsewhere({ project: p.id, chat: null }, { type: "pin", value: !p.pinned }) }} chats={activeChats}
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
       accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
@@ -813,7 +818,7 @@ export function Workspace({ language, host, languageControl }: {
     </Suspense>}
     {modal === "usage" && state && <Suspense><Usage language={language} chat={chat?.id} alert={alert}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }} /></Suspense>}
-    {modal && modal !== "settings" && modal !== "usage" && state && <Modal key={modal} text={t} title={t[modal]}
+    {modal && modal !== "settings" && modal !== "usage" && state && <Modal key={modal} className={modal === "group" ? "group-dialog" : undefined} text={t} title={t[modal]}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
@@ -838,7 +843,7 @@ export function Workspace({ language, host, languageControl }: {
           </button>
         </div>}
         {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit") &&
-          <ProjectForm text={t} project={root} kind={modal} state={state} run={run} />}
+          <ProjectForm text={t} project={root} kind={modal} state={state} run={run} close={closeModal} language={language} mark={markProject} />}
         {(modal === "child" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);

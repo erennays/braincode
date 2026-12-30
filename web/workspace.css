@@ -503,3 +503,38 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .naming { width: min(92%, 640px); margin: 8px auto; color: var(--quiet); }
 .welcome .row .standalone { color: var(--accent); white-space: normal; }
 .inbox-link { padding-inline: 9px; font-size: 13px; color: var(--quiet); }
+
+#project-menu {
+  margin: 0; width: min(290px, 96vw); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--edge); border-radius: 9px; box-shadow: 0 12px 36px #0004; padding: 4px;
+}
+#project-menu label { display: flex; align-items: center; gap: 6px; margin: 0 8px 4px; border-bottom: 1px solid var(--line); color: var(--muted); }
+#project-menu input { margin: 0; padding: 9px 0; border: none; box-shadow: none; background: transparent; }
+.project-options { overflow: auto; max-height: min(330px, 60dvh); }
+.project-options > div { display: flex; align-items: center; border-radius: 5px; }
+.project-options > div:is(:hover,:focus-within) { background: var(--hover); }
+.project-options button { padding: 0 6px; min-height: 32px; color: var(--muted); }
+.project-options [data-choice] { flex: 1; color: var(--ink); gap: 8px; justify-content: start; min-width: 0; padding-inline: 8px; }
+.project-options > button { width: 100%; }
+.project-options [aria-pressed=true] svg:last-child { color: var(--accent); margin-left: auto; }
+.project-options .badge { width: 16px; height: 16px; font-size: 8px; }
+@media (hover:hover) {
+  .project-options > div:not(:hover,:focus-within) button:not([data-choice],[aria-pressed=true]) { opacity: 0; }
+}
+.project-filter { flex: none; margin: 2px 8px; justify-content: space-between; padding: 5px 8px; background: var(--hover); }
+.group-dialog { width: min(94vw, 512px); padding: 20px 24px 0; border-radius: 16px; }
+.group-dialog h2 { font-size: 20px; }
+.group-dialog > .row:first-child { margin-bottom: 4px; }
+.group-dialog p { margin: 0 0 16px; }
+.group-dialog small { display: block; color: var(--muted); font-weight: 400; margin-top: 4px; }
+.folder-picks, .group-colors { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.folder-picks { max-height: 94px; overflow: auto; }
+.folder-picks button, .group-colors button { gap: 6px; border: 1px solid var(--line); font-size: 12px; max-width: 100%; min-height: 26px; padding: 3px 8px; }
+.folder-picks code { font: 11px var(--mono); color: var(--muted); }
+.folder-picks span { flex-shrink: 0; max-width: 45%; }
+.group-dialog [aria-pressed=true] { border-color: var(--accent); background: var(--hover); }
+.group-dialog .group-share { margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; align-items: start; }
+.group-colors button { border-radius: 20px; }
+.group-colors [data-accent] { padding: 5px; }
+.group-colors [data-accent]::before { content: ""; width: 14px; height: 14px; background: var(--folder); border-radius: 50%; }
+.group-dialog .form-buttons { margin: 24px -24px 0; padding: 16px 24px; border-top: 1px solid var(--line); }

@@ -1,3 +1,5 @@
+import { choices, colors, type Color } from "./projectColors";
+import type { Language } from "./language";
 import { standalone } from "./standalone";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
@@ -46,7 +48,7 @@ export function FolderField({ text, value, set, required, id = "folder" }: {
   </>;
 }
 
-export type Run = (action: Action, selection?: Selection, target?: MessageHit, step?: number) => Promise<boolean>;
+export type Run = (action: Action, selection?: Selection, target?: MessageHit, step?: number, created?: (id: number) => void) => Promise<boolean>;
 
 export function MoveChat({ text, run, project, choices }: { text: Text; run: Run; project: Project; choices: Project[] }) {
   const key = "braincode.moveTargets";
@@ -83,26 +85,35 @@ export function MoveChat({ text, run, project, choices }: { text: Text; run: Run
   </form>;
 }
 
-export function ProjectForm({ kind, state, project, text, run, inline = false, busy = false }: {
+export function ProjectForm({ kind, state, project, text, run, close, language = "en", mark, inline = false, busy = false }: {
+  close?: () => void; language?: Language; mark?: (id: number, color: Color) => void;
   kind: "group" | "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
 }) {
   const group = kind === "group";
   const editing = kind === "edit";
   const adding = kind === "add" || kind === "createProject";
   const nameId = inline ? "first-name" : "name";
-  const suggested = state.projects.find(item => item.shared && !item.archived);
+  const folders = state.projects.filter(p => !p.archived && p.id !== standalone);
+  const suggested = folders.find(item => item.shared);
+  const [vault, setVault] = useState<string>();
+  const [color, setColor] = useState<Color>();
+  const picks = new Map<string, string>();
+  if (vault) picks.set(vault, "Brain");
+  if (suggested && !picks.has(suggested.folder)) picks.set(suggested.folder, suggested.name);
+  for (const p of folders) if (!picks.has(p.folder)) picks.set(p.folder, p.name);
   const [customName, setName] = useState(editing ? project!.name : group ? "" : undefined);
-  const [folder, setFolder] = useState(kind === "root" ? state.root ?? "" : editing ? project!.folder : group && project?.shared ? project.folder : suggested?.folder ?? "");
+  const [folder, setFolder] = useState(kind === "root" ? state.root ?? "" : editing ? project!.folder : group ? (project?.shared ? project.folder : suggested?.folder ?? "") : "");
   useEffect(() => {
-    if (!group || suggested) return;
+    if (!group) return;
     const controller = new AbortController();
     void post<{ vault: string | null }>("brain", { action: "status" }, controller.signal)
-      .then(({ vault }) => { if (vault) setFolder(current => current || vault); })
+      .then(({ vault }) => { if (vault) { setVault(vault); setFolder(current => current || vault); } })
       .catch(() => {});
     return () => controller.abort();
-  }, [group, suggested]);
+  }, [group]);
   const [existing, setExisting] = useState(kind !== "createProject");
   const [shared, setShared] = useState(editing ? project!.shared : group);
+  const duplicate = group && !shared && state.projects.some(p => p.folder === folder.trim());
   const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
   const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
   const [clone, cloning] = useState(false);
@@ -120,22 +131,45 @@ export function ProjectForm({ kind, state, project, text, run, inline = false, b
     e.preventDefault();
     if (kind === "root") void run({ type: "root", folder: folder.trim() || null });
     else if (editing) void run({ type: "edit", name, folder: folder.trim(), shared });
-    else void run({ type: "add", name, folder: existing ? folder.trim() : null, shared: existing && shared });
+    else void run({ type: "add", name, folder: existing ? folder.trim() : null, shared: existing && shared },
+      undefined, undefined, undefined, id => { if (color) mark?.(id, color); });
   }}>
-    {existing && <FolderField text={text} value={folder} set={setFolder}
+    {group && <>
+      <p>{text.groupInfo}</p>
+      <label htmlFor={nameId}>{text.groupName}</label>
+      <input id={nameId} required maxLength={100} placeholder={text.groupExample} value={name} onChange={e => setName(e.target.value)} />
+    </>}
+    {existing && <FolderField text={group ? { ...text, folder: text.workingFolder } : text} value={folder} set={setFolder}
       id={inline ? "first-folder" : "folder"} required={kind !== "root"} />}
-    {kind !== "root" && <>
-      <label htmlFor={nameId}>{group ? text.groupName : text.name}</label>
+    {!group && kind !== "root" && <>
+      <label htmlFor={nameId}>{text.name}</label>
       <input id={nameId} required maxLength={100} value={name} onChange={e => setName(e.target.value)} />
     </>}
     {!existing && <small>{text.rootLabel} · {state.root ?? text.managed}</small>}
-    {group && <small>{text.badge}</small>}
+    {group && <>
+      {picks.size > 0 && <><small>{text.quickFolders}</small>
+        <div className="folder-picks">{Array.from(picks, ([path, label]) =>
+          <button type="button" key={path} title={path} aria-pressed={folder === path} onClick={() => setFolder(path)}>
+            <Icon name="layers" /><span className="truncate">{label}</span><code className="truncate">{path}</code>
+          </button>)}</div></>}
+      <label className="group-share"><input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} />
+        <span>{text.groupShare}<small>{text.groupHint}</small></span>
+      </label>
+      {duplicate && <p role="alert">{text.duplicate}</p>}
+      <div>{text.groupColor}</div>
+      <div className="group-colors">
+        <button type="button" aria-pressed={!color} onClick={() => setColor(undefined)}>{text.noColor}</button>
+        {choices.map(c => <button type="button" key={c} aria-label={colors[c][language]} title={colors[c][language]}
+          aria-pressed={color === c} data-accent={c} onClick={() => setColor(c)} />)}
+      </div>
+    </>}
     {!group && kind !== "root" && existing && <label className="sharing">
       <input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} />{text.shared}
     </label>}
     <div className="form-buttons">
       {kind === "root" && <button type="button" onClick={() => setFolder("")}>{text.reset}</button>}
-      <button className="primary" disabled={busy}>{group ? text.createGroup : adding ? (existing ? text.add : text.create) : text.save}</button>
+      {group && <button type="button" className="secondary" onClick={close}>{text.cancel}</button>}
+      <button className="primary" disabled={busy || (group && (!name.trim() || !folder.trim() || duplicate))}>{group ? text.createGroup : adding ? (existing ? text.add : text.create) : text.save}</button>
     </div>
   </form>} </div>;
 }

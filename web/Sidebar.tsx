@@ -3,6 +3,7 @@ import { Alerts } from "./Alerts";
 import { ChatActivity, useActivity } from "./ChatActivity";
 import { useEffect, useEffectEvent, useState, type Ref } from "react";
 import { ago } from "./ago";
+import { ProjectMenu } from "./ProjectMenu";
 import { ProjectBadge } from "./Badge";
 import type { MenuPoint } from "./ChatMenu";
 import { Resizer, useWidth } from "./Resizer";
@@ -35,6 +36,7 @@ type Props = {
   busy: boolean;
   modifier: string;
   projects: Project[];
+  projectMenu: Pick<React.ComponentProps<typeof ProjectMenu>, "projects" | "selected" | "choose" | "edit" | "pin">;
   hidden: number;
   chats: Chat[];
   alerts: boolean; open: number[]; rendered: string;
@@ -160,7 +162,7 @@ export function Sidebar(props: Props) {
     </div>
     <div className="search-row">
       <button className="search" onClick={() => show("search")}><Icon name="search" />{t.search}<kbd>{keysOf("palette")}</kbd></button>
-      <button className="square add-project" title={t.add} aria-label={t.add} disabled={busy} onClick={() => show("add")}><Icon name="open" /></button>
+      <ProjectMenu {...props.projectMenu} language={language} accents={accents} busy={busy} show={show} />
       <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
     <div className="side-heading">
@@ -169,6 +171,9 @@ export function Sidebar(props: Props) {
       <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
         onClick={() => settings("sidebar")}><Icon name="sliders" /></button>
     </div>
+    {props.projectMenu.selected && <button className="project-filter" title={t.allProjects} onClick={() => props.projectMenu.choose()}>
+      <span className="truncate">{props.projectMenu.selected.name}</span><Icon name="close" />
+    </button>}
     <nav aria-label={t.projects}>
       {projects.map(group)}
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}

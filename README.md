@@ -168,7 +168,7 @@ Agents working elsewhere do not receive the memory automatically. **Review for h
 
 ### Conversation groups
 
-Choose **New conversation group** beside Projects and name a group for an existing folder. A folder icon marks shared groups. In a conversation choose **More actions → Move conversation**. For different locations you can keep the current folder or work in the destination folder. Files stay where they are. Close project terminals first. Changing folders requires clearing drafts and queued prompts. Conversations with subagents or fixed schedules cannot move.
+Open the folder beside Search to find, pin or edit a project, add one or filter the sidebar. Clear the filter with × or **All projects**. Choose **New conversation group** there or use + beside Projects. Name the group, choose a folder and optionally pick a color. Folder sharing starts on. Turn it off for a location no project uses. A folder icon marks shared groups. In a conversation choose **More actions → Move conversation**. For different locations you can keep the current folder or work in the destination folder. Files stay where they are. Close project terminals first. Changing folders requires clearing drafts and queued prompts. Conversations with subagents or fixed schedules cannot move.
 
 ### Conversations inside the Brain folder
 

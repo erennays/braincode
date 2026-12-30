@@ -1,5 +1,10 @@
 export const workspaceCopy = {
   en: {
+    searchProjects: "Search projects…", allProjects: "All projects", noProjectsFound: "No matching projects",
+    groupInfo: "Create a sidebar group for a folder. Several groups can use the same folder and keep their conversations separate.",
+    groupExample: "e.g. Differential Equations, Logic Circuits", workingFolder: "Working folder", quickFolders: "Choose an existing folder",
+    groupShare: "Share this folder with other conversation groups", groupHint: "Each group stays separate in the sidebar.",
+    groupColor: "Group color", noColor: "None",
     groupName: "Group name", createGroup: "Create group", group: "New conversation group", badge: "Shared folder", moveChat: "Move conversation", move: "Move",
     keep: "Keep working in the current folder", useTarget: "Use the destination folder", same: "Both groups share the same folder.",
     noFiles: "Only the conversation moves. Files stay in place.", linked: "Conversations linked to subagents or fixed schedules cannot move. Change the schedule target first.",
@@ -61,6 +66,11 @@ export const workspaceCopy = {
     missing: "Folder unavailable. Edit the project folder or refresh after restoring it.",
   },
   tr: {
+    searchProjects: "Proje ara…", allProjects: "Tüm projeler", noProjectsFound: "Proje bulunamadı",
+    groupInfo: "Bir klasöre bağlı sohbet grubu oluşturun. Birden fazla grup aynı klasörü paylaşabilir.",
+    groupExample: "Örn. Diferansiyel Denklemler, Mantık Devreleri", workingFolder: "Çalışma klasörü", quickFolders: "Mevcut klasörlerden hızlı seç",
+    groupShare: "Bu klasörü başka sohbet gruplarıyla paylaş", groupHint: "Her grup kenar çubuğunda ayrı görünür.",
+    groupColor: "Grup rengi", noColor: "Yok",
     groupName: "Grup adı", createGroup: "Grup oluştur", group: "Yeni sohbet grubu", badge: "Paylaşımlı klasör", moveChat: "Sohbeti taşı", move: "Taşı",
     keep: "Mevcut klasörde çalışmaya devam et", useTarget: "Hedef klasörü kullan", same: "İki grup da aynı klasörü kullanıyor.",
     noFiles: "Yalnızca sohbet taşınır. Dosyalar yerinde kalır.", linked: "Subagent’a veya sabit otomasyona bağlı sohbetler taşınamaz. Otomasyon varsa önce hedefini değiştir.",
