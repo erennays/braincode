@@ -6,9 +6,9 @@ import { workspaceCopy } from "./workspaceCopy";
 
 const copy = {
   en: { pin: "Pin", unpin: "Unpin", exempt: "Exclude from automatic completion", include: "Use default completion",
-    hint: "This preference is saved for later. Automatic completion is inactive.", apply: "Apply", action: "Action", done: "Updated" },
+    hint: "Excluded conversations stay on the list even when automatic completion is on in Sidebar settings.", apply: "Apply", action: "Action", done: "Updated" },
   tr: { pin: "Sabitle", unpin: "Sabitlemeyi kaldır", exempt: "Otomatik tamamlamadan hariç tut", include: "Varsayılan tamamlamayı kullan",
-    hint: "Tercih kaydedilir. Otomatik tamamlama henüz etkin değil.", apply: "Uygula", action: "İşlem", done: "Güncellenen" },
+    hint: "Kenar çubuğu ayarlarında otomatik tamamlama açık olsa da hariç tutulan sohbetler listede kalır.", apply: "Uygula", action: "İşlem", done: "Güncellenen" },
 };
 export type Batch = (items: Chat[], action: Action) => Promise<Map<number, string>>;
 

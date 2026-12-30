@@ -157,6 +157,7 @@ async fn start_workers(agents: &agent::Pool) {
     })
     .await;
     schedule::start(agents);
+    agent::idle::start(agents).await;
     awake::start(agents);
     agents.every(Duration::from_secs(5), agent::Pool::renew);
 }
@@ -395,6 +396,10 @@ async fn routes(
         )
         .route("/api/phone", post(phone::handle).with_state(owner_access))
         .route("/api/host", get(info))
+        .route(
+            "/api/idle",
+            post(agent::idle::handle).with_state(agents.clone()),
+        )
         .route(
             "/api/activity",
             post(agent::sidebar::poll).with_state(agents.clone()),

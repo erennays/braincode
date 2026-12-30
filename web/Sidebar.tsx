@@ -39,7 +39,7 @@ type Props = {
   projectMenu: Pick<React.ComponentProps<typeof ProjectMenu>, "projects" | "selected" | "choose" | "edit" | "pin">;
   hidden: number;
   chats: Chat[];
-  alerts: boolean; open: number[]; rendered: string;
+  revision: number; alerts: boolean; open: number[]; rendered: string;
   current: { project?: number; chat?: number };
   filter: string;
   clearFilter: () => void;
@@ -69,7 +69,7 @@ export function Sidebar(props: Props) {
     return () => window.removeEventListener("resize", resize);
   }, []);
   const size = useWidth("sidebarWidth", { min: 326, max: Math.max(326, viewport - 640), initial: 326 });
-  const polled = useActivity(props.rendered);
+  const polled = useActivity(props.rendered, JSON.stringify(props.open), props.revision, props.sync);
   const activity = polled ?? {};
   const pending = Object.keys(activity).map(Number);
   const discover = useEffectEvent(() => { if (pending.some(id => !chats.some(c => c.id === id))) props.sync(); });

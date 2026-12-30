@@ -721,7 +721,10 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             ).optional()?.ok_or(Error::Stale)?;
             db.execute("DELETE FROM shelf WHERE chat=?", [chat])?;
-            let Some(kind) = kind else { return Ok(()) };
+            let Some(kind) = kind else {
+                db.execute("INSERT OR REPLACE INTO idle_since(chat) VALUES(?)", [chat])?;
+                return Ok(());
+            };
             let snoozed = kind == "snoozed";
             if !matches!(kind.as_str(), "settled" | "snoozed" | "unread")
                 || snoozed != until.is_some()
@@ -1026,7 +1029,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 33;
+const SCHEMA: i64 = 34;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -1151,7 +1154,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("agent.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=31 => {}
+        4..=31 | 33 => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1295,6 +1298,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         SELECT chat,max(id) FROM messages GROUP BY chat",
     )?;
     setup.execute_batch(include_str!("desk.sql"))?;
+    setup.execute_batch(include_str!("idle.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

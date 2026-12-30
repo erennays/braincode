@@ -648,7 +648,7 @@ export function Workspace({ language, host, languageControl }: {
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <Sidebar inbox={inbox.buttons} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+    {state && !firstRun && <Sidebar revision={state.revision} inbox={inbox.buttons} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];

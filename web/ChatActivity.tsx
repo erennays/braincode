@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { post } from "./workspaceApi";
@@ -15,12 +15,24 @@ export const labels = {
 type Status = keyof typeof labels;
 export type Activity = Record<number, { message: number; status: Status }>;
 
-export function useActivity(rendered: string) {
+const windowId = crypto.randomUUID();
+
+function reportHidden(open: number[]) {
+  void fetch("/api/activity", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json", "X-BrainCode-Client": "web" },
+    body: JSON.stringify({ window: windowId, open, hidden: true }),
+  }).catch(() => {});
+}
+
+export function useActivity(rendered: string, panes: string, revision: number, sync: () => void) {
+  const refresh = useEffectEvent((moved: number) => { if (moved > revision) sync(); });
   const [activity, set] = useState<Activity>();
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
     let busy = false;
+    const open: number[] = JSON.parse(panes);
     const visible = new Map<number, number>(JSON.parse(rendered));
     async function check() {
       if (controller.signal.aborted || busy) return;
@@ -28,26 +40,34 @@ export function useActivity(rendered: string) {
       if (!document.hidden) {
         try {
           const seen = [...visible];
-          const next = await post<Activity>("activity", { seen }, controller.signal);
-          visible.clear();
+          const { activity: next, revision: moved } = await post<{ activity: Activity; revision: number }>(
+            "activity", { seen, window: windowId, open }, controller.signal);
+          if (seen.length) visible.clear();
+          if (!document.hidden) refresh(moved);
           set(prev => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
         } catch { /* Keep the last known state until the host responds. */ }
       }
       busy = false;
-      if (!controller.signal.aborted) timer = window.setTimeout(check, 1500);
+      if (!controller.signal.aborted && !document.hidden) timer = window.setTimeout(check, 1500);
     }
-    void check();
+    function leave() { reportHidden([]); }
+    checkVisible();
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", checkVisible);
     document.addEventListener("visibilitychange", checkVisible);
     function checkVisible() {
       clearTimeout(timer);
-      void check();
+      if (document.hidden) reportHidden(open);
+      else void check();
     }
     return () => {
       controller.abort();
       clearTimeout(timer);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", checkVisible);
       document.removeEventListener("visibilitychange", checkVisible);
     };
-  }, [rendered]);
+  }, [rendered, panes]);
   return activity;
 }
 

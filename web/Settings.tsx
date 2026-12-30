@@ -17,6 +17,7 @@ import type { Command } from "./Palette";
 import type { useSidebarSettings } from "./SidebarSettings";
 import { Mcp } from "./Mcp";
 import { SkillInventory } from "./Slash";
+import { post } from "./workspaceApi";
 import type { Action, Chat, Project, Selection, Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 import "./settings.css";
@@ -147,6 +148,7 @@ export function Settings(props: SettingsProps) {
       </>;
       case "sidebar": return <>
         <div className="set-group">{toggle("recent")}{toggle("compact")}{toggle("hideEmpty")}</div>
+        <IdleSettings language={language} />
         {!!props.emptyProjects.length && <><h4>{t.empty}</h4><div className="set-group">
           {props.emptyProjects.map(item => <div className="set-row" key={item.id}>
             <span><label htmlFor={"empty-" + item.id}>{item.name}</label><small>{item.folder}</small></span>
@@ -232,4 +234,68 @@ export function Settings(props: SettingsProps) {
 
 function Block({ id, language, children }: { id: Setting; language: Language; children: ReactNode }) {
   return <div className="set-block" id={"set-" + id}><small>{settings[id].help[language]}</small>{children}</div>;
+}
+
+function IdleSettings({ language }: { language: Language }) {
+  const t = workspaceCopy[language];
+  const tr = language === "tr";
+  const [saved, save] = useState<number>();
+  const [days, change] = useState("0");
+  const [count, preview] = useState<number>();
+  const [failed, fail] = useState(false);
+  const [busy, lock] = useState(false);
+  const enabled = days !== "0";
+  const value = Number(days);
+  const dirty = saved !== undefined && (saved !== value || days === "");
+  const valid = !enabled || (Number.isInteger(value) && value >= 1 && value <= 90);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void post<{ days: number }>("idle", { type: "load" }, controller.signal).then(result => {
+      save(result.days);
+      change(String(result.days));
+    }).catch(() => { if (!controller.signal.aborted) fail(true); });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    if (!dirty || !enabled || !valid) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void post<{ count: number }>("idle", { type: "preview", days: value }, controller.signal)
+        .then(result => { if (!controller.signal.aborted) preview(result.count); })
+        .catch(() => { if (!controller.signal.aborted) fail(true); });
+    }, 180);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [dirty, enabled, valid, value]);
+
+  function edit(next: string) {
+    change(next);
+    preview(undefined);
+    fail(false);
+  }
+  async function apply() {
+    lock(true);
+    try {
+      await post("idle", { type: "save", days: value, previous: saved });
+      save(value);
+      preview(undefined);
+    } catch { fail(true); }
+    finally { lock(false); }
+  }
+  return <div className="set-group" data-draft={dirty}>
+    <Row id="idle" language={language}>
+      <input id="input-idle" type="checkbox" disabled={busy || saved === undefined} checked={enabled}
+        onChange={e => edit(e.target.checked ? String(saved || 3) : "0")} />
+    </Row>
+    {(enabled || dirty) && <div className="idle-days">
+      {enabled && <label>{tr ? "Hareketsiz geçen gün" : "Days idle"}
+        <input type="number" min={1} max={90} required disabled={busy} value={days}
+          onChange={e => edit(e.target.value === "0" ? "" : e.target.value)} />
+      </label>}
+      <small role="status">{!valid ? (tr ? "1–90 gün seç." : "Choose 1–90 days.") :
+        dirty && enabled && count !== undefined ? (tr ? `Şimdi taşınacak sohbet sayısı: ${count}` : `Conversations to move now: ${count}`) : ""}</small>
+      {dirty && <button className="primary" disabled={busy || !valid || (enabled && count === undefined)} onClick={apply}>{t.save}</button>}
+    </div>}
+    {failed && <p role="alert">{t.offline}</p>}
+  </div>;
 }

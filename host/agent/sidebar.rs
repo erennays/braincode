@@ -7,6 +7,11 @@ use std::collections::HashMap;
 pub struct Read {
     #[serde(default)]
     seen: Vec<(i64, i64)>,
+    window: Option<String>,
+    #[serde(default)]
+    hidden: bool,
+    #[serde(default)]
+    open: Vec<i64>,
 }
 
 #[derive(Serialize)]
@@ -15,13 +20,34 @@ pub struct Activity {
     status: &'static str,
 }
 
-pub async fn poll(
-    State(pool): State<Pool>,
-    Json(input): Json<Read>,
-) -> Result<Json<HashMap<i64, Activity>>> {
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Poll {
+    Window {
+        activity: HashMap<i64, Activity>,
+        revision: i64,
+    },
+    Legacy(HashMap<i64, Activity>),
+}
+
+pub async fn poll(State(pool): State<Pool>, Json(input): Json<Read>) -> Result<Json<Poll>> {
     tokio::task::spawn_blocking(move || {
-        if input.seen.len() > 2 {
+        if input.seen.len() > 2
+            || input.open.len() > 2
+            || input.window.as_ref().is_some_and(|s| s.len() != 36)
+        {
             return Err(Error::Invalid);
+        }
+        let tracked = input.window.is_some();
+        if let Some(window) = input.window {
+            let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+            state.idle.report(window, input.open, input.hidden);
+            if input.hidden {
+                return Ok(Json(Poll::Window {
+                    activity: HashMap::new(),
+                    revision: state.idle.revision,
+                }));
+            }
         }
         let db = workspace::connection(&folders::data_dir()?)?;
         // Acknowledge only a terminal reply the owner actually rendered, even across a racing send.
@@ -97,7 +123,14 @@ pub async fn poll(
                 .or_insert(Activity { message: 0, status })
                 .status = status;
         }
-        Ok(Json(result))
+        Ok(Json(if tracked {
+            Poll::Window {
+                activity: result,
+                revision: state.idle.revision,
+            }
+        } else {
+            Poll::Legacy(result)
+        }))
     })
     .await
     .map_err(|_| Error::Storage)?

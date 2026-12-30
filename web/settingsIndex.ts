@@ -33,6 +33,8 @@ export const settings = {
   reduce: { in: "appearance", name: { en: "Reduce motion", tr: "Hareketi azalt" }, help: { en: "Turns off transitions.", tr: "Geçiş animasyonlarını kapatır." } },
   compact: { in: "sidebar", name: { en: "Compact rows", tr: "Sıkışık satırlar" }, help: { en: "Fits more conversations on the screen.", tr: "Ekrana daha çok sohbet sığar." } },
   recent: { in: "sidebar", name: { en: "Most recent first", tr: "Son kullanılan üstte" }, help: { en: "The conversation you used last moves to the top.", tr: "En son yazdığın sohbet başa gelir." } },
+  idle: { in: "sidebar", name: { en: "Move idle conversations to done automatically", tr: "Hareketsiz sohbetleri otomatik olarak Biten’e taşı" },
+    help: { en: "Count days since the last message, agent activity or return to the list. Applies on this host. Nothing is deleted.", tr: "Süre son mesajdan, ajan etkinliğinden veya listeye geri aldığın andan başlar. Bu bilgisayarda geçerlidir. Hiçbir sohbet silinmez." } },
   hideEmpty: { in: "sidebar", name: { en: "Hide empty projects", tr: "Boş projeleri gizle" }, help: { en: "Projects with active conversations always appear. The Projects page shows all of them.", tr: "Aktif sohbeti olan projeler hep görünür. Projeler sayfası hepsini gösterir." } },
   size: { in: "chat", name: { en: "Text size", tr: "Yazı boyutu" }, help: { en: "The size of messages and the message box.", tr: "Mesajların ve yazma kutusunun yazı boyutu." } },
   measure: { in: "chat", name: { en: "Conversation width", tr: "Sohbet genişliği" }, help: { en: "How much of a large screen the messages use.", tr: "Mesajların geniş ekranda ne kadar yer kapladığı." } },

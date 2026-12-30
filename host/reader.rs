@@ -52,6 +52,9 @@ impl View {
         {
             self.activity = Some(agents.reader_activity(chat.id));
         }
+        if let Some(chat) = &self.chat {
+            agents.reader_open(chat.id);
+        }
         self.manageable = manageable;
         if manageable && let Some(chat) = &self.chat {
             self.control = agents.device_view(chat.id);

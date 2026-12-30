@@ -2,11 +2,17 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Automatic completion
+
+Settings → Sidebar can move idle conversations to Done. The policy is stored on the host in schema 34 and is off by default. `host/agent/idle.rs` sweeps 30 seconds after start, so that restored windows can report their open conversations, and then every 30 minutes. It does no work while off. Browsers may freeze a hidden page, so a window reports being hidden once and keeps its conversations protected until it is shown or closed. Taking a conversation back restarts its interval.
+
+Verified with 57 web, 52 Rust and 82 smoke tests and TypeScript. Next are one-click quota switching and the tray icon.
+
 ## Project navigation and conversation groups
 
 The folder beside Search opens a searchable project filter with edit and pin actions. The group form suggests distinct active folders and the connected Brain location. Sharing defaults on and the accent is local to this device. The filter lasts until cleared, a project is added or the page reloads.
 
-Verified with 57 web, 50 Rust and 81 smoke tests, both Clippy targets, TypeScript and isolated WebKitGTK at 390/900/1440 px. Chromium verified filtering and saved color. Windows runtime, signed packaging and CI remain unverified. Next is host-side idle completion.
+Verified with 57 web, 50 Rust and 81 smoke tests, both Clippy targets, TypeScript and isolated WebKitGTK at 390/900/1440 px. Chromium verified filtering and saved color. Windows runtime, signed packaging and CI remain unverified.
 
 ## MCP servers and Skills settings
 

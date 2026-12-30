@@ -1,6 +1,7 @@
 pub(crate) mod brief;
 pub(crate) mod compare;
 pub(crate) mod device;
+pub(crate) mod idle;
 pub(crate) mod sidebar;
 use crate::{
     acp,
@@ -689,6 +690,7 @@ impl Session {
 
 #[derive(Default)]
 struct StateData {
+    idle: idle::Idle,
     launching: std::collections::HashSet<i64>,
     catalogs: HashMap<(i64, String), Models>,
     sessions: HashMap<i64, Session>,
