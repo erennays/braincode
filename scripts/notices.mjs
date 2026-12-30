@@ -58,6 +58,7 @@ add("System", "claude CLI (optional, not bundled)", "Host installation", "Provid
 add("System", "codex CLI (optional, not bundled)", "Host installation", "Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE)");
 add("System", "Tailscale CLI (optional, not bundled)", "Host installation", "BSD-3-Clause (https://github.com/tailscale/tailscale/blob/main/LICENSE)");
 add("System", "Git (optional, not bundled)", "Host installation", "GPL-2.0-only (https://git-scm.com/about)");
+add("System", "libayatana-appindicator3-1", "Host installation", "LGPL-2.1 or LGPL-3.0");
 add("System", "libwebkit2gtk-4.1-dev", "4.1 API", "LGPL and BSD (https://webkit.org/licensing-webkit/)");
 add("System", "NSIS (Windows installer)", "Downloaded by Tauri CLI", "Zlib with bzip2 and CPL-1.0 compression modules (https://nsis.sourceforge.io/License)");
 add("System", "nsis-tauri-utils (Windows installer)", "Downloaded by Tauri CLI", "Apache-2.0 (https://github.com/tauri-apps/nsis-tauri-utils)");

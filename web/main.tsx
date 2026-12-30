@@ -1,3 +1,4 @@
+import { listenToTray } from "./WindowControls";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -114,6 +115,7 @@ function App() {
     window.addEventListener("languagechange", update);
     return () => window.removeEventListener("languagechange", update);
   }, []);
+  useEffect(() => listenToTray(language), [language]);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   if (location.pathname === "/pair") return <PairingPage language={language} />;

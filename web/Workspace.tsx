@@ -325,7 +325,11 @@ export function Workspace({ language, host, languageControl }: {
     void run({ type: "load" }, initial);
     const refresh = () => refreshOnFocus();
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    window.addEventListener("braincode-show", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("braincode-show", refresh);
+    };
   }, []);
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || !state || (firstRun && shortcutOf(event) !== "palette") || modal || palette || document.querySelector("dialog[open]")) return;

@@ -33,6 +33,8 @@ The sidebar shows work in progress, approvals, questions and unread results. Ope
 
 Choose **Without a project** on the welcome screen, in the command palette or in the project selector of a new conversation. Sending the first message creates a separate folder under the data directory. You can use agents, attachments, files, @ mentions and the terminal there. Git, pull requests, worktrees and project commands require a project. **Move conversation** switches to the destination folder and leaves files behind. Deleting the conversation removes only an empty folder. The confirmation shows where any files will remain.
 
+By default, closing the desktop window keeps BrainCode in the system tray. Agents and automations continue. Choose **Open** from the BrainCode icon or launch the app again to restore the window. Choose **Quit completely** to exit. BrainCode asks before stopping active conversations. Turn off **Settings → General → Keep running in the tray when the window is closed** to exit on close. If the tray is unavailable, closing exits. On Linux the app checks for a StatusNotifierWatcher through `gdbus` when closing.
+
 Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
 Drag the sidebar edge to resize it. Drag farther left to hide it. Use the sidebar button or Ctrl+B to reopen it at its previous width.

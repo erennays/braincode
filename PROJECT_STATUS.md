@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Desktop tray
+
+The desktop shell owns a per-data-directory file lock. A second launch requests focus through a marker file, without probing the host port. Close hides only with an enabled, initialized tray and a live Linux watcher. The desktop releases open-conversation protection while hidden. Quit asks before cancelling active conversations and gives workers up to four seconds to persist partial replies. The updater exits directly after installation.
+
+Verified with 59 web, 54 Rust and 84 smoke tests, TypeScript, formatting, notices and Linux/Windows Clippy. One signed-package test ignored. Chromium checked Turkish fixture layouts at 390, 900 and 1440 px with a simulated desktop bridge. No Xvfb was available. Next verify native tray visibility, menu, close, relaunch, shutdown and update recovery on Linux and Windows. No package, live prompts, push or CI.
+
 ## Quota continuation
 
 The desktop and web composer offer a separate, explicit continuation action. The host reserves the conversation while connecting and changes the profile and queue in the prompt transaction. The paired phone controls remain limited to their approved session and cannot authorize another profile. Sensitive drafts and queue entries require editing first.

@@ -56,7 +56,9 @@ pub async fn install_update<R: tauri::Runtime>(
         Ok(())
     })
     .await
-    .map_err(|_| "install")?
+    .map_err(|_| "install")??;
+    app.exit(0);
+    Ok(())
 }
 
 fn install_package(

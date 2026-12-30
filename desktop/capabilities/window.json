@@ -6,6 +6,7 @@
   "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
     "allow-install-update",
+    "allow-tray-settings",
     "core:window:allow-close",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",

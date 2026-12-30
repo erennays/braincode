@@ -165,7 +165,10 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | jsonptr | 0.8.2 | MIT OR Apache-2.0 |
 | Cargo | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
 | Cargo | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
+| Cargo | libappindicator | 0.10.0 | Apache-2.0 OR MIT |
+| Cargo | libappindicator-sys | 0.10.0 | Apache-2.0 OR MIT |
 | Cargo | libc | 0.2.192 | MIT OR Apache-2.0 |
+| Cargo | libloading | 0.9.1 | ISC |
 | Cargo | libredox | 0.1.25 | MIT |
 | Cargo | libsqlite3-sys | 0.41.0 | MIT |
 | Cargo | link-section | 0.19.5 | Apache-2.0 OR MIT |
@@ -348,6 +351,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | Cargo | tower-service | 0.3.3 | MIT |
 | Cargo | tracing | 0.1.45 | MIT |
 | Cargo | tracing-core | 0.1.37 | MIT |
+| Cargo | tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | Cargo | try-lock | 0.2.5 | MIT |
 | Cargo | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | Cargo | typenum | 1.20.1 | MIT OR Apache-2.0 |
@@ -560,6 +564,7 @@ Locked dependencies include build tools and optional platform packages. See [not
 | System | codex CLI (optional, not bundled) | Host installation | Apache-2.0 (https://github.com/openai/codex/blob/main/LICENSE) |
 | System | Tailscale CLI (optional, not bundled) | Host installation | BSD-3-Clause (https://github.com/tailscale/tailscale/blob/main/LICENSE) |
 | System | Git (optional, not bundled) | Host installation | GPL-2.0-only (https://git-scm.com/about) |
+| System | libayatana-appindicator3-1 | Host installation | LGPL-2.1 or LGPL-3.0 |
 | System | libwebkit2gtk-4.1-dev | 4.1 API | LGPL and BSD (https://webkit.org/licensing-webkit/) |
 | System | NSIS (Windows installer) | Downloaded by Tauri CLI | Zlib with bzip2 and CPL-1.0 compression modules (https://nsis.sourceforge.io/License) |
 | System | nsis-tauri-utils (Windows installer) | Downloaded by Tauri CLI | Apache-2.0 (https://github.com/tauri-apps/nsis-tauri-utils) |

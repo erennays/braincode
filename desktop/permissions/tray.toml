@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-tray-settings"
+description = "Manage the desktop tray and respond to its menu."
+commands.allow = ["tray_settings"]

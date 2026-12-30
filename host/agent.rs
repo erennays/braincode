@@ -711,6 +711,7 @@ impl Session {
 
 #[derive(Default)]
 struct StateData {
+    closing: bool,
     switching: std::collections::HashSet<i64>,
     idle: idle::Idle,
     launching: std::collections::HashSet<i64>,
@@ -1167,6 +1168,9 @@ fn dispatch_locked(
         None
     };
     let chat = request.chat;
+    if state.closing {
+        return Err(Error::Running);
+    }
     let mut switching = None;
     let mut connected = None;
     if state.switching.contains(&chat)
@@ -2645,6 +2649,34 @@ impl Pool {
         let result = change()?;
         state.sessions.remove(&chat);
         Ok(result)
+    }
+
+    pub(crate) fn running(&self) -> usize {
+        let Ok(state) = self.0.lock() else { return 0 };
+        let mut chats = state.launching.clone();
+        chats.extend(state.sessions.iter().filter_map(|(&chat, s)| {
+            matches!(s.status.phase, "running" | "connecting").then_some(chat)
+        }));
+        chats.len()
+    }
+
+    pub(crate) fn shutdown(&self) {
+        if let Ok(mut state) = self.0.lock() {
+            state.closing = true;
+            state.launching.clear();
+            for s in state.sessions.values() {
+                s.control.cancel.store(true, Ordering::Relaxed);
+                s.control.refuse_all();
+            }
+        }
+        // Let workers persist their partial replies before the shell exits.
+        let until = Instant::now() + Duration::from_secs(4);
+        while self.running() > 0 && Instant::now() < until {
+            thread::sleep(Duration::from_millis(50));
+        }
+        if let Ok(mut state) = self.0.lock() {
+            state.sessions.clear();
+        }
     }
 
     pub fn prune(&self, db: &Connection) {

@@ -16,6 +16,8 @@ type Status = keyof typeof labels;
 export type Activity = Record<number, { message: number; status: Status }>;
 
 const windowId = crypto.randomUUID();
+let inTray = false;
+
 
 function reportHidden(open: number[]) {
   void fetch("/api/activity", {
@@ -37,7 +39,7 @@ export function useActivity(rendered: string, panes: string, revision: number, s
     async function check() {
       if (controller.signal.aborted || busy) return;
       busy = true;
-      if (!document.hidden) {
+      if (!document.hidden && !inTray) {
         try {
           const seen = [...visible];
           const { activity: next, revision: moved } = await post<{ activity: Activity; revision: number }>(
@@ -48,16 +50,20 @@ export function useActivity(rendered: string, panes: string, revision: number, s
         } catch { /* Keep the last known state until the host responds. */ }
       }
       busy = false;
-      if (!controller.signal.aborted && !document.hidden) timer = window.setTimeout(check, 1500);
+      if (!controller.signal.aborted && !document.hidden && !inTray) timer = window.setTimeout(check, 1500);
     }
     function leave() { reportHidden([]); }
+    function hide() { inTray = true; checkVisible(); }
+    function show() { inTray = false; checkVisible(); }
     checkVisible();
     window.addEventListener("pagehide", leave);
     window.addEventListener("pageshow", checkVisible);
+    window.addEventListener("braincode-hide", hide);
+    window.addEventListener("braincode-show", show);
     document.addEventListener("visibilitychange", checkVisible);
     function checkVisible() {
       clearTimeout(timer);
-      if (document.hidden) reportHidden(open);
+      if (inTray || document.hidden) reportHidden(inTray ? [] : open);
       else void check();
     }
     return () => {
@@ -65,6 +71,8 @@ export function useActivity(rendered: string, panes: string, revision: number, s
       clearTimeout(timer);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", checkVisible);
+      window.removeEventListener("braincode-hide", hide);
+      window.removeEventListener("braincode-show", show);
       document.removeEventListener("visibilitychange", checkVisible);
     };
   }, [rendered, panes]);

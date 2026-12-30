@@ -144,7 +144,7 @@ pub fn bind(port: Option<&str>) -> io::Result<TcpListener> {
 }
 
 pub async fn serve(listener: TcpListener) -> io::Result<()> {
-    serve_bound(listener, bind(Some("0"))?, None).await
+    serve_bound(listener, bind(Some("0"))?, None, agent::Pool::new()).await
 }
 
 async fn start_workers(agents: &agent::Pool) {
@@ -206,12 +206,40 @@ async fn ready(
     }
 }
 
-pub async fn serve_bound(
+#[derive(Clone)]
+pub struct DesktopHost(agent::Pool);
+
+impl DesktopHost {
+    pub fn data_dir() -> io::Result<std::path::PathBuf> {
+        folders::data_dir().map_err(|_| io::Error::other("Missing application data directory"))
+    }
+
+    pub fn start() -> Self {
+        Self(agent::Pool::new())
+    }
+    pub fn running(&self) -> usize {
+        self.0.running()
+    }
+    pub fn stop(&self) {
+        self.0.shutdown()
+    }
+
+    pub async fn serve(
+        self,
+        listener: TcpListener,
+        reader: TcpListener,
+        trial: Option<maintenance::Trial>,
+    ) -> io::Result<()> {
+        serve_bound(listener, reader, trial, self.0).await
+    }
+}
+
+async fn serve_bound(
     listener: TcpListener,
     reader: TcpListener,
     trial: Option<maintenance::Trial>,
+    agents: agent::Pool,
 ) -> io::Result<()> {
-    let agents = agent::Pool::new();
     let Some(trial) = trial else {
         start_workers(&agents).await;
         return routes(listener, reader, agents, None).await;

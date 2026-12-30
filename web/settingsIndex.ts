@@ -1,3 +1,4 @@
+import { isDesktop } from "./WindowControls";
 import type { Language } from "./language";
 
 type Copy = Record<Language, string>;
@@ -24,6 +25,8 @@ export const settings = {
   clock: { in: "general", name: { en: "Time format", tr: "Saat biçimi" }, help: { en: "The time next to messages.", tr: "Mesajların yanındaki saat." } },
   editor: { in: "general", name: { en: "Open projects in", tr: "Projeyi açan program" }, help: { en: "The program that the information card and Files use.", tr: "Bilgi kartının ve Dosyalar’ın kullandığı program." } },
   root: { in: "general", name: { en: "Default folder", tr: "Varsayılan klasör" }, help: { en: "New projects are created inside this folder.", tr: "Yeni projeler bu klasörün içinde oluşturulur." } },
+  tray: { in: "general", name: { en: "Keep running in the tray when the window is closed", tr: "Pencere kapanınca sistem tepsisinde çalışmaya devam et" },
+    help: { en: "Agents and automations keep working. Choose Quit completely from the tray icon to exit.", tr: "Ajanlar ve otomasyonlar çalışmayı sürdürür. Çıkmak için tepsi simgesinden Tamamen kapat’ı seç." } },
   awake: { in: "general", name: { en: "Keep the computer awake", tr: "Bilgisayar uyanık kalsın" }, help: { en: "No automatic sleep while an agent works. The screen can turn off. Closing the lid still sleeps.", tr: "Ajan çalışırken bilgisayar kendiliğinden uyumaz. Ekran kapanabilir. Kapağı kapatırsan yine uyur." } },
   renew: { in: "general", name: { en: "Continue when the limit resets", tr: "Kota yenilenince sürdür" }, help: { en: "A request that hit a limit continues by itself after the reset. This uses your new allowance.", tr: "Kotaya takılan istek, kota yenilenince kendiliğinden sürer. Yeni kotandan harcar." } },
   mode: { in: "appearance", name: { en: "Mode", tr: "Mod" }, help: { en: "Dark, light or the same as the system.", tr: "Koyu, açık ya da sistemle aynı." } },
@@ -63,7 +66,7 @@ export function searchSettings(query: string): Setting[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const has = (text: string) => words.every(word => fold(text).includes(word));
-  return (Object.keys(settings) as Setting[]).map(key => {
+  return (Object.keys(settings) as Setting[]).filter(key => key !== "tray" || isDesktop()).map(key => {
     const { name, help, in: owner } = settings[key];
     const title = sections.find(section => section.id === owner)!.title;
     const names = name.en + " " + name.tr;

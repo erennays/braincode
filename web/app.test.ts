@@ -505,3 +505,28 @@ test("quota continuation needs an eligible target and puts unknown allowance las
   expect(suggested([b,{...a,remaining:null,preferred:true}],false)).toEqual(b);
   expect(suggested([a,{...b,preferred:true}],false)?.profile).toBe("b");
 });
+
+test("tray is desktop-only and asks before stopping running conversations", async () => {
+  const { listenToTray } = await import("./WindowControls");
+  expect(searchSettings("tray")).toEqual([]);
+  const invoke = vi.fn(async () => true);
+  const window = Object.assign(new EventTarget(), { __TAURI_INTERNALS__: { invoke } });
+  vi.stubGlobal("window", window);
+  const ask = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", ask);
+  vi.stubGlobal("alert", vi.fn());
+  const cleanup = listenToTray("tr");
+  expect(searchSettings("sistem tepsisinde")).toContain("tray");
+  expect(invoke).toHaveBeenCalledWith("tray_settings", {language:"tr"});
+  window.dispatchEvent(new Event("braincode-explain"));
+  expect(invoke).toHaveBeenLastCalledWith("tray_settings", {action:"hide"});
+  const quit = () => window.dispatchEvent(new CustomEvent("braincode-quit",{detail:3}));
+  quit();
+  expect(ask).toHaveBeenCalledWith(expect.stringContaining("3 sohbette"));
+  expect(invoke).toHaveBeenLastCalledWith("tray_settings", {action:"cancel"});
+  quit();
+  expect(invoke).toHaveBeenLastCalledWith("tray_settings", {action:"quit"});
+  cleanup?.();
+  quit();
+  expect(ask).toHaveBeenCalledTimes(2);
+});

@@ -1,9 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tray;
 mod update;
 
 use std::process::Command;
-use tauri::{Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
+use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
 
 fn permitted_link(url: &Url, origin: &Url) -> bool {
     if !url.username().is_empty() || url.password().is_some() {
@@ -66,6 +67,11 @@ fn main() -> tauri::Result<()> {
     if braincode::relay() {
         return Ok(());
     }
+    let dir = braincode::DesktopHost::data_dir()?;
+    let restoring = std::env::current_exe()?.starts_with(dir.join("backups"));
+    let Some(instance) = tray::Instance::acquire(dir, restoring)? else {
+        return Ok(());
+    };
     let mut trial = braincode::maintenance::desktop_trial()?;
     if trial.as_ref().is_some_and(|trial| trial.interrupted())
         && let Some(previous) = trial.take()
@@ -75,7 +81,10 @@ fn main() -> tauri::Result<()> {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![update::install_update])
+        .invoke_handler(tauri::generate_handler![
+            update::install_update,
+            tray::tray_settings
+        ])
         .setup(move |app| {
             let prepare = || -> Result<_, Box<dyn std::error::Error>> {
                 // A stable origin preserves device preferences. Never attach to an unknown listener.
@@ -89,27 +98,29 @@ fn main() -> tauri::Result<()> {
                 let url = Url::parse(&format!("http://{}/", listener.local_addr()?))?;
                 let home = url.clone();
                 let address = url.clone();
-                WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
-                    .initialization_script(if update::package().is_some() {
-                        "window.__BRAINCODE_UPDATER__ = true"
-                    } else {
-                        ""
-                    })
-                    .title("BrainCode")
-                    .inner_size(1120.0, 800.0)
-                    .min_inner_size(360.0, 480.0)
-                    // The page draws the title bar. macOS keeps its native one.
-                    .decorations(cfg!(target_os = "macos"))
-                    // Dropped files belong to the page, not to the native shell.
-                    .disable_drag_drop_handler()
-                    .on_navigation(move |target| target == &home)
-                    .on_new_window(move |target, _| {
-                        if permitted_link(&target, &url) {
-                            open_link(&target);
-                        }
-                        NewWindowResponse::Deny
-                    })
-                    .build()?;
+                let window =
+                    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
+                        .initialization_script(if update::package().is_some() {
+                            "window.__BRAINCODE_UPDATER__ = true"
+                        } else {
+                            ""
+                        })
+                        .title("BrainCode")
+                        .inner_size(1120.0, 800.0)
+                        .min_inner_size(360.0, 480.0)
+                        // The page draws the title bar. macOS keeps its native one.
+                        .decorations(cfg!(target_os = "macos"))
+                        // Dropped files belong to the page, not to the native shell.
+                        .disable_drag_drop_handler()
+                        .on_navigation(move |target| target == &home)
+                        .on_new_window(move |target, _| {
+                            if permitted_link(&target, &url) {
+                                open_link(&target);
+                            }
+                            NewWindowResponse::Deny
+                        })
+                        .build()?;
+                tray::setup(window, instance);
                 Ok((listener, reader, address))
             };
             let (listener, reader, address) = match prepare() {
@@ -123,9 +134,11 @@ fn main() -> tauri::Result<()> {
                     return Err(error);
                 }
             };
+            let host = braincode::DesktopHost::start();
+            app.manage(host.clone());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                match braincode::serve_bound(listener, reader, trial).await {
+                match host.serve(listener, reader, trial).await {
                     Ok(()) => handle.exit(0),
                     Err(error) => eprintln!("The local host stopped: {error}"),
                 }
