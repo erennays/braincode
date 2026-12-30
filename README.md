@@ -456,7 +456,7 @@ Switch tabs or hide the panel to keep a session running. Reopen the panel on the
 
 ## Run the desktop app
 
-Install the [desktop build prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On Ubuntu, the build needs `libwebkit2gtk-4.1-dev`. After installing the npm dependencies, run `npm run desktop` to build the interface and open the native window.
+Install the [desktop build prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. On Ubuntu, the build needs `libwebkit2gtk-4.1-dev` and `libayatana-appindicator3-dev`. After installing the npm dependencies, run `npm run desktop` to build the interface and open the native window.
 
 The desktop app starts its own host on 127.0.0.1:4318. If that port is busy, the app uses a free port instead of connecting to the existing service. Browser storage is specific to each port. Closing the desktop app stops its embedded host. A standalone host started with `npm start` continues to run independently.
 
