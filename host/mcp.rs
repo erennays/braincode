@@ -468,7 +468,8 @@ impl Servers {
     pub fn codex(&self) -> Value {
         let mut servers = json!({});
         for c in &self.configs {
-            servers[&c.name] =
+            // Codex merges settings by name, so an imported server must not reuse the original name.
+            servers[format!("braincode_{}", c.name)] =
                 json!({"command":c.command,"args":c.args,"env":c.values,"required":false})
         }
         servers

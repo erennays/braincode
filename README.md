@@ -124,7 +124,7 @@ Keep commands, arguments and URLs public. Put credentials in environment variabl
 
 New servers start off. Use **Everywhere**, **In this project** or **Default**, then reconnect. Local commands run with your account permissions. BrainCode supplies no servers to read-only or Second Brain sessions. In Ask first and Allow edits, review the server, tool and arguments for every call. The per-session limit is 32 servers.
 
-Claude receives local and HTTP settings through a private temporary file. When servers are enabled, restricted mode, empty setting sources and explicit memory restrictions replace safe mode. BrainCode checks the reported server list and ends the connection if isolation cannot be verified. Codex, ACP and Copilot receive local tools through a host relay that asks before forwarding each call. HTTP on those agents and Antigravity MCP are unsupported because this adapter cannot enforce approval there. These settings govern BrainCode’s servers. Check any integrations independently configured in your CLI.
+Claude receives local and HTTP settings through a private temporary file. When servers are enabled, restricted mode, empty setting sources and explicit memory restrictions replace safe mode. BrainCode checks the reported server list and ends the connection if isolation cannot be verified. Codex, ACP and Copilot receive local tools through a host relay that asks before forwarding each call. HTTP on those agents and Antigravity MCP are unsupported because this adapter cannot enforce approval there. Servers in Claude’s and Codex’s own settings stay off in BrainCode sessions until you import and enable them. Copilot and Antigravity may still start servers from their own settings.
 
 ## Answer an agent question
 

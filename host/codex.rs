@@ -240,8 +240,20 @@ impl Client {
                 params["config"] = json!({"skills":{"config":config}});
             }
         }
-        if servers.active() {
-            params["config"]["mcp_servers"] = servers.codex();
+        // Codex would also start the servers in its own settings, in every access mode.
+        let own = client
+            .call("config/read", json!({"cwd":folder,"includeLayers":false}))
+            .map_err(|e| if e == "cancelled" { e } else { "mcpIsolation" })?;
+        let mut list = servers.codex();
+        for name in own["config"]["mcp_servers"]
+            .as_object()
+            .into_iter()
+            .flat_map(|own| own.keys())
+        {
+            list[name] = json!({"enabled":false});
+        }
+        if list.as_object().is_some_and(|list| !list.is_empty()) {
+            params["config"]["mcp_servers"] = list;
         }
         let result = client.call("thread/start", params)?;
         if result["sandbox"]["type"] != expected["type"]

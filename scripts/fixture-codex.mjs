@@ -68,11 +68,17 @@ for await (const line of createInterface({ input: process.stdin })) {
     reply({ data: [{ cwd: process.cwd(), skills: paths.map((path, i) => ({
       name: i === 3 ? "inspect" : "alias", path, scope: ["repo", "user", "system", "repo"][i], enabled: true,
     })) }] });
+  } else if (method === "config/read") {
+    assert.deepEqual(params, { cwd: process.cwd(), includeLayers: false });
+    reply({ config: { mcp_servers: { docs: { url: "https://example.invalid/own" } } } });
   } else if (method === "thread/start") {
     assert.notEqual(expected, "fail");
     assert.equal(listed, expected === "off");
-    if (mode === "mcp") mcp = params.config.mcp_servers.docs;
-    else assert.deepEqual(params.config, listed ? { skills: { config: paths.slice(0, 2).map(path => ({ path, enabled: false })) } } : undefined);
+    const { braincode_docs, ...own } = params.config.mcp_servers;
+    assert.deepEqual(own, { docs: { enabled: false } });
+    mcp = braincode_docs;
+    assert.equal(!!mcp, mode === "mcp" && params.sandbox !== "read-only");
+    if (mode !== "mcp") assert.deepEqual(params.config.skills, listed ? { config: paths.slice(0, 2).map(path => ({ path, enabled: false })) } : undefined);
     assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
       .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
