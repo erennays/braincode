@@ -32,7 +32,7 @@ export type Snapshot = Selection & {
   repository: boolean;
   actions: ProjectAction[];
   editors: string[];
-  messages: { objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; seconds?: number; steps?: Step[]; attachments?: AttachmentInfo[] }[];
+  messages: { profile?: string; objective?: string; plan?: boolean; checkpoint?: string; id: number; body: string; created: number; status: string | null; model: string | null; seconds?: number; steps?: Step[]; attachments?: AttachmentInfo[] }[];
 };
 export type Action =
   | { type: "objective"; text: string | null; paused: boolean }
@@ -173,6 +173,8 @@ export type AgentStatus = {
 };
 export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "inspect"; model: string | null }
+  | { type: "continueQuota"; continuation: { target: Alternative; expected: number; model: string | null;
+    access: Access; plan: boolean; queue: number[]; summary: string; draft_version?: number; body?: string; files?: Attachment[] } }
   | { type: "selectFallback"; model: string | null; expected: number; target: Alternative }
   | { type: "answer"; id: number; answers: Answer[] }
   | { type: "enqueue"; body: string; files: Attachment[]; steer?: boolean }
@@ -187,4 +189,4 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "prompt"; draft_version?: number; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });
 
 export const agentRequest = (state: Snapshot, action: AgentAction) =>
-  post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action });
+  post<AgentStatus>("agent", { project: state.project, chat: state.chat, revision: state.revision, ...action }, undefined, action.type === "continueQuota" ? 90000 : undefined);

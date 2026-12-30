@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Quota continuation
+
+The desktop and web composer offer a separate, explicit continuation action. The host reserves the conversation while connecting and changes the profile and queue in the prompt transaction. The paired phone controls remain limited to their approved session and cannot authorize another profile. Sensitive drafts and queue entries require editing first.
+
+Verified with 58 web, 52 Rust and 84 smoke tests, Linux and Windows Clippy, TypeScript, notices and Turkish browser fixtures. One signed-package test ignored. No live provider, Windows runtime or CI checks. Next is the desktop tray.
+
 ## Automatic completion
 
 Settings → Sidebar can move idle conversations to Done. The policy is stored on the host in schema 34 and is off by default. `host/agent/idle.rs` sweeps 30 seconds after start, so that restored windows can report their open conversations, and then every 30 minutes. It does no work while off. Browsers may freeze a hidden page, so a window reports being hidden once and keeps its conversations protected until it is shown or closed. Taking a conversation back restarts its interval.

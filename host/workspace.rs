@@ -234,6 +234,8 @@ struct Command {
 #[derive(Serialize)]
 struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     objective: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<bool>,
@@ -907,7 +909,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
             CASE WHEN a.status='running' AND a.updated < unixepoch()-30 THEN 'interrupted'
             ELSE a.status END,a.model,s.steps,k.state,p.message IS NOT NULL,o.text,
             CASE WHEN a.status NOT IN ('running','interrupted') AND a.updated >= m.created
-            THEN a.updated-m.created END FROM messages m
+            THEN a.updated-m.created END,a.profile FROM messages m
             LEFT JOIN message_objectives o ON o.message=m.id
             LEFT JOIN proposals p ON p.message=m.id
             LEFT JOIN checkpoints k ON k.message=m.id
@@ -917,6 +919,7 @@ fn snapshot(db: &Connection, request: &Request) -> Result<Snapshot> {
         )?
         .query_map([chat], |r| {
             Ok(Message {
+                profile: r.get(10)?,
                 objective: r.get(8)?,
                 id: r.get(0)?,
                 body: r.get(1)?,

@@ -40,6 +40,22 @@ pub struct Request {
 }
 
 #[derive(Deserialize)]
+struct Continuation {
+    target: crate::profiles::Alternative,
+    expected: i64,
+    model: Option<String>,
+    access: Access,
+    plan: bool,
+    summary: String,
+    queue: Vec<i64>,
+    draft_version: Option<i64>,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    files: Vec<Attachment>,
+}
+
+#[derive(Deserialize)]
 struct Handoff {
     source: i64,
     destination: i64,
@@ -57,6 +73,11 @@ struct Handoff {
 enum Action {
     Status,
     Rescan,
+    ContinueQuota {
+        continuation: Box<Continuation>,
+    },
+    #[serde(skip)]
+    Connected(Box<Continuation>),
     SelectFallback {
         model: Option<String>,
         expected: i64,
@@ -690,6 +711,7 @@ impl Session {
 
 #[derive(Default)]
 struct StateData {
+    switching: std::collections::HashSet<i64>,
     idle: idle::Idle,
     launching: std::collections::HashSet<i64>,
     catalogs: HashMap<(i64, String), Models>,
@@ -714,10 +736,12 @@ impl StateData {
         // Reads before it writes, so the write lock comes first: a deferred upgrade fails at once
         // when another agent has written in between.
         let tx = write(db, None)?;
-        if selected(&tx, chat)?.as_ref() != Some(&active.status.profile) {
+        if !self.switching.contains(&chat)
+            && selected(&tx, chat)?.as_ref() != Some(&active.status.profile)
+        {
             return Err(Error::Stale);
         }
-        if !active.unattended {
+        if !active.unattended && !self.switching.contains(&chat) {
             device::remember(&tx, chat, active, active.status.access)?;
         }
         report.save(&tx, &active.quota, None, None)?;
@@ -1142,6 +1166,107 @@ fn dispatch_locked(
     } else {
         None
     };
+    let chat = request.chat;
+    let mut switching = None;
+    let mut connected = None;
+    if state.switching.contains(&chat)
+        && !matches!(
+            request.action,
+            Action::Connected(_)
+                | Action::Advance { .. }
+                | Action::Status
+                | Action::Inspect { .. }
+                | Action::Rescan
+        )
+    {
+        return Err(Error::Running);
+    }
+    match request.action {
+        Action::ContinueQuota { mut continuation } => {
+            let source = request.profile.as_deref().ok_or(Error::Invalid)?;
+            let active = state.sessions.get(&chat);
+            if active.is_some_and(|s| matches!(s.status.phase,"running"|"connecting") || s.unattended)
+                || request.scheduled || request.comparison || state.launching.contains(&chat)
+                || !db.query_row("SELECT parent IS NULL AND NOT EXISTS(SELECT 1 FROM comparison_runs WHERE chat=chats.id) FROM chats WHERE id=? AND project=? AND archived=0", params![chat,request.project], |r|r.get::<_,bool>(0))?
+                || selection_version(&db,chat)? != continuation.expected
+                || selected(&db,chat)? != request.previous
+                || request.previous.as_deref().is_some_and(|p|p!=source)
+            { return Err(Error::Stale); }
+            let target = &continuation.target;
+            let options = crate::profiles::rank(
+                &db,
+                request.project,
+                source,
+                continuation.model.as_deref(),
+                false,
+                &state.catalogs,
+            )?;
+            let rows = outbox::list(&db, chat)?;
+            if target.required || !options.contains(target) || sensitive(&continuation.summary)
+                || !rows.iter().map(|r|r.id).eq(continuation.queue.iter().copied())
+                || rows.iter().any(|r| r.profile.as_deref()!=Some(source) || sensitive(&r.body))
+                || (rows.is_empty() && (continuation.draft_version.is_none() || sensitive(&continuation.body)))
+                || !(target.source_blocked || !rows.is_empty() && db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM agent_replies WHERE status='quota' AND profile=? AND message=(SELECT max(id) FROM messages WHERE chat=?))",
+                    params![source,chat],|r|r.get::<_,bool>(0))?)
+            { return Err(Error::Stale); }
+            continuation.plan |= rows.first().is_some_and(|r| r.plan);
+            continuation.access = if continuation.plan
+                || continuation.access == Access::Read
+                || active.is_some_and(|s| s.status.access == Access::Read)
+                || rows.iter().any(|r| r.access == Access::Read || r.plan)
+            {
+                Access::Read
+            } else {
+                Access::Ask
+            };
+            request.action = Action::Connect {
+                provider: target.provider,
+                access: continuation.access,
+            };
+            request.profile = Some(target.profile.clone());
+            switching = Some(continuation);
+        }
+        Action::Connected(mut c) => {
+            let s = state.sessions.get_mut(&chat).ok_or(Error::Stale)?;
+            let session = s.status.session.clone().ok_or(Error::Agent)?;
+            let handoff = (!c.summary.trim().is_empty()).then(|| Handoff {
+                source: chat,
+                destination: chat,
+                revision: request.revision.unwrap_or_default(),
+                session: session.clone(),
+                source_session: Some(session),
+                // The selection trigger advances the version inside the send transaction.
+                source_version: c.expected + 1,
+                profile: request.profile.clone(),
+                provider: c.target.provider,
+                text: std::mem::take(&mut c.summary),
+            });
+            request.action = if let Some(&id) = c.queue.first() {
+                s.interrupted = Some(id);
+                Action::Resume {
+                    id,
+                    handoff,
+                    renewal: false,
+                }
+            } else {
+                Action::Prompt {
+                    draft_version: c.draft_version,
+                    provider: Some(c.target.provider),
+                    plan: c.plan,
+                    handoff,
+                    body: std::mem::take(&mut c.body),
+                    files: std::mem::take(&mut c.files),
+                    model: c.target.model.clone(),
+                    effort: None,
+                    access: Some(c.access),
+                    run: None,
+                }
+            };
+            connected = Some(c);
+        }
+        _ => (),
+    }
     let lease = match request.action {
         Action::Connect { .. }
         | Action::Prompt { .. }
@@ -1150,7 +1275,6 @@ fn dispatch_locked(
         _ => None,
     };
     let explicit = request.profile.is_some();
-    let chat = request.chat;
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     if matches!(
         request.action,
@@ -1361,7 +1485,9 @@ fn dispatch_locked(
         let key = request
             .profile
             .get_or_insert_with(|| s.status.provider.name().into());
-        if *key != s.status.profile || selected(&db, chat)?.as_ref() != Some(key) {
+        if *key != s.status.profile
+            || connected.is_none() && selected(&db, chat)?.as_ref() != Some(key)
+        {
             return Err(Error::Stale);
         }
     }
@@ -1378,7 +1504,16 @@ fn dispatch_locked(
         Action::Advance { .. } | Action::Resume { .. }
     ) {
         let s = entry.as_ref().ok_or(Error::Agent)?;
-        let (id, next) = outbox::next(&db, chat, &folder)?;
+        let (id, mut next) = outbox::next(&db, chat, &folder)?;
+        if let Some(c) = &connected {
+            next.profile = c.target.profile.clone();
+            next.provider = c.target.provider.name().into();
+            next.access = c.access;
+            next.plan = c.plan;
+            next.model = c.target.model.clone();
+            next.effort = None;
+            next.batch = id;
+        }
         check_child(s.status.provider, next.access)?;
         if next.profile != s.status.profile
             || next.provider != s.status.provider.name()
@@ -1427,7 +1562,11 @@ fn dispatch_locked(
         };
     }
     match &request.action {
-        Action::SelectFallback { .. } | Action::Resume { .. } | Action::Advance { .. } => {
+        Action::ContinueQuota { .. }
+        | Action::Connected(_)
+        | Action::SelectFallback { .. }
+        | Action::Resume { .. }
+        | Action::Advance { .. } => {
             unreachable!()
         }
         Action::Enqueue { body, files, steer } => {
@@ -1529,7 +1668,8 @@ fn dispatch_locked(
         }
         Action::Connect { provider, access } => {
             // A session that only waits for its limit may be replaced.
-            if let Some(s) = entry
+            if switching.is_none()
+                && let Some(s) = entry
                 && s.status.phase != "offline"
                 && s.status.renews.is_none()
             {
@@ -1590,19 +1730,21 @@ fn dispatch_locked(
             {
                 return Err(Error::Stale);
             }
-            if tx.execute(
-                "UPDATE chats SET profile=? WHERE id=? AND project=? AND archived=0",
-                params![key, chat, request.project],
-            )? != 1
-            {
-                return Err(Error::Stale);
-            }
-            // A same-profile reconnect must also invalidate reviews of an offline branch.
-            if old.as_deref() == Some(key) {
-                tx.execute("INSERT INTO selection_versions VALUES(?,1) ON CONFLICT(chat) DO UPDATE SET version=version+1",[chat])?;
-            }
-            if recovery.is_none() {
-                mark_boundary(&tx, chat)?;
+            if switching.is_none() {
+                if tx.execute(
+                    "UPDATE chats SET profile=? WHERE id=? AND project=? AND archived=0",
+                    params![key, chat, request.project],
+                )? != 1
+                {
+                    return Err(Error::Stale);
+                }
+                // A same-profile reconnect must also invalidate reviews of an offline branch.
+                if old.as_deref() == Some(key) {
+                    tx.execute("INSERT INTO selection_versions VALUES(?,1) ON CONFLICT(chat) DO UPDATE SET version=version+1",[chat])?;
+                }
+                if recovery.is_none() {
+                    mark_boundary(&tx, chat)?;
+                }
             }
             let disabled = crate::catalog::disabled(&tx, request.project)?;
             let mut mcp = crate::mcp::Servers::load(
@@ -1621,7 +1763,7 @@ fn dispatch_locked(
             status.apply_discovery(discovery);
             let control = Control::default();
             let quota = crate::profiles::quota_key(provider.name(), path.as_deref());
-            sessions.insert(
+            let original = sessions.insert(
                 chat,
                 Session {
                     mcp: Default::default(),
@@ -1639,8 +1781,13 @@ fn dispatch_locked(
                     renewals: 0,
                 },
             );
+            if switching.is_some() {
+                state.switching.insert(chat);
+            }
             drop(state);
-            thread::spawn(move || {
+            let initial_status = status.clone();
+            let synchronous = switching.is_some();
+            let connect_worker = move || -> Result<Status> {
                 let _lease = lease;
                 mcp.prepare(provider, &folder, &control);
                 let acp = |argv: transport::Result<Vec<String>>,
@@ -1710,7 +1857,7 @@ fn dispatch_locked(
                             &disabled,
                         )
                     };
-                    let Ok(mut state) = pool.0.lock() else { return };
+                    let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
                     match state.save_connection(
                         &db,
                         chat,
@@ -1727,13 +1874,40 @@ fn dispatch_locked(
                                 active.status.omitted_skills = omitted;
                             }
                         }
-                        Err(Error::Stale) => return,
+                        Err(Error::Stale) => result = Err("stale"),
                         Err(_) => result = Err("storage"),
                     }
                 }
                 finish(&pool, chat, &control, result, None);
-            });
-            Ok(status)
+                let Some(c) = switching else {
+                    return Ok(status);
+                };
+                let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+                let outcome = if state.sessions.get(&chat).is_some_and(|s| {
+                    s.status.phase == "ready" && s.status.session == status.session
+                }) {
+                    request.action = Action::Connected(c);
+                    let result = dispatch_locked(pool.clone(), db, state, request, None, None);
+                    state = pool.0.lock().map_err(|_| Error::Agent)?;
+                    result
+                } else {
+                    Err(Error::Agent)
+                };
+                state.switching.remove(&chat);
+                if outcome.is_err() {
+                    state.sessions.remove(&chat);
+                    if let Some(s) = original {
+                        state.sessions.insert(chat, s);
+                    }
+                }
+                outcome
+            };
+            if synchronous {
+                connect_worker()
+            } else {
+                thread::spawn(connect_worker);
+                Ok(initial_status)
+            }
         }
         Action::Fresh { session } => {
             let s = entry.ok_or(Error::Stale)?;
@@ -1910,6 +2084,29 @@ fn dispatch_locked(
                 .or_else(|| choice.and_then(|m| m.default_effort.clone()));
             let still = crate::git::still(&folder)?;
             let tx = write(&db, authorized)?;
+            if let Some(c) = &connected {
+                if selection_version(&tx, chat)? != c.expected
+                    || selected(&tx, chat)? != request.previous
+                    || !outbox::list(&tx, chat)?
+                        .iter()
+                        .map(|r| r.id)
+                        .eq(c.queue.iter().copied())
+                    || !crate::profiles::list(&tx)?
+                        .iter()
+                        .any(|p| p.binding() == c.target.profile && p.version == c.target.version)
+                {
+                    return Err(Error::Stale);
+                }
+                mark_boundary(&tx, chat)?;
+                tx.execute(
+                    "UPDATE chats SET profile=? WHERE id=?",
+                    params![c.target.profile, chat],
+                )?;
+                if let Some(id) = c.queue.first() {
+                    tx.execute("UPDATE followups SET profile=?,provider=?,model=?,effort=NULL,access=?,batch=? WHERE chat=?",
+                        params![c.target.profile,c.target.provider.name(),model,serde_json::to_string(&access).map_err(|_|Error::Invalid)?,id,chat])?;
+                }
+            }
             if run.is_none() {
                 device::remember(&tx, chat, s, access)?;
             } else if access == Access::Read {

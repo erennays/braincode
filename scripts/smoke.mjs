@@ -4397,3 +4397,88 @@ test("idle completion previews host-wide exclusions, settles once and respects u
   assert.equal(chats.find(c => c.id === 20).shelf, undefined);
   assert.equal(chats.length, cases.length);
 });
+
+test("quota continuation reserves one switch, preserves access and drains the queue in order", {timeout:20000}, async t => {
+  const { resolve } = await import("node:path");
+  const { mkdtemp, readFile } = await import("node:fs/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const data = await mkdtemp(resolve("target/continuation-"));
+  const log = resolve(data, "prompts");
+  const { agent, work, settle, call } = await agentHost(t, {
+    BRAINCODE_DATA_DIR:data, COMPARE_LOG:log,
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "quota"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  });
+  await work();
+  await work({type:"add",name:"Limits",folder:null,shared:false});
+  await work({type:"newChat",title:"Interrupted"});
+  await agent("connect",{provider:"codex",access:"read"});
+  await settle();
+  await agent("prompt",{body:"Original"});
+  await settle();
+  const db = new DatabaseSync(resolve(data,"workspace.sqlite3"));
+  const columns = "chat,folder,batch,provider,model,effort,access,plan,files,file_count,profile,objective";
+  for (const i of [1,2]) db.exec(`INSERT INTO followups(${columns},body,position) SELECT ${columns},'Next ${i}',${i} FROM followups LIMIT 1`);
+  db.close();
+  assert.equal((await work()).length,2);
+  const inspect = async () => {
+    const s=await agent("inspect",{profile:"codex",model:null});
+    return {profile:"codex",previous:s.selected,continuation:{expected:s.selection_version,model:null,
+      target:s.alternatives.find(a=>a.provider==="claude"),queue:s.queue.map(r=>r.id),access:"edit",plan:false,summary:"Reviewed summary"}};
+  };
+  const input=await inspect();
+  await agent("continueQuota",{...input,continuation:{...input.continuation,summary:"token=unsafe"}},409);
+  assert.equal((await agent("status")).selected,"codex");
+  const first=agent("continueQuota",input);
+  await agent("continueQuota",input,409);
+  assert.equal((await first).access,"read");
+  for (;;) {
+    const status=await settle();
+    if (!status.queue.length) break;
+    assert.equal(status.error,null);
+  }
+  assert.equal((await work()).length,8);
+  const prompts=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line)[1]);
+  assert.equal(prompts.shift(),"Original");
+  assert.match(prompts[0],/do not repeat finished work[\s\S]*Reviewed summary[\s\S]*Current request\nOriginal$/);
+  assert.deepEqual(prompts.slice(1),["Next 1","Next 2"]);
+  await work({type:"newChat",title:"Draft"});
+  const {projects}=await call("workspace",{action:{type:"load"}});
+  const folder=projects[0].folder;
+  await call("draft",{folder,body:"Held",version:0,files:[]});
+  const draft=await inspect();
+  Object.assign(draft.continuation,{body:"Held",draft_version:1,summary:""});
+  assert.equal((await agent("continueQuota",draft)).access,"ask");
+  await settle();
+  assert.equal((await call("draft",{folder})).body,"");
+  assert.equal((await work()).length,2);
+  await agent("continueQuota",draft,409);
+});
+
+test("quota connection failure preserves the session, draft and queue", {timeout:20000}, async t => {
+  const { resolve } = await import("node:path");
+  const { agent, work, settle, call } = await agentHost(t, {
+    BRAINCODE_CODEX: JSON.stringify([process.execPath, resolve("scripts/fixture-codex.mjs"), "quota"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"),"--mode","fail"]),
+  });
+  await work();
+  await work({type:"add",name:"Limits",folder:null,shared:false});
+  await work({type:"newChat",title:"Offline"});
+  await agent("connect",{provider:"codex",access:"read"});
+  await settle();
+  await agent("prompt",{body:"Original"});
+  await settle();
+  await work();
+  const {projects}=await call("workspace",{action:{type:"load"}});
+  const folder=projects[0].folder;
+  await call("draft",{folder,version:0,body:"Later",files:[]});
+  const s=await agent("inspect",{profile:"codex",model:null});
+  await agent("continueQuota",{profile:"codex",previous:s.selected,continuation:{expected:s.selection_version,model:null,
+    target:s.alternatives.find(a=>a.provider==="claude"),queue:s.queue.map(r=>r.id),access:"edit",plan:false,summary:"Reviewed summary"}},409);
+  const after=await agent("status");
+  assert.deepEqual(after.queue,s.queue);
+  assert.equal(after.selected,"codex");
+  assert.equal(after.session,s.session);
+  assert.equal((await call("draft",{folder})).body,"Later");
+  assert.equal((await work()).length,2);
+});

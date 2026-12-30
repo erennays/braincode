@@ -133,3 +133,6 @@ dialog.usage-dialog {
 .quota-option { display: flex; flex-wrap: wrap; text-align: start; white-space: normal; height: auto; gap: 6px; }
 .quota-option span:not(.badge) { min-width: 0; flex: 1 1 125px; }
 .quota-option span small { display: block; color: var(--quiet); }
+.quota-notice > p { flex-basis: 100%; margin: 0 0 4px; line-height: 1.45; }
+.quota-notice > button.primary { background: var(--accent); color: var(--panel); }
+.quota-notice > .handoff { display: contents; }

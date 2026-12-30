@@ -1,3 +1,5 @@
+import { providerNames } from "./agents";
+import type { Provider } from "./workspaceApi";
 import { standalone } from "./standalone";
 import { ObjectiveBlock } from "./Objective";
 import { Fragment } from "react";
@@ -43,6 +45,7 @@ export function History({ boundaries, language, clock, chat, messages, highlight
   const dialog = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<{ id: number; revision: number; latest: number; rewind: boolean; count: number }>();
   const [name, setName] = useState("");
+  const agentName = (id: string) => providerNames[id as Provider] ?? id.split("@")[0];
   const disabled = busy || messages.some(message => message.status === "running");
   function preview(i: number, rewind: boolean) {
     setReview({ id: messages[i].id, latest: messages.at(-1)!.id, revision, rewind, count: messages.length - i - 1 });
@@ -144,7 +147,9 @@ export function History({ boundaries, language, clock, chat, messages, highlight
           {m.model && <small className="truncate">{m.model}</small>}
         </div>
       </article>
-        {boundaries?.includes(m.id) && <div className="session-boundary" role="separator">{language === "tr" ? "Yeni oturum" : "New session"}</div>}
+        {boundaries?.includes(m.id) && <div className="session-boundary" role="separator">{m.profile && messages[i+2]?.profile && m.profile !== messages[i+2].profile
+          ? agentName(m.profile) + " → " + agentName(messages[i+2].profile!)
+          : language === "tr" ? "Yeni oturum" : "New session"}</div>}
       </Fragment>)}
       <div ref={end} />
       <dialog ref={dialog} className="history-review" aria-label={review?.rewind ? t.rewind : t.fork}>

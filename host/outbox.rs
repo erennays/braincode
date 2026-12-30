@@ -169,14 +169,14 @@ fn decode(files: &str) -> Result<Vec<Attachment>> {
 pub struct Preview {
     #[serde(skip_serializing_if = "Option::is_none")]
     objective: Option<String>,
-    profile: Option<String>,
-    id: i64,
-    body: String,
+    pub profile: Option<String>,
+    pub id: i64,
+    pub body: String,
     files: i64,
     provider: String,
     model: Option<String>,
-    access: Access,
-    plan: bool,
+    pub access: Access,
+    pub plan: bool,
 }
 
 pub fn list(db: &Connection, chat: i64) -> Result<Vec<Preview>> {

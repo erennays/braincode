@@ -23,7 +23,7 @@ const copy = {
 
 const limit = 12000;
 
-function sensitive(text: string) {
+export function sensitive(text: string) {
   return /bearer |-----begin |\b(?:sk-|ghp_|github_pat_|AKIA|xoxb-)/i.test(text) ||
     /(?:password|secret|api_key|apikey|token|authorization)[:=]/i.test(text.replace(/[\s"']/g, ""));
 }
@@ -144,26 +144,17 @@ export function Handoff({ state, messages, provider, language, value, change, di
         </footer>
       </dialog>
 
-    <dialog ref={dialog} aria-label={t.review} onClose={() => { setRows([]); edit(""); setPreview(undefined); }}>
-      <h2>{t.review} · {providerNames[provider]}</h2>
-      <p>{state.chats.find(c => c.id === preview?.source)?.title} → {state.chats.find(c => c.id === state.chat)?.title}</p>
-      <p>{t.hint}</p>
-      <small>{tr ? "Kısa alıntı yerel olarak hazırlanır. Ajanın belleğini sıkıştırmaz." : "Short excerpts are local. They do not compact agent memory."}</small>
-      {sensitive(text) && <p role="alert">{tr ? "Gizli bilgileri kaldır." : "Remove sensitive information."}</p>}
-      {!custom && <button type="button" className="excerpt-length" onClick={() => {
-        edit(handoffText(sourceRows, !brief));
-        shorten(!brief);
-      }}>{brief ? t.full : t.brief}</button>}
-      <textarea aria-label={t.review} value={text} maxLength={limit} onChange={e => { customize(true); edit(e.target.value); }} />
-      <footer className="row"><small>{text.length} / {limit}</small>
-        <button type="button" onClick={() => dialog.current?.close()}>{t.cancel}</button>
-        <button type="button" className="primary" disabled={disabled || !text.trim() || sensitive(text) || !preview} onClick={() => {
+    <ReviewDialog dialog={dialog} language={language} provider={provider} text={text}
+      edit={v => { customize(true); edit(v); }} clear={() => { setRows([]); edit(""); setPreview(undefined); }}
+      disabled={disabled || !preview} accept={() => {
           if (!preview || preview.revision !== state.revision || preview.session !== session?.session) setProblem(true);
           else change({ ...preview, text });
-          dialog.current?.close();
-        }}>{t.use}</button>
-      </footer>
-    </dialog>
+      }} toggle={!custom && <button type="button" className="excerpt-length" onClick={() => {
+        edit(handoffText(sourceRows, !brief));
+        shorten(!brief);
+      }}>{brief ? t.full : t.brief}</button>}>
+      <p>{state.chats.find(c => c.id === preview?.source)?.title} → {state.chats.find(c => c.id === state.chat)?.title}</p>
+    </ReviewDialog>
   </div>;
 }
 
@@ -177,4 +168,29 @@ export function ContextUse({ session, language }: { session: AgentStatus; langua
   return <small className="context-window" title={title} aria-label={title}>
     {estimate && "≈"}{Math.round(100 * c.used / c.size)}%<meter max={c.size} value={c.used} aria-label={t.context} />
   </small>;
+}
+
+
+export function ReviewDialog({ dialog, language, provider, text, edit, clear, disabled, accept, children, toggle, label }: {
+  dialog: React.RefObject<HTMLDialogElement | null>; language: Language; provider: Provider;
+  text: string; edit: (text: string) => void; clear: () => void; disabled: boolean; accept: () => void;
+  children?: React.ReactNode; toggle?: React.ReactNode; label?: string;
+}) {
+  const t = copy[language], tr = language === "tr";
+  return (<dialog ref={dialog} aria-label={t.review} onClose={clear}>
+      <h2>{t.review} · {providerNames[provider]}</h2>
+      {children}
+      <p>{t.hint}</p>
+      <small>{tr ? "Kısa alıntı yerel olarak hazırlanır. Ajanın belleğini sıkıştırmaz." : "Short excerpts are local. They do not compact agent memory."}</small>
+      {sensitive(text) && <p role="alert">{tr ? "Gizli bilgileri kaldır." : "Remove sensitive information."}</p>}
+      {toggle}
+      <textarea aria-label={t.review} value={text} maxLength={limit} onChange={e => edit(e.target.value)} />
+      <footer className="row"><small>{text.length} / {limit}</small>
+        <button type="button" onClick={() => dialog.current?.close()}>{t.cancel}</button>
+        <button type="button" className="primary" disabled={disabled || !text.trim() || sensitive(text)} onClick={() => {
+          accept();
+          dialog.current?.close();
+        }}>{label ?? t.use}</button>
+      </footer>
+    </dialog>);
 }

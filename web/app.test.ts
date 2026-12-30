@@ -494,3 +494,14 @@ test("window pace uses the report time and stops projecting stale or incomplete 
   expect(countdown(384900, "tr")).toBe("4 gün 10 sa");
   expect(countdown(-1, "en")).toBe("0 min");
 });
+
+test("quota continuation needs an eligible target and puts unknown allowance last", async () => {
+  const { suggested } = await import("./QuotaNotice");
+  const a = {provider:"codex" as const, profile:"a", model:null, remaining:20, source_blocked:true,
+    same:true, preferred:false, verified:true, required:false, version:1};
+  const b = {...a,profile:"b",same:false,remaining:90};
+  expect(suggested([{...a,required:true}],false)).toBeUndefined();
+  expect(suggested([b,a],false)).toEqual(a);
+  expect(suggested([b,{...a,remaining:null,preferred:true}],false)).toEqual(b);
+  expect(suggested([a,{...b,preferred:true}],false)?.profile).toBe("b");
+});

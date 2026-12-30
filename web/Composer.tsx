@@ -125,6 +125,14 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     }
     try {
       const next = await agentRequest(state, action);
+      if (action.type === "continueQuota") {
+        if (action.continuation.draft_version) await store.load();
+        const replacement = { provider: next.provider, profile: next.profile, access: next.access, model: next.models.current, plan: next.planning };
+        choose(replacement);
+        saveChoice(state.chat!, replacement);
+        setHeld(false);
+        setTransfer(undefined);
+      }
       if (action.type === "resume") setTransfer(undefined);
       if (action.type === "answer") clearAnswers(action.id);
       if (action.type === "prompt" || action.type === "enqueue") {
@@ -431,6 +439,8 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
     {agent && allowed && !waiting && !writing && <QuotaNotice request={request} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}
+      state={state} continuation={!parent && !preparing && (agent.queue.length || (draft.trim() || files.length) && store.savedVersion)
+        ? {body:draft, files:files.map(({name,mime,data})=>({name,mime,data})), draft_version:store.savedVersion} : undefined}
       hasHistory={state.messages.some(m => m.status)} />}
     {!!agent?.queue.length && <Followups agent={agent} request={request} resume={resume} language={language} busy={locked || (!!choice.plan && !agent.queue[0].plan)} />}
     {live?.question && <Questions key={live.question.id} form={live.question} language={language} busy={pending}

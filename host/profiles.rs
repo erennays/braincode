@@ -59,7 +59,7 @@ pub struct Profile {
     enabled: bool,
     all: bool,
     projects: Vec<i64>,
-    version: i64,
+    pub version: i64,
     #[serde(default)]
     pub config: i64,
 }
