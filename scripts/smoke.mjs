@@ -1448,8 +1448,9 @@ test("an ACP disconnect immediately after an answer retains its text and file on
 
 test("project skills stay within their checkout and expose only display metadata", async t => {
   const { mkdir, writeFile, symlink } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { work, call } = await agentHost(t, {});
+  const { join, resolve, relative } = await import("node:path");
+  const home = resolve("target");
+  const { work, call } = await agentHost(t, { HOME: home, USERPROFILE: home });
   await work();
   await work({ type: "add", name: "Demo", folder: null, shared: false });
   const { projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
@@ -1463,7 +1464,7 @@ test("project skills stay within their checkout and expose only display metadata
   await call("skills", { folder: folder + "-stale" }, 409);
   assert.deepEqual(await call("skills", { folder }), { hasOverrides: false, items: [
     { name: "inspect", description: "Check changes", provider: null, path: ".agents/skills/inspect/SKILL.md",
-      everywhere: true, project: null, enabled: true },
+      display: "~/" + relative(home, join(dir, "inspect", "SKILL.md")), everywhere: true, project: null, enabled: true },
   ] });
   await call("skills", { folder, project: -1 }, 409);
   for (const name of ["../inspect", "unknown", "hidden"]) {

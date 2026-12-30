@@ -115,6 +115,7 @@ pub fn disabled(db: &Connection, project: i64) -> Result<HashSet<String>> {
 
 #[derive(Serialize)]
 pub struct Skill {
+    display: String,
     name: String,
     description: String,
     path: String,
@@ -189,6 +190,9 @@ fn inventory(root: &Path) -> Result<Vec<Skill>> {
             };
             if let Some(description) = descriptor(if shared { &path_root } else { root }, &path) {
                 skills.push(Skill {
+                    display: crate::collection::display(&folders::printable(
+                        &path_root.join(format!("{name}/SKILL.md")),
+                    )?),
                     name,
                     description,
                     shared,

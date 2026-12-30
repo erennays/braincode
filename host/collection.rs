@@ -50,6 +50,7 @@ pub enum Action {
 
 #[derive(Serialize)]
 pub struct Source {
+    display: String,
     name: String,
     source: String,
     description: String,
@@ -66,6 +67,7 @@ fn inspect(path: &Path, name: &str, collection: &Path) -> Option<Source> {
     }
     Some(Source {
         name: name.into(),
+        display: display(&folders::printable(&real).ok()?),
         source: folders::printable(&real).ok()?,
         description: descriptor(&real, "SKILL.md")?,
         exists: collection.join(name).try_exists().ok()?,
@@ -211,4 +213,15 @@ pub async fn handle(Json(action): Json<Action>) -> Result<Json<Vec<Source>>> {
     tokio::task::spawn_blocking(move || run(action).map(Json))
         .await
         .map_err(|_| Error::Storage)?
+}
+
+pub fn display(path: &str) -> String {
+    env::home_dir()
+        .and_then(|home| {
+            Path::new(path)
+                .strip_prefix(home)
+                .ok()
+                .map(|p| format!("~/{}", p.display()))
+        })
+        .unwrap_or_else(|| path.into())
 }

@@ -4,6 +4,7 @@ import type { Language } from "./language";
 import { post, type Command, type Project, type Provider } from "./workspaceApi";
 import { reveal } from "./Steps";
 import "./slash.css";
+import { Icon } from "./Icon";
 import { Collection } from "./Collection";
 
 const copy = {
@@ -12,7 +13,7 @@ const copy = {
     loading: "Loading skills…", empty: "No matching entries", failed: "Could not load skills", refresh: "Refresh",
     everywhere: "Everywhere", here: "In this project", on: "On", off: "Off", inherit: "Default",
     reset: "Reset this project", saveFailed: "Could not save. Refresh to check the saved settings.",
-    timing: "Default follows Everywhere. The menu changes immediately. Connected agents keep their settings until they reconnect.",
+    timing: "Default follows Everywhere.",
     effect: "Codex won’t be offered disabled skills, including personal copies with the same folder name. System skills stay available. Claude starts without its own skills. Agents receive enabled skills on their first regular turn. Copilot and Antigravity may still find skills. Any agent can still read the files.",
     search: "Search skills", connect: "Connect an agent to see its commands." },
   tr: { title: "Komutlar ve skill’ler", local: "Yerel", skill: "Skill", skills: "Proje skill’leri", all: "Ortak",
@@ -20,13 +21,13 @@ const copy = {
     loading: "Skill’ler yükleniyor…", empty: "Eşleşme yok", failed: "Skill’ler yüklenemedi", refresh: "Yenile",
     everywhere: "Her yerde", here: "Bu projede", on: "Açık", off: "Kapalı", inherit: "Varsayılan",
     reset: "Bu projeyi sıfırla", saveFailed: "Kaydedilemedi. Kayıtlı ayarları kontrol etmek için yenile.",
-    timing: "Varsayılan, Her yerde ayarını izler. Menü hemen değişir. Bağlı ajanlar yeni ayarı tekrar bağlandıklarında kullanır.",
+    timing: "Varsayılan, Her yerde ayarını izler.",
     effect: "Kapalı skill’ler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem skill’leri açık kalır. Claude kendi skill’leri olmadan başlar. Ajanlar açık Skill’lerin listesini ilk normal mesajla alır. Copilot ve Antigravity skill’leri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
     search: "Skill ara", connect: "Komutlarını görmek için bir ajan bağla." },
 };
-type Skill = Command & { shared?: boolean; path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
+type Skill = Command & { shared?: boolean; display?: string; path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
 type Inventory = { items: Skill[]; hasOverrides: boolean };
-type SkillAction = { type: "reset" } | { type: "everywhere"; name: string; enabled: boolean }
+export type SkillAction = { type: "reset" } | { type: "everywhere"; name: string; enabled: boolean }
   | { type: "project"; name: string; value: string };
 type Entry = Command & { kind: "local" | "skill" | "command"; shared?: boolean; path?: string };
 
@@ -77,7 +78,9 @@ export function SkillInventory({ project, language }: { project: Project; langua
   return <div className="skill-inventory">
     <Collection language={language} refresh={retry} />
     <h4>{project.name}</h4>
-    <p>{t.timing}</p><p>{t.effect}</p>
+    <p>{language === "tr" ? "Menü hemen güncellenir, ajanlar değişiklikleri yeniden bağlanınca kullanır." : "The menu updates immediately and agents pick up changes on reconnect."}</p>
+    <details><summary>{language === "tr" ? "Ajanlar Skill’leri nasıl kullanır?" : "How do agents use skills?"}</summary>
+      <p>{t.timing} {t.effect}</p></details>
     <button type="button" disabled={saving} onClick={() => { failure(null); retry(); }}>{t.refresh}</button>
     {inventory?.hasOverrides && <button type="button" disabled={saving} onClick={() => save({ type: "reset" })}>{t.reset}</button>}
     {failed !== null && <p role="alert">{failed && <b>{failed} · </b>}{t.saveFailed}</p>}
@@ -85,9 +88,40 @@ export function SkillInventory({ project, language }: { project: Project; langua
       value={query} onChange={e => search(e.target.value)} />}
     {!shown.length && <p>{inventory === undefined ? t.loading : inventory === null ? t.failed : t.empty}</p>}
     {shown.map(group => {
-      const { name, everywhere, project: override, enabled } = group[0];
-      return <div key={name}>
-        <b>{name}</b> · {enabled ? t.on : t.off}
+      const first = group[0], name = first.name;
+      return <ExtensionRow key={name} item={first} language={language} saving={saving} save={save}
+        remove={group.some(item => item.shared) ? async () => {
+            if (!confirm(name + (language === "tr" ? " ortak koleksiyondan kaldırılsın mı?" : " — remove from the shared collection?"))) return;
+            busy(true); failure(null);
+            try { await post("collection", { type: "remove", name, confirmed: true }); retry(); }
+            catch { failure(name); } finally { busy(false); }
+        } : undefined}>
+        {group.map(item => <div key={item.path}>
+          <span title={item.description}>{reveal(item.description)}</span>
+          <small title={item.shared ? item.path : project.folder + "/" + item.path}>
+            {item.shared ? "BrainCode" : item.provider ? providerNames[item.provider] : t.skills} · {item.display ?? item.path}
+          </small>
+        </div>)}
+      </ExtensionRow>;
+    })}
+  </div>;
+}
+
+export function ExtensionRow({ item, language, saving, save, children, remove, edit }: {
+  item: Pick<Skill, "name" | "everywhere" | "project" | "enabled">; language: Language; saving: boolean;
+  save: (action: SkillAction) => void; children: React.ReactNode; remove?: () => void; edit?: () => void;
+}) {
+  const { name, everywhere, project: override, enabled } = item;
+  const t = copy[language];
+  const label = (language === "tr" ? "Kaldır" : "Remove") + " · " + name;
+  return <div className="extension-row">
+    <div className="extension-info">
+      <header><b>{name}</b>
+        {edit && <button type="button" disabled={saving} onClick={edit}>{language === "tr" ? "Düzenle" : "Edit"}</button>}
+        {remove && <button type="button" className="square" disabled={saving} title={label} aria-label={label} onClick={remove}><Icon name="trash" /></button>}
+      </header>
+      {children}
+    </div>
         <div className="skill-controls">
           <label>{t.everywhere}
             <select aria-label={name + " · " + t.everywhere} disabled={saving} value={everywhere ? "on" : "off"}
@@ -98,22 +132,10 @@ export function SkillInventory({ project, language }: { project: Project; langua
           <label>{t.here}
             <select aria-label={name + " · " + t.here} disabled={saving} value={override === null ? "default" : override ? "on" : "off"}
               onChange={e => save({ type: "project", name, value: e.target.value })}>
-              <option value="default">{t.inherit}</option><option value="on">{t.on}</option><option value="off">{t.off}</option>
+              <option value="default">{t.inherit} · {enabled ? t.on : t.off}</option><option value="on">{t.on}</option><option value="off">{t.off}</option>
             </select>
           </label>
         </div>
-        {group.map(item => <div key={item.path}>
-          <small>{item.shared ? "BrainCode" : item.provider ? providerNames[item.provider] : t.skills} · {reveal(item.description)}</small>
-          <code>{item.path}</code>
-          {item.shared && <button type="button" className="remove-skill" disabled={saving} onClick={async () => {
-            if (!confirm(name + (language === "tr" ? " ortak koleksiyondan kaldırılsın mı?" : " — remove from the shared collection?"))) return;
-            busy(true); failure(null);
-            try { await post("collection", { type: "remove", name, confirmed: true }); retry(); }
-            catch { failure(name); } finally { busy(false); }
-          }}>{language === "tr" ? "Kaldır" : "Remove"}</button>}
-        </div>)}
-      </div>;
-    })}
   </div>;
 }
 
