@@ -145,6 +145,7 @@ export type AgentStatus = {
   question: QuestionForm | null;
   context: { used: number; size: number } | null;
   turns: number;
+  omitted_skills?: number;
   planning: boolean;
   limits: Limit[];
   queue: { objective?: string; profile: string | null; id: number; body: string; files: number; provider: Provider; model: string | null; access: Access; plan: boolean }[];

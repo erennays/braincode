@@ -99,7 +99,7 @@ Hover over a message or focus its controls with the keyboard. On touch screens t
 
 Type `/` at the start of an empty message and filter by name or description. Use Up and Down to navigate, Enter or Tab to select, and Escape to keep the text. Local actions open the model picker (`/model`), enable planning where supported (`/plan`), or leave planning with read-only access (`/chat`).
 
-Connected Claude and ACP sessions can advertise commands. Choosing one inserts its invocation. Choosing a skill inserts a request to use its project-relative descriptor. Review the draft before sending. The menu does not execute scripts, install skills or change agent profiles. The agent needs access to read the selected file.
+Connected Claude and ACP sessions can advertise commands. Choosing one inserts its invocation. Choosing a skill inserts a request to use its project-relative or shared descriptor. Review the draft before sending. The menu does not execute scripts, install skills or change agent profiles. The agent needs access to read the selected file.
 
 Open **Settings → Skills** to refresh the inventory and search by name or description when at least five skills are available. BrainCode looks for `<name>/SKILL.md` in these folders in the current project:
 
@@ -108,11 +108,13 @@ Open **Settings → Skills** to refresh the inventory and search by name or desc
 - `.github/skills` for Copilot
 - `.agent/skills` for Antigravity
 
-Use a simple folder name and a single-line `description` in the opening front matter. The catalog skips symbolic links and descriptors marked `user-invocable: false`. It inspects up to 256 entries per folder and reads up to 16 KiB per descriptor. The inventory does not scan personal skill directories.
+Use a simple folder name and a single-line `description` in the opening front matter. The catalog skips symbolic links and descriptors marked `user-invocable: false`. It inspects up to 256 entries per folder and reads up to 16 KiB per descriptor. To add a shared skill, choose a folder or select **Take from this computer**. Only opening that list scans Claude, Codex and ~/.agents skill directories, respecting CLAUDE_CONFIG_DIR and CODEX_HOME. Check the resolved source before copying a linked package. BrainCode copies into the data directory under `skills`, rejects nested links and limits each package to 512 entries, 24 levels and 16 MiB. Confirm replacement or removal of the shared copy. Agent profiles and originals stay untouched.
+
+A matching project skill takes priority over a shared copy for that agent. On the first ordinary message of a new session the agent receives up to 8 KiB of enabled skill names, descriptions and absolute paths. Slash commands stay intact. A notice shows how many entries did not fit. Codex discovers project skills itself. Claude receives the collection as an additional directory. ACP peers can request individual file reads there, but their own sandbox may still restrict them.
 
 Set **Everywhere** to **Off** to hide a skill across projects on this host. Choose **On** or **Off** under **In this project** to override that setting for the project and all its worktrees. **Default** follows **Everywhere**, which starts on. **Reset this project** clears all project overrides, including names missing from the current checkout. Entries with the same folder name share one setting across agent directories.
 
-The slash menu updates immediately. Existing sessions keep their settings until the next connection. When any name is off, BrainCode asks Codex for the skills in the session folder and disables matching non-system paths for that session, including same-named personal skills. A failed lookup stops the connection. Claude starts without its own skills. For Claude, Copilot and Antigravity the switch only changes the menu. Copilot and Antigravity may still discover the skill. Any agent can still read the files. BrainCode saves these choices in its database and leaves skill files and personal Codex settings untouched.
+The slash menu updates immediately. Existing sessions keep their settings until the next connection. When any name is off, BrainCode asks Codex for the skills in the session folder and disables matching non-system paths for that session, including same-named personal skills. A failed lookup stops the connection. Claude starts without its own skills. Copilot and Antigravity may still discover the skill. Any agent can still read the files. BrainCode saves these choices in its database and leaves skill files and personal Codex settings untouched.
 
 ## Answer an agent question
 

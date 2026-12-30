@@ -4,6 +4,7 @@ import type { Language } from "./language";
 import { post, type Command, type Project, type Provider } from "./workspaceApi";
 import { reveal } from "./Steps";
 import "./slash.css";
+import { Collection } from "./Collection";
 
 const copy = {
   en: { title: "Commands and skills", local: "Local", skill: "Skill", skills: "Project skills", all: "Shared",
@@ -12,7 +13,7 @@ const copy = {
     everywhere: "Everywhere", here: "In this project", on: "On", off: "Off", inherit: "Default",
     reset: "Reset this project", saveFailed: "Could not save. Refresh to check the saved settings.",
     timing: "Default follows Everywhere. The menu changes immediately. Connected agents keep their settings until they reconnect.",
-    effect: "Codex won’t be offered disabled skills, including personal copies with the same folder name. System skills stay available. Claude starts without its own skills. For Claude, Copilot and Antigravity only the menu changes. Copilot and Antigravity may still find skills. Any agent can still read the files.",
+    effect: "Codex won’t be offered disabled skills, including personal copies with the same folder name. System skills stay available. Claude starts without its own skills. Agents receive enabled skills on their first regular turn. Copilot and Antigravity may still find skills. Any agent can still read the files.",
     search: "Search skills", connect: "Connect an agent to see its commands." },
   tr: { title: "Komutlar ve skill’ler", local: "Yerel", skill: "Skill", skills: "Proje skill’leri", all: "Ortak",
     model: "Ajan veya model seç", plan: "Salt okunur planlamayı aç", chat: "Planlamadan çık, salt okunur kal",
@@ -20,14 +21,14 @@ const copy = {
     everywhere: "Her yerde", here: "Bu projede", on: "Açık", off: "Kapalı", inherit: "Varsayılan",
     reset: "Bu projeyi sıfırla", saveFailed: "Kaydedilemedi. Kayıtlı ayarları kontrol etmek için yenile.",
     timing: "Varsayılan, Her yerde ayarını izler. Menü hemen değişir. Bağlı ajanlar yeni ayarı tekrar bağlandıklarında kullanır.",
-    effect: "Kapalı skill’ler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem skill’leri açık kalır. Claude kendi skill’leri olmadan başlar. Claude, Copilot ve Antigravity için yalnızca menü değişir. Copilot ve Antigravity skill’leri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
+    effect: "Kapalı skill’ler ve aynı klasör adını taşıyan kişisel kopyalar Codex’e sunulmaz. Sistem skill’leri açık kalır. Claude kendi skill’leri olmadan başlar. Ajanlar açık Skill’lerin listesini ilk normal mesajla alır. Copilot ve Antigravity skill’leri yine de bulabilir. Her ajan dosyaları hâlâ okuyabilir.",
     search: "Skill ara", connect: "Komutlarını görmek için bir ajan bağla." },
 };
-type Skill = Command & { path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
+type Skill = Command & { shared?: boolean; path: string; provider: Provider | null; everywhere: boolean; project: boolean | null; enabled: boolean };
 type Inventory = { items: Skill[]; hasOverrides: boolean };
 type SkillAction = { type: "reset" } | { type: "everywhere"; name: string; enabled: boolean }
   | { type: "project"; name: string; value: string };
-type Entry = Command & { kind: "local" | "skill" | "command"; path?: string };
+type Entry = Command & { kind: "local" | "skill" | "command"; shared?: boolean; path?: string };
 
 function useSkills(project: number, folder: string, open: boolean, chat?: number) {
   const [inventory, set] = useState<Inventory | null>();
@@ -74,6 +75,7 @@ export function SkillInventory({ project, language }: { project: Project; langua
     }
   }
   return <div className="skill-inventory">
+    <Collection language={language} refresh={retry} />
     <h4>{project.name}</h4>
     <p>{t.timing}</p><p>{t.effect}</p>
     <button type="button" disabled={saving} onClick={() => { failure(null); retry(); }}>{t.refresh}</button>
@@ -101,8 +103,14 @@ export function SkillInventory({ project, language }: { project: Project; langua
           </label>
         </div>
         {group.map(item => <div key={item.path}>
-          <small>{item.provider ? providerNames[item.provider] : t.all} · {reveal(item.description)}</small>
+          <small>{item.shared ? "BrainCode" : item.provider ? providerNames[item.provider] : t.skills} · {reveal(item.description)}</small>
           <code>{item.path}</code>
+          {item.shared && <button type="button" className="remove-skill" disabled={saving} onClick={async () => {
+            if (!confirm(name + (language === "tr" ? " ortak koleksiyondan kaldırılsın mı?" : " — remove from the shared collection?"))) return;
+            busy(true); failure(null);
+            try { await post("collection", { type: "remove", name, confirmed: true }); retry(); }
+            catch { failure(name); } finally { busy(false); }
+          }}>{language === "tr" ? "Kaldır" : "Remove"}</button>}
         </div>)}
       </div>;
     })}
@@ -116,7 +124,9 @@ export function slashEntries(provider: Provider, commands: Command[], skills: Sk
   if (planning) entries.push({ kind: "local", name: "chat", description: t.chat });
   else if (supported) entries.push({ kind: "local", name: "plan", description: t.plan });
   for (const command of commands) entries.push({ ...command, kind: "command" });
+  const local = new Set(skills.filter(s => !s.shared && (!s.provider || s.provider === provider)).map(s => s.name));
   for (const skill of skills) {
+    if (skill.shared && local.has(skill.name)) continue;
     if (skill.enabled && (!skill.provider || skill.provider === provider)) entries.push({ ...skill, kind: "skill" });
   }
   return entries.filter(item => matches(item, query)).sort((a, b) =>
@@ -149,7 +159,7 @@ export function useSlash(props: Props) {
       if (item.name === "model") props.model();
       else props.plan(item.name === "plan");
     } else {
-      props.edit(item.kind === "command" ? "/" + item.name + " " : "Use the project skill in " + item.path + ". ");
+      props.edit(item.kind === "command" ? "/" + item.name + " " : (item.shared ? "Use the shared skill in " : "Use the project skill in ") + item.path + ". ");
     }
   }
 
@@ -182,7 +192,7 @@ export function useSlash(props: Props) {
         {entries.map((entry, i) => <button key={entry.path ?? entry.kind + entry.name} type="button"
           role="option" aria-selected={active === i} id={id + "-" + i} tabIndex={-1} onClick={() => choose(entry)}>
           <b>/{entry.name}</b>
-          <small>{entry.kind === "local" ? t.local : entry.kind === "command" ? providerNames[provider] : t.skill}</small>
+          <small>{entry.kind === "local" ? t.local : entry.kind === "command" ? providerNames[provider] : entry.shared ? "BrainCode" : t.skills}</small>
           <span>{reveal(entry.description || entry.path || "")}</span>
           {entry.path && entry.description && <code>{entry.path}</code>}
         </button>)}

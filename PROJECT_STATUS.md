@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Shared skill collection
+
+Settings → Skills copies packages into host storage on request. Project entries win per provider. Enabled metadata is sent once outside saved messages. Existing name switches also govern shared copies. Verified with isolated fixtures (57 web, 50 Rust, 80 smoke, one signed-package test ignored), both Clippy targets and WebKitGTK at 390/900/1440 px. Real provider file access, Windows runtime, desktop packaging and CI remain unverified. Next is the MCP isolation check.
+
 ## Usage redesign and sidebar drag
 
 Usage opens on Limits. Cost and Tokens show host-local daily provider charts and model/day breakdowns for up to 90 days. Only reported USD counts. The type bar uses tokens on both tabs because no per-type prices are stored. The desktop sidebar reserves 640 px when possible, holds at 326 px and previews closing below 163 px (the recording does not show the pointer). Release commits the toggle. Reversing or cancelling the drag keeps the sidebar available.

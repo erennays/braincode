@@ -149,6 +149,9 @@ impl Client {
         access: Access,
     ) -> Result<Self> {
         let mut argv = command(path)?;
+        if let Ok(dir) = crate::collection::root().and_then(|p| crate::folders::printable(&p)) {
+            argv.extend(["--add-dir".into(), dir]);
+        }
         argv.extend(tools(access).iter().map(|arg| arg.to_string()));
         let mut client = Self {
             version: None,

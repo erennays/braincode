@@ -548,6 +548,20 @@ impl Client {
     fn review(&self, id: &Value, params: &Value, prompt: bool, reply: &mut Reply) -> Result<()> {
         let call = &params["toolCall"];
         let allow = option(params, "allow_once");
+        if prompt
+            && !self.control.cancelled()
+            && params["sessionId"] == self.session
+            && call["kind"] == "read"
+            && let Some(ref allow) = allow
+            && let Some(path) = call["rawInput"]["path"].as_str()
+            && crate::collection::readable(path)
+            && call["rawInput"].as_object().is_some_and(|o| o.len() == 1)
+            && call["locations"]
+                .as_array()
+                .is_none_or(|items| items.iter().all(|l| l["path"] == path))
+        {
+            return self.io.send(outcome(id, &json!(allow)));
+        }
         if !prompt
             || self.access == Access::Read
             || self.control.cancelled()

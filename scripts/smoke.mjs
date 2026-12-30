@@ -4173,3 +4173,61 @@ test("GitHub actions guard local files, pin merges and never replay uncertain co
   assert.deepEqual(writes[1].input,{event:"COMMENT",body,commit_id:head});
   assert.deepEqual(writes.at(-1).input,{sha:head,merge_method:"squash"});
 });
+
+test("shared skills copy safely and reach the first regular turn only", async t => {
+  const { mkdtemp, mkdir, writeFile, readFile, symlink, truncate } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const home = await mkdtemp(resolve("target/collection-"));
+  const log = resolve(home, "log");
+  const { work, call, agent, settle, data } = await agentHost(t, {
+    HOME: home, USERPROFILE: home, CODEX_HOME: resolve(home, "codex"), CLAUDE_CONFIG_DIR: resolve(home, "claude"),
+    COMPARE_LOG: log, BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs")]),
+  });
+  await work();
+  await work({ type: "add", name: "Example", folder: null, shared: false });
+  await work({ type: "newChat", title: "Test" });
+  const { projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
+  const dir = resolve(home, "codex/skills");
+  const pack = async (root, text) => {
+    await mkdir(root, { recursive: true });
+    await writeFile(resolve(root, "SKILL.md"), "---\ndescription: " + text + "\n---\nInstructions");
+  };
+  const source = resolve(dir, "inspect");
+  await pack(source, "Review");
+  await writeFile(resolve(source, "guide"), "Original");
+  await pack(resolve(dir, "same"), "Shared");
+  await pack(resolve(folder, ".agents/skills/same"), "Local");
+  await pack(resolve(dir, "hidden"), "Disabled");
+  const collection = (type, args, status) => call("collection", { type, ...args }, status);
+  if (process.platform !== "win32") {
+    await symlink(source, resolve(dir, "linked"));
+    await pack(resolve(dir, "unsafe"), "Unsafe");
+    await symlink(resolve(source, "guide"), resolve(dir, "unsafe/link"));
+    await collection("copy", { name: "unsafe", source: resolve(dir, "unsafe"), replace: false }, 400);
+  }
+  const found = await collection("discover");
+  if (process.platform !== "win32") assert.equal(found.find(s => s.name === "linked").source, source);
+  for (const name of ["inspect", "same", "hidden"]) {
+    await collection("copy", { name, source: found.find(s => s.name === name).source, replace: false });
+  }
+  await collection("copy", { name: "inspect", source, replace: false }, 409);
+  await truncate(resolve(source, "guide"), 17000000);
+  await collection("copy", { name: "inspect", source, replace: true }, 400);
+  assert.equal(await readFile(resolve(data, "skills/inspect/guide"), "utf8"), "Original");
+  await call("skills", { folder, action: { type: "everywhere", name: "hidden", enabled: false } });
+  await agent("connect", { provider: "claude", access: "read" });
+  assert.equal((await settle()).phase, "ready");
+  for (const body of ["First", "Second"]) {
+    await agent("prompt", { body });
+    assert.equal((await settle()).phase, "ready");
+    await work();
+  }
+  const [[, first], [, second]] = (await readFile(log, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  assert.match(first, /Review/);
+  assert.match(first, /Local/);
+  assert.doesNotMatch(first, /Shared|Disabled/);
+  assert.equal(second, "Second");
+  await collection("remove", { name: "inspect", confirmed: false }, 400);
+  await collection("remove", { name: "inspect", confirmed: true });
+  assert.match(await readFile(resolve(source, "SKILL.md"), "utf8"), /Review/);
+});

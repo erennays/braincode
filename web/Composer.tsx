@@ -484,6 +484,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     {draftState === "saving" && <small className="draft-status" role="status">{q.saving}</small>}
     {(draftState === "failed" || draftState === "stale") && <button className="agent-notice" type="button"
       onClick={draftState === "failed" ? store.flush : store.load}>{q[draftState]}</button>}
+    {!!live?.omitted_skills && <div className="agent-notice" role="status">{live.omitted_skills} {language === "tr" ? "Skill listeye sığmadı. / menüsünden seçebilirsin." : "skills omitted due to the size limit. Choose them from /."}</div>}
     {notice && !shownInHistory && notice !== "unconfigured" && <div className="agent-notice" role="status">
       {notice === "reconnectQueue" ? q.reconnect : agentNotice(language, notice)}
       {failure && <button type="button" onClick={() => request({ type: "status" })}>{t.refresh}</button>}

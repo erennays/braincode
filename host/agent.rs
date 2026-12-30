@@ -527,6 +527,7 @@ pub struct Status {
     commands: Vec<crate::catalog::Command>,
     context: Option<transport::ContextWindow>,
     turns: u64,
+    omitted_skills: usize,
     planning: bool,
     profile: String,
     provider: Provider,
@@ -593,6 +594,7 @@ impl Status {
             commands: Vec::new(),
             context: None,
             turns: 0,
+            omitted_skills: 0,
             planning: false,
             access: Access::Read,
             stopping: false,
@@ -640,6 +642,7 @@ impl Status {
 }
 
 struct Session {
+    skills: String,
     quota: String,
     project: i64,
     batch: i64,
@@ -1585,11 +1588,7 @@ fn dispatch_locked(
             if recovery.is_none() {
                 mark_boundary(&tx, chat)?;
             }
-            let disabled = if matches!(provider, Provider::Codex) {
-                crate::catalog::disabled(&tx, request.project)?
-            } else {
-                Default::default()
-            };
+            let disabled = crate::catalog::disabled(&tx, request.project)?;
             tx.commit()?;
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None, discovery);
@@ -1603,6 +1602,7 @@ fn dispatch_locked(
             sessions.insert(
                 chat,
                 Session {
+                    skills: String::new(),
                     quota,
                     project: request.project,
                     batch: 0,
@@ -1656,6 +1656,15 @@ fn dispatch_locked(
                     }
                 };
                 if let Ok(client) = &mut result {
+                    let (skills, omitted) = if recovery.is_some() {
+                        Default::default()
+                    } else {
+                        crate::catalog::introduction(
+                            std::path::Path::new(&folder),
+                            provider.name(),
+                            &disabled,
+                        )
+                    };
                     let Ok(mut state) = pool.0.lock() else { return };
                     match state.save_connection(
                         &db,
@@ -1664,7 +1673,12 @@ fn dispatch_locked(
                         client.report(),
                         client.models(),
                     ) {
-                        Ok(()) => {}
+                        Ok(()) => {
+                            if let Some(active) = state.sessions.get_mut(&chat) {
+                                active.skills = skills;
+                                active.status.omitted_skills = omitted;
+                            }
+                        }
                         Err(Error::Stale) => return,
                         Err(_) => result = Err("storage"),
                     }
@@ -1944,6 +1958,11 @@ fn dispatch_locked(
                 format!(
                     "A usage limit interrupted your previous turn on this request. Continue from where it stopped and do not repeat finished work.\n\n{body}"
                 )
+            } else {
+                body
+            };
+            let body = if !body.starts_with('/') && !s.skills.is_empty() {
+                std::mem::take(&mut s.skills) + &body
             } else {
                 body
             };
@@ -2627,6 +2646,7 @@ fn late_connection_cannot_publish_limits_or_models_after_replacement() {
     state.sessions.insert(
         1,
         Session {
+            skills: String::new(),
             project: 1,
             batch: 0,
             folder: String::new(),

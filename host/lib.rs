@@ -9,6 +9,7 @@ mod checkpoint;
 mod claude;
 mod cloning;
 mod codex;
+mod collection;
 mod editor;
 mod files;
 mod folders;
@@ -405,6 +406,7 @@ async fn routes(
         )
         .route("/api/profiles", post(profiles::handle))
         .route("/api/skills", post(catalog::handle))
+        .route("/api/collection", post(collection::handle))
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(
             "/api/compare",
