@@ -4429,9 +4429,12 @@ test("quota continuation reserves one switch, preserves access and drains the qu
   const input=await inspect();
   await agent("continueQuota",{...input,continuation:{...input.continuation,summary:"token=unsafe"}},409);
   assert.equal((await agent("status")).selected,"codex");
-  const first=agent("continueQuota",input);
-  await agent("continueQuota",input,409);
-  assert.equal((await first).access,"read");
+  // The requests may arrive in either order, but only one may win.
+  const presses=await Promise.allSettled([1,2].map(()=>agent("continueQuota",input)));
+  const won=presses.filter(p=>p.status==="fulfilled");
+  assert.equal(won.length,1);
+  assert.equal(won[0].value.access,"read");
+  assert.equal(presses.find(p=>p.status==="rejected").reason.actual,409);
   for (;;) {
     const status=await settle();
     if (!status.queue.length) break;

@@ -6,7 +6,7 @@ Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [REA
 
 The desktop shell owns a per-data-directory file lock. A second launch requests focus through a marker file, without probing the host port. Close hides only with an enabled, initialized tray and a live Linux watcher. The desktop releases open-conversation protection while hidden. Quit asks before cancelling active conversations and gives workers up to four seconds to persist partial replies. The updater exits directly after installation.
 
-Verified with 59 web, 54 Rust and 84 smoke tests, TypeScript, formatting, notices and Linux/Windows Clippy. One signed-package test ignored. Chromium checked Turkish fixture layouts at 390, 900 and 1440 px with a simulated desktop bridge. No Xvfb was available. Next verify native tray visibility, menu, close, relaunch, shutdown and update recovery on Linux and Windows. No package, live prompts, push or CI.
+Verified with 59 web, 54 Rust and 84 smoke tests, TypeScript, formatting, notices and Linux/Windows Clippy. One signed-package test ignored. Chromium checked Turkish fixture layouts at 390, 900 and 1440 px with a simulated desktop bridge. The packaged Linux binary also passed 18 steps in a private headless GNOME Shell with Ubuntu's AppIndicator extension: icon and Turkish menu, first and later close, Open, relaunch, quit with and without a running agent, SIGTERM, the setting off, and no tray host. Tray on a real Windows machine and the update restart remain unverified.
 
 ## Quota continuation
 
