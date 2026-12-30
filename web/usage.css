@@ -10,7 +10,11 @@ dialog.usage-dialog {
   justify-content: start; flex-wrap: wrap; color: var(--muted); border-bottom: 1px solid var(--line);
 }
 .usage-dialog > .row h2, .usage h3 { font-size: 14px; font-weight: 500; letter-spacing: normal; }
-.usage-dialog > .row select { margin-right: auto; color: var(--ink); max-width: 42%; height: 28px; min-height: 0; }
+.usage-dialog > .row select {
+  appearance: none; margin-right: auto; padding: 0 20px 0 4px; border: 0; color: var(--ink); max-width: 42%; height: 28px; min-height: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") right 4px center / 12px no-repeat;
+}
+.usage-dialog > .row option { background: var(--panel); }
 .usage-dialog > .row .square { width: 26px; min-height: 28px; }
 .usage-dialog > .row .icon { width: 15px; height: 15px; }
 .usage-switch { display: flex; padding: 2px; border-radius: 8px; background: var(--field); color: var(--muted); }
