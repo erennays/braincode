@@ -150,10 +150,10 @@ export function Modal({ title, children, close, text, locked, tools, className }
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
-    dialog.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus();
+    (dialog.querySelector<HTMLInputElement>("input:not([type=checkbox])") ?? (dialog.tabIndex < 0 ? dialog : null))?.focus();
     return () => dialog.close();
   }, []);
-  return <dialog className={["workspace-dialog", className].filter(Boolean).join(" ")} ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
+  return <dialog className={["workspace-dialog", className].filter(Boolean).join(" ")} ref={ref} tabIndex={tools ? -1 : undefined} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
     <div className="row">
       <h2 id="modal-title">{title}</h2>
       {tools}
