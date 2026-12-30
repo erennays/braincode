@@ -1157,7 +1157,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
             setup.execute_batch(include_str!("agent.sql"))?;
         }
         3 => setup.execute_batch("ALTER TABLE device_grants ADD COLUMN readable INTEGER NOT NULL DEFAULT 0 CHECK (readable IN (0,1))")?,
-        4..=31 | 33 => {}
+        4..SCHEMA => {}
         _ => return Err(Error::Storage),
     }
     if previous < 10 {
@@ -1563,6 +1563,18 @@ mod tests {
             "SELECT input + output FROM agent_usage WHERE reasoning IS NULL AND cost_usd IS NULL",
             [], |r| r.get(0)).unwrap();
         assert_eq!(count, 14);
+    }
+
+    #[test]
+    fn every_recent_version_can_be_upgraded() {
+        for previous in 25..SCHEMA {
+            let mut db = Connection::open_in_memory().unwrap();
+            migrate(&mut db).unwrap();
+            db.execute_batch(&format!("PRAGMA user_version={previous}"))
+                .unwrap();
+            assert_eq!(migrate(&mut db), Ok(()), "from version {previous}");
+            assert_eq!(version(&db), Ok(SCHEMA));
+        }
     }
 
     #[test]
