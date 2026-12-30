@@ -2,7 +2,7 @@
 .skip { position: fixed; left: 12px; top: -90px; padding: 12px; background: var(--panel); color: var(--ink); z-index: 10; }
 .skip:focus { top: 10px; }
 aside:not([hidden]) {
-  position: relative; display: flex; flex-direction: column; width: var(--sidebar, 256px);
+  position: relative; display: flex; flex-direction: column; width: var(--sidebar, 326px);
   flex: none; background: var(--rail); border-right: 1px solid var(--line); padding: 0 8px;
 }
 .brand-row, .bar { display: flex; align-items: center; gap: 4px; min-height: 52px; }

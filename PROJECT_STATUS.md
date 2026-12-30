@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Sidebar resizing — owner report
+
+Dragging a resize handle in the desktop window selected the text behind it. WebKit does this even though the handle is not selectable, so handles now cancel `mousedown`. Chrome does not show the problem. The sidebar stops at 326 px, measured from the legacy app, so the brand name always fits beside the window controls.
+
 ## Title strip network — owner approved
 
 The blue strip above the sidebar draws a white dot network behind its buttons (`web/network.ts`). It follows the mouse and stops its frame loop once settled. Touch and the system's reduced-motion setting keep it still. The canvas ignores pointer events, so buttons and window dragging are unaffected.

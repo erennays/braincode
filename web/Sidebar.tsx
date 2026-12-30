@@ -60,7 +60,7 @@ type Props = {
 export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show, settings } = props;
   const t = workspaceCopy[language];
-  const size = useWidth("sidebarWidth", { min: 208, max: 440, initial: 256 });
+  const size = useWidth("sidebarWidth", { min: 326, max: 440, initial: 326 });
   const polled = useActivity(props.rendered);
   const activity = polled ?? {};
   const pending = Object.keys(activity).map(Number);

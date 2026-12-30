@@ -59,6 +59,7 @@ export function Split({ language, main, second, active, activate, close }: Props
     {pane(second && reverse ? second : main)}
     {second && <div className="divider" role="separator" tabIndex={0} aria-label={t.resizePanes} title={t.resizePanes}
       aria-orientation="vertical" aria-valuemin={28} aria-valuemax={72} aria-valuenow={width}
+      onMouseDown={e => e.preventDefault()}
       onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e.clientX, false); }}
       onPointerUp={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e.clientX, true); }}

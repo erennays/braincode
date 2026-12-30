@@ -21,6 +21,8 @@ export function Resizer({ label, variable, edge, width, min, max, initial, chang
   const sign = edge === "right" ? 1 : -1;
   return <div className={"resizer " + edge} role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label} title={label}
     aria-valuemin={min} aria-valuemax={max} aria-valuenow={width || undefined}
+    // WebKit otherwise starts a text selection in the panel behind the handle.
+    onMouseDown={e => e.preventDefault()}
     onPointerDown={e => {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture(e.pointerId);
