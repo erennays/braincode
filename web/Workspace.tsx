@@ -92,7 +92,7 @@ export function Workspace({ language, host, languageControl }: {
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia("(max-width: 800px)").matches);
   const [terminal, setTerminal] = useState<number>();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => readDevice("sidebarCollapsed") === true);
   /** The card stays open while the conversation has room for it. Otherwise it only peeks over the messages. */
   const [info, setInfo] = useState(() => readDevice("info") !== false);
   const [peek, setPeek] = useState(false);
@@ -133,7 +133,10 @@ export function Workspace({ language, host, languageControl }: {
   const toggleSidebar = () => {
     restoreToggle.current = true;
     if (compact) setOpen(!open);
-    else setCollapsed(!collapsed);
+    else {
+      setCollapsed(!collapsed);
+      writeDevice("sidebarCollapsed", !collapsed);
+    }
   };
   const chat = state?.chats.find(c => c.id === state.chat);
   const root = state?.projects.find(p => p.id === state.project);
@@ -808,7 +811,9 @@ export function Workspace({ language, host, languageControl }: {
         archived={archived} archivedChats={archivedChats} run={run} restore={(target, action) => void elsewhere(target, action)}
         open={(owner, id) => void select(owner, id)} />
     </Suspense>}
-    {modal && modal !== "settings" && state && <Modal key={modal} text={t} title={t[modal]}
+    {modal === "usage" && state && <Suspense><Usage language={language} chat={chat?.id} alert={alert}
+      locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }} /></Suspense>}
+    {modal && modal !== "settings" && modal !== "usage" && state && <Modal key={modal} text={t} title={t[modal]}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
@@ -822,7 +827,6 @@ export function Workspace({ language, host, languageControl }: {
         </div>}
         {modal === "action" && <ActionForm key={editing?.id} language={language} action={editing} run={run} busy={busy} />}
         {modal === "snooze" && <Snooze language={language} choose={until => void apply({ type: "shelve", kind: "snoozed", until })} />}
-        {modal === "usage" && <Suspense><Usage language={language} chat={chat?.id} /></Suspense>}
         {modal === "labels" && <LabelEditor projects={active} apply={batch} language={language} project={state.project} allChats={activeChats} current={subject?.id} {...tags} />}
         {modal === "projectColor" && project && <div className="color-choices">
           {choices.map(color => <button key={color} data-accent={color} aria-pressed={accents[project.id] === color}

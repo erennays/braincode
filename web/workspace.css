@@ -5,6 +5,7 @@ aside:not([hidden]) {
   position: relative; display: flex; flex-direction: column; width: var(--sidebar, 326px);
   flex: none; background: var(--rail); border-right: 1px solid var(--line); padding: 0 8px;
 }
+aside[data-collapsing] { margin-left: calc(-1 * var(--sidebar)); visibility: hidden; }
 .brand-row, .bar { display: flex; align-items: center; gap: 4px; min-height: 52px; }
 .brand { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-size: 14px; letter-spacing: -.3px; font-weight: 600; }
 .brand-row .brand { margin-right: auto; padding: 0 6px; }

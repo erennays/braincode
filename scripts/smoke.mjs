@@ -722,6 +722,7 @@ test("usage keeps reported limits and counts each reply once", { timeout: 20000 
     [["claude", 300, 83], ["codex", 300, 12], ["codex", 10080, 40]]);
   assert.deepEqual(usage.models.map(m => [m.provider, m.turns, m.input, m.cached, m.output]),
     [["codex", 2, 2000, 1200, 100], ["claude", 2, 200, 140, 10]]);
+  assert.deepEqual((await call("usage", { days: 90 })).models.map(m => m.cost_usd), [null, 0.004]);
   assert.deepEqual(usage.chat, { input: 2200, cached: 1340, output: 110, reasoning: 30,
     processed: 2310, partial: false, turns: 4, reported: 4, priced: 2, cost_usd: 0.004 });
   await call("usage", { days: 0 }, 400);

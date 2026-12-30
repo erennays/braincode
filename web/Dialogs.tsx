@@ -140,7 +140,9 @@ export function ProjectForm({ kind, state, project, text, run, inline = false, b
   </form>} </div>;
 }
 
-export function Modal({ title, children, close, text, locked }: {
+export function Modal({ title, children, close, text, locked, tools, className }: {
+  className?: string;
+  tools?: ReactNode;
   locked: boolean;
   title: string; children: ReactNode; close: () => void; text: Text;
 }) {
@@ -151,9 +153,10 @@ export function Modal({ title, children, close, text, locked }: {
     dialog.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus();
     return () => dialog.close();
   }, []);
-  return <dialog className="workspace-dialog" ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
+  return <dialog className={["workspace-dialog", className].filter(Boolean).join(" ")} ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); if (!locked) close(); }}>
     <div className="row">
       <h2 id="modal-title">{title}</h2>
+      {tools}
       <button className="square" aria-label={text.close} disabled={locked} onClick={close}><Icon name="close" /></button>
     </div>
     {children}

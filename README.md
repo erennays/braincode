@@ -35,6 +35,8 @@ Choose **Without a project** on the welcome screen, in the command palette or in
 
 Reopen the app to continue. The desktop and browser share saved data under the same operating system account. To review changes from another window, return to the window or select **Refresh**. If a folder becomes unavailable, restore it or edit the project location.
 
+Drag the sidebar edge to resize it. Drag farther left to hide it. Use the sidebar button or Ctrl+B to reopen it at its previous width.
+
 Every project in the sidebar lists its latest conversations. Use the arrow beside a project to fold it, **Show more** to see the rest, and the pen icon to start a conversation there. Select **Projects** to see everything on one page. Enter sends a message and Shift+Enter adds a line. On macOS, use Command in place of Ctrl.
 
 Use **Sidebar settings** beside **Projects**, or **Settings → Sidebar**, to sort conversations by their latest message or agent activity. Creation order is the default. You can hide empty projects, show or hide an individual empty project, and restore it from **Hidden projects**. An active conversation always brings its project back to the sidebar. These preferences are local. The Projects page still lists every unarchived project.
@@ -418,7 +420,7 @@ The meter button at the bottom of the sidebar shows the subscription limits repo
 
 The bar shows what is left and the marker shows how much of the period is left. A bar that ends before the marker means you are ahead of pace. A projection uses the average through the last report, only within 15 minutes of that report and when both the window duration and reset time are known. After a reset, wait for a new agent report. Refresh reads the local database only.
 
-Choose a period and focus a day to read its counts. Days use the host’s local calendar within the rolling period. The chart splits cached and uncached input. The table includes cached tokens in input. Cost totals include only reported USD amounts and show how many usage records lack a price.
+Open **Limits** and hover over a window or focus it with Tab for the last report, reset time and any projection. In **Cost** or **Tokens**, filter by provider and choose 24 hours, 7, 30 or 90 days. Hover over the chart or focus it and use the arrow keys to read each day. Days use the host’s local calendar within the rolling period. Switch the breakdown between model and day. Cost totals include only reported USD amounts and show how many records lack a price. The type breakdown counts cached and uncached input separately. **This conversation** on the Tokens tab covers the entire conversation across providers and periods.
 
 The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
 

@@ -60,7 +60,13 @@ type Props = {
 export function Sidebar(props: Props) {
   const { language, compact, busy, projects, chats, current, filter, accents, labels, canGo, select, show, settings } = props;
   const t = workspaceCopy[language];
-  const size = useWidth("sidebarWidth", { min: 326, max: 440, initial: 326 });
+  const [viewport, setViewport] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const resize = () => setViewport(window.innerWidth);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  const size = useWidth("sidebarWidth", { min: 326, max: Math.max(326, viewport - 640), initial: 326 });
   const polled = useActivity(props.rendered);
   const activity = polled ?? {};
   const pending = Object.keys(activity).map(Number);
@@ -141,7 +147,7 @@ export function Sidebar(props: Props) {
   return <>
     {props.alerts && <Alerts activity={polled} chats={chats} open={props.open} language={language} select={select} />}
     <aside ref={props.ref} id="sidebar" hidden={!props.visible} aria-label={t.projects} style={{ "--sidebar": size.width + "px" } as React.CSSProperties}>
-    <Resizer {...size} label={t.sidebarWidth} variable="--sidebar" edge="right" />
+    <Resizer {...size} collapse={props.toggle} label={t.sidebarWidth} variable="--sidebar" edge="right" />
     <div className="brand-row" data-tauri-drag-region="deep">
       <canvas ref={network} aria-hidden="true" />
       <WindowControls language={language} />

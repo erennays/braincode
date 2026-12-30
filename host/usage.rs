@@ -176,6 +176,7 @@ struct Total {
     profile: Option<String>,
     provider: String,
     model: Option<String>,
+    cost_usd: Option<f64>,
     turns: i64,
     #[serde(flatten)]
     tokens: Tokens,
@@ -186,6 +187,7 @@ pub struct Summary {
     limits: Vec<Window>,
     models: Vec<Total>,
     daily: Vec<Day>,
+    today: String,
     chat: Conversation,
 }
 
@@ -284,6 +286,9 @@ pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option
 
 #[derive(Serialize)]
 struct Day {
+    provider: String,
+    processed: i64,
+    partial: bool,
     date: String,
     input: i64,
     cached: i64,
@@ -296,12 +301,15 @@ struct Day {
 fn daily(db: &Connection, since: i64) -> Result<Vec<Day>> {
     db.prepare(
         "SELECT date(created,'unixepoch','localtime'),sum(input),sum(cached),sum(output),
-         count(*),count(cost_usd),sum(cost_usd) FROM agent_usage
-         WHERE created > ? GROUP BY 1 ORDER BY 1",
+         count(*),count(cost_usd),sum(cost_usd),provider,sum(coalesce(processed,input+output)),max(partial) FROM agent_usage
+         WHERE created > ? GROUP BY 1,provider ORDER BY 1,provider",
     )?
     .query_map([since], |r| {
         Ok(Day {
             date: r.get(0)?,
+            provider: r.get(7)?,
+            processed: r.get(8)?,
+            partial: r.get(9)?,
             input: r.get(1)?,
             cached: r.get(2)?,
             output: r.get(3)?,
@@ -334,12 +342,13 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     let models = db
         .prepare(
             "SELECT provider,model,count(*),sum(input),sum(cached),sum(output),sum(reasoning),
-            sum(coalesce(processed,input+output)),max(partial),profile,(SELECT name FROM profiles WHERE id=substr(profile,1,instr(profile||'@','@')-1)) FROM agent_usage
+            sum(coalesce(processed,input+output)),max(partial),profile,(SELECT name FROM profiles WHERE id=substr(profile,1,instr(profile||'@','@')-1)),sum(cost_usd) FROM agent_usage
             WHERE created > ? GROUP BY provider,model,profile
             ORDER BY sum(input)+sum(output) DESC LIMIT 100",
         )?
         .query_map([since], |r| {
             Ok(Total {name:r.get(10)?,
+                cost_usd: r.get(11)?,
                 profile: r.get(9)?,
                 provider: r.get(0)?,
                 model: r.get(1)?,
@@ -374,6 +383,7 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
         limits,
         models,
         daily: daily(db, since)?,
+        today: db.query_row("SELECT date('now','localtime')", [], |r| r.get(0))?,
         chat,
     })
 }
@@ -416,6 +426,8 @@ mod tests {
         db.execute_batch(
             "CREATE TABLE messages(id INTEGER PRIMARY KEY);
              ALTER TABLE agent_usage ADD COLUMN cost_usd REAL;
+             ALTER TABLE agent_usage ADD COLUMN processed INTEGER;
+             ALTER TABLE agent_usage ADD COLUMN partial INTEGER DEFAULT 0;
              INSERT INTO agent_usage(provider,input,cached,output,created,cost_usd) VALUES
              ('codex',20,10,3,unixepoch('2025-01-15 23:59:59','utc'),NULL),
              ('codex',40,12,5,unixepoch('2025-01-16 00:00:00','utc'),0.25),
@@ -423,12 +435,16 @@ mod tests {
         )
         .unwrap();
         let days = daily(&db, 0).unwrap();
-        assert_eq!(days.len(), 2);
+        assert_eq!(days.len(), 3);
         assert_eq!(days[0].date, "2025-01-15");
         assert_eq!(days[0].cost_usd, None);
-        let d = &days[1];
-        assert_eq!((d.input, d.cached, d.output), (50, 15, 7));
-        assert_eq!((d.turns, d.priced, d.cost_usd), (2, 1, Some(0.25)));
+        assert_eq!(days[1].provider, "claude");
+        assert_eq!(days[1].cost_usd, None);
+        let d = &days[2];
+        assert_eq!(d.provider, "codex");
+        assert_eq!(d.processed, 45);
+        assert_eq!((d.input, d.cached, d.output), (40, 12, 5));
+        assert_eq!((d.turns, d.priced, d.cost_usd), (1, 1, Some(0.25)));
     }
 
     #[test]

@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Usage redesign and sidebar drag
+
+Usage opens on Limits. Cost and Tokens show host-local daily provider charts and model/day breakdowns for up to 90 days. Only reported USD counts. The type bar uses tokens on both tabs because no per-type prices are stored. The desktop sidebar reserves 640 px when possible, holds at 326 px and previews closing below 163 px (the recording does not show the pointer). Release commits the toggle. Reversing or cancelling the drag keeps the sidebar available.
+
+Local checks passed (57 web, 50 Rust, 79 smoke, one signed-package test ignored), including both Clippy targets and unused-local checking. Isolated WebKitGTK fixtures covered 390/900/1440/1920 px, English and Turkish, light, dark and custom palettes, and GDK drags. Chromium verified keyboard details and persisted Ctrl+B toggling. Next is owner review. Packaged desktop, Windows runtime and CI remain unverified.
+
 ## Sidebar resizing — owner report
 
 Dragging a resize handle in the desktop window selected the text behind it. WebKit does this even though the handle is not selectable, so handles now cancel `mousedown`. Chrome does not show the problem. The sidebar stops at 326 px, measured from the legacy app, so the brand name always fits beside the window controls.
