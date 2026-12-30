@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Model menu
+
+The open tab determines the profile and permission help. Favorites follows the selection, Effort stays with the selected model, and Disconnect names the connected agent. WebKitGTK at 1440×931 measured 849 → 465 px. At 360 and 320 px tall the list scrolls above the footer. Other menus showed no stretching.
+
+Chromium fixture checks covered tab changes, Favorites, disconnecting and picking models and profiles. Passed 59 web, 55 Rust and 84 smoke tests, TypeScript, formatting, notices and Linux/Windows Clippy. One signed-package test ignored. Windows runtime and live agents remain unverified. Next step is CI after an approved push.
+
 ## Desktop tray
 
 The desktop shell owns a per-data-directory file lock. A second launch requests focus through a marker file, without probing the host port. Close hides only with an enabled, initialized tray and a live Linux watcher. The desktop releases open-conversation protection while hidden. Quit asks before cancelling active conversations and gives workers up to four seconds to persist partial replies. The updater exits directly after installation.

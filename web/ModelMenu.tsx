@@ -81,6 +81,7 @@ export function ModelMenu(props: Props) {
   }
 
   const provider = tab === "favorites" ? undefined : tab;
+  const shownProvider = provider ?? choice.provider;
   const readiness = provider && (agent?.provider !== provider || agent.profile === scope(provider)) && providerReadiness(agent, provider);
   const known = provider && modelsOf(provider);
   const listed: Row[] = provider
@@ -92,7 +93,7 @@ export function ModelMenu(props: Props) {
   const matches = listed.filter(row => candidates.some(p => profileKey(p) === scope(row.provider)) && (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
-  const launcher = provider && candidates.find(p => profileKey(p) === scope(provider));
+  const launcher = candidates.find(p => profileKey(p) === scope(shownProvider));
   const setup = provider && (launcher?.executable ? launcher.issue : agent?.[provider]);
   const ask = provider && !setup && !isTrusted(scope(provider), folder, props.project);
   const staleModel = !!provider && choice.provider === provider && !!choice.model && !!known && !known.some(item => item.id === choice.model);
@@ -155,7 +156,7 @@ export function ModelMenu(props: Props) {
         </label>
         <div className="model-scroll">
           <label className="profile-picker">{language === "tr" ? "Profil" : "Profile"}
-            <select disabled={blocked} value={currentProfile ? scope(choice.provider) : ""} onChange={event => {
+            <select disabled={blocked} value={launcher ? profileKey(launcher) : ""} onChange={event => {
               const p = candidates.find(p => profileKey(p) === event.target.value);
               if (p) {
                 props.pick({provider:p.provider,profile:profileKey(p),model:null,access:choice.access});
@@ -163,7 +164,7 @@ export function ModelMenu(props: Props) {
 
               }
             }}>
-              {!currentProfile && <option value="" disabled>{language === "tr" ? "Profil seç" : "Choose profile"}</option>}
+              {!launcher && <option value="" disabled>{language === "tr" ? "Profil seç" : "Choose profile"}</option>}
               {candidates.map(p => <option key={p.id} value={profileKey(p)}>{providerNames[p.provider]} · {p.name}</option>)}
             </select>
           </label>
@@ -213,7 +214,7 @@ export function ModelMenu(props: Props) {
           </>}
         </div>
       </div>
-      {!!model?.efforts?.length && <div className="model-efforts" role="group" aria-label={a.effort}>
+      {shownProvider === choice.provider && !!model?.efforts?.length && <div className="model-efforts" role="group" aria-label={a.effort}>
         <h3>{a.effort}</h3>
         {model.efforts.map(value => <button key={value} type="button" aria-pressed={effort === value} disabled={blocked}
           onClick={() => props.pick({ ...choice, model: model.id, effort: value })}>
@@ -223,13 +224,13 @@ export function ModelMenu(props: Props) {
       <div className="model-foot">
         <div className="access" role="group" aria-label={a.access}>
           {accessLevels.map(level => <button key={level} type="button" aria-pressed={choice.access === level} disabled={blocked || (level !== "read" && (!!choice.plan || (props.child && (!props.ownTree || level === "edit"))))}
-            title={accessHelp(language, choice.provider, level)} onClick={() => props.pick({ ...choice, access: level })}>
+            title={accessHelp(language, shownProvider, level)} onClick={() => props.pick({ ...choice, access: level })}>
             {level === "read" && <Icon name="lock" />}{a.levels[level]}</button>)}
         </div>
-        {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{a.disconnect}</button>}
-        <small>{props.child && a.childLimit + " "}{accessHelp(language, choice.provider, choice.access)}{" "}
-          {providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "partial" ? a.cliRules
-            : providerCapabilities(agent, choice.provider)?.verifiedReadOnly === "unsupported" ? a.limits
+        {connected && !waiting && <button type="button" disabled={locked} onClick={props.disconnect}>{providerNames[connected]} · {a.disconnect}</button>}
+        <small>{props.child && a.childLimit + " "}{accessHelp(language, shownProvider, choice.access)}{" "}
+          {providerCapabilities(agent, shownProvider)?.verifiedReadOnly === "partial" ? a.cliRules
+            : providerCapabilities(agent, shownProvider)?.verifiedReadOnly === "unsupported" ? a.limits
               : a.readerLimits}
           {fresh && " " + a.privacy}</small>
       </div>
