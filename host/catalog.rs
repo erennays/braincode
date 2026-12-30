@@ -57,7 +57,7 @@ pub struct Request {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
-enum Action {
+pub(crate) enum Action {
     Everywhere { name: String, enabled: bool },
     Project { name: String, value: Choice },
     Reset,
@@ -65,7 +65,7 @@ enum Action {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Choice {
+pub(crate) enum Choice {
     Default,
     On,
     Off,

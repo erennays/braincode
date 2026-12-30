@@ -250,8 +250,9 @@ impl Client {
         argv: &[String],
         required: Option<(&str, &str)>,
         resume: Option<&str>,
+        servers: &crate::mcp::Servers,
     ) -> Result<Self> {
-        let io = Transport::launch(folder, argv)?;
+        let io = Transport::launch(folder, argv, servers)?;
         let mut client = Self {
             version: None,
             commands: Vec::new(),
@@ -296,14 +297,14 @@ impl Client {
             client.session = id.into();
             client.call(
                 "session/load",
-                json!({"sessionId":id,"cwd":folder,"mcpServers":[]}),
+                json!({"sessionId":id,"cwd":folder,"mcpServers":servers.acp()}),
                 &mut scratch,
                 |_| true,
             )?
         } else {
             let session = client.call(
                 "session/new",
-                json!({"cwd":folder,"mcpServers":[]}),
+                json!({"cwd":folder,"mcpServers":servers.acp()}),
                 &mut scratch,
                 |_| true,
             )?;

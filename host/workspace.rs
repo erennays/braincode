@@ -1026,7 +1026,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 32;
+const SCHEMA: i64 = 33;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -1262,6 +1262,12 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
              port INTEGER NOT NULL CHECK(port BETWEEN 8443 AND 8445)
          );
          INSERT OR IGNORE INTO phone_access VALUES(1,0,8443);
+         CREATE TABLE IF NOT EXISTS mcp_servers(name TEXT PRIMARY KEY, config TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0);
+         CREATE TABLE IF NOT EXISTS project_mcp(
+             project INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+             name TEXT NOT NULL REFERENCES mcp_servers(name) ON DELETE CASCADE,
+             enabled INTEGER NOT NULL, PRIMARY KEY(project,name)
+         );
          CREATE TABLE IF NOT EXISTS disabled_skills(name TEXT PRIMARY KEY);
          CREATE TABLE IF NOT EXISTS project_skills(
              project INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

@@ -138,6 +138,7 @@ pub struct Client {
     folder: String,
     /// The shell of the agent may have left the project folder.
     strayed: bool,
+    servers: Vec<String>,
     next: u64,
 }
 
@@ -147,16 +148,38 @@ impl Client {
         folder: &str,
         control: Control,
         access: Access,
+        servers: &mut crate::mcp::Servers,
     ) -> Result<Self> {
         let mut argv = command(path)?;
         if let Ok(dir) = crate::collection::root().and_then(|p| crate::folders::printable(&p)) {
             argv.extend(["--add-dir".into(), dir]);
         }
         argv.extend(tools(access).iter().map(|arg| arg.to_string()));
+        let mut environment = std::collections::BTreeMap::new();
+        let _private = if servers.active() {
+            let private = crate::mcp::Private::create(&servers.claude()).ok_or("mcpIsolation")?;
+            argv.retain(|flag| flag != "--safe-mode");
+            argv.extend([
+                "--setting-sources".into(),
+                String::new(),
+                "--mcp-config".into(),
+                crate::folders::printable(&private.path).map_err(|_| "mcpIsolation")?,
+            ]);
+            for key in [
+                "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+            ] {
+                environment.insert(key.into(), "1".into());
+            }
+            Some(private)
+        } else {
+            None
+        };
         let mut client = Self {
+            servers: servers.names(),
             version: None,
             commands: Vec::new(),
-            io: Transport::launch(folder, &argv)?,
+            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone())?,
             models: Models::default(),
             report: Report::default(),
             control,
@@ -164,7 +187,35 @@ impl Client {
             strayed: false,
             next: 0,
         };
-        let info = client.request(json!({"subtype":"initialize"}))?;
+        let info = client
+            .request(json!({"subtype":"initialize"}))
+            .map_err(|e| {
+                if servers.active() && e != "cancelled" {
+                    "mcpIsolation"
+                } else {
+                    e
+                }
+            })?;
+        if servers.active() {
+            let result = client
+                .request(json!({"subtype":"mcp_status"}))
+                .map_err(|_| "mcpIsolation")?;
+            let list = result["mcpServers"].as_array().ok_or("mcpIsolation")?;
+            if list
+                .iter()
+                .any(|row| !client.servers.iter().any(|n| row["name"] == *n))
+            {
+                return Err("mcpIsolation");
+            }
+            for name in &client.servers {
+                if !list
+                    .iter()
+                    .any(|row| row["name"] == *name && row["status"] == "connected")
+                {
+                    servers.warnings.push((name.clone(), "failed"));
+                }
+            }
+        }
         client.version = transport::version(&info["version"]);
         if info["current_permission_mode"]
             != if access == Access::Read {
@@ -267,13 +318,24 @@ impl Client {
         }
         let input = &request["input"];
         let name = request["tool_name"].as_str().unwrap_or_default();
+        let mcp = name
+            .strip_prefix("mcp__")
+            .and_then(|s| s.split_once("__"))
+            .filter(|(server, tool)| {
+                !tool.is_empty() && guard.is_none() && self.servers.iter().any(|s| s == server)
+            });
         if access == Access::Read
             || self.control.cancelled()
-            || !matches!(name, "Bash" | "Edit" | "Write" | "Read" | "Glob" | "Grep")
+            || mcp.is_none()
+                && !matches!(name, "Bash" | "Edit" | "Write" | "Read" | "Glob" | "Grep")
         {
             return self.deny(id);
         }
-        let (kind, title, detail) = describe(name, input, &self.folder);
+        let (kind, title, detail) = if let Some((server, tool)) = mcp {
+            ("other", format!("{server} · {tool}"), input.to_string())
+        } else {
+            describe(name, input, &self.folder)
+        };
         let verdict = guard.and_then(|guard| match kind {
             "edit" => guard.edit(input["file_path"].as_str()),
             "command" => guard.refuses(&title, None).then_some(false),

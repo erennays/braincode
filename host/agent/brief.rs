@@ -95,19 +95,37 @@ fn write(input: Input) -> Result<String> {
     let control = Control::default();
     let (path, access) = (path.as_deref(), Access::Read);
     let acp = |argv: transport::Result<Vec<String>>, required| {
-        acp::Client::connect(&empty, control.clone(), &argv?, required, None).map(Client::Acp)
+        acp::Client::connect(
+            &empty,
+            control.clone(),
+            &argv?,
+            required,
+            None,
+            &Default::default(),
+        )
+        .map(Client::Acp)
     };
     let connected = match provider {
         Provider::Acp => acp(acp::command(path), None),
         Provider::Antigravity => acp(acp::antigravity(path), Some(("mode", "default"))),
         Provider::Copilot => acp(acp::copilot(path, access), Some(("allow_all", "off"))),
-        Provider::Claude => {
-            claude::Client::connect(path, &empty, control.clone(), access).map(Client::Claude)
-        }
-        Provider::Codex => {
-            codex::Client::connect(path, &empty, control.clone(), access, &Default::default())
-                .map(Client::Codex)
-        }
+        Provider::Claude => claude::Client::connect(
+            path,
+            &empty,
+            control.clone(),
+            access,
+            &mut Default::default(),
+        )
+        .map(Client::Claude),
+        Provider::Codex => codex::Client::connect(
+            path,
+            &empty,
+            control.clone(),
+            access,
+            &Default::default(),
+            &Default::default(),
+        )
+        .map(Client::Codex),
     };
     let mut client = connected.map_err(|_| Error::Agent)?;
     let models = client.models();

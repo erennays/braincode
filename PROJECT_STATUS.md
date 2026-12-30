@@ -2,9 +2,17 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## MCP servers and Skills settings
+
+Settings → MCP uses the same compact availability rows as Skills. Schema 33 stores server settings and project overrides through the verified backup migration. Imports are opt-in. Environment and header values are hidden unless they are references. Literal storage and backups are unencrypted. Read-only and Brain sessions get no BrainCode servers. The host limits each session to 32 servers.
+
+Claude gets a temporary private configuration and a strict server check. Codex, generic ACP and Copilot get a stdio relay for one-time tool approvals. HTTP is limited to Claude and Antigravity MCP is unsupported because the remaining routes cannot guarantee per-call approval. The Codex importer accepts a subset of TOML. Independently configured provider integrations are outside these switches.
+
+Verified with offline fixtures (57 web, 50 Rust, 81 smoke, one signed-package test ignored), Linux and Windows Clippy, and WebKitGTK at 390/900/1440 px with dark, light and custom themes. No live provider prompts, real HTTP connections, Windows runtime, signed packages or CI. Next, verify provider compatibility with isolated accounts before expanding HTTP support.
+
 ## Shared skill collection
 
-Settings → Skills copies packages into host storage on request. Project entries win per provider. Enabled metadata is sent once outside saved messages. Existing name switches also govern shared copies. Verified with isolated fixtures (57 web, 50 Rust, 80 smoke, one signed-package test ignored), both Clippy targets and WebKitGTK at 390/900/1440 px. Real provider file access, Windows runtime, desktop packaging and CI remain unverified. Next is the MCP isolation check.
+Settings → Skills copies packages into host storage on request. Project entries win per provider. Enabled metadata is sent once outside saved messages. Existing name switches also govern shared copies. Verified with isolated fixtures (57 web, 50 Rust, 80 smoke, one signed-package test ignored), both Clippy targets and WebKitGTK at 390/900/1440 px. Real provider file access, Windows runtime, desktop packaging and CI remain unverified.
 
 ## Usage redesign and sidebar drag
 

@@ -17,6 +17,8 @@ mod git;
 mod github;
 mod guard;
 mod local;
+mod mcp;
+pub use mcp::relay;
 pub mod maintenance;
 mod outbox;
 mod pairing;
@@ -148,6 +150,7 @@ pub async fn serve(listener: TcpListener) -> io::Result<()> {
 async fn start_workers(agents: &agent::Pool) {
     let pool = agents.clone();
     let _ = tokio::task::spawn_blocking(move || {
+        mcp::cleanup();
         if let Ok(rows) = folders::data_dir().and_then(|dir| maintenance::recover(&dir)) {
             agent::reconnect(&pool, rows);
         }
@@ -406,6 +409,7 @@ async fn routes(
         )
         .route("/api/profiles", post(profiles::handle))
         .route("/api/skills", post(catalog::handle))
+        .route("/api/mcp", post(mcp::handle))
         .route("/api/collection", post(collection::handle))
         .route("/api/checkpoint", post(checkpoint::handle))
         .route(

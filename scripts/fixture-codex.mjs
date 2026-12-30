@@ -9,6 +9,7 @@ const send = packet => console.log(JSON.stringify(packet));
 const threadId = "test-thread";
 const expected = process.env.SKILL_EXPECTATION ? readFileSync(process.env.SKILL_EXPECTATION, "utf8") : "none";
 const paths = ["repo", "user", "system", "other"].map(scope => resolve("catalog", scope, scope === "other" ? "keep" : "inspect", "SKILL.md"));
+let mcp;
 let listed = false;
 let turn = 0;
 let initialized = false;
@@ -70,7 +71,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (method === "thread/start") {
     assert.notEqual(expected, "fail");
     assert.equal(listed, expected === "off");
-    assert.deepEqual(params.config, listed ? { skills: { config: paths.slice(0, 2).map(path => ({ path, enabled: false })) } } : undefined);
+    if (mode === "mcp") mcp = params.config.mcp_servers.docs;
+    else assert.deepEqual(params.config, listed ? { skills: { config: paths.slice(0, 2).map(path => ({ path, enabled: false })) } } : undefined);
     assert.ok(["read-only never", "read-only on-request", "workspace-write on-request"]
       .includes(params.sandbox + " " + params.approvalPolicy));
     assert.equal(params.ephemeral, true);
@@ -115,6 +117,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (image) assert.ok(image.type === "image" && /^data:image\/(png;base64,iVBOR|jpeg;base64,\/9j)/.test(image.url));
     const turnId = String(++turn);
     reply({ turn: { id: turnId, status: "inProgress" } });
+    if (mode === "mcp") {
+      await (await import("./fixture-mcp.mjs")).invoke(mcp);
+      send({ method: "item/completed", params: { threadId, turnId, item: { id: "a", type: "agentMessage", text: "approved" } } });
+      send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+      continue;
+    }
     const stream = { threadId, turnId, itemId: "a" };
     const delta = (delta, extra) => send({ method: "item/agentMessage/delta", params: { ...stream, delta, ...extra } });
     if (mode === "questions" || (mode === "phone" && params.input[0].text === "questions")) {

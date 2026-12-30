@@ -63,6 +63,9 @@ fn open_link(url: &Url) {
 }
 
 fn main() -> tauri::Result<()> {
+    if braincode::relay() {
+        return Ok(());
+    }
     let mut trial = braincode::maintenance::desktop_trial()?;
     if trial.as_ref().is_some_and(|trial| trial.interrupted())
         && let Some(previous) = trial.take()

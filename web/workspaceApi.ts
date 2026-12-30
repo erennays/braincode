@@ -145,6 +145,7 @@ export type AgentStatus = {
   question: QuestionForm | null;
   context: { used: number; size: number } | null;
   turns: number;
+  mcp_warnings?: [string, "variable" | "command" | "unsupported" | "failed" | "limit"][];
   omitted_skills?: number;
   planning: boolean;
   limits: Limit[];

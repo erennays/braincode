@@ -484,6 +484,9 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     {draftState === "saving" && <small className="draft-status" role="status">{q.saving}</small>}
     {(draftState === "failed" || draftState === "stale") && <button className="agent-notice" type="button"
       onClick={draftState === "failed" ? store.flush : store.load}>{q[draftState]}</button>}
+    {live?.mcp_warnings?.map(([name, reason]) => <div key={name} className="agent-notice" role="status">MCP · {name} · {language === "tr"
+      ? { limit: "32 sunucu sınırına ulaşıldı.", variable: "Ortam değişkeni eksik veya geçersiz.", command: "Komut bulunamadı.", unsupported: "Bu ajan bağlantı türünü desteklemiyor.", failed: "Sunucu bağlantısı doğrulanamadı." }[reason]
+      : { limit: "Reached the 32 server limit.", variable: "Missing or invalid environment variable.", command: "Command not found.", unsupported: "Connection type unsupported by this agent.", failed: "Could not verify the server connection." }[reason]}</div>)}
     {!!live?.omitted_skills && <div className="agent-notice" role="status">{live.omitted_skills} {language === "tr" ? "Skill listeye sığmadı. / menüsünden seçebilirsin." : "skills omitted due to the size limit. Choose them from /."}</div>}
     {notice && !shownInHistory && notice !== "unconfigured" && <div className="agent-notice" role="status">
       {notice === "reconnectQueue" ? q.reconnect : agentNotice(language, notice)}

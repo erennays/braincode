@@ -60,6 +60,8 @@ struct Desk {
     forms: Vec<Form>,
     submissions: Vec<Submission>,
     waiting: Vec<Approval>,
+    mcp: std::collections::HashMap<u64, std::sync::mpsc::Sender<bool>>,
+    in_turn: bool,
     /// Requests that the user allowed until the session ends. New turns keep them.
     allowed: Vec<(String, String)>,
     track_reviews: bool,
@@ -92,7 +94,11 @@ impl Desk {
                 at: 0,
             });
         }
-        self.answers.push((approval.token, allow));
+        if let Some(sender) = self.mcp.remove(&approval.id) {
+            let _ = sender.send(allow);
+        } else {
+            self.answers.push((approval.token, allow));
+        }
     }
 }
 
@@ -114,7 +120,30 @@ impl Control {
     }
 
     /// Returns false when the request cannot be shown in full. The caller must decline it.
-    pub fn ask(&self, mut approval: Approval) -> bool {
+    pub fn ask(&self, approval: Approval) -> bool {
+        self.enqueue(approval, None)
+    }
+
+    pub fn ask_mcp(&self, approval: Approval, stopped: &AtomicBool) -> bool {
+        let (send, receive) = std::sync::mpsc::channel();
+        if !self.enqueue(approval, Some(send)) {
+            return false;
+        }
+        while !stopped.load(Ordering::Acquire) && !self.cancelled() {
+            match receive.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok(answer) => return answer,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(_) => (),
+            }
+        }
+        false
+    }
+
+    fn enqueue(
+        &self,
+        mut approval: Approval,
+        sender: Option<std::sync::mpsc::Sender<bool>>,
+    ) -> bool {
         let mut desk = self.desk();
         if self.cancelled()
             || desk.waiting.len() >= 16
@@ -131,6 +160,12 @@ impl Control {
         approval.id = random & ((1 << 53) - 1);
         if desk.waiting.iter().any(|a| a.id == approval.id) {
             return false;
+        }
+        if let Some(sender) = sender {
+            if !desk.in_turn {
+                return false;
+            }
+            desk.mcp.insert(approval.id, sender);
         }
         if approval.repeats && desk.allows(&approval) {
             desk.record(approval, true);
@@ -261,12 +296,16 @@ impl Control {
     }
 
     pub fn track_reviews(&self, child: bool) {
-        self.desk().track_reviews = child;
+        let mut desk = self.desk();
+        desk.track_reviews = child;
+        desk.in_turn = true;
     }
 
     pub fn finish_reviews(&self, reply: &mut Reply) {
         let mut desk = self.desk();
         desk.waiting.clear();
+        desk.mcp.clear();
+        desk.in_turn = false;
         let at = reply.text.encode_utf16().count();
         for mut step in desk.reviews.drain(..) {
             step.at = at;
@@ -279,6 +318,8 @@ impl Control {
         desk.forms.clear();
         desk.submissions.clear();
         desk.waiting.clear();
+        desk.mcp.clear();
+        desk.in_turn = false;
         desk.answers.clear();
         desk.reviews.clear();
         desk.steers.clear();

@@ -2,16 +2,32 @@ import { spawn } from "node:child_process";
 // Offline stream-json peer for the local subscription adapter.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
-for (const flag of ["--restricted", "--safe-mode", "--strict-mcp-config", "--replay-user-messages", "--no-session-persistence"]) {
+const mcp = process.argv.includes("--mcp-config");
+for (const flag of ["--restricted", mcp ? "--setting-sources" : "--safe-mode", "--strict-mcp-config", "--replay-user-messages", "--no-session-persistence"]) {
   assert.ok(process.argv.includes(flag));
 }
 const flag = name => process.argv[process.argv.indexOf(name) + 1];
 const reads = flag("--permission-mode") === "dontAsk";
 assert.equal(flag("--tools"), reads ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash,AskUserQuestion");
 if (!reads) assert.deepEqual([flag("--permission-mode"), flag("--permission-prompt-tool")], ["manual", "stdio"]);
+let servers;
+if (mcp) {
+  assert.ok(!reads && !process.argv.includes("--safe-mode"));
+  assert.equal(flag("--setting-sources"), "");
+  assert.equal(process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
+  assert.equal(process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
+  assert.doesNotMatch(process.argv.join(" "), /hidden-sentinel|variable-sentinel/);
+  const file = flag("--mcp-config");
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
+  servers = JSON.parse(readFileSync(file, "utf8")).mcpServers;
+  assert.deepEqual(servers.remote, { type: "http", url: "https://example.invalid/mcp", headers: { "X-Auth": "hidden-sentinel" } });
+  assert.equal(servers.docs.env.TEST_TOKEN, "hidden-sentinel");
+  assert.equal(servers.docs.env.REF, "variable-sentinel");
+}
 const calls = {
+  mcp: ["mcp__docs__lookup", { page: 7 }],
   run: ["Bash", { command: "make test", description: "Runs tests" }],
   note: ["Write", { file_path: process.cwd() + "/Projects/note.md", content: "x" }],
   patch: ["Edit", { file_path: process.cwd() + "/a.txt", old_string: "old", new_string: "new" }],
@@ -64,6 +80,9 @@ for await (const line of createInterface({ input: process.stdin })) {
         current_permission_mode: reads ? "dontAsk" : "default",
         account: { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
         models };
+    } else if (request.subtype === "mcp_status") {
+      response = { mcpServers: Object.keys(servers).map(name => ({ name, status: "connected" })) };
+      if (servers.foreign) response.mcpServers.push({ name: "other" });
     } else if (request.subtype === "set_model") {
       if (mode === "reject-model") {
         send({ type: "control_response", response: { subtype: "error", request_id, error: "model secret-err" } });
@@ -91,6 +110,12 @@ for await (const line of createInterface({ input: process.stdin })) {
         end();
         busy = false;
       }
+      continue;
+    }
+    if (message.content[0].text === "mcp") {
+      assert.ok(mcp);
+      send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: servers.docs.env.TEST_TOKEN } } });
+      call("mcp");
       continue;
     }
     busy = message.content[0].text === "wait";

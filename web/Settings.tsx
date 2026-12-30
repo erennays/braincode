@@ -15,6 +15,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { ShortcutEditor } from "./ShortcutEditor";
 import type { Command } from "./Palette";
 import type { useSidebarSettings } from "./SidebarSettings";
+import { Mcp } from "./Mcp";
 import { SkillInventory } from "./Slash";
 import type { Action, Chat, Project, Selection, Snapshot } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -171,6 +172,8 @@ export function Settings(props: SettingsProps) {
       case "accounts": return <Block id="profiles" language={language}><Profiles language={language} projects={projects} /></Block>;
       case "skills": return <Block id="skills" language={language}>{project
         ? <SkillInventory key={project.id + project.folder} project={project} language={language} /> : <p>{t.project}</p>}</Block>;
+      case "mcp": return <Block id="mcp" language={language}>{project
+        ? <Mcp key={project.id + project.folder} project={project} language={language} /> : <p>{language === "tr" ? "Önce bir proje aç." : "Open a project first."}</p>}</Block>;
       case "automation": return <Block id="automation" language={language}><Automation language={language} projects={projects} chats={chats} visible={visible}
         current={{ project: project?.id, chat: state.chat ?? undefined }} open={props.open} /></Block>;
       case "phone": return <Block id="devices" language={language}><DevicePanel language={language} visible={visible} /></Block>;

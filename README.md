@@ -116,6 +116,16 @@ Set **Everywhere** to **Off** to hide a skill across projects on this host. Choo
 
 The slash menu updates immediately. Existing sessions keep their settings until the next connection. When any name is off, BrainCode asks Codex for the skills in the session folder and disables matching non-system paths for that session, including same-named personal skills. A failed lookup stops the connection. Claude starts without its own skills. Copilot and Antigravity may still discover the skill. Any agent can still read the files. BrainCode saves these choices in its database and leaves skill files and personal Codex settings untouched.
 
+## Connect MCP servers
+
+Open a project and choose **Settings → MCP**. Add a trusted local executable and one argument per line, or an HTTP endpoint. **Take from this computer** reads user servers from Claude’s `.claude.json` and Codex’s `config.toml` on demand. Check the launch settings before saving. The importer handles common string, array and table forms and skips unsupported entries. Source files stay unchanged.
+
+Keep commands, arguments and URLs public. Put credentials in environment variables or HTTP headers. Use `${NAME}` or `Bearer ${NAME}` to read a host variable at session start. Literal values are hidden in the editor and require confirmation to store in the **unencrypted** local database and its backups. Changing a destination requires re-entering its hidden values. Use HTTPS for remote credentials. Browser sign-in is unsupported.
+
+New servers start off. Use **Everywhere**, **In this project** or **Default**, then reconnect. Local commands run with your account permissions. BrainCode supplies no servers to read-only or Second Brain sessions. In Ask first and Allow edits, review the server, tool and arguments for every call. The per-session limit is 32 servers.
+
+Claude receives local and HTTP settings through a private temporary file. When servers are enabled, restricted mode, empty setting sources and explicit memory restrictions replace safe mode. BrainCode checks the reported server list and ends the connection if isolation cannot be verified. Codex, ACP and Copilot receive local tools through a host relay that asks before forwarding each call. HTTP on those agents and Antigravity MCP are unsupported because this adapter cannot enforce approval there. These settings govern BrainCode’s servers. Check any integrations independently configured in your CLI.
+
 ## Answer an agent question
 
 A question mark on a conversation or project means an agent needs input. Open the conversation, select an option or write your own response for each question, then choose **Send answers**. Checkboxes allow multiple selections. Entering text replaces the selection for that question. Switching conversations keeps unsent answers in this window until you reload. Stop the turn to cancel a pending request.
@@ -312,7 +322,7 @@ Each new top-level conversation starts with **Ask first**. Model preferences car
 
 **Stop** interrupts the agent. If it is still stopping, choose **Force stop** to skip the rest of the interrupt wait. Both paths close the provider session, keep saved partial output and leave the draft and remaining queue available for manual continuation. Linux stops the session process group and every process that inherited the session's environment marker, including commands started in a separate session. A tool that also clears its environment can escape it. Windows uses a separate job for each provider process tree. Stopping does not undo file changes.
 
-Entering or leaving **Read-only** starts a new session, except with Codex. Each reply lists the commands, edits and searches the agent reported. Select one to see its output or change. BrainCode does not undo edits, so keep important work in Git.
+Entering or leaving **Read-only** starts a new session, except with Codex when no BrainCode MCP server is active. Each reply lists the commands, edits and searches the agent reported. Select one to see its output or change. BrainCode does not undo edits, so keep important work in Git.
 
 ## Conversation objective
 
@@ -338,7 +348,7 @@ BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app
 
 Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. BrainCode expects a first-party subscription session. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
 
-Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode, no session persistence and only built-in read and search tools. **Ask first** and **Allow edits** add the edit, write and Bash tools. Restricted mode ignores allow rules saved in your own CLI settings. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
+Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode by default (see MCP above), no session persistence and only built-in read and search tools. **Ask first** and **Allow edits** add the edit, write and Bash tools. Restricted mode ignores allow rules saved in your own CLI settings. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
 
 ## Connect the local `agy` or `copilot` CLI
 

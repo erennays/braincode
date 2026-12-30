@@ -1,5 +1,6 @@
 // A local ACP test peer. It never reads project files or contacts a provider. Recovery fixtures log method names and the notes fixture writes a sample file.
 import { spawn } from "node:child_process";
+let mcp;
 let ignoreCancel = false;
 import { createInterface } from "node:readline";
 import { appendFileSync, writeFileSync } from "node:fs";
@@ -70,7 +71,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     chunk("Replayed history must not be saved");
     send({ id, result: config() });
   } else if (method === "session/new") {
-    if (params.cwd !== process.cwd() || params.mcpServers.length) process.exit(2);
+    if (args.includes("mcp")) mcp = params.mcpServers.find(s => s.name === "docs");
+    if (params.cwd !== process.cwd() || (!mcp && params.mcpServers.length)) process.exit(2);
     if (args.includes("auth-error")) {
       send({ id, error: { code: -32000, message: "secret-token-xyz" } });
       continue;
@@ -91,6 +93,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     if (params.sessionId !== sessionId) process.exit(4);
     pending = id;
     const text = params.prompt[0].text;
+    if (text === "mcp") {
+      await (await import("./fixture-mcp.mjs")).invoke(mcp);
+      chunk("approved");
+      send({ id, result: { stopReason: "end_turn" } });
+      continue;
+    }
     if (text.startsWith("tree-")) {
       ignoreCancel = text === "tree-force";
       // Claude Code runs each shell command in its own session.

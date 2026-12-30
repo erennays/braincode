@@ -528,6 +528,9 @@ pub struct Status {
     context: Option<transport::ContextWindow>,
     turns: u64,
     omitted_skills: usize,
+    mcp_warnings: Vec<(String, &'static str)>,
+    #[serde(skip)]
+    mcp_active: bool,
     planning: bool,
     profile: String,
     provider: Provider,
@@ -595,6 +598,8 @@ impl Status {
             context: None,
             turns: 0,
             omitted_skills: 0,
+            mcp_warnings: vec![],
+            mcp_active: false,
             planning: false,
             access: Access::Read,
             stopping: false,
@@ -642,6 +647,7 @@ impl Status {
 }
 
 struct Session {
+    mcp: crate::mcp::Servers,
     skills: String,
     quota: String,
     project: i64,
@@ -675,6 +681,7 @@ impl Session {
             steering: self.control.steering(),
             ..self.status.clone()
         };
+        status.mcp_warnings.extend(self.mcp.failures());
         status.apply_discovery(discovery);
         status
     }
@@ -787,6 +794,9 @@ fn finish(
             session.status.models = client.models().clone();
             session.status.capabilities =
                 connected_capabilities(session.status.provider, session.status.access, &client);
+            if session.status.mcp_active {
+                session.status.capabilities.switch_access_live = false;
+            }
             session.status.apply_discovery(discovery);
             session.client = Some(client);
         }
@@ -796,6 +806,9 @@ fn finish(
         Err(e) => {
             session.status = Status::offline(session.status.provider, Some(e), discovery);
         }
+    }
+    if session.status.phase == "offline" {
+        session.mcp = Default::default();
     }
     session.status.profile = profile;
 }
@@ -1311,6 +1324,7 @@ fn dispatch_locked(
         {
             s.control.cancel.store(true, Ordering::Relaxed);
             s.client = None;
+            s.mcp = Default::default();
             let key = s.status.profile.clone();
             s.status = Status::offline(s.status.provider, Some("disconnected"), discovery);
             s.status.profile = key;
@@ -1589,6 +1603,12 @@ fn dispatch_locked(
                 mark_boundary(&tx, chat)?;
             }
             let disabled = crate::catalog::disabled(&tx, request.project)?;
+            let mut mcp = crate::mcp::Servers::load(
+                &tx,
+                request.project,
+                *access,
+                crate::guard::Guard::find(&tx, &root)?.is_some(),
+            )?;
             tx.commit()?;
             let (provider, access) = (*provider, *access);
             let mut status = Status::offline(provider, None, discovery);
@@ -1602,6 +1622,7 @@ fn dispatch_locked(
             sessions.insert(
                 chat,
                 Session {
+                    mcp: Default::default(),
                     skills: String::new(),
                     quota,
                     project: request.project,
@@ -1619,7 +1640,10 @@ fn dispatch_locked(
             drop(state);
             thread::spawn(move || {
                 let _lease = lease;
-                let acp = |argv: transport::Result<Vec<String>>, required| {
+                mcp.prepare(provider, &folder, &control);
+                let acp = |argv: transport::Result<Vec<String>>,
+                           required,
+                           servers: &crate::mcp::Servers| {
                     let argv = argv?;
                     let resume = recovery.as_ref().map(|row| row.session.as_str());
                     for attempt in 1..=3 {
@@ -1632,6 +1656,7 @@ fn dispatch_locked(
                             &argv,
                             required,
                             resume,
+                            servers,
                         ) {
                             Err(_) if resume.is_some() && attempt < 3 => continue,
                             result => return result.map(Client::Acp),
@@ -1640,21 +1665,39 @@ fn dispatch_locked(
                     unreachable!()
                 };
                 let path = path.as_deref();
-                let mut result = match provider {
-                    Provider::Acp => acp(acp::command(path), None),
-                    Provider::Antigravity => acp(acp::antigravity(path), Some(("mode", "default"))),
-                    Provider::Copilot => {
-                        acp(acp::copilot(path, access), Some(("allow_all", "off")))
+                let connect = |servers: &mut crate::mcp::Servers| match provider {
+                    Provider::Acp => acp(acp::command(path), None, servers),
+                    Provider::Antigravity => {
+                        acp(acp::antigravity(path), Some(("mode", "default")), servers)
                     }
+                    Provider::Copilot => acp(
+                        acp::copilot(path, access),
+                        Some(("allow_all", "off")),
+                        servers,
+                    ),
                     Provider::Claude => {
-                        claude::Client::connect(path, &folder, control.clone(), access)
+                        claude::Client::connect(path, &folder, control.clone(), access, servers)
                             .map(Client::Claude)
                     }
-                    Provider::Codex => {
-                        codex::Client::connect(path, &folder, control.clone(), access, &disabled)
-                            .map(Client::Codex)
-                    }
+                    Provider::Codex => codex::Client::connect(
+                        path,
+                        &folder,
+                        control.clone(),
+                        access,
+                        &disabled,
+                        servers,
+                    )
+                    .map(Client::Codex),
                 };
+                let mut result = connect(&mut mcp);
+                if result.is_err()
+                    && mcp.active()
+                    && provider != Provider::Claude
+                    && !control.cancelled()
+                {
+                    mcp.fallback();
+                    result = connect(&mut mcp);
+                }
                 if let Ok(client) = &mut result {
                     let (skills, omitted) = if recovery.is_some() {
                         Default::default()
@@ -1675,6 +1718,9 @@ fn dispatch_locked(
                     ) {
                         Ok(()) => {
                             if let Some(active) = state.sessions.get_mut(&chat) {
+                                active.status.mcp_active = mcp.active();
+                                active.status.mcp_warnings = std::mem::take(&mut mcp.warnings);
+                                active.mcp = mcp;
                                 active.skills = skills;
                                 active.status.omitted_skills = omitted;
                             }
@@ -1846,7 +1892,9 @@ fn dispatch_locked(
                 .iter()
                 .find(|m| Some(&m.id) == model.as_ref());
             let allows_images = choice.and_then(|m| m.images).unwrap_or(s.status.images);
-            if !s.status.permits(access) || (!allows_images && files.iter().any(Attachment::image))
+            if (s.status.mcp_active && guard.is_some())
+                || !s.status.permits(access)
+                || (!allows_images && files.iter().any(Attachment::image))
             {
                 return Err(Error::Invalid);
             }
@@ -2646,6 +2694,7 @@ fn late_connection_cannot_publish_limits_or_models_after_replacement() {
     state.sessions.insert(
         1,
         Session {
+            mcp: Default::default(),
             skills: String::new(),
             project: 1,
             batch: 0,

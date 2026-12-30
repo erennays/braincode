@@ -1782,6 +1782,8 @@ elif args[0] == "note-edit":
   await agent("connect", { provider: "claude" }, 403);
   await work({ type: "add", name: "Apart", folder: apart, shared: false });
   await work({ type: "newChat", title: "Apart" });
+  await call("mcp", { type: "save", folder: apart, confirmed: false, edit: false, hidden: [], config: { name: "outside", command: process.execPath } });
+  await call("mcp", { type: "set", folder: apart, action: { type: "everywhere", name: "outside", enabled: true } });
   await agent("connect", { provider: "claude" });
   assert.equal((await settle()).phase, "ready");
   for (const [provider, left] of [["claude", "app"], ["codex", "stray.bin"], ["antigravity", "stray.bin"], ["copilot", "stray.bin"]]) {
@@ -1923,7 +1925,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1933,7 +1935,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1942,7 +1944,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1952,7 +1954,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
@@ -1964,7 +1966,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
       VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
     PRAGMA user_version=28`);
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
   const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
   t.after(() => old.close());
@@ -1972,14 +1974,14 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
   db.exec("DROP TABLE chat_activity; PRAGMA user_version=29");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   const v29 = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v29-"))), { readOnly: true });
   t.after(() => v29.close());
   assert.equal(v29.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(v29.prepare("PRAGMA user_version").get().user_version, 29);
   db.exec("DROP TABLE shelf; DROP TABLE actions; PRAGMA user_version=30");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 32);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 33);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v30-")));
   assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);
   assert.equal(saved.prepare("SELECT body FROM followups").get().body, "Legacy");
@@ -4231,4 +4233,101 @@ test("shared skills copy safely and reach the first regular turn only", async t 
   await collection("remove", { name: "inspect", confirmed: false }, 400);
   await collection("remove", { name: "inspect", confirmed: true });
   assert.match(await readFile(resolve(source, "SKILL.md"), "utf8"), /Review/);
+});
+
+test("MCP imports hide credentials, isolate sessions and require one approval per tool", { timeout: 30000 }, async t => {
+  const { mkdtemp, writeFile, readFile, readdir } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const home = await mkdtemp(resolve("target/mcp-test-"));
+  const peer = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs"), "mcp"]);
+  const { data, work, call, agent, settle, approval, crash } = await agentHost(t, {
+    HOME: home, USERPROFILE: home, CODEX_HOME: home, CLAUDE_CONFIG_DIR: home, TEST_REF: "variable-sentinel",
+    BRAINCODE_CLAUDE: peer("claude"), BRAINCODE_CODEX: peer("codex"), BRAINCODE_ACP: peer("agent"), BRAINCODE_COPILOT: peer("agent"),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Tools" });
+  const { projects: [{ folder }] } = await call("workspace", { action: { type: "load" } });
+  const mcp = async (input, status) => {
+    const response = await call("mcp", { folder, ...input }, status);
+    assert.doesNotMatch(JSON.stringify(response), /hidden-sentinel|variable-sentinel/);
+    return response;
+  };
+  const typed = { type: "save", edit: false, confirmed: false, hidden: [],
+    config: { name: "private", url: "https://example.invalid/mcp", values: { Authorization: "hidden-sentinel" } } };
+  await mcp(typed, 400);
+  await mcp({ ...typed, confirmed: true, config: { ...typed.config, url: "http://example.invalid/mcp" } }, 400);
+  const [stored] = await mcp({ ...typed, confirmed: true });
+  assert.equal(stored.values.Authorization, null);
+  await mcp({ ...typed, edit: true, hidden: ["Authorization"], config: { name: "private", url: "https://other.invalid/mcp" } }, 400);
+  await mcp({ type: "remove", name: "private", confirmed: true });
+  const original = JSON.stringify({ mcpServers: { docs: { command: process.execPath, args: [resolve("scripts/fixture-mcp.mjs"), "serve"],
+    env: { TEST_TOKEN: "hidden-sentinel", REF: "${TEST_REF}" } } } });
+  await writeFile(resolve(home, ".claude.json"), original);
+  await writeFile(resolve(home, "config.toml"), '[mcp_servers.remote]\nurl = "https://example.invalid/mcp"\n[mcp_servers.remote.http_headers]\nX-Auth = "hidden-sentinel"\n');
+  const { items: [docs, remote] } = await mcp({ type: "discover" });
+  assert.equal(remote.values["X-Auth"], null);
+  assert.equal(docs.values.TEST_TOKEN, null);
+  const { source, ...config } = docs;
+  delete config.values.TEST_TOKEN;
+  const save = { type: "save", source, config, edit: false, hidden: ["TEST_TOKEN"], confirmed: false };
+  await mcp(save, 400);
+  assert.equal((await mcp({ ...save, confirmed: true }))[0].enabled, false);
+  assert.equal(await readFile(resolve(home, ".claude.json"), "utf8"), original);
+  const set = action => mcp({ type: "set", action: { name: "docs", ...action } });
+  await agent("connect", { provider: "claude", access: "ask" });
+  assert.equal((await settle()).phase, "ready");
+  await agent("disconnect");
+  assert.equal((await set({ type: "project", value: "on" }))[0].enabled, true);
+  assert.equal((await set({ type: "everywhere", enabled: true }))[0].project, null);
+  assert.equal((await set({ type: "project", value: "off" }))[0].enabled, false);
+  await set({ type: "project", value: "default" });
+  await agent("connect", { provider: "claude", access: "read" });
+  assert.equal((await settle()).phase, "ready");
+  await agent("disconnect");
+  await mcp({ type: "save", config: { name: "remote", url: remote.url }, source: remote.source,
+    hidden: ["X-Auth"], confirmed: true, edit: false });
+  await set({ type: "everywhere", name: "remote", enabled: true });
+  await mcp({ type: "save", config: { name: "missing", command: process.execPath, values: { KEY: "${BRAINCODE_FIXTURE_ABSENT}" } },
+    hidden: [], confirmed: false, edit: false });
+  await set({ type: "everywhere", name: "missing", enabled: true });
+  for (const provider of ["claude", "codex", "acp", "copilot"]) {
+    const access = provider === "acp" ? "ask" : "edit";
+    await agent("connect", { provider, access });
+    const state = await settle();
+    assert.equal(state.phase, "ready", provider + " " + state.error);
+    assert.deepEqual(state.mcp_warnings, provider === "claude" ? [["missing", "variable"]] :
+      [["missing", "variable"], ["remote", "unsupported"]]);
+    assert.ok(!(await readdir(data)).some(n => /^mcp-.*json$/.test(n)));
+    await work();
+    await agent("prompt", { body: "mcp", access });
+    const request = await approval();
+    assert.equal(request.title, "docs · lookup");
+    assert.deepEqual(JSON.parse(request.detail), { page: 7 });
+    assert.equal(request.repeats, false);
+    await agent("decide", { id: request.id, allow: true });
+    assert.equal((await settle()).phase, "ready", provider);
+    const history = await work();
+    assert.doesNotMatch(JSON.stringify(history), /hidden-sentinel|variable-sentinel/);
+    assert.match(history.at(-1).body, /accept|approved/);
+    if (provider === "claude") {
+      await agent("prompt", { body: "mcp", access });
+      const second = await approval();
+      await agent("decide", { id: second.id, allow: false });
+      assert.equal((await settle()).phase, "ready");
+      assert.match((await work()).at(-1).body, /decline/);
+    }
+    await agent("disconnect");
+  }
+  await mcp({ type: "save", config: { name: "foreign", command: process.execPath }, edit: false, hidden: [], confirmed: false });
+  await set({ type: "everywhere", name: "foreign", enabled: true });
+  await agent("connect", { provider: "claude", access: "ask" });
+  assert.equal((await settle()).error, "mcpIsolation");
+  assert.ok(!(await readdir(data)).some(n => /^mcp-.*json$/.test(n)));
+  await crash();
+  const orphan = resolve(data, "mcp-0000000000001234.json");
+  await writeFile(orphan, "hidden-sentinel", { mode: 0o600 });
+  const restarted = await agentHost(t, { HOME: home, USERPROFILE: home, BRAINCODE_DATA_DIR: data });
+  await restarted.work();
+  await assert.rejects(readFile(orphan), { code: "ENOENT" });
 });

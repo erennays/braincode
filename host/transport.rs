@@ -163,7 +163,7 @@ pub fn provider_command(name: &str, key: &str, args: &[&str]) -> Result<Vec<Stri
     Ok(argv)
 }
 
-fn read_frame(reader: &mut impl BufRead, max_frame: u64) -> Option<Result<Value>> {
+pub(crate) fn read_frame(reader: &mut impl BufRead, max_frame: u64) -> Option<Result<Value>> {
     let mut bytes = Vec::new();
     match reader
         .by_ref()
@@ -238,8 +238,18 @@ fn marked(marker: &str) -> Vec<i32> {
 }
 
 impl Transport {
-    pub fn launch(folder: &str, argv: &[String]) -> Result<Self> {
+    pub fn launch(folder: &str, argv: &[String], servers: &crate::mcp::Servers) -> Result<Self> {
+        Self::configured(folder, argv, &Default::default(), servers.redactions())
+    }
+
+    pub fn configured(
+        folder: &str,
+        argv: &[String],
+        env: &std::collections::BTreeMap<String, String>,
+        secrets: Vec<String>,
+    ) -> Result<Self> {
         let mut cmd = Command::new(&argv[0]);
+        cmd.envs(env);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -300,7 +310,12 @@ impl Transport {
             }
         });
         thread::spawn(move || {
-            while let Some(frame) = read_frame(&mut stdout, MAX_FRAME) {
+            while let Some(mut frame) = read_frame(&mut stdout, MAX_FRAME) {
+                if let Ok(packet) = &mut frame
+                    && !secrets.is_empty()
+                {
+                    crate::mcp::redact(packet, &secrets);
+                }
                 let stop = frame.is_err();
                 if reads.send(frame).is_err() || stop {
                     break;

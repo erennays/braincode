@@ -175,10 +175,11 @@ impl Client {
         control: Control,
         access: Access,
         disabled: &HashSet<String>,
+        servers: &crate::mcp::Servers,
     ) -> Result<Self> {
         let mut client = Self {
             version: None,
-            io: Transport::launch(folder, &command(path)?)?,
+            io: Transport::launch(folder, &command(path)?, servers)?,
             models: Models::default(),
             report: Report::default(),
             context: None,
@@ -238,6 +239,9 @@ impl Client {
             if !config.is_empty() {
                 params["config"] = json!({"skills":{"config":config}});
             }
+        }
+        if servers.active() {
+            params["config"]["mcp_servers"] = servers.codex();
         }
         let result = client.call("thread/start", params)?;
         if result["sandbox"]["type"] != expected["type"]
