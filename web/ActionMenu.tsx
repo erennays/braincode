@@ -7,6 +7,7 @@ export const ActionSlots = createContext<{ plus: HTMLElement | null; more: HTMLE
 
 /** Connects a conversation to the side panel: where its subagents show and how Brain hands a note to it. */
 export const PanelBridge = createContext<{
+  card?: HTMLElement | null; openAgents?: () => void;
   agents?: HTMLElement | null; openBrain?: () => void; register?: (reviewer?: Reviewer) => void;
 }>({});
 

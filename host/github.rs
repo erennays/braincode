@@ -53,7 +53,7 @@ pub struct Response {
     pulls: Vec<Pull>,
 }
 
-fn github_repo(url: &str) -> Option<&str> {
+pub(crate) fn github_repo(url: &str) -> Option<&str> {
     let path = [
         "https://github.com/",
         "git@github.com:",

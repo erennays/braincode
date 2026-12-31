@@ -3,7 +3,7 @@ import type { Language } from "./language";
 
 /** Mod is Ctrl, or Command on macOS. The order is the order of the list in Settings. */
 const combos = {
-  save: "Mod S", palette: "Mod K", file: "Mod P", find: "Mod F", newChat: "Alt N", sidebar: "Mod B", panel: "Mod Alt B", terminal: "Mod J",
+  save: "Mod S", editor: "Mod O", palette: "Mod K", file: "Mod P", find: "Mod F", newChat: "Alt N", sidebar: "Mod B", panel: "Mod Alt B", terminal: "Mod J",
   maximize: "Alt M", previous: "Alt ArrowUp", next: "Alt ArrowDown", back: "Alt ArrowLeft", forward: "Alt ArrowRight",
   model: "Alt O", composer: "Alt L", settings: "Mod ,", shortcuts: "Mod /",
 } as const;
@@ -11,7 +11,7 @@ export type Shortcut = keyof typeof combos;
 
 export const shortcutNames: Record<Language, Record<Shortcut | "jump", string>> = {
   en: {
-    save: "Save file or note",
+    editor: "Open in editor", save: "Save file or note",
     palette: "Command palette", file: "Open a file by name", find: "Find in conversation", newChat: "New conversation",
     sidebar: "Sidebar", panel: "Side panel", terminal: "Terminal", maximize: "Maximize or restore the panel",
     previous: "Previous conversation", next: "Next conversation", back: "Back", forward: "Forward",
@@ -19,7 +19,7 @@ export const shortcutNames: Record<Language, Record<Shortcut | "jump", string>> 
     jump: "Conversation 1 to 9 in the sidebar (desktop app)",
   },
   tr: {
-    save: "Dosyayı veya notu kaydet",
+    editor: "Editörde aç", save: "Dosyayı veya notu kaydet",
     palette: "Komut paleti", file: "Adıyla dosya aç", find: "Sohbette bul", newChat: "Yeni sohbet",
     sidebar: "Kenar çubuğu", panel: "Yan panel", terminal: "Terminal", maximize: "Paneli büyüt / küçült",
     previous: "Önceki sohbet", next: "Sonraki sohbet", back: "Geri", forward: "İleri",
@@ -30,7 +30,7 @@ export const shortcutNames: Record<Language, Record<Shortcut | "jump", string>> 
 export const conditions = ["always", "outside", "composer", "idle", "terminal", "panel"] as const;
 export type Binding = { id: string; keys: string; when: typeof conditions[number] };
 export const original: Binding[] = [
-  ...Object.entries(combos).map(([id, keys]): Binding => ({ id, keys, when: ["terminal", "panel"].includes(id) ? "always" : "outside" })),
+  ...Object.entries(combos).map(([id, keys]): Binding => ({ id, keys, when: id === "editor" ? "idle" : ["terminal", "panel"].includes(id) ? "always" : "outside" })),
   ...Array.from({ length: 9 }, (_, i): Binding => ({ id: "jump" + (i + 1), keys: "Mod " + (i + 1), when: "outside" })),
 ];
 
@@ -66,16 +66,19 @@ export function conflicts(a: Binding, b: Binding) {
 }
 
 export function parseBindings(value: unknown): Binding[] {
-  if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1 || !("rows" in value)) return original;
+  if (!value || typeof value !== "object" || !("version" in value) || ![1, 2].includes(Number(value.version)) || !("rows" in value)) return original;
   const rows = value.rows;
-  return Array.isArray(rows) && rows.length <= 1024 && rows.every((b, index) =>
+  const validRows = Array.isArray(rows) && rows.length <= 1024 && rows.every((b, index) =>
     b && typeof b.id === "string" && /^[a-zA-Z][a-zA-Z0-9_-]{0,127}$/.test(b.id) && conditions.includes(b.when)
-    && typeof b.keys === "string" && valid.test(b.keys) && !rows.slice(0, index).some(other => conflicts(b, other))) ? rows : original;
+    && typeof b.keys === "string" && valid.test(b.keys) && !rows.slice(0, index).some(other => conflicts(b, other)));
+  if (!validRows) return original;
+  const editor = original.find(b => b.id === "editor")!;
+  return value.version === 1 && !rows.some(b => b.id === editor.id || conflicts(b, editor)) ? [...rows, editor] : rows;
 }
 export let bindings = parseBindings(readDevice("shortcuts"));
 export function replaceBindings(rows: Binding[]) {
   bindings = rows;
-  writeDevice("shortcuts", { version: 1, rows });
+  writeDevice("shortcuts", { version: 2, rows });
 }
 
 export function shortcutOf(event: Press, apple = mac): string | number | undefined {

@@ -20,8 +20,8 @@ const copy = {
 /** A message being written survives closing the tab or changing the conversation. */
 const messages = new Map<string, string>();
 
-export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note, project, chat, folder, focus, focused }: ReturnType<typeof useGitActions> & {
-  language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean; project: number; chat?: number; folder: string; focus: boolean; focused: () => void;
+export function CommitBox({ language, staged, paths, conflicts, ahead, publish, act, busy, note, project, chat, folder, intent, focused }: ReturnType<typeof useGitActions> & {
+  language: Language; staged: number; paths: string[]; conflicts: boolean; ahead: number; publish: boolean; project: number; chat?: number; folder: string; intent?: "commit" | "both"; focused: () => void;
 }) {
   const t = copy[language];
   const total = paths.length;
@@ -32,11 +32,13 @@ export function CommitBox({ language, staged, paths, conflicts, ahead, publish, 
     if (text) messages.set(folder, text); else messages.delete(folder);
   }
   const field = useRef<HTMLTextAreaElement>(null);
+  const [push, setPush] = useState(false);
   useEffect(() => {
-    if (!focus) return;
+    if (!intent) return;
+    setPush(intent === "both");
     field.current?.focus();
     focused();
-  }, [focus]);
+  }, [intent]);
   const ready = total > 0 && !conflicts && !busy && !!message.trim();
   const [writing, setWriting] = useState(false);
   const [problem, fail] = useState<string>();
@@ -57,7 +59,13 @@ export function CommitBox({ language, staged, paths, conflicts, ahead, publish, 
     if (!ready) return;
     if (!staged && !confirmed) return review.current?.showModal();
     review.current?.close();
-    if (await act({ type: "commit", message: message.trim(), all: !staged, reviewed: staged ? undefined : paths })) setMessage("");
+    if (await act({ type: "commit", message: message.trim(), all: !staged, reviewed: staged ? undefined : paths })) {
+      setMessage("");
+      if (push) {
+        setPush(false);
+        await act({ type: "push" });
+      }
+    }
   }
   if (!note && !total && !ahead && !publish) return null;
   return <form className="commit-box" onSubmit={event => { event.preventDefault(); void commit(); }}>
@@ -74,11 +82,12 @@ export function CommitBox({ language, staged, paths, conflicts, ahead, publish, 
     {total > 0 && <textarea ref={field} rows={2} maxLength={5000} value={message} placeholder={t.placeholder} aria-label={t.placeholder}
       onChange={event => setMessage(event.target.value)}
       onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void commit(); } }} />}
+    {push && <label><input type="checkbox" checked onChange={() => setPush(false)} />{language === "tr" ? "Commit sonrası push yap" : "Push after commit"}</label>}
     {problem && <small role="alert">{problem}</small>}
     <div>
       {total > 0 && !conflicts && chat && !message && <button type="button" className="secondary suggest" title={t.hint} disabled={writing} onClick={() => void suggest()}>
         <Icon name="robot" />{writing ? t.writing : t.suggest}</button>}
-      {total > 0 && <button className="primary" disabled={!ready}>{busy ? t.busy : `${staged ? t.commit : t.commitAll} · ${staged || total}`}</button>}
+      {total > 0 && <button className="primary" disabled={!ready}>{busy ? t.busy : `${staged ? t.commit : t.commitAll}${push ? " + Push" : ""} · ${staged || total}`}</button>}
       {(ahead > 0 || publish) && <button type="button" className="secondary" disabled={busy} onClick={() => act({ type: "push" })}>
         <Icon name="up" />{publish ? t.publish : `${t.push} · ${ahead}`}</button>}
     </div>

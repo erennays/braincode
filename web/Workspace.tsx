@@ -18,7 +18,7 @@ import { SidePanel, surfaceNames, type Reasons } from "./SidePanel";
 import { usePanel } from "./usePanel";
 import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "./language";
 import { openEditor, post, type ProjectAction, type MessageHit, type Chat, lastSelection, workspace, type Action, type Selection, type Snapshot } from "./workspaceApi";
 import { workspaceCopy, failure } from "./workspaceCopy";
@@ -58,7 +58,7 @@ function checkDraft(action: Action, chat: number | null | undefined) {
 }
 
 export function Workspace({ language, host, languageControl }: {
-  language: Language; host: (devices: () => void) => ReactNode; languageControl: ReactNode;
+  language: Language; host: (devices: () => void, folder?: string) => ReactNode; languageControl: ReactNode;
 }) {
   const t = workspaceCopy[language];
   const updates = useUpdates(language);
@@ -104,7 +104,9 @@ export function Workspace({ language, host, languageControl }: {
   const [menuPoint, setMenuPoint] = useState<MenuPoint>();
   const [agentSlot, setAgentSlot] = useState<HTMLElement | null>(null);
   const [reviewer, setReviewer] = useState<Reviewer>();
-  const [committing, setCommitting] = useState(false);
+  const [cardSlot, setCardSlot] = useState<HTMLElement | null>(null);
+  const [gitRequest, requestGit] = useState<{ mode: "changes" | "commit" | "both" }>();
+  const [pullRequest, createPull] = useState<{ repo: string; project: number; folder: string }>();
   /** Counts closed dialogs, because Settings can change what an open panel shows. */
   const [settled, settle] = useState(0);
   const [editing, editAction] = useState<ProjectAction>();
@@ -389,7 +391,7 @@ export function Workspace({ language, host, languageControl }: {
   useEffect(() => {
     if (!stage) return;
     // 640 px of messages, the card and its margins.
-    const observer = new ResizeObserver(() => setRoomy(stage.clientWidth >= 912));
+    const observer = new ResizeObserver(() => setRoomy(stage.clientWidth >= 936));
     observer.observe(stage);
     return () => observer.disconnect();
   }, [stage]);
@@ -525,6 +527,9 @@ export function Workspace({ language, host, languageControl }: {
     });
   }
   const commands = {
+    editor: () => {
+      if (project && hasFolder && editor) openEditor(project, editor).catch(() => setError(new Error("editor")));
+    },
     palette: showSearch, file: () => { if (!busy) showPalette("files"); }, find: () => { if (panel.maximized) panel.maximize(false); ask(asks + 1); },
     newChat: () => newChat(), sidebar: () => toggleSidebar(), panel: () => { if (project && hasFolder) panel.toggle(); }, terminal: () => toggleTerminal(),
     maximize: () => { if (panel.open) panel.maximize(!panel.maximized); },
@@ -545,8 +550,9 @@ export function Workspace({ language, host, languageControl }: {
     if (surface === "side") setModal("sideChat");
     else panel.show(surface);
   }
-  function openGit(commit = false) {
-    setCommitting(commit);
+  function openGit(commit: boolean | "both" = false) {
+    setPeek(false);
+    requestGit({ mode: commit === "both" ? "both" : commit ? "commit" : "changes" });
     panel.show("changes");
   }
   function toggleTerminal() {
@@ -614,16 +620,17 @@ export function Workspace({ language, host, languageControl }: {
     ];
   }
   const openBrain = useEffectEvent(() => panel.show("brain"));
+  const newPull = pullRequest && pullRequest.project === state?.project && pullRequest.folder === project?.folder ? pullRequest.repo : undefined;
   const register = useCallback((value?: Reviewer) => setReviewer(value), []);
-  const bridge = useMemo(() => ({ agents: agentSlot, openBrain: () => openBrain(), register }), [agentSlot]);
+  const bridge = { card: cardSlot, openAgents: () => { setPeek(false); panel.show("agents"); }, agents: agentSlot, openBrain: () => openBrain(), register };
   function surface(tab: Tab, visible: boolean) {
     if (!project || !state) return null;
     switch (surfaceOf(tab)) {
       case "terminal": return <TerminalPanel project={project} language={language} visible={visible} stamp={launched} attach={attach} />;
       case "files": return <Files project={project} language={language} visible={visible} attach={attach} saved={() => tick(n => n + 1)} editor={editor} target={fileTarget} />;
       case "changes": return <GitPanel project={project} language={language} visible={visible} changed={() => tick(n => n + 1)}
-        committing={committing} committed={() => setCommitting(false)} chat={chat?.id} />;
-      case "pull": return <PullPanel project={project} language={language} />;
+        request={gitRequest} handled={() => requestGit(undefined)} chat={chat?.id} />;
+      case "pull": return <PullPanel key={newPull} repo={newPull} cancel={() => createPull(undefined)} project={project} language={language} />;
       case "brain": return <BrainPanel selection={current} project={project.name} language={language} stamp={settled}
         reviewer={reviewer} openSettings={() => openSettings("brain")} />;
       case "agents": return <div className="panel-agents" ref={visible ? setAgentSlot : undefined} />;
@@ -787,7 +794,8 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} inbox={inbox.buttons} project={hasFolder ? project : undefined}
+      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={host(() => openSettings("phone"), hasFolder ? project?.folder : undefined)} cardSlot={setCardSlot}
+        createPull={repo => { setPeek(false); if (project) createPull({ repo, project: project.id, folder: project.folder }); panel.show("pull"); }} inbox={inbox.buttons} project={hasFolder ? project : undefined}
         repository={state.repository} editors={state.editors} editor={editor} chooseEditor={chooseEditor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
         openGit={openGit} changed={() => void refreshIdle()} commands={state.actions} start={action => void start(action)} edit={openAction} />}
       </div>

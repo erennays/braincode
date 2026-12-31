@@ -133,7 +133,10 @@ enum Action {
     Renew {
         value: bool,
     },
-    Disconnect,
+    Disconnect {
+        #[serde(default)]
+        idle_only: bool,
+    },
     Cancel,
     ForceStop {
         session: String,
@@ -1282,7 +1285,10 @@ fn dispatch_locked(
     let folder = workspace::effective_folder(&db, request.project, Some(chat))?;
     if matches!(
         request.action,
-        Action::Fresh { .. } | Action::Disconnect | Action::Cancel | Action::ForceStop { .. }
+        Action::Fresh { .. }
+            | Action::Disconnect { .. }
+            | Action::Cancel
+            | Action::ForceStop { .. }
     ) {
         // Stopping existing work must remain possible after its profile loses eligibility.
         let bound = selected(&db, chat)?;
@@ -1303,9 +1309,18 @@ fn dispatch_locked(
     if request.comparison && !state.launching.contains(&chat) {
         return Err(Error::Running);
     }
+    if matches!(request.action, Action::Disconnect { idle_only: true })
+        && (state.launching.contains(&chat)
+            || state
+                .sessions
+                .get(&chat)
+                .is_some_and(|s| matches!(s.status.phase, "running" | "connecting")))
+    {
+        return Err(Error::Running);
+    }
     if !request.comparison && state.launching.contains(&chat) {
         match request.action {
-            Action::Disconnect | Action::Cancel => {
+            Action::Disconnect { .. } | Action::Cancel => {
                 state.launching.remove(&chat);
             }
             Action::Status
@@ -1959,7 +1974,7 @@ fn dispatch_locked(
             s.control.force.store(true, Ordering::Relaxed);
             Ok(s.view(discovery))
         }
-        Action::Disconnect | Action::Cancel => {
+        Action::Disconnect { .. } | Action::Cancel => {
             let cancelling = matches!(request.action, Action::Cancel);
             if db.table_exists(None, "reconnect")? {
                 db.execute(
@@ -2732,6 +2747,9 @@ struct Comparison {
 
 #[derive(Serialize)]
 struct Child {
+    model: Option<String>,
+    seconds: Option<i64>,
+    ended: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     comparison: Option<Comparison>,
     folder: String,
@@ -2752,7 +2770,9 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
           ELSE coalesce(original.updated,cr.ended,g.started) END - g.started),
         (SELECT sum(coalesce(processed,input+output)) FROM agent_usage WHERE message=cr.message AND (processed IS NOT NULL OR input+output>0)),
         CASE WHEN original.status!='running' OR original.updated<unixepoch()-30 THEN cr.message END,
-        g.ask,cr.cleaned
+        g.ask,cr.cleaned,coalesce(a.model,cr.model),
+        CASE WHEN a.status NOT IN ('running','interrupted') AND a.updated>=m.created THEN a.updated-m.created END,
+        CASE WHEN a.status NOT IN ('running','interrupted') THEN a.updated ELSE cr.ended END
         FROM chats c JOIN chat_folders f ON f.chat=c.id LEFT JOIN comparison_runs cr ON cr.chat=c.id
         LEFT JOIN comparisons g ON g.id=cr.comparison
         LEFT JOIN agent_replies original ON original.message=cr.message
@@ -2762,6 +2782,9 @@ fn children(db: &Connection, pool: &Pool, parent: i64) -> Result<Vec<Child>> {
     let mut rows = query
         .query_map([parent], |r| {
             Ok(Child {
+                model: r.get(15)?,
+                seconds: r.get(16)?,
+                ended: r.get(17)?,
                 comparison: if let Some(id) = r.get(6)? {
                     Some(Comparison {
                         id,

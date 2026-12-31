@@ -44,8 +44,9 @@ function Notices({ text }: { text: Text }) {
   );
 }
 
-function Host({ text, language, devices }: { text: Text; language: Language; devices: () => void }) {
+function Host({ text, language, devices, folder }: { folder?: string; text: Text; language: Language; devices: () => void }) {
   const panel = useRef<HTMLDialogElement>(null);
+  const [copied, copy] = useState(false);
   const [host, setHost] = useState<HostInfo | null>();
   async function refresh() {
     setHost(undefined);
@@ -59,8 +60,8 @@ function Host({ text, language, devices }: { text: Text; language: Language; dev
   const status = host === undefined ? "checking" : host ? "online" : "offline";
   const platforms: Record<string, string> = { linux: "Linux", windows: "Windows", macos: "macOS" };
   return <>
-    <button className="host-button" title={text.host} aria-label={text.host + " · " + text[status]}
-      onClick={() => { panel.current?.showModal(); void refresh(); }}>
+    <button className="host-button" title={folder ?? text.host} aria-label={text.host + " · " + text[status]}
+      onClick={() => { copy(false); panel.current?.showModal(); void refresh(); }}>
       <span className={"dot " + status} /><span className="truncate">{host ? host.name || text.host : text[status]}</span><Icon name="down" />
     </button>
     <dialog className="panel" ref={panel} aria-labelledby="local-host">
@@ -76,6 +77,10 @@ function Host({ text, language, devices }: { text: Text; language: Language; dev
           <div><dt>{text.version}</dt><dd>{host ? "v" + host.version : "—"}</dd></div>
         </dl>
       )}
+      {folder && <div className="host-folder"><bdi dir="ltr">{folder}</bdi>
+        <button onClick={() => navigator.clipboard.writeText(folder).then(() => copy(true), () => copy(false))}>
+          <Icon name={copied ? "check" : "copy"} />{copied ? (language === "tr" ? "Kopyalandı" : "Copied") : (language === "tr" ? "Klasör yolunu kopyala" : "Copy folder path")}
+        </button></div>}
       {host?.update && <p role="status">
         v{host.update.previous} → v{host.update.target} · {host.update.state === "verified"
           ? (language === "tr" ? "Doğrulandı" : "Verified")
@@ -121,7 +126,7 @@ function App() {
   if (location.pathname === "/pair") return <PairingPage language={language} />;
 
   return (
-    <Workspace language={language} host={devices => <Host text={text} language={language} devices={devices} />} languageControl={
+    <Workspace language={language} host={(devices, folder) => <Host folder={folder} text={text} language={language} devices={devices} />} languageControl={
         <label className="language"><Icon name="globe" />
           <select aria-label={text.language} value={preference} onChange={event => {
             const next = parsePreference(event.target.value);

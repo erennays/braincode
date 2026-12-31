@@ -792,6 +792,10 @@ test("a project can be committed, pushed and opened in an editor", { timeout: 30
   assert.equal((await view()).divergence, "+0 -0");
   await writeFile(resolve(folder, "a.txt"), "changed\n");
   assert.deepEqual((await view()).lines, [1, 1]);
+  git("add", "a.txt");
+  await writeFile(resolve(folder, "a.txt"), "changed\nagain\n");
+  assert.deepEqual((await view()).lines, [2, 1]);
+  git("reset", "-q", "HEAD", "--", "a.txt");
   await act({ type: "commit", message: "third", all: true, reviewed: ["a.txt"] });
   assert.equal((await view()).divergence, "+1 -0");
   assert.ok((await act({ type: "push" })).ok);
@@ -1663,12 +1667,16 @@ test("parallel subagents keep questions, results and cancellation scoped", { tim
   let rows;
   while (!(rows = await children()).every(c => c.question)) await delay(25);
   assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map(row => row.id), [...ids].reverse());
+  assert.ok(rows.every(row => row.seconds === null && row.ended === null));
+  await agent("disconnect", { chat: rows[0].id, idle_only: true }, 409);
   await work(load, { chat: parent });
   await call("workspace", { action: { type: "archiveChat", value: true } }, 409);
   const answers = [{ selected: [0], text: "" }, { selected: [], text: "Build" }];
   await agent("answer", { chat: rows[0].id, id: rows[0].question.id, answers });
   while ((rows = await children())[0].phase === "running") await delay(25);
   assert.equal(rows[0].result, "Continuing on Linux with Build");
+  assert.ok(Number.isInteger(rows[0].seconds) && rows[0].seconds >= 0 && rows[0].ended > 0);
   assert.ok(rows[1].question);
   await agent("cancel");
   while ((rows = await children())[1].phase === "running") await delay(25);

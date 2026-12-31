@@ -37,6 +37,8 @@ pub struct Overview {
     upstream: Option<String>,
     divergence: Option<String>,
     remote: Option<String>,
+    github: Option<String>,
+    detached: bool,
     changes: Vec<Change>,
     /// Added and removed lines in tracked files, compared with the last commit.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,6 +247,7 @@ fn summary(status: &str) -> Result<Overview> {
         }
     }
     if view.branch == "(detached)" {
+        view.detached = true;
         view.branch = oid.chars().take(10).collect();
     }
     Ok(view)
@@ -404,11 +407,18 @@ fn inspect(input: Request) -> Result<View> {
     let status = status(&root)?;
     let mut view = summary(&status)?;
     view.remote = remote(&root)?;
+    if view.remote.as_deref() == Some("origin") {
+        view.github = run(&root, &["remote", "get-url", "origin"])
+            .ok()
+            .and_then(|url| crate::github::github_repo(url.trim()).map(str::to_owned));
+    }
     if !status
         .split_terminator('\0')
         .any(|entry| entry == "# branch.oid (initial)")
     {
-        if !view.changes.is_empty() {
+        if view.changes.is_empty() {
+            view.lines = Some([0, 0]);
+        } else {
             args.extend(["--numstat", "-z", "HEAD", "--"]);
             view.lines = run(&root, &args).ok().map(|text| totals(&text));
         }
@@ -423,6 +433,9 @@ fn inspect(input: Request) -> Result<View> {
                 subject: fields.next().ok_or(Error::Git)?.into(),
             });
         }
+    } else {
+        args.extend(["--numstat", "-z", "--cached", "--"]);
+        view.lines = run(&root, &args).ok().map(|text| totals(&text));
     }
     Ok(View::Summary(view))
 }

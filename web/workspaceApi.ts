@@ -139,7 +139,7 @@ export type AgentStatus = {
   selection_version: number;
   alternatives: Alternative[];
   version?: string | null; profile?: string; selected?: string | null; profiles?: import("./Profiles").Profile[];
-  children?: { comparison?: { id: string; title: string; model: string; effort: string | null; elapsed: number;
+  children?: { model?: string | null; seconds?: number | null; ended?: number | null; comparison?: { id: string; title: string; model: string; effort: string | null; elapsed: number;
     tokens: number | null; message: number | null; ask: boolean; cleaned: boolean }; folder: string; approvals: Approval[]; id: number; phase: string; profile?: string | null; question: QuestionForm | null; result: string | null }[];
   commands: Command[];
   question: QuestionForm | null;
@@ -183,7 +183,8 @@ export type AgentAction = {profile?: string; previous?: string} & (
   | { type: "forceStop"; session: string }
   | { type: "renew"; value: boolean }
   | { type: "fresh"; session?: string | null }
-  | { type: "status" | "rescan" | "disconnect" | "cancel" }
+  | { type: "status" | "rescan" | "cancel" }
+  | { type: "disconnect"; idle_only?: boolean }
   | { type: "connect"; provider: Provider; access: Access }
   | { type: "decide"; id: number; allow: boolean; always?: boolean }
   | { type: "prompt"; draft_version?: number; provider?: Provider; plan?: boolean; handoff?: import("./Handoff").Transfer; body: string; model: string | null; effort?: string; access: Access; files: Attachment[] });

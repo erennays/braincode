@@ -21,7 +21,7 @@ pub struct Request {
 }
 
 /// The name on `PATH` and, on Windows, the program behind it.
-const EDITORS: [(&str, &str); 7] = [
+const EDITORS: [(&str, &str); 14] = [
     ("code", "Code"),
     ("cursor", "Cursor"),
     ("windsurf", "Windsurf"),
@@ -29,6 +29,13 @@ const EDITORS: [(&str, &str); 7] = [
     ("codium", "VSCodium"),
     ("subl", "sublime_text"),
     ("idea", "idea64"),
+    ("clion", "clion64"),
+    ("webstorm", "webstorm64"),
+    ("pycharm", "pycharm64"),
+    ("rustrover", "rustrover64"),
+    ("goland", "goland64"),
+    ("rider", "rider64"),
+    ("phpstorm", "phpstorm64"),
 ];
 /// The file manager. It is always there on a desktop.
 const FILES: &str = if cfg!(windows) {

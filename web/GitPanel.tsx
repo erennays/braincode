@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { GitTotals } from "./GitTotals";
 import { CommitBox } from "./CommitBox";
 import { readDevice, writeDevice } from "./device";
 import { useGitActions } from "./gitActions";
@@ -10,7 +11,7 @@ import "./git.css";
 
 type Change = { path: string; status: string; staged: boolean };
 type Commit = { id: string; subject: string };
-type Summary = { branch: string; upstream: string | null; divergence: string | null; remote: string | null; changes: Change[]; history: Commit[] };
+type Summary = { lines?: [number, number]; branch: string; upstream: string | null; divergence: string | null; remote: string | null; changes: Change[]; history: Commit[] };
 type Result = Summary | { patch: string } | { error: string };
 
 const copy = {
@@ -32,10 +33,9 @@ const copy = {
   },
 };
 
-export function GitPanel({ project, chat, language, changed, visible, committing, committed }: {
+export function GitPanel({ project, chat, language, changed, visible, request, handled }: {
   project: Project; chat?: number; language: Language; changed: () => void; visible: boolean;
-  /** The information card asked to write a commit message. */
-  committing: boolean; committed: () => void;
+  request?: { mode: "changes" | "commit" | "both" }; handled: () => void;
 }) {
   const t = copy[language];
   const [mode, setMode] = useState("changes");
@@ -73,8 +73,16 @@ export function GitPanel({ project, chat, language, changed, visible, committing
       .catch(error => { if (!controller.signal.aborted) show({ error: error.message }); });
     return () => controller.abort();
   }, [project.folder, project.id, commit, file, ignoreSpace, retry, untracked, visible]);
-  const showCommit = useEffectEvent(() => { navigate(); setMode("changes"); });
-  useEffect(() => { if (committing) showCommit(); }, [committing]);
+  const [intent, setIntent] = useState<"commit" | "both">();
+  const open = useEffectEvent(() => {
+    if (!request) return;
+    navigate();
+    refresh(n => n + 1);
+    setMode("changes");
+    setIntent(request.mode === "changes" ? undefined : request.mode);
+    handled();
+  });
+  useEffect(() => { if (request && visible) open(); }, [request, visible]);
 
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => !needle || text.toLowerCase().includes(needle);
@@ -104,6 +112,7 @@ export function GitPanel({ project, chat, language, changed, visible, committing
         onClick={() => { setMode(value); search(""); setPage(0); }}>
         {t[value]} {overview && overview[value].length}
       </button>)}
+      {!history && overview && <GitTotals summary={overview} language={language} />}
     </div>}
     <div className="file-query">
       <input type="search" aria-label={filter} placeholder={filter} value={query} maxLength={128}
@@ -137,7 +146,7 @@ export function GitPanel({ project, chat, language, changed, visible, committing
         {lines.slice(start, start + limit).map((line, i) => <div key={i} data-kind={untracked ? "new" : line[0]}>{line || " "}</div>)}
       </div>}
     </div>
-    {!log && !file && !commit && overview && <CommitBox {...git} language={language} project={project.id} chat={chat} folder={project.folder} focus={committing} focused={committed}
+    {!log && !file && !commit && overview && <CommitBox {...git} language={language} project={project.id} chat={chat} folder={project.folder} intent={intent} focused={() => setIntent(undefined)}
       staged={new Set(overview.changes.filter(c => c.staged).map(c => c.path)).size}
       paths={[...new Set(overview.changes.map(c => c.path))]}
       conflicts={overview.changes.some(c => c.status === "U")}

@@ -77,7 +77,7 @@ Open a conversation and choose **More actions → New subagent**. Name the task 
 
 Choose **Parent** to return while the task runs. Repeat to start another task. In **Subagents**, review the task name, folder and requested operation before allowing or declining it. Decisions appear in the child history. You can also answer supported questions, stop individual tasks or open a task for its full history and follow-ups. Stopping a running parent also stops its active children. **Stop all subagents** leaves the parent running.
 
-A completed reply shows its first 400 characters. Choose **Add excerpt to draft** to review the text before sending it to the parent agent. Each task keeps its own conversation and provider session. Children cannot create further children. Finish or stop running tasks before archiving or deleting the parent. Restore an archived parent to resume its tasks. Deleting the parent leaves the children as independent conversations.
+The card keeps active tasks visible. Expand Previous agents for older tasks or open the Subagents panel to see results and reply times. The quote icon copies up to the first 400 characters of a completed reply to the draft. Choose **Add excerpt to draft** to review the text before sending it to the parent agent. Each task keeps its own conversation and provider session. Children cannot create further children. Finish or stop running tasks before archiving or deleting the parent. Restore an archived parent to resume its tasks. Deleting the parent leaves the children as independent conversations.
 
 ## Compare models on one prompt
 
@@ -286,7 +286,7 @@ Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the d
 
 ## Read and answer a conversation
 
-Save the commands you use often with **Add a command** in the information card, for example `npm test`. One click runs the command in a terminal in the working folder with your system permissions, and the command palette lists it too. On Linux an idle terminal from the last run is used again. **Split terminal** shows two terminals side by side.
+Save the commands you use often with **Actions → Add a command** in the information card, for example `npm test`. One click runs the command in a terminal in the working folder with your system permissions, and the command palette lists it too. On Linux an idle terminal from the last run is used again. **Split terminal** shows two terminals side by side.
 
 Right-click a conversation to keep the list short. **Mark as done** moves it under **Done** at the end of its project, **Snooze** hides it until the time you choose, and **Mark as unread** leaves a reminder. A new message brings a conversation back at once. To do this automatically, open **Settings → Sidebar**, turn on **Move idle conversations to done automatically**, choose 1–90 days and check how many would move now before saving. It is off by default and applies to the whole host. Pinned, snoozed, excluded, open and running conversations stay, as do those with a draft, a queued message, a waiting question or a scheduled message. Nothing is deleted, and a conversation you take back gets the full number of days again.
 
@@ -422,11 +422,11 @@ Open **Changes** in the side panel. Use **+** and **−** to choose what goes in
 
 ### Branches and pull
 
-The information card shows the current branch. Choose it to search local and remote branches, switch, or type a new name to create a branch from the current commit. The arrow beside it pulls from the remote. BrainCode only fast-forwards: when both sides have new commits, Git's message appears and nothing changes. An up arrow appears when there are commits to push. Switching and pulling wait until no agent works in the folder. Git refuses a switch that would overwrite your changes.
+The information card shows the current branch. Choose it to search local and remote branches, switch, or type a new name to create a branch from the current commit. The menu includes Pull and Push with their counts. BrainCode only fast-forwards: when both sides have new commits, Git's message appears and nothing changes. Changes shows the net line totals for tracked files against HEAD, or staged lines before the first commit. The same totals appear above the file list. Choose Commit and push to review the message and include a push after a successful commit. Switching and pulling wait until no agent works in the folder. Git refuses a switch that would overwrite your changes.
 
 ### Open in an editor
 
-The information card and Files open the project in VS Code, Cursor, Windsurf, Zed, VSCodium, Sublime Text, IntelliJ IDEA or the file manager. Only programs found on `PATH` are offered. Set `BRAINCODE_EDITOR` to a JSON array with an absolute executable path to use another location for VS Code. Choose another one with the arrow beside the button or in **Settings → General**. The choice stays on this device.
+The information card and Files open the project in VS Code, Cursor, Windsurf, Zed, VSCodium, Sublime Text, IntelliJ IDEA, CLion, WebStorm, PyCharm, RustRover, GoLand, Rider, PhpStorm or the file manager. Ctrl+O (Command+O on macOS) opens the selected editor outside text fields. The folder button opens the file manager and the computer menu lets you copy the path. Only programs found on `PATH` are offered. Set `BRAINCODE_EDITOR` to a JSON array with an absolute executable path to use another location for VS Code. Choose another one with the arrow beside the button or in **Settings → General**. The choice stays on this device.
 
 ## Usage
 

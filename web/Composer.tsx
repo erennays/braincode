@@ -3,7 +3,7 @@ import { Action, ActionMenu, ActionSlots, PanelBridge } from "./ActionMenu";
 import { Compare } from "./Compare";
 import { Objective } from "./Objective";
 import { eligible, profileKey } from "./Profiles";
-import { Subagents } from "./Subagents";
+import { AgentCard, Subagents } from "./Subagents";
 import { useSlash } from "./Slash";
 import { Questions, clearAnswers } from "./Questions";
 import { Planning } from "./Planning";
@@ -435,7 +435,10 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
       void attach(event.clipboardData.files);
     }}>
     <ActionSlots value={{ plus, more: actions === undefined ? more : actions }}>
-    {bridge.agents ? createPortal(subagents, bridge.agents) : subagents}
+    {bridge.card && bridge.openAgents && !!agent?.children?.length && createPortal(
+      <AgentCard state={state} agent={agent} language={language} visit={visit} open={bridge.openAgents}
+        disconnect={!live || locked || waiting || writing || queued ? undefined : () => void request({ type: "disconnect", profile: liveProfile, idle_only: true })} />, bridge.card)}
+    {bridge.agents ? createPortal(subagents, bridge.agents) : parent || !bridge.card ? subagents : null}
     {agent && !allowed && <small role="alert">{language === "tr" ? "Profil kullanılamıyor. Model menüsünden uygun bir profil seç." : "Profile unavailable. Choose an eligible profile in the model menu."}</small>}
     {agent && allowed && !waiting && !writing && <QuotaNotice request={request} agent={agent} choice={choice} language={language}
       model={choice.model ?? session?.models.current ?? null} held={held && !!(draft || files.length)} pick={pick} disabled={locked || !!queued}

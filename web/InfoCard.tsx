@@ -1,3 +1,6 @@
+import { CardMenu } from "./CardMenu";
+import { GitTotals, type Comparison } from "./GitTotals";
+import { keysOf } from "./shortcuts";
 import { standalone } from "./standalone";
 import { useEffect, useState, type ReactNode } from "react";
 import { Branches } from "./Branches";
@@ -9,18 +12,19 @@ import { actionIcon } from "./ProjectActions";
 import { openEditor, post, type Project, type ProjectAction } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
-type Summary = { branch: string; upstream: string | null; divergence: string | null; changes: { path: string; status: string }[]; lines?: [number, number] };
+type Summary = Comparison & { remote: string | null; detached: boolean; github?: string; branch: string; upstream: string | null; divergence: string | null; changes: { path: string; status: string }[] };
 
-export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed, commands, start, edit, inbox }: {
-  language: Language; host: ReactNode; inbox: ReactNode; project?: Project; repository: boolean; stamp: string; openGit: (commit: boolean) => void;
+export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed, commands, start, edit, inbox, cardSlot, createPull }: {
+  cardSlot: (node: HTMLElement | null) => void; createPull: (repo: string) => void;
+  language: Language; host: ReactNode; inbox: ReactNode; project?: Project; repository: boolean; stamp: string; openGit: (commit: boolean | "both") => void;
   editors: string[]; editor?: string; chooseEditor: (id: string) => void; changed: () => void;
   commands: ProjectAction[]; start: (action: ProjectAction) => void; edit: (action?: ProjectAction) => void;
 }) {
   const t = workspaceCopy[language];
   const [git, setGit] = useState<Summary | null>();
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [menu, open] = useState<"editors" | "branches">();
+  const tr = language === "tr";
+  const actionLabel = tr ? "Eylemler" : "Actions";
+  const [failed, setFailed] = useState<string>();
   const [again, refresh] = useState(0);
   const actions = useGitActions(project, language, () => { refresh(n => n + 1); changed(); });
   const id = repository ? project?.id : undefined;
@@ -31,62 +35,75 @@ export function InfoCard({ language, host, project, repository, editors, editor,
     post<Summary>("git", { project: id, chat: project?.chat, folder }, controller.signal).then(setGit)
       .catch(() => { if (!controller.signal.aborted) setGit(null); });
     return () => controller.abort();
-  }, [id, folder, stamp, again]);
+  }, [id, project?.chat, folder, stamp, again]);
 
   const [ahead, behind] = (git?.divergence?.match(/\d+/g) ?? [0, 0]).map(Number);
-  const count = git ? new Set(git.changes.map(c => c.path)).size : 0;
-  const created = git ? git.changes.filter(c => c.status === "?").length : 0;
+  const commitReason = actions.busy ? t.gitBusy : !git?.changes.length ? (tr ? "Değişiklik yok" : "No changes")
+    : git.changes.some(c => c.status === "U") ? (tr ? "Önce conflict’leri çöz" : "Resolve conflicts first") : "";
+  const remoteReason = actions.busy ? t.gitBusy : git?.detached ? (tr ? "Branch seç" : "Select a branch")
+    : !git?.remote ? (tr ? "Uzak repo yok" : "No remote") : "";
+  const pushReason = remoteReason || (!git?.history.length || (git.upstream && !ahead) ? (tr ? "Push edilecek commit yok" : "Nothing to push") : "");
+  const prReason = remoteReason || (!git?.github ? (tr ? "GitHub origin yok" : "No GitHub origin")
+    : !git.history.length || ahead ? (tr ? "Önce push yap" : "Push first") : "");
+  function option(label: string, reason: string, run: () => void) {
+    return <button disabled={!!reason} title={reason || label} onClick={run}>{label}{reason && <small className="truncate">{reason}</small>}</button>;
+  }
   function launch(name: string) {
-    if (!project) return;
-    open(undefined);
-    openEditor(project, name).then(() => setFailed(false), () => setFailed(true));
+    if (project) openEditor(project, name).then(() => setFailed(undefined), () => setFailed(name));
   }
   return <section className="info-card" aria-label={t.info}>
-    {host}
-    {project && <button title={copied ? t.copied : t.copyFolder} onClick={() => {
-      navigator.clipboard.writeText(project.folder).then(() => setCopied(true), () => setCopied(false));
-    }} onBlur={() => setCopied(false)}>
-      <Icon name="folder" /><span className="truncate folder-path"><bdi dir="ltr">{project.folder}</bdi></span>
-      <Icon name={copied ? "check" : "copy"} />
-    </button>}
+    <div className="card-split">{host}
+      {project && <button className="square" title={project.folder} aria-label={t.open} disabled={!editors.includes("files")}
+        onClick={() => launch("files")}><Icon name="folder" /></button>}
+    </div>
     {project && editor && <div className="card-split">
       <button onClick={() => launch(editor)}><Icon name={editor === "files" ? "open" : "code"} />
-        <span className="truncate">{failed ? t.editorFailed.replace("#", editorName(editor, language)) : openIn(editor, language)}</span></button>
-      {editors.length > 1 && <button className="square" title={t.otherEditor} aria-label={t.otherEditor} aria-expanded={menu === "editors"}
-        onClick={() => open(menu === "editors" ? undefined : "editors")}><Icon name="down" /></button>}
+        <span className="truncate">{openIn(editor, language)}</span></button>
+      <CardMenu label={t.otherEditor}>
+        {editors.map(name => <button key={name} aria-current={editor === name || undefined} onClick={() => { chooseEditor(name); launch(name); }}>
+          <Icon name={name === "files" ? "folder" : "code"} /><span className="truncate">{editorName(name, language)}</span>
+          {name === editor && <><Icon name="check" /><small>{keysOf("editor")}</small></>}</button>)}
+      </CardMenu>
     </div>}
-    {menu === "editors" && <div className="branches"><div>
-      {editors.filter(name => name !== editor).map(name => <button key={name} onClick={() => { chooseEditor(name); launch(name); }}>
-        <span className="truncate">{editorName(name, language)}</span></button>)}
-    </div></div>}
-    {project && commands.map(item => <div key={item.id} className="card-split action-row">
-      <button title={item.command} onClick={() => start(item)}><Icon name={actionIcon(item.icon)} /><span className="truncate">{item.name}</span></button>
-      <button className="square" title={t.edit + " · " + item.name} aria-label={t.edit + " · " + item.name} onClick={() => edit(item)}><Icon name="edit" /></button>
-    </div>)}
-    {project?.id === standalone && <small>{t.requiresProject}</small>}
-    {project && project.id !== standalone && commands.length < 20 && <button className="add-action" onClick={() => edit()}><Icon name="add" /><span className="truncate">{t.addAction}</span></button>}
+    {failed && <small role="alert">{t.editorFailed.replace("#", editorName(failed, language))}</small>}
+    {project && <div className="card-split">
+      <CardMenu label={actionLabel} main={<><Icon name="build" />{actionLabel}</>}>
+        {commands.map(item => <div key={item.id} className="card-split">
+          <button title={item.command} onClick={() => start(item)}><Icon name={actionIcon(item.icon)} /><span className="truncate">{item.name}</span></button>
+          <button className="square" title={t.edit + " · " + item.name} aria-label={t.edit + " · " + item.name} onClick={() => edit(item)}><Icon name="edit" /></button>
+        </div>)}
+        {project.id === standalone ? <small>{t.requiresProject}</small> : commands.length < 20 &&
+          <button onClick={() => edit()}><Icon name="add" />{t.addAction}</button>}
+      </CardMenu>
+    </div>}
     {id && project && git && <>
+      <hr />
       <div className="card-split">
-        <button title={git.branch} aria-expanded={menu === "branches"} onClick={() => open(menu === "branches" ? undefined : "branches")}>
-          <Icon name="branch" /><span className="truncate">{git.branch}</span><Icon name="down" /></button>
-        {git.upstream && <button className="square" disabled={actions.busy} title={t.pull} aria-label={t.pull} onClick={() => void actions.act({ type: "pull" })}>
-          <Icon name="download" />{behind > 0 && <small>{behind}</small>}</button>}
-        {ahead > 0 && <button className="square" disabled={actions.busy} title={t.push} aria-label={t.push} onClick={() => void actions.act({ type: "push" })}>
-          <Icon name="up" /><small>{ahead}</small></button>}
+        <CardMenu label={git.branch} main={<><Icon name="branch" /><span className="truncate">{git.branch}</span></>}>
+          <Branches project={project} language={language} current={git.branch} busy={actions.busy}
+            pick={(branch, create) => void actions.act({ type: "switch", branch, create })} />
+          <hr />
+          {git.upstream && <button disabled={actions.busy} onClick={() => void actions.act({ type: "pull" })}><Icon name="download" />{t.pull}<small>{behind}</small></button>}
+          <button disabled={!!pushReason} title={pushReason} onClick={() => void actions.act({ type: "push" })}><Icon name="up" />{t.push}<small>{ahead}</small></button>
+        </CardMenu>
       </div>
-      {menu === "branches" && <Branches project={project} language={language} current={git.branch} busy={actions.busy}
-        pick={async (branch, create) => { if (await actions.act({ type: "switch", branch, create })) open(undefined); }} />}
       {(actions.busy || actions.note) && <pre role={actions.note && !actions.note.ok ? "alert" : "status"} data-ok={actions.note?.ok}>
         {actions.busy ? t.gitBusy : actions.note?.text}</pre>}
-      <button disabled={!count} onClick={() => openGit(true)}><Icon name="commit" />{t.commit}</button>
-      <button onClick={() => openGit(false)} title={t.files + " · " + count}><Icon name="diff" /><span>{t.changes}</span>
-        <small className="line-count">
-          {git.lines && git.lines[0] + git.lines[1] > 0 && <><span data-kind="+">+{git.lines[0]}</span> <span data-kind="-">−{git.lines[1]}</span></>}
-          {created > 0 && <span>{t.newFiles.replace("#", String(created))}</span>}
-          {!created && !git.lines?.some(Boolean) && <span>{count}</span>}
-        </small></button>
+      <div className="card-split">
+        <button disabled={!!commitReason} title={commitReason} onClick={() => openGit(true)}><Icon name="commit" />{t.commit}</button>
+        <CardMenu label={tr ? "Commit seçenekleri" : "Commit options"}>
+          {option(t.commit, commitReason, () => openGit(true))}
+          {option(tr ? "Commit ve push" : "Commit and push", commitReason || remoteReason, () => openGit("both"))}
+          {option(t.push, pushReason, () => void actions.act({ type: "push" }))}
+          {option(tr ? "Pull request oluştur" : "Create pull request", prReason, () => createPull(git.github!))}
+        </CardMenu>
+      </div>
+      <button className="card-changes" onClick={() => openGit(false)}><Icon name="diff" /><span>{t.changes}</span>
+        <GitTotals summary={git} language={language} /></button>
     </>}
     {id && git === null && <div><Icon name="branch" /><small>{t.gitFailed}</small></div>}
+    <section className="card-agents" ref={cardSlot} />
+    <hr />
     {inbox}
   </section>;
 }

@@ -60,12 +60,13 @@ function GitHub({ project, language, retry }: { project: Project; language: Lang
   </div>;
 }
 
-export function PullPanel({ project, language }: { project: Project; language: Language }) {
+export function PullPanel({ project, language, repo, cancel }: { repo?: string; cancel: () => void; project: Project; language: Language }) {
   const [retry, refresh] = useState(0);
   const t = copy[language];
   return <section className="file-panel" aria-label="Pull request">
     <div className="file-bar"><Icon name="pull" /><b className="truncate">{project.name}</b>
       <button className="square" title={t.refresh} aria-label={t.refresh} onClick={() => refresh(retry + 1)}><Icon name="refresh" /></button></div>
-    <GitHub project={project} language={language} retry={retry} />
+    {repo ? <CreatePull project={project} repo={repo} language={language} retry={retry} close={cancel} />
+      : <GitHub project={project} language={language} retry={retry} />}
   </section>;
 }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { stepFocus } from "./ActionMenu";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { fold } from "./settingsIndex";
@@ -25,16 +24,16 @@ export function Branches({ project, language, current, busy, pick }: {
   }, []);
   const name = query.trim();
   const matches = (item: string) => fold(item).includes(fold(name));
-  const local = list?.local.filter(matches) ?? [];
+  const local = [current, ...(list?.local ?? []).filter(item => item !== current)].filter(matches);
   const remote = list?.remote.filter(matches) ?? [];
   const fresh = !!list && !!name && !/\s/.test(name) && !list.local.includes(name);
-  return <div className="branches" onKeyDown={event => stepFocus(event, event.currentTarget)}>
+  return <div className="branches">
     <input type="search" autoFocus maxLength={160} value={query} placeholder={t.find} aria-label={t.find} onChange={event => search(event.target.value)} />
     <div>
       {list === null && <small role="alert">{t.failed}</small>}
-      {local.slice(0, 60).map(item => <button key={item} disabled={busy || item === current} aria-current={item === current ? "true" : undefined}
-        title={item} onClick={() => pick(item, false)}><span className="truncate">{item}</span>{item === current && <Icon name="check" />}</button>)}
-      {remote.slice(0, 40).map(item => <button key={"r:" + item} disabled={busy} title={item} onClick={() => pick(item, false)}>
+      {local.map(item => <button key={item} disabled={busy || item === current} aria-current={item === current ? "true" : undefined}
+        title={item} onClick={() => pick(item, false)}><span className="truncate">{item}</span>{item === current && <small>{language === "tr" ? "geçerli" : "current"}</small>}</button>)}
+      {remote.map(item => <button key={"r:" + item} disabled={busy} title={item} onClick={() => pick(item, false)}>
         <span className="truncate">{item}</span><small>{t.remote}</small></button>)}
       {list && !local.length && !remote.length && !fresh && <small>{t.none}</small>}
       {fresh && <button disabled={busy} onClick={() => pick(name, true)}><Icon name="add" /><span className="truncate">{t.create.replace("#", () => name)}</span></button>}

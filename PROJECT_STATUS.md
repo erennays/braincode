@@ -2,6 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Information card menus and Subagents
+
+Menus overlay the scrollable card. Changes uses tracked totals against HEAD. The card and panel share the live composer state. Finished reply times use messages.created and agent_replies.updated without migration. Interrupted replies have no duration. Card disconnect rejects a running session even if it started after the menu opened.
+
+Fixture checks cover timing, ordering and staged plus unstaged totals. WebKitGTK checked the menus with fixture editors. Live providers, GitHub writes and Windows runtime remain unverified. Next is project server discovery.
+
 ## Information card and scrollbar
 
 Pull requests and Issues moved from the sidebar to the information card. + sits beside Sidebar settings, and the shortcut badge left Search. The card reserves its room as padding inside whatever scrolls, so the scrollbar stays at the window edge. The card's width observer now follows the stage when it is mounted again. Before, the card stayed hidden after returning from Pull requests.
