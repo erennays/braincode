@@ -25,6 +25,7 @@ type Item = { id: string; label: ReactNode; detail?: string; keys?: string; run:
 type Found = { files: boolean; query: string } & ({ items: Item[]; more: boolean } | { failed: true });
 
 export type PaletteProps = {
+  initial: string; remember: (query: string) => void;
   language: Language; files: boolean; commands: Command[]; chats: Chat[]; projects: Project[]; project?: Project; current?: number;
   close: () => void; setFiles: (on: boolean) => void;
   select: (project: number, chat: number | null) => void; openHit: (hit: MessageHit) => void;
@@ -36,7 +37,7 @@ export function Palette(props: PaletteProps) {
   const t = copy[language];
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(props.initial);
   const [at, move] = useState(0);
   const [found, setFound] = useState<Found>();
   const [now] = useState(() => Date.now() / 1000);
@@ -108,6 +109,7 @@ export function Palette(props: PaletteProps) {
 
   function run(item?: Item) {
     if (!item) return;
+    if (!files && !item.keys && needle.length >= 2) props.remember(needle);
     close();
     // Closing gives the focus back first, so an action can move it afterwards.
     setTimeout(item.run);

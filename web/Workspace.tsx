@@ -16,6 +16,7 @@ import { Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
 import { sideChat, surfaceOf, type Surface, type Tab } from "./panels";
 import { SidePanel, surfaceNames, type Reasons } from "./SidePanel";
 import { usePanel } from "./usePanel";
+import { recentSearches } from "./recentSearches";
 import { useUpdates } from "./Updates";
 import { Worktree, checkout } from "./Worktree";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -61,7 +62,13 @@ export function Workspace({ language, host, languageControl }: {
   language: Language; host: (devices: () => void, folder?: string) => ReactNode; languageControl: ReactNode;
 }) {
   const t = workspaceCopy[language];
-  const updates = useUpdates(language);
+  const [recent, setRecent] = useState(() => recentSearches(readDevice("recentSearches")));
+  const [initial, setInitial] = useState("");
+  function remember(query?: string) {
+    const next = query ? recentSearches(recent, query) : [];
+    setRecent(next);
+    writeDevice("recentSearches", next);
+  }
   const appearance = useAppearance();
   const tags = useLabels();
   const sidebar = useSidebarSettings();
@@ -132,7 +139,8 @@ export function Workspace({ language, host, languageControl }: {
   const closeModal = () => { if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
   const openSettings = (at?: Section) => { aimSettings({ section: at }); setModal("settings"); };
   const hostMenu = host(() => openSettings("phone"));
-  const showSearch = () => { if (!busy) showPalette("all"); };
+  const updates = useUpdates(language, visible && !compact);
+  const showSearch = (text = "") => { if (!busy) { setInitial(text); showPalette("all"); } };
   const toggleSidebar = () => {
     restoreToggle.current = true;
     if (compact) setOpen(!open);
@@ -658,7 +666,7 @@ export function Workspace({ language, host, languageControl }: {
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <Sidebar revision={state.revision} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+    {state && !firstRun && <Sidebar recent={recent} clear={() => remember()} search={showSearch} update={updates.button} revision={state.revision} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
@@ -671,7 +679,7 @@ export function Workspace({ language, host, languageControl }: {
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
       alerts={appearance.settings.alerts} open={[state, secondary, beside ? side : undefined].flatMap(view => view?.chat ? [view.chat] : [])}
       menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
-    {palette && state && <Palette language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
+    {palette && state && <Palette initial={palette === "files" ? "" : initial} remember={remember} language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
         close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
         openHit={hit => { inbox.close(); void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit); }}
         openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}

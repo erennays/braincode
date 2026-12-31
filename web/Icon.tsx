@@ -26,6 +26,8 @@ const icons = {
   info: "M4 4h16v16H4zM8 9h8m-8 3h8m-8 3h5",
   panelBottom: "M4 4h16v16H4zM4 14h16",
   panelRight: "M4 4h16v16H4zM14 4v16",
+  recent: "M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l3 2",
+  update: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 17V7m-4 4 4-4 4 4",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   minimize: "M6 12h12",

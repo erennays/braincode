@@ -1,3 +1,4 @@
+import { CardMenu } from "./CardMenu";
 import { QuestionBadge } from "./Questions";
 import { Alerts } from "./Alerts";
 import { ChatActivity, useActivity } from "./ChatActivity";
@@ -29,6 +30,7 @@ function storedFolds() {
 }
 
 type Props = {
+  recent: string[]; search: (text: string) => void; clear: () => void; update: React.ReactNode;
   ref: Ref<HTMLElement>;
   language: Language;
   visible: boolean;
@@ -160,7 +162,14 @@ export function Sidebar(props: Props) {
       <button className="square travel" title={withKeys(t.goForward, "forward")} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
     </div>
     <div className="search-row">
+      <div className="side-search">
       <button className="search" title={withKeys(t.search, "palette")} onClick={() => show("search")}><Icon name="search" />{t.search}</button>
+      {!!props.recent.length && <CardMenu icon="recent" label={language === "tr" ? "Son aramalar" : "Recent searches"}>
+        {props.recent.map(text => <button key={text} onClick={() => props.search(text)}><span className="truncate">{text}</span></button>)}
+        <hr />
+        <button onClick={props.clear}>{language === "tr" ? "Arama geçmişini temizle" : "Clear search history"}</button>
+      </CardMenu>}
+      </div>
       <ProjectMenu {...props.projectMenu} language={language} accents={accents} busy={busy} show={show} />
       <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
@@ -183,6 +192,7 @@ export function Sidebar(props: Props) {
       <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => settings("automation")}><Icon name="clock" /></button>
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => settings("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
+      {props.update}
     </div>
   </aside></>;
 }

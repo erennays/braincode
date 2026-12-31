@@ -284,6 +284,8 @@ On Linux, the owner's information card lists localhost listeners belonging to th
 
 Press Ctrl+K to search actions, conversations, projects, settings and saved messages in one place. Choose a result with the arrow keys and Enter. Selecting a message jumps to the matching text. Message results show the latest 40 matches.
 
+After you open a search result, the clock beside Search recalls up to eight queries saved on this device. Use Clear search history in that menu to remove them. Commands and file searches are excluded.
+
 Press Ctrl+P to open a file of the current project by name. Separate parts of the path with spaces. Hidden and build folders are left out. Press Ctrl+F to find text in the open conversation. Case, accents and the difference between dotted and dotless i are ignored. Folded steps are not searched.
 
 Press Ctrl+/ to see every shortcut, or open **Settings → Shortcuts**. In the desktop app, Ctrl+1 to Ctrl+9 open the conversations of the sidebar in the order shown. These are defaults. Search by action or press a combination in the filter. Select a binding or Add, press new keys, choose when it applies and save. Escape cancels. Moving a conflict removes the overlapping assignment. Reset a row or restore all defaults on this device. By default only the terminal and panel toggles leave the shell. Use Terminal focused for other shell overrides. The browser or operating system may reserve keys.
@@ -468,7 +470,7 @@ Run `npm run build:desktop` to produce the optimized executable in `target/relea
 
 ## Check for updates
 
-Choose **Settings → Updates → Check for updates** to compare the host version with the latest stable BrainCode release on GitHub. You can also enable **Check GitHub when BrainCode starts** on this device. It is off by default. The request goes directly to GitHub without credentials or workspace data.
+Choose **Settings → Updates → Check for updates** to compare the host version with the latest stable BrainCode release on GitHub. By default BrainCode asks GitHub at startup and every six hours while open. Turn off **Settings → Updates → Check GitHub when BrainCode starts** to stop automatic checks on this device. The arrow at the bottom of the sidebar opens the update details. Installation requires a separate confirmation. The request goes directly to GitHub without credentials or workspace data.
 
 Choose **View downloads** to open the official release page. Nothing downloads or installs automatically. Dismissing the banner hides that version on this device. You can still find it in Settings. If a check fails, check your connection and retry later.
 

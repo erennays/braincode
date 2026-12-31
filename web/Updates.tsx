@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { CardMenu } from "./CardMenu";
+import { useEffect, useRef, useState } from "react";
 import { readDevice, writeDevice } from "./device";
 import { checkRelease, getHost, type HostInfo } from "./host";
 import { canInstall, installUpdate } from "./WindowControls";
@@ -41,10 +42,12 @@ const copy = {
 
 type Result = Awaited<ReturnType<typeof checkRelease>> | "checking" | "failed";
 
-export function useUpdates(language: Language) {
+export const updateVersion = (sidebar: boolean, result?: Result) => sidebar && typeof result === "object" ? result.version : undefined;
+
+export function useUpdates(language: Language, sidebar: boolean) {
   const t = copy[language];
   const [outcome, setOutcome] = useState<HostInfo["update"]>();
-  const [auto, setAuto] = useState(() => readDevice("checkUpdates") === true);
+  const [auto, setAuto] = useState(() => readDevice("checkUpdates") !== false);
   const [result, setResult] = useState<Result>();
   const [dismissed, dismiss] = useState(() => readDevice("dismissedVersion"));
   const [install, setInstall] = useState<"drafts" | "busy" | "storage" | "installing" | "installed" | "unavailable" | "downloadError" | "installError">();
@@ -61,7 +64,9 @@ export function useUpdates(language: Language) {
       setInstall(error === "busy" || error === "storage" ? error : error === "check" ? "unavailable" : error === "download" ? "downloadError" : "installError");
     }
   }
+  const generation = useRef(0);
   async function check() {
+    generation.current++;
     setConfirm(false);
     setInstall(undefined);
     setResult("checking");
@@ -70,15 +75,38 @@ export function useUpdates(language: Language) {
   }
   useEffect(() => {
     void getHost().then(host => setOutcome(host.update)).catch(() => {});
-    if (readDevice("checkUpdates") === true) void check();
   }, []);
+  useEffect(() => {
+    if (!auto) return;
+    const controller = new AbortController();
+    async function automatic() {
+      const current = generation.current;
+      try {
+        const release = await checkRelease(controller.signal);
+        if (!controller.signal.aborted && current === generation.current) setResult(release);
+      } catch { /* Only a manual check reports network failures. */ }
+    }
+    void automatic();
+    const timer = setInterval(automatic, 6 * 60 * 60 * 1000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [auto]);
   const blocked = outcome?.state === "probing" || outcome?.state === "blocked";
-  const version = typeof result === "object" && result.version;
+  const version = typeof result === "object" ? result.version : undefined;
+  const available = (language === "tr" ? "Güncelleme var" : "Update available") + " · v" + version;
   const link = version && <a href="https://github.com/erennays/braincode/releases/latest" target="_blank" rel="noreferrer">
     {t.available} · v{version} — {t.download} <Icon name="link" />
   </a>;
   return {
     installing: install === "installing",
+    button: updateVersion(sidebar, result) && version && <div className="update-button">
+      <CardMenu label={available} icon="update">
+        <strong>{available}</strong>
+        <p>{t.warning}</p>
+        {install && <p role="status">{t[install]}</p>}
+        {canInstall() && !locked && <button data-stay className="primary" onClick={() => apply(version)}>{t.confirm}</button>}
+        {link}
+      </CardMenu>
+    </div>,
     settings: <section className="updates">
       <button className="secondary" disabled={locked || result === "checking"} onClick={check}>
         <Icon name="refresh" />{result === "checking" ? t.checking : t.check}
@@ -102,7 +130,7 @@ export function useUpdates(language: Language) {
         ? (language === "tr" ? "Güncelleme geri alındı. Verilerin korundu. Önceki paketi yeniden kur." : "Update rolled back. Your data was preserved. Reinstall the previous package.")
         : (language === "tr" ? "Güncelleme tamamlanamadı. Ayarlardan tekrar deneyebilirsin." : "Update incomplete. Retry in Settings.")} · v{outcome.previous}</span>
       <button className="square" aria-label={t.dismiss} onClick={() => setOutcome(null)}><Icon name="close" /></button>
-    </div> : locked ? <div className="release-notice" role="status">{t[install]}</div> : version && version !== dismissed && <div className="release-notice" role="status">
+    </div> : locked ? <div className="release-notice" role="status">{t[install]}</div> : !sidebar && version && version !== dismissed && <div className="release-notice" role="status">
       {link}
       <button className="square" aria-label={t.dismiss} onClick={() => {
         dismiss(version);

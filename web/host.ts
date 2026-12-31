@@ -24,11 +24,11 @@ function parts(version: string) {
   return numbers;
 }
 
-export async function checkRelease() {
+export async function checkRelease(signal?: AbortSignal) {
   const host = await getHost();
   const installed = parts(host.version);
   const response = await fetch("https://api.github.com/repos/erennays/braincode/releases/latest", {
-    signal: AbortSignal.timeout(10000), credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000), credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
   });
   if (response.status === 404) return "unpublished";
   if (!response.ok) throw new Error("Release unavailable");

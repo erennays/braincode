@@ -46,7 +46,7 @@ export function menuKeys(event: KeyboardEvent<HTMLElement>) {
 export function stepFocus(event: KeyboardEvent, root: Element) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return false;
   event.preventDefault();
-  const items = Array.from(root.querySelectorAll<HTMLElement>("button:enabled, select:enabled"));
+  const items = Array.from(root.querySelectorAll<HTMLElement>("button:enabled, select:enabled, a[href]"));
   const index = items.indexOf(document.activeElement as HTMLElement);
   const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
     : event.key === "ArrowDown" ? index + 1 : index <= 0 ? items.length - 1 : index - 1;

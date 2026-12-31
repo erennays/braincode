@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Sidebar search and updates
+
+Recent searches are saved only on result selection. Startup checks default on unless explicitly disabled and repeat every six hours in the owner workspace. Automatic failures are silent. The update menu reuses the installer checks. WebKitGTK fixtures intercept GitHub with a simulated release. Real downloads and installation remain unverified.
+
 ## Project servers
 
 Linux follows live provider and terminal roots through /proc, matching listening TCP inodes to their file descriptors on a blocking worker. The owner route excludes both host ports. Windows lacks the process and TCP table features here and returns unsupported. Two local listeners measured 3.28 ms median over 25 optimized scans. Tests cover an unrelated listener, another project and the paired device boundary. WebKitGTK displayed the terminal fixture. Live providers and the Windows runtime remain unverified.

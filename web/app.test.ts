@@ -530,3 +530,20 @@ test("tray is desktop-only and asks before stopping running conversations", asyn
   quit();
   expect(ask).toHaveBeenCalledTimes(2);
 });
+
+import { recentSearches } from "./recentSearches";
+import { updateVersion } from "./Updates";
+
+test("recent searches validate, trim, promote repeats and keep the latest eight", () => {
+  expect(recentSearches({ query: "no" })).toEqual([]);
+  expect(recentSearches([null, 5, " ", "a", " ok ", "x".repeat(257)])).toEqual(["ok"]);
+  expect(recentSearches(["abc", "DEF"], " def ")).toEqual(["def", "abc"]);
+  expect(recentSearches(["01","02","03","04","05","06","07","08"], "09")).toEqual(["09","01","02","03","04","05","06","07"]);
+});
+
+test("the sidebar update action needs a known newer release", () => {
+  expect(updateVersion(true, { version: "2.1.0" })).toBe("2.1.0");
+  expect(updateVersion(false, { version: "2.1.0" })).toBeUndefined();
+  expect(updateVersion(true, "current")).toBeUndefined();
+  expect(updateVersion(true, "failed")).toBeUndefined();
+});

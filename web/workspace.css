@@ -588,3 +588,11 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .servers a > span { min-width: 0; }
 .servers a small { display: block; font-size: 11px; line-height: 17px; }
 .servers .icon { flex: none; width: 15px; color: var(--muted); }
+.side-search { display: flex; align-items: center; flex: 1; min-width: 0; border-radius: 8px; }
+.side-search:has([aria-expanded=true]), .side-search:hover { background: var(--hover); }
+.side-search .square .icon { width: 13px; }
+.update-button { margin-left: auto; }
+.update-button > button { border-radius: 50%; background: var(--panel); }
+.update-button .card-menu { padding: 13px; }
+.update-button p { font-size: 13px; color: var(--quiet); }
+.update-button a { display: flex; align-items: center; gap: 6px; padding-block: 8px; }
