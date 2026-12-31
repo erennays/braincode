@@ -1,6 +1,7 @@
-.settings-view { width: min(1100px, calc(100vw - 48px)); height: min(720px, calc(100dvh - 48px)); max-height: none; padding: 0; border-radius: 14px; overflow: hidden; background: var(--canvas); overflow-wrap: anywhere; }
+.settings-view { width: min(1280px, calc(100vw - 48px)); height: min(960px, calc(100dvh - 48px)); max-height: none; padding: 0; border-radius: 14px; overflow: hidden; background: var(--canvas); overflow-wrap: anywhere; }
 .settings-view[open] { display: flex; }
-.set-nav { display: flex; flex-direction: column; flex: none; width: 230px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; min-height: 0; }
+.set-nav { display: flex; flex-direction: column; flex: none; width: 245px; background: var(--panel); border-right: 1px solid var(--line); padding: 8px; min-height: 0; }
+.set-search kbd { display: none; }
 .set-head { display: none; align-items: center; justify-content: space-between; padding: 0 4px 8px 10px; }
 .settings-view .set-search { position: relative; margin-bottom: 8px; }
 .set-search .icon { position: absolute; left: 10px; top: 9px; width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
@@ -52,7 +53,7 @@
   .set-nav { width: 100%; border: 0; background: transparent; padding: 12px; }
   .set-head { display: flex; }
   .set-list button { min-height: 46px; font-size: 15px; }
-  .set-list .icon { display: block; }
+  .set-list .icon:last-child { display: block; }
   .set-list [aria-current=page] { background: transparent; }
   .settings-view .set-search input { background: var(--field); border-color: var(--edge); padding-block: 10px; }
   .set-search .icon { top: 14px; }
@@ -110,3 +111,25 @@
 .settings-view .idle-days input { width: 76px; margin: 0; }
 .idle-days small { color: var(--quiet); }
 .idle-days button { margin-left: auto; }
+
+@media (min-width: 721px) {
+  .settings-view .set-search input { height: 32px; padding-right: 34px; font-size: 14px; }
+  .set-search input:placeholder-shown:not(:focus) + kbd {
+    display: block; position: absolute; top: 6px; right: 8px; pointer-events: none;
+    border: 0; background: var(--hover); width: 20px; text-align: center; line-height: 20px;
+  }
+  .set-list button { font-size: 14px; min-height: 32px; margin-bottom: 4px; gap: 9px; border-radius: 9px; }
+  .set-list p { margin: 0; padding: 11px 8px 3px; line-height: 18px; }
+  .set-list .icon:first-child { display: block; height: 15px; }
+  .set-list [aria-current=page] .icon { color: inherit; }
+  .set-body { padding: 36px clamp(36px, 5%, 64px) 48px; }
+  .set-body fieldset { max-width: 800px; margin-inline: auto; }
+  .set-body h3 { font-size: 22px; margin-bottom: 24px; }
+  .set-body h4 { font-size: 14px; margin-bottom: 12px; }
+  .set-group { margin-bottom: 32px; }
+  .set-block { gap: 20px; }
+  .set-row, .profile, .idle-days, .set-block > .archived { padding: 16px 18px; }
+  .set-row > span > small { margin-top: 4px; }
+  .set-block .settings-form { gap: 18px; }
+  .set-row .project-form { width: 100%; }
+}

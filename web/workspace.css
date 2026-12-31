@@ -219,7 +219,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .info-card > .card-split { padding: 0; gap: 0; }
 .card-split > button:first-child { flex: 1; min-width: 0; gap: 10px; min-height: 34px; padding: 0 9px; color: var(--quiet); text-align: left; }
 .card-split > button:first-child .icon { width: 15px; flex: none; color: var(--muted); }
-.card-split > button:first-child .icon:last-child { width: 12px; margin-left: -4px; }
+.card-split > .host-button .icon:last-child { width: 12px; margin-left: -4px; }
 .card-split > .square { flex: none; width: auto; min-width: 30px; padding: 0 6px; gap: 3px; color: var(--quiet); }
 .card-split > .square .icon { width: 14px; }
 .branches input { width: 100%; margin: 0; min-height: 32px; padding: 4px 9px; font-size: 13px; }
@@ -565,12 +565,12 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .card-menu .icon, .agent-row .icon, .agent-heading .icon { width: 15px; flex: none; }
 .card-menu .branches input { background: transparent; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; margin-bottom: 6px; }
 .branches button[aria-current] { color: var(--ink); background: var(--hover); }
-.info-card > .card-changes { gap: 7px; }
 .line-count { min-width: 0; white-space: nowrap; }
 .agent-heading { padding-right: 0; gap: 0; }
 .agent-heading > small, .agent-row > .truncate { margin-right: auto; margin-left: 0; }
 .agent-row { font-size: 13px; color: var(--quiet); }
 .agent-row small, .agent-heading small { font-size: 11px; white-space: nowrap; }
+.card-agents > .agent-row { gap: 10px; padding: 0 9px; }
 .agent-symbol { position: relative; display: flex; flex: none; }
 .agent-symbol::after { content: ""; position: absolute; bottom: -1px; right: -1px; width: 5px; height: 5px; border: 1px solid var(--panel); border-radius: 50%; background: var(--muted); }
 .agent-symbol[data-status=complete]::after { background: light-dark(#12603d, #3ecf8e); }

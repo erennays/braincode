@@ -22,6 +22,12 @@ import type { Action, Chat, Project, Selection, Snapshot } from "./workspaceApi"
 import { workspaceCopy } from "./workspaceCopy";
 import "./settings.css";
 
+const sectionIcons = {
+  general: "sliders", appearance: "contrast", sidebar: "sidebar", chat: "chat", shortcuts: "keyboard",
+  accounts: "robot", skills: "layers", mcp: "plug", automation: "clock", phone: "phone",
+  brain: "brain", updates: "update", archive: "archive",
+} as const;
+
 const copy = {
   en: {
     title: "Settings", find: "Search settings", none: "No matching settings.", back: "All settings", close: "Close settings",
@@ -192,6 +198,14 @@ export function Settings(props: SettingsProps) {
     }
   }
   return <dialog className="settings-view" ref={dialog} aria-label={t.title} data-section={!!section} onClose={close}
+    onKeyDown={event => {
+      if (event.key !== "/" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+        !(event.target instanceof HTMLElement) || event.target.isContentEditable ||
+        event.target.closest("input:not([type=checkbox]), textarea, select, .recording") ||
+        !matchMedia("(min-width: 721px)").matches) return;
+      event.preventDefault();
+      event.currentTarget.querySelector<HTMLInputElement>(".set-search input")?.select();
+    }}
     onCancel={event => {
       if (event.target !== event.currentTarget) return;
       event.preventDefault();
@@ -205,7 +219,7 @@ export function Settings(props: SettingsProps) {
           if (e.key !== "ArrowDown") return;
           e.preventDefault();
           dialog.current?.querySelector<HTMLElement>(".set-list button")?.focus();
-        }} /></div>
+        }} /><kbd aria-hidden="true">/</kbd></div>
       <div className="set-list" onKeyDown={e => stepFocus(e, e.currentTarget)}>
         {query.trim() ? <>
           {!results.length && <p role="status">{t.none}</p>}
@@ -215,7 +229,7 @@ export function Settings(props: SettingsProps) {
         </> : sections.map(item => <div key={item.id}>
           {"group" in item && <p>{item.group[language]}</p>}
           <button aria-current={section === item.id || (!section && item.id === "general") ? "page" : undefined}
-            data-id={item.id} onClick={() => show(item.id)}><span>{item.title[language]}</span><Icon name="right" /></button>
+            data-id={item.id} onClick={() => show(item.id)}><Icon name={sectionIcons[item.id]} /><span>{item.title[language]}</span><Icon name="right" /></button>
         </div>)}
       </div>
     </div>

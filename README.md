@@ -302,7 +302,7 @@ Select text in a reply and choose **Quote** to add it to your message. In a wide
 
 ## Settings
 
-Open **Settings** from the sidebar or the welcome screen. Sections are listed on the left. Search covers every setting by name and description in English and Turkish. Settings asks before it closes with text you have not saved.
+Open **Settings** from the sidebar or the welcome screen. On wide screens, sections are listed on the left. Press **/** outside a text field to focus the settings search. Search covers every setting by name and description in English and Turkish. Settings asks before it closes with text you have not saved.
 
 ### Appearance
 
