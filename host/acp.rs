@@ -252,7 +252,7 @@ impl Client {
         resume: Option<&str>,
         servers: &crate::mcp::Servers,
     ) -> Result<Self> {
-        let io = Transport::launch(folder, argv, servers)?;
+        let io = Transport::launch(folder, argv, servers)?.track(&control);
         let mut client = Self {
             version: None,
             commands: Vec::new(),

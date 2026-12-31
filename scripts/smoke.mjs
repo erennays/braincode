@@ -340,6 +340,24 @@ test("a terminal keeps project-scoped output across viewer changes", { timeout: 
   }
   assert.match(Buffer.from(page.bytes).toString(), /TerminalFixture/);
   assert.ok((await terminal(read)).cursor >= page.cursor);
+  if (process.platform === "linux") {
+    const unrelated = (await import("node:net")).createServer();
+    unrelated.listen(0, "127.0.0.1");
+    await once(unrelated, "listening");
+    t.after(() => unrelated.close());
+    const program = 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>console.log("PORT="+s.address().port))';
+    await terminal({ type:"write", id, data: `node -e '${program}'\r` });
+    let port;
+    for (let n = 0; n < 100 && !port; n++) {
+      port = Buffer.from((await terminal(read)).bytes).toString().match(/PORT=(\d+)/)?.[1];
+      if (!port) await delay(30);
+    }
+    assert.ok(port);
+    const servers = await call("servers", project);
+    assert.equal(servers[unrelated.address().port], undefined);
+    assert.deepEqual(servers, { [port]: "terminal" });
+    assert.deepEqual(await call("servers", other.project), {});
+  }
   await terminal({ type: "clear", id });
   assert.equal((await terminal({ ...read, cursor: page.cursor })).reset, true);
   await terminal({ type: "close", id });
@@ -456,6 +474,7 @@ test("one device can redeem a link, persist a session and lose access on revocat
   assert.equal(new URL(reader).port, String(grant.port));
   const paired = await request("pair", { invitation: grant.invitation });
   const credential = paired.headers.get("set-cookie").split(";")[0];
+  assert.equal((await request("servers", {project:1}, credential)).status, 404);
   const endpoint = "device/" + await paired.json();
   const read = query => request(endpoint, { type: "view", ...query }, credential);
   const apply = async (state, action) => {

@@ -1,3 +1,4 @@
+import { Servers } from "./Servers";
 import { CardMenu } from "./CardMenu";
 import { GitTotals, type Comparison } from "./GitTotals";
 import { keysOf } from "./shortcuts";
@@ -102,6 +103,7 @@ export function InfoCard({ language, host, project, repository, editors, editor,
         <GitTotals summary={git} language={language} /></button>
     </>}
     {id && git === null && <div><Icon name="branch" /><small>{t.gitFailed}</small></div>}
+    {project && <Servers key={project.id} project={project} language={language} />}
     <section className="card-agents" ref={cardSlot} />
     <hr />
     {inbox}

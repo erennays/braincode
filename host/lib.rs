@@ -29,6 +29,7 @@ mod reader;
 mod relocate;
 mod schedule;
 mod search;
+mod servers;
 mod standalone;
 mod terminal;
 mod transport;
@@ -461,6 +462,15 @@ async fn routes(
         )
         .route("/api/shelf", post(outbox::shelf))
         .route("/api/attachment", post(attachments::handle))
+        .route(
+            "/api/servers",
+            post(servers::list).with_state((
+                agents.clone(),
+                terminals.clone(),
+                bound.port(),
+                address.port(),
+            )),
+        )
         .route(
             "/api/workspace",
             post(workspace::workspace)

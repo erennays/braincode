@@ -179,7 +179,8 @@ impl Client {
             servers: servers.names(),
             version: None,
             commands: Vec::new(),
-            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone())?,
+            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone())?
+                .track(&control),
             models: Models::default(),
             report: Report::default(),
             control,

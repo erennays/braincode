@@ -276,6 +276,10 @@ Under **Settings → Appearance**, select a swatch for each mode. New theme and 
 
 Import or export the selected palette by copying JSON or using a file (2 KB maximum, name up to 40 characters, eight six-digit hex colors). Imported themes open for review before saving on this device. Deleting the selection restores Black or Paper.
 
+### Local servers
+
+On Linux, the owner's information card lists localhost listeners belonging to this project's agent and terminal process trees. Choose a port to open it in the browser. A server that detached from its parent may disappear. Discovery runs at most once every five seconds while the card is visible. Paired devices cannot request it.
+
 ## Command palette and shortcuts
 
 Press Ctrl+K to search actions, conversations, projects, settings and saved messages in one place. Choose a result with the arrow keys and Enter. Selecting a message jumps to the matching text. Message results show the latest 40 matches.

@@ -2416,6 +2416,19 @@ pub struct Task<'a> {
 }
 
 impl Pool {
+    #[cfg(target_os = "linux")]
+    pub fn processes(&self, project: i64) -> Result<Vec<(u32, &'static str)>> {
+        let state = self.0.lock().map_err(|_| Error::Agent)?;
+        Ok(state
+            .sessions
+            .values()
+            .filter(|s| s.project == project)
+            .map(|s| s.control.process.load(Ordering::Relaxed))
+            .filter(|pid| *pid != 0)
+            .map(|pid| (pid, "agent"))
+            .collect())
+    }
+
     pub fn every(&self, pause: Duration, mut work: impl FnMut(&Self) + Send + 'static) {
         let weak = Arc::downgrade(&self.0);
         thread::spawn(move || {

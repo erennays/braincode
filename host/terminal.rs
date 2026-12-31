@@ -457,6 +457,21 @@ fn run(pool: Pool, req: Request) -> Result<Value> {
 }
 
 impl Pool {
+    #[cfg(target_os = "linux")]
+    pub fn processes(&self, project: i64) -> Result<Vec<(u32, &'static str)>> {
+        let mut registry = self.0.lock().map_err(|_| Error::Terminal)?;
+        Ok(registry
+            .sessions
+            .values_mut()
+            .filter_map(|s| {
+                if s.project != project || !matches!(s.child.try_wait(), Ok(None)) {
+                    return None;
+                }
+                Some((s.child.process_id()?, "terminal"))
+            })
+            .collect())
+    }
+
     pub fn while_closed<T>(
         &self,
         project: i64,

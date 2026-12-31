@@ -105,6 +105,7 @@ impl Desk {
 /// Shared by the request handlers and the thread that drives one agent process.
 #[derive(Clone, Default)]
 pub struct Control {
+    pub process: Arc<std::sync::atomic::AtomicU32>,
     pub force: Arc<AtomicBool>,
     pub cancel: Arc<AtomicBool>,
     desk: Arc<Mutex<Desk>>,

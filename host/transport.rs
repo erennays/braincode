@@ -178,6 +178,7 @@ pub(crate) fn read_frame(reader: &mut impl BufRead, max_frame: u64) -> Option<Re
 }
 
 pub struct Transport {
+    process: Option<std::sync::Arc<std::sync::atomic::AtomicU32>>,
     child: Child,
     #[cfg(windows)]
     job: windows::Job,
@@ -188,6 +189,14 @@ pub struct Transport {
 }
 impl Drop for Transport {
     fn drop(&mut self) {
+        if let Some(pid) = &self.process {
+            let _ = pid.compare_exchange(
+                self.child.id(),
+                0,
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         #[cfg(unix)]
         {
             unsafe extern "C" {
@@ -238,6 +247,14 @@ fn marked(marker: &str) -> Vec<i32> {
 }
 
 impl Transport {
+    pub fn track(mut self, control: &crate::activity::Control) -> Self {
+        control
+            .process
+            .store(self.child.id(), std::sync::atomic::Ordering::Relaxed);
+        self.process = Some(control.process.clone());
+        self
+    }
+
     pub fn launch(folder: &str, argv: &[String], servers: &crate::mcp::Servers) -> Result<Self> {
         Self::configured(folder, argv, &Default::default(), servers.redactions())
     }
@@ -323,6 +340,7 @@ impl Transport {
             }
         });
         Ok(Self {
+            process: None,
             child,
             #[cfg(windows)]
             job,

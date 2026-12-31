@@ -13,6 +13,12 @@ fn permitted_link(url: &Url, origin: &Url) -> bool {
     if url.origin() == origin.origin() {
         return url.path() == "/notices.txt" && url.query().is_none() && url.fragment().is_none();
     }
+    if url.scheme() == "http" && url.host_str() == Some("localhost") {
+        return url.path() == "/"
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && url.port_or_known_default() != origin.port_or_known_default();
+    }
     let Some(host) = url.host_str().filter(|_| url.scheme() == "https") else {
         return false;
     };
@@ -158,6 +164,9 @@ mod tests {
         let origin = Url::parse("http://127.0.0.1:5090/").unwrap();
         let allowed = |value| permitted_link(&origin.join(value).unwrap(), &origin);
         assert!(allowed("/notices.txt"));
+        assert!(allowed("http://localhost:8080/"));
+        assert!(!allowed("http://localhost:5090/"));
+        assert!(!allowed("http://localhost:8080/private"));
         assert!(allowed("https://example.org/path?q=1"));
         for url in [
             "/notices.txt?x",

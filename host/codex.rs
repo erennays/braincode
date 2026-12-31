@@ -179,7 +179,7 @@ impl Client {
     ) -> Result<Self> {
         let mut client = Self {
             version: None,
-            io: Transport::launch(folder, &command(path)?, servers)?,
+            io: Transport::launch(folder, &command(path)?, servers)?.track(&control),
             models: Models::default(),
             report: Report::default(),
             context: None,

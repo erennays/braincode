@@ -583,3 +583,8 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .panel-agents .subagents > strong { display: none; }
 .panel-agents .subagents > div { border: none; padding: 0; }
 .panel-agents .subagents footer { position: sticky; bottom: 0; background: var(--canvas); border-top: 1px solid var(--line); }
+.servers > small { display: block; padding: 7px 9px; }
+.servers a { display: flex; align-items: center; gap: 10px; padding: 5px 9px; color: var(--ink); font-size: 14px; border-radius: 7px; text-decoration: none; }
+.servers a > span { min-width: 0; }
+.servers a small { display: block; font-size: 11px; line-height: 17px; }
+.servers .icon { flex: none; width: 15px; color: var(--muted); }

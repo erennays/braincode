@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Project servers
+
+Linux follows live provider and terminal roots through /proc, matching listening TCP inodes to their file descriptors on a blocking worker. The owner route excludes both host ports. Windows lacks the process and TCP table features here and returns unsupported. Two local listeners measured 3.28 ms median over 25 optimized scans. Tests cover an unrelated listener, another project and the paired device boundary. WebKitGTK displayed the terminal fixture. Live providers and the Windows runtime remain unverified.
+
 ## Information card menus and Subagents
 
 Menus overlay the scrollable card. Changes uses tracked totals against HEAD. The card and panel share the live composer state. Finished reply times use messages.created and agent_replies.updated without migration. Interrupted replies have no duration. Card disconnect rejects a running session even if it started after the menu opened.
