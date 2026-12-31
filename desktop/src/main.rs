@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod accessibility;
 mod tray;
 mod update;
 
@@ -73,6 +75,8 @@ fn main() -> tauri::Result<()> {
     if braincode::relay() {
         return Ok(());
     }
+    #[cfg(target_os = "linux")]
+    accessibility::prepare();
     let dir = braincode::DesktopHost::data_dir()?;
     let restoring = std::env::current_exe()?.starts_with(dir.join("backups"));
     let Some(instance) = tray::Instance::acquire(dir, restoring)? else {

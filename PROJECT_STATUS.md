@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Startup with a broken accessibility bus
+
+On Linux the app compares the identity of the accessibility bus with the advertised one before GTK starts, and runs without the bridge when they differ. Such a mismatch crashed WebKitGTK during page load. A working bus is untouched. The crash and the fix were both reproduced with the packaged binary in a private headless session.
+
 ## Settings navigation
 
 The desktop dialog fits within a 24 px margin and caps the content width. All 13 sections retain their order and settings. The slash key focuses search outside text fields on wide screens. Phones keep the existing list and detail navigation.
