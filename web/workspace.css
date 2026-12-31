@@ -35,7 +35,6 @@ aside[data-collapsing] { margin-left: calc(-1 * var(--sidebar)); visibility: hid
 .search-row .search { flex: 1; padding: 0 9px; gap: 10px; color: var(--muted); font-size: 13px; }
 kbd { margin-left: auto; padding: 0 5px; font: 11px/18px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; }
 .side-heading { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; font-weight: 530; }
-.side-heading .square { width: 28px; }
 nav { display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }
 .project-index { margin-right: auto; padding: 0 9px; }
 aside button .icon, .language .icon { width: 15px; height: 15px; }

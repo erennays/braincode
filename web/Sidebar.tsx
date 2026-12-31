@@ -177,9 +177,6 @@ export function Sidebar(props: Props) {
     </div>
     <div className="side-heading">
       <button className="project-index" onClick={() => select(null)}>{t.projects}</button>
-      <button className="square" title={t.group} aria-label={t.group} disabled={busy} onClick={() => show("group")}><Icon name="add" /></button>
-      <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
-        onClick={() => settings("sidebar")}><Icon name="sliders" /></button>
     </div>
     <nav aria-label={t.projects}>
       {projects.map(group)}

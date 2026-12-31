@@ -4,7 +4,7 @@ Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [REA
 
 ## Information card and shared folders
 
-The owner chose the information card as the only place for Pull requests and Issues, besides the command palette. The sidebar's bottom row no longer repeats them. The card stays clear of the scrollbar. Projects with a shared folder show a layers icon, and marks and counts align at the right of the row.
+The owner chose the information card as the only place for Pull requests and Issues, besides the command palette. The sidebar's bottom row no longer repeats them. The card stays clear of the scrollbar. Projects with a shared folder show a layers icon, and marks and counts align at the right of the row. The Projects heading has no buttons: the folder beside Search creates a conversation group, and Settings holds the sidebar options.
 
 ## Startup with a broken accessibility bus
 
