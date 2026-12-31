@@ -24,7 +24,7 @@ export function useInbox(language: Language, hideDrawer: () => void, run: Run) {
     return ok;
   }
   return { commands, close, start,
-    buttons: commands.map(({ id, name, run }) => <button className="inbox-link" key={id} onClick={run}>
+    buttons: commands.map(({ id, name, run }) => <button key={id} onClick={run}>
       <Icon name={id === "issues" ? "bug" : "pull"} />{name}</button>),
     render: (projects: Project[], lead: ReactNode) => page !== undefined && <Suspense fallback={<small>GitHub…</small>}>
       <Inbox key={page} title={commands[page].name} issues={page === 1} projects={projects} language={language} close={close} lead={lead} />

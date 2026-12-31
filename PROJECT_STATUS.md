@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Information card and scrollbar
+
+Pull requests and Issues moved from the sidebar to the information card. + sits beside Sidebar settings, and the shortcut badge left Search. The card reserves its room as padding inside whatever scrolls, so the scrollbar stays at the window edge. The card's width observer now follows the stage when it is mounted again. Before, the card stayed hidden after returning from Pull requests.
+
 ## Model menu
 
 The open tab determines the profile and permission help. Favorites follows the selection, Effort stays with the selected model, and Disconnect names the connected agent. WebKitGTK at 1440×931 measured 849 → 465 px. At 360 and 320 px tall the list scrolls above the footer. Other menus showed no stretching.

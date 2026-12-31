@@ -98,7 +98,7 @@ export function Workspace({ language, host, languageControl }: {
   const [info, setInfo] = useState(() => readDevice("info") !== false);
   const [peek, setPeek] = useState(false);
   const [roomy, setRoomy] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [split, setSplit] = useState(false);
   const [target, aim] = useState<number>();
   const [menuPoint, setMenuPoint] = useState<MenuPoint>();
@@ -208,7 +208,7 @@ export function Workspace({ language, host, languageControl }: {
       return false;
     } finally { setBusy(false); }
   };
-  const inbox = useInbox(language, () => setOpen(false), run);
+  const inbox = useInbox(language, () => { setOpen(false); setPeek(false); }, run);
   function forget(data: Snapshot) {
     panel.prune(new Set(data.chats.map(item => item.id)), new Set(data.projects.map(item => item.id)));
   }
@@ -387,13 +387,12 @@ export function Workspace({ language, host, languageControl }: {
     control?.focus();
   }, [visible]);
   useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
+    if (!stage) return;
     // 640 px of messages, the card and its margins.
-    const observer = new ResizeObserver(() => setRoomy(element.clientWidth >= 912));
-    observer.observe(element);
+    const observer = new ResizeObserver(() => setRoomy(stage.clientWidth >= 912));
+    observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [stage]);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     // Closing the panel removes the focused button, so its counterpart in the header takes over.
@@ -652,7 +651,7 @@ export function Workspace({ language, host, languageControl }: {
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <Sidebar revision={state.revision} inbox={inbox.buttons} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+    {state && !firstRun && <Sidebar revision={state.revision} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
@@ -714,7 +713,7 @@ export function Workspace({ language, host, languageControl }: {
       </header>
       {updates.notice}
       {asks > 0 && chat && <FindBar language={language} chat={chat.id} asks={asks} close={() => ask(0)} />}
-      <div className="stage" ref={stage} data-roomy={roomy}>
+      <div className="stage" ref={setStage} data-roomy={roomy}>
       <main id="content" tabIndex={-1} aria-busy={busy}>
         {!modal && alert}
         {naming === "shown" && <small className="naming" role="status">{t.shortening}</small>}
@@ -788,7 +787,7 @@ export function Workspace({ language, host, languageControl }: {
           </section>}
         </div>}
       </main>
-      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} project={hasFolder ? project : undefined}
+      {infoShown && state && !firstRun && <InfoCard key={project?.folder} language={language} host={hostMenu} inbox={inbox.buttons} project={hasFolder ? project : undefined}
         repository={state.repository} editors={state.editors} editor={editor} chooseEditor={chooseEditor} stamp={[ticks, state.messages.length, state.messages.at(-1)?.status].join()}
         openGit={openGit} changed={() => void refreshIdle()} commands={state.actions} start={action => void start(action)} edit={openAction} />}
       </div>

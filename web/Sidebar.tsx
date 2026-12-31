@@ -10,7 +10,7 @@ import { Resizer, useWidth } from "./Resizer";
 import { readDevice, writeDevice } from "./device";
 import { Icon } from "./Icon";
 import { network } from "./network";
-import { keysOf, withKeys } from "./shortcuts";
+import { withKeys } from "./shortcuts";
 import { LabelText } from "./Labels";
 import type { Language } from "./language";
 import type { Color } from "./projectColors";
@@ -50,7 +50,6 @@ type Props = {
   select: (project: number | null, chat?: number | null) => void;
   newChat: (project?: number) => void;
   show: (dialog: "group" | "search" | "add" | "usage") => void;
-  inbox: React.ReactNode;
   settings: (section?: Section) => void;
   refresh: () => void;
   /** Loads conversations that a scheduled message opened. */
@@ -161,7 +160,7 @@ export function Sidebar(props: Props) {
       <button className="square travel" title={withKeys(t.goForward, "forward")} aria-label={t.goForward} disabled={busy || !canGo.forward} onClick={() => props.travel(1)}><Icon name="forward" /></button>
     </div>
     <div className="search-row">
-      <button className="search" onClick={() => show("search")}><Icon name="search" />{t.search}<kbd>{keysOf("palette")}</kbd></button>
+      <button className="search" title={withKeys(t.search, "palette")} onClick={() => show("search")}><Icon name="search" />{t.search}</button>
       <ProjectMenu {...props.projectMenu} language={language} accents={accents} busy={busy} show={show} />
       <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
@@ -178,7 +177,6 @@ export function Sidebar(props: Props) {
       {projects.map(group)}
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}
     </nav>
-    {props.inbox}
     <div className="side-bottom">
       <button className="square settings" title={withKeys(t.settings, "settings")} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>

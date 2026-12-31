@@ -11,8 +11,8 @@ import { workspaceCopy } from "./workspaceCopy";
 
 type Summary = { branch: string; upstream: string | null; divergence: string | null; changes: { path: string; status: string }[]; lines?: [number, number] };
 
-export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed, commands, start, edit }: {
-  language: Language; host: ReactNode; project?: Project; repository: boolean; stamp: string; openGit: (commit: boolean) => void;
+export function InfoCard({ language, host, project, repository, editors, editor, chooseEditor, stamp, openGit, changed, commands, start, edit, inbox }: {
+  language: Language; host: ReactNode; inbox: ReactNode; project?: Project; repository: boolean; stamp: string; openGit: (commit: boolean) => void;
   editors: string[]; editor?: string; chooseEditor: (id: string) => void; changed: () => void;
   commands: ProjectAction[]; start: (action: ProjectAction) => void; edit: (action?: ProjectAction) => void;
 }) {
@@ -87,5 +87,6 @@ export function InfoCard({ language, host, project, repository, editors, editor,
         </small></button>
     </>}
     {id && git === null && <div><Icon name="branch" /><small>{t.gitFailed}</small></div>}
+    {inbox}
   </section>;
 }
