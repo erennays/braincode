@@ -58,6 +58,7 @@ aside .project-name > .icon { width: 12px; color: var(--muted); }
 .chat-list .show-more { color: var(--muted); font-size: 12px; }
 aside .hidden-projects { margin-block: 8px; padding: 5px 9px; font-size: 12px; color: var(--muted); }
 .side-bottom { display: flex; gap: 2px; padding: 6px 0 max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.side-bottom button[hidden] { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .project-row:not(:hover, :focus-within) .add-chat { opacity: 0; }
 }

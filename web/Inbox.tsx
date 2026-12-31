@@ -1,9 +1,9 @@
 import { ReviewPane, type Target } from "./Review";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { readDevice, writeDevice } from "./device";
+import { InboxTools } from "./InboxTools";
 import { ago } from "./ago";
 import { Icon } from "./Icon";
-import { entries, defaults, filter, origins, parallel, load, type View, type Batch } from "./inboxData";
+import { entries, defaults, filter, filterCount, origins, parallel, load, type Batch } from "./inboxData";
 import type { Language } from "./language";
 import type { Project } from "./workspaceApi";
 import "./inbox.css";
@@ -14,33 +14,21 @@ const text: Record<string, [string,string]> = {
   true: ["Draft","Draft"], false: ["Ready","Hazır"], SUCCESS: ["Passed","Başarılı"], FAILURE: ["Failed","Başarısız"], ERROR: ["Error","Hata"],
   PENDING: ["Pending","Bekliyor"], EXPECTED: ["Expected","Bekleniyor"], NONE: ["None","Yok"], APPROVED: ["Approved","Approved"],
   CHANGES_REQUESTED: ["Changes requested","Changes requested"], REVIEW_REQUIRED: ["Review required","Review gerekiyor"],
-  createdAt: ["Created","Oluşturulma"], updatedAt: ["Updated","Güncellenme"], size: ["Size","Boyut"],
+  ready: ["Merge readiness","Merge hazırlığı"], waiting: ["Waiting on me","Bende bekleyen"],
+  createdAt: ["Newest","En yeni"], updatedAt: ["Recently updated","Yakın zamanda güncellenen"], size: ["Largest","En büyük"],
+  oldest: ["Oldest","En eski"], smallest: ["Smallest","En küçük"],
   ghLogin: ["Sign in with gh auth login.","gh auth login ile giriş yap."], ghMissing: ["Install GitHub CLI (gh).","GitHub CLI (gh) kur."],
   ghRate: ["GitHub rate limit reached. Try later.","GitHub istek sınırına ulaşıldı. Daha sonra dene."],
   git: ["Check repository access and refresh.","Repo erişimini kontrol edip yenile."],
 };
 const cache = new Map<string, Batch[]>();
-const groups = ["requested","authored","assigned","other"];
-type Saved = { name: string; view: View };
-type Props = { title: string; projects: Project[]; language: Language; issues: boolean; lead: ReactNode; close: () => void };
+type Props = { title: string; projects: Project[]; language: Language; issues: boolean; lead: ReactNode;
+  selected?: Target; open: (target: Target) => void; sidebar: boolean; back: () => void };
 
-export function Inbox({ title, projects, language, issues, lead, close }: Props) {
+export function Inbox({ title, projects, language, issues, lead, back, selected, open, sidebar }: Props) {
   const tr = language === "tr";
   const label = (key: string) => text[key]?.[tr ? 1 : 0] ?? key;
-  const [selected, open] = useState<Target>();
-  function back() {
-    const row = document.querySelector<HTMLElement>(".inbox-row[aria-current=true]"); open(undefined);
-    requestAnimationFrame(() => row?.focus());
-  }
   const [view, set] = useState(defaults);
-  const [menu, toggle] = useState("");
-  const storage = "views." + (issues ? "issues" : "pulls");
-  const [saved, save] = useState<Saved[]>(() => (readDevice(storage) as Saved[]) ?? []);
-  const [name, edit] = useState("");
-  const [rename, target] = useState<number>();
-  function persist(next: Saved[]) {
-    save(next); writeDevice(storage,next); edit(""); target(undefined);
-  }
   const key = JSON.stringify([issues, view.state, projects.map(p => [p.id,p.folder])]);
   const [batches, update] = useState<Batch[]>(() => cache.get(key) ?? []);
   const [busy, wait] = useState(true);
@@ -78,73 +66,48 @@ export function Inbox({ title, projects, language, issues, lead, close }: Props)
   }, [key,request]);
   const all = useMemo(() => entries(batches), [batches]);
   const rows = useMemo(() => filter(all,view), [all,view]);
-  const count = Object.entries(view).filter(([k,v]) => v && k !== "sort" && k !== "search" && v !== "ALL").length;
-  const unique = (values: string[]) => [...new Set(values)].sort();
-  function select(key: keyof View, title: string, options: string[], raw = false) {
-    return <label>{title}<select value={view[key]} onChange={e => {
-      if (key === "state") refresh({ more:false,key });
-      set({ ...view, [key]: e.target.value });
-    }}>
-      {key !== "sort" && key !== "state" && <option value="">{label("ALL")}</option>}
-      {unique([...options, ...(view[key] ? [view[key]] : [])]).map(v => <option key={v} value={v}>{key === "project" ?
-        projects.find(p => String(p.id) === v)?.name ?? v : raw ? v : label(v)}</option>)}
-    </select></label>;
-  }
-  const reload = tr ? "Yenile" : "Refresh";
+  const constrained = !!view.search.trim() || !!view.source || filterCount(view) > 0;
+  const reload = () => refresh({ key, more:false });
   const backLabel = tr ? "Geri" : "Back";
   const more = batches.some(b => b.cursor);
+  const connected = batches.reduce((total, b) => total + b.projects.length, 0);
+  const empty = issues ? (tr ? "Issue yok" : "No issues") : (tr ? "Pull request yok" : "No pull requests");
   return <main className="inbox" id="content" tabIndex={-1} onKeyDown={e => {
-    if (e.key === "Escape") { e.stopPropagation(); if (menu) toggle(""); else if (selected) back(); else close(); }
+    if (e.key === "Escape" && !e.defaultPrevented) { e.stopPropagation(); back(); }
   }}>
-    <header className="bar" data-tauri-drag-region="deep">{lead}<button className="square" aria-label={backLabel} onClick={selected ? back : close}><Icon name="back" /></button><h2>{title}</h2></header>
+    <header className="bar" data-tauri-drag-region="deep">{lead}
+      {!sidebar && <button className="square" aria-label={backLabel} onClick={back}><Icon name="back" /></button>}<h2 aria-current="page">{title}</h2></header>
     <div className="inbox-body"><div className="inbox-list">
-      <div className="inbox-tools">
-        <input type="search" autoFocus placeholder={tr ? "Başlık, #, @yazar, label:ad" : "Title, #, @author, label:name"} value={view.search} onChange={e => set({ ...view, search: e.target.value })} />
-        {select("sort",tr ? "Sırala" : "Sort", issues ? ["updatedAt","createdAt"] : ["updatedAt","createdAt","size"])}
-        <button aria-expanded={menu === "filter"} onClick={() => toggle(menu === "filter" ? "" : "filter")}><Icon name="sliders" />{tr ? "Filtreler" : "Filters"} · {count}</button>
-        <button aria-expanded={menu === "views"} onClick={() => toggle(menu === "views" ? "" : "views")}>{tr ? "Görünümler" : "Views"}</button>
-        <button title={reload} aria-label={reload} disabled={busy} onClick={() => refresh({ key, more:false })}><Icon name="refresh" /></button>
-      </div>
-      {menu === "filter" && <div className="inbox-options">
-        {select("state",tr ? "Durum" : "State", issues ? ["OPEN","CLOSED","ALL"] : ["OPEN","CLOSED","MERGED","ALL"])}
-        {select("group",tr ? "İlgi" : "Involvement",issues ? groups.slice(1) : groups)}
-        {select("author",tr ? "Yazar" : "Author",all.flatMap(i => i.author ? [i.author.login] : []),true)}
-        {select("label","Label",all.flatMap(i => i.labels.nodes.map(l => l.name)),true)}
-        {!issues && <>{select("draft",label("true"),["true","false"])}
-          {select("review","Review",["APPROVED","REVIEW_REQUIRED","CHANGES_REQUESTED","NONE"])}
-          {select("check","Checks",all.map(i => i.check))}</>}
-        {select("project",tr ? "Proje" : "Project",batches.flatMap(b => b.projects.map(p => String(p.id))))}
-        <button onClick={() => set({ ...defaults, state:"ALL", search:view.search, sort:view.sort })}>{tr ? "Temizle" : "Clear filters"}</button>
-      </div>}
-      {menu === "views" && <div className="inbox-options">
-        {saved.map((s,i) => <div key={i}><button onClick={() => { refresh({ more:false,key }); set(s.view); toggle(""); }}>{s.name}</button>
-          <button onClick={() => { target(i); edit(s.name); }}>{tr ? "Ad değiştir" : "Rename"}</button>
-          <button onClick={() => persist(saved.filter(v => v !== s))}>{tr ? "Sil" : "Delete"}</button></div>)}
-        <form onSubmit={e => { e.preventDefault(); persist(rename === undefined ? [...saved,{ name:name.trim(), view }] :
-          saved.map((s,i) => i === rename ? { ...s,name:name.trim() } : s)); }}>
-          <input placeholder={tr ? "Görünüm adı" : "View name"} value={name} onChange={e => edit(e.target.value)} />
-          <button disabled={!name.trim()}>{tr ? "Kaydet" : "Save"}</button>
-        </form>
-      </div>}
-      {busy && <p role="status">{tr ? "Yükleniyor…" : "Loading…"}</p>}
+      <InboxTools {...{ tr, issues, view, set, batches, all, label, busy, reload }} />
+      <div className="inbox-caption">GitHub · github.com · {connected} {tr ? "proje" : "projects"}</div>
       {failure && <p role="alert">{label("git")}</p>}
       {batches.map(b => b.error && <p role="alert" key={b.repo}>{b.repo} · {label(b.error)}</p>)}
-      {!busy && !rows.length && <p className="inbox-empty">{tr ? "Sonuç yok" : "No results"} · {title}</p>}
-      {groups.map(group => {
-        const list = rows.filter(r => r.group === group);
-        return list.length > 0 && <section key={group}><h3>{label(group)} · {list.length}</h3>
-          {list.map(r => <button className="inbox-row" key={r.repo + r.number}
+      {busy && <div role="status" className="inbox-loading" aria-label={tr ? "Yükleniyor…" : "Loading…"}><i /><i /><i /></div>}
+      {!busy && !failure && !batches.some(b => b.error) && !rows.length && <div className="inbox-empty">
+        <svg viewBox="0 0 120 50" width="120" fill="none" stroke="currentColor" aria-hidden="true">
+          {issues ? <><circle cx="60" cy="25" r="20" /><circle cx="60" cy="25" r="5" /></> :
+            <><circle cx="7" cy="40" r="5" /><circle cx="113" cy="40" r="5" /><path d="M12 40h96M30 40Q30 12 55 12" />
+              <circle cx="60" cy="12" r="5" /><path strokeDasharray="3 4" d="M65 12Q90 12 90 40" /></>}
+        </svg>
+        <h2>{constrained ? (tr ? "Filtrelere uyan sonuç yok" : "No matching results") : empty}</h2>
+        {!constrained && <p>{issues ? (tr ? "Bu çalışma alanındaki tüm projelerin issue’ları burada görünür." : "Issues from every project in this workspace appear here.")
+          : (tr ? "Bu çalışma alanındaki tüm projelerin pull request’leri burada görünür." : "Pull requests from every project in this workspace appear here.")}</p>}
+        <button className="secondary" onClick={() => constrained ? set(defaults) : reload()}><Icon name={constrained ? "clear" : "refresh"} />
+          {constrained ? (tr ? "Filtreleri temizle" : "Clear filters") : (tr ? "Tekrar kontrol et" : "Check again")}</button>
+      </div>}
+      <section>
+          {rows.map(r => <button className="inbox-row" key={r.repo + r.number}
             aria-current={selected?.repo === r.repo && selected.number === r.number}
             onClick={() => open({ ...r, issues })}>
-            <span data-state={r.state} title={label(r.state)} aria-label={label(r.state)}><Icon name={issues ? "bug" : "pull"} /></span>
+            <span data-state={r.state} title={label(r.state)} aria-label={label(r.state)}><Icon name={issues ? "issue" : "pull"} /></span>
             <span><small>#{r.number}</small> {r.isDraft && label("true") + " · "}{r.title}
               {!issues && r.check !== "NONE" && <small data-state={r.check}> · {label(r.check)}</small>}
-              <small className="inbox-meta">{r.author?.login} · {r.repo} {r.labels.nodes.slice(0,2).map(l => <em key={l.name}>{l.name}</em>)} {r.labels.nodes.length > 2 && "+" + (r.labels.nodes.length - 2)}</small>
+              <small className="inbox-meta">{r.author?.login} · {r.repo} · {label(r.group)} {r.labels.nodes.slice(0,2).map(l => <em key={l.name}>{l.name}</em>)} {r.labels.nodes.length > 2 && "+" + (r.labels.nodes.length - 2)}</small>
             </span>
             <small>{issues ? <><Icon name="chat" /> {r.comments.totalCount}</> : <><span data-state="OPEN">+{r.additions}</span> <span data-state="CLOSED">−{r.deletions}</span></>}
               <time>{ago(Date.parse(r.updatedAt)/1000, Date.now()/1000,language)}</time></small>
-          </button>)}</section>;
-      })}
+          </button>)}
+      </section>
       {more && <button className="secondary" disabled={busy} onClick={() => refresh({ key, more:true })}>{tr ? "Daha fazla göster" : "Show more"}</button>}
     </div>
       {selected && <ReviewPane key={selected.repo + selected.number} target={selected} language={language} close={back} changed={() => refresh({ key,more:false })} />}

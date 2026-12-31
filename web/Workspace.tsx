@@ -361,6 +361,7 @@ export function Workspace({ language, host, languageControl }: {
       } else if (open) {
         toggleSidebar();
       } else if (document.querySelector(":popover-open")) return;
+      else if (inbox.active) inbox.back();
       else if (panel.maximized) panel.maximize(false);
       else if (infoShown && !roomy) setPeek(false);
     }
@@ -679,7 +680,7 @@ export function Workspace({ language, host, languageControl }: {
       document.getElementById("content")?.focus();
     }}>{t.jump}</a>}
     {open && <button className="backdrop" tabIndex={-1} aria-label={t.close} onClick={toggleSidebar} />}
-    {state && !firstRun && <Sidebar recent={recent} clear={() => remember()} search={showSearch} update={updates.button} revision={state.revision} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
+    {state && !firstRun && <Sidebar inbox={inbox.sidebar} browsing={inbox.active} recent={recent} clear={() => remember()} search={showSearch} update={updates.button} revision={state.revision} ref={drawer} language={language} visible={visible} compact={compact} busy={busy}
       rendered={JSON.stringify([state, secondary, beside ? side : undefined].flatMap(view => {
         const last = view?.messages.at(-1);
         return view?.chat && last?.status !== "running" ? [[view.chat, last?.id ?? 0]] : [];
@@ -700,7 +701,7 @@ export function Workspace({ language, host, languageControl }: {
         openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}
         openFile={path => { inbox.close(); openFile({ path }); panel.show("files"); }} />}
     <Conversation value={{ projects: active, start: inbox.start }}><div className="surface" inert={open}>
-      {inbox.render(active, leadControls) || <div className="workspace-content" data-max={panel.maximized}>
+      {inbox.render(active, leadControls, visible && !compact) || <div className="workspace-content" data-max={panel.maximized}>
       <div className="stage-column">
       <header className="bar" data-tauri-drag-region="deep">
         {state && !firstRun ? leadControls : <WindowControls language={language} />}

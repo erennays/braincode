@@ -2,17 +2,6 @@
 .inbox-body { display: flex; flex: 1; min-height: 0; container-type: inline-size; }
 .inbox-list { flex: 1; min-width: 0; overflow: auto; padding: 12px clamp(12px, 3%, 48px) 40px; overflow-wrap: anywhere; }
 .inbox-list > * { max-width: 1120px; margin-inline: auto; }
-.inbox-tools, .inbox-options, .inbox-options :is(form,div) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
-.inbox-tools { margin-bottom: 14px; }
-.inbox-tools input { flex: 1 1 240px; }
-.inbox-tools input, .inbox-options input { margin: 0; }
-.inbox :is(.inbox-tools,.inbox-options) > label { padding-block: 0; }
-.inbox-tools > *, .inbox-options :is(button,input,label) { display: flex; gap: 6px; align-items: center; min-height: 34px; padding: 4px 9px; border: 1px solid var(--edge); border-radius: 8px; max-width: 100%; }
-.inbox-options { padding: 12px; background: var(--panel); border-radius: 10px; margin-bottom: 12px; }
-.inbox-options label, .inbox-tools label { color: var(--muted); }
-.inbox select { color: var(--ink); max-width: 160px; }
-.inbox option { background: var(--panel); }
-.inbox-list h3 { margin: 16px 0 5px; color: var(--muted); font-size: 13px; }
 .inbox-row { display: grid; width: 100%; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px; padding: 10px 6px; text-align: left; color: var(--ink); content-visibility: auto; contain-intrinsic-size: auto 62px; }
 .inbox-row > small { text-align: right; }
 .inbox-row .icon { display: inline-block; vertical-align: middle; }
@@ -23,3 +12,39 @@
 .inbox :is([data-state=OPEN],[data-state=SUCCESS]) { color: color-mix(in srgb, #19b376 78%, var(--ink)); }
 .inbox [data-state=MERGED] { color: #a278e5; }
 .inbox-row[aria-current=true] { background: var(--selected); }
+.inbox-back { flex: 1; gap: 8px; padding: 0 10px; }
+.inbox .bar h2 { font-size: 14px; font-weight: 550; }
+.inbox-list { container-type: inline-size; }
+.inbox-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 10px 13px; font-size: 13px; }
+.inbox-tools > label, .inbox-tools .menu-trigger, .inbox-tools > button {
+  display: flex; gap: 6px; align-items: center; min-height: 34px; padding: 4px 9px;
+  border: 1px solid var(--edge); border-radius: 8px; max-width: 100%; background: var(--panel);
+}
+.inbox-tools > label { flex: 1; min-width: 0; color: var(--muted); }
+.inbox-tools > label:focus-within { outline: 2px solid var(--accent); }
+.inbox-tools > label input { border: none; margin: 0; padding: 0; outline: none; box-shadow: none; min-width: 0; background: transparent; }
+.inbox-tools .icon { width: 15px; flex: none; }
+.inbox-tools .menu-trigger[aria-expanded=true] { background: var(--hover); }
+.inbox-tools > div { max-width: 185px; }
+.inbox-tools .card-menu > button > .icon:last-child:not(:first-child) { margin-left: auto; }
+.filter-columns { display: flex; gap: 8px; }
+.filter-columns > div { flex: 1; min-width: 0; }
+.filter-columns button { width: 100%; text-align: left; padding: 5px 7px; gap: 7px; }
+.filter-columns [aria-expanded=true] { background: var(--hover); }
+.filter-columns small { margin-left: auto; max-width: 45%; }
+.filter-values { border-left: 1px solid var(--line); padding-left: 6px; }
+.filter-values .icon:last-child { margin-left: auto; }
+.save-view { display: flex; align-items: center; gap: 6px; padding-inline: 6px; }
+.save-view input { min-width: 0; }
+.inbox-caption { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.inbox-empty svg { display: block; margin-inline: auto; }
+.inbox-empty svg, .inbox-empty p { color: var(--muted); }
+.inbox-empty p { max-width: 280px; margin: 8px auto 18px; }
+.inbox-empty h2 { font-size: 18px; margin: 15px auto 8px; }
+.inbox-empty button { gap: 7px; }
+.inbox-loading i { display: block; height: 38px; margin-bottom: 10px; border-radius: 8px; background: var(--panel); }
+@container (width < 900px) { .inbox-tools > label { flex-basis: 100%; } }
+@media (max-width: 720px) {
+  .filter-columns:has(.filter-values) > :first-child { display: none; }
+  .filter-values { border: none; padding: 0; }
+}

@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Pull requests and Issues
+
+The two pages share a toolbar, local sorting, repository selection and validated device views. Only the state filter changes the requested list. Sidebar Back closes a review before leaving the inbox. WebKitGTK uses fixture responses for GitHub. Live reviews and writes remain unverified.
+
 ## Project menu and sources
 
 Filtering is device-local and leaves the open conversation in place. The badge reports pending questions or approvals elsewhere. Add project chooses a source before opening the form. Only the new-project source requests Git initialization in a freshly created folder. First-run setup keeps its existing behavior. GitHub shorthand validation is covered without external access. Live clones remain unverified.

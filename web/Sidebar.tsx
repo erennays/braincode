@@ -30,6 +30,7 @@ function storedFolds() {
 }
 
 type Props = {
+  inbox: React.ReactNode; browsing: boolean;
   recent: string[]; search: (text: string) => void; clear: () => void; update: React.ReactNode;
   ref: Ref<HTMLElement>;
   language: Language;
@@ -185,11 +186,14 @@ export function Sidebar(props: Props) {
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}
     </nav>
     <div className="side-bottom">
-      <button className="square settings" title={withKeys(t.settings, "settings")} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>
+      {!props.browsing && <button className="square settings" title={withKeys(t.settings, "settings")} aria-label={t.settings} onClick={() => settings()}><Icon name="gear" /></button>}
+      {props.inbox}
+      {!props.browsing && <>
       <button className="square" title={t.usage} aria-label={t.usage} onClick={() => show("usage")}><Icon name="meter" /></button>
       <button className="square automations" title={t.automation} aria-label={t.automation} onClick={() => settings("automation")}><Icon name="clock" /></button>
       <button className="square archives" title={t.archives} aria-label={t.archives} onClick={() => settings("archive")}><Icon name="archive" /></button>
       <button className="square workspace-refresh" title={t.refresh} aria-label={t.refresh} disabled={busy} onClick={props.refresh}><Icon name="refresh" /></button>
+      </>}
       {props.update}
     </div>
   </aside></>;

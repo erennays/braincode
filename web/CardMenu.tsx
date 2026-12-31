@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { stepFocus } from "./ActionMenu";
 import { Icon } from "./Icon";
 
-export function CardMenu({ label, main, more, icon, children }: {
-  icon?: "recent" | "update"; label: string; main?: ReactNode; more?: boolean; children: ReactNode;
+export function CardMenu({ label, main, more, icon, trigger, children }: {
+  trigger?: ReactNode; icon?: "recent" | "update"; label: string; main?: ReactNode; more?: boolean; children: ReactNode;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -13,12 +13,12 @@ export function CardMenu({ label, main, more, icon, children }: {
     const box = menu.current!, arrow = anchor.current!, row = arrow.parentElement!;
     const place = () => {
       const rect = row.getBoundingClientRect();
-      const width = icon === "update" ? 310 : Math.max(icon ? 205 : 0, rect.width);
+      const width = trigger ? (innerWidth > 720 && box.querySelector(".filter-values") ? 500 : 260) : icon === "update" ? 310 : Math.max(icon ? 205 : 0, rect.width);
       const below = innerHeight - rect.bottom - 12;
       const above = rect.top - 12;
       const up = below < Math.min(320, box.scrollHeight) && above > below;
       Object.assign(box.style, {
-        width: width + "px", left: Math.max(6, Math.min(rect.right - width, innerWidth - width - 6)) + "px",
+        width: width + "px", left: Math.max(6, Math.min(trigger ? rect.left : rect.right - width, innerWidth - width - 6)) + "px",
         top: up ? "auto" : rect.bottom + 4 + "px", bottom: up ? innerHeight - rect.top + 4 + "px" : "auto",
         maxHeight: Math.min(360, up ? above : below) + "px",
       });
@@ -29,8 +29,10 @@ export function CardMenu({ label, main, more, icon, children }: {
     const observer = new ResizeObserver(place);
     observer.observe(row);
     observer.observe(box);
+    const content = new MutationObserver(place);
+    content.observe(box, { childList: true, subtree: true });
     window.addEventListener("resize", place);
-    const card = row.closest(".info-card");
+    const card = row.closest(".info-card,.inbox-list");
     const outside = (event: Event) => {
       if (!row.contains(event.target as Node)) show(false);
     };
@@ -40,24 +42,25 @@ export function CardMenu({ label, main, more, icon, children }: {
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", outside, true);
+      content.disconnect();
       observer.disconnect();
       window.removeEventListener("resize", place);
       card?.removeEventListener("scroll", place);
     };
-  }, [open, icon]);
+  }, [open, icon, !!trigger]);
   function close() {
     show(false);
     anchor.current?.focus({ preventScroll: true });
   }
   return <>
     {main && <button aria-expanded={open} onClick={() => show(!open)}>{main}</button>}
-    <button ref={anchor} className="square" title={label} aria-label={label} aria-expanded={open}
+    <button ref={anchor} className={trigger ? "menu-trigger" : "square"} title={label} aria-label={label} aria-expanded={open}
       onKeyDown={e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); show(true); } }}
-      onClick={() => show(!open)}><Icon name={icon ?? (more ? "more" : "down")} /></button>
+      onClick={() => show(!open)}>{trigger ?? <Icon name={icon ?? (more ? "more" : "down")} />}</button>
     {open && <div ref={menu} className="card-menu" popover="manual" tabIndex={-1} aria-label={label}
       onClick={e => { if (!(e.target as Element).closest("[data-stay]") && (e.target as Element).closest("button:enabled, a[href]")) close(); }}
       onKeyDown={e => {
-        if (e.key === "Escape") { e.preventDefault(); close(); }
+        if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); }
         else if (!(e.target instanceof HTMLInputElement && ["Home", "End"].includes(e.key))) stepFocus(e, e.currentTarget);
       }}>{children}</div>}
   </>;
