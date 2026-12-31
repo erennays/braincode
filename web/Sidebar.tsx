@@ -119,7 +119,7 @@ export function Sidebar(props: Props) {
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
           {all.some(c => !(open && visible.includes(c)) && ["approval", "question"].includes(activity[c.id]?.status)) && <QuestionBadge language={language} />}
-          {p.shared && <span title={t.badge} aria-label={t.badge} role="img"><Icon name="folder" /></span>}
+          {p.shared && <span className="shared-mark" title={t.badge} aria-label={t.badge} role="img"><Icon name="layers" /></span>}
           {p.pinned && <Icon name="pin" />}
           {!!all.length && <small>{all.length}</small>}
         </button>

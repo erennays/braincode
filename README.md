@@ -408,7 +408,7 @@ The change list omits submodules and displays renames as separate deletions and 
 
 ### GitHub pull requests and issues
 
-Open **Pull requests** or **Issues** from the bottom of the sidebar, the information card or the command palette to browse active projects together. Projects sharing a GitHub origin share one list. Search the loaded pages by title, number, @author or `label:"good first issue"`. Use Source to narrow the loaded results to one repository. Save named views, including their source, on this device. Back closes the review first, then the page. Refresh checks all repositories again. **Show more** loads up to 50 more items per repository.
+Open **Pull requests** or **Issues** from the information card or the command palette to browse active projects together. Projects sharing a GitHub origin share one list. Search the loaded pages by title, number, @author or `label:"good first issue"`. Use Source to narrow the loaded results to one repository. Save named views, including their source, on this device. Back closes the review first, then the page. Refresh checks all repositories again. **Show more** loads up to 50 more items per repository.
 
 Under **Actions**, preview the repository, item and message before posting a comment, submitting a review, closing or reopening. Merge requires a second confirmation. The host rechecks the head and allowed method. If the outcome is uncertain, refresh and verify it on GitHub before taking any new action. Draft comments stay on this device.
 

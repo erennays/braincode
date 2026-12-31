@@ -50,6 +50,9 @@ aside .fold .icon { width: 12px; transition: transform .15s; }
 .project-name { flex: 1; gap: 9px; font-size: 13px; font-weight: 520; text-align: left; }
 .project-name small { font-size: 11px; font-weight: 400; }
 aside .project-name > .icon { width: 12px; color: var(--muted); }
+.project-name > .truncate { flex: 1; }
+aside .shared-mark { display: flex; color: var(--muted); }
+aside .shared-mark .icon { width: 14px; }
 .chat-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .chat-list button { width: 100%; padding: 4px 10px 4px 36px; min-height: 36px; gap: 8px; font-size: 14px; font-weight: 500; text-align: left; color: var(--quiet); }
 .chat-list button[aria-current=true] { background: var(--selected); color: var(--ink); }
@@ -58,7 +61,6 @@ aside .project-name > .icon { width: 12px; color: var(--muted); }
 .chat-list .show-more { color: var(--muted); font-size: 12px; }
 aside .hidden-projects { margin-block: 8px; padding: 5px 9px; font-size: 12px; color: var(--muted); }
 .side-bottom { display: flex; gap: 2px; padding: 6px 0 max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-.side-bottom button[hidden] { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .project-row:not(:hover, :focus-within) .add-chat { opacity: 0; }
 }
@@ -210,7 +212,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .author time { flex: none; }
 :is(.info-toggle, .terminal-toggle, .panel-toggle)[aria-expanded=true] { background: var(--selected); color: var(--ink); }
 .info-card {
-  position: absolute; right: 12px; top: 10px; z-index: 2; width: min(280px, calc(100% - 24px)); padding: 8px;
+  position: absolute; right: 22px; top: 10px; z-index: 2; width: min(280px, calc(100% - 34px)); padding: 8px;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 13px; box-shadow: 0 10px 30px #0005;
 }
 .info-card > button, .info-card > div { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 9px; color: var(--quiet); }
@@ -450,9 +452,9 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .workspace-content { display: flex; flex: 1; min-height: 0; }
 .workspace-content main { min-width: 0; }
 .stage { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
-/* Room for the card. Whatever scrolls still reaches the window edge, so its scrollbar stays there. */
-.stage[data-roomy=true]:has(> .info-card) main { padding-right: 296px; }
-.stage[data-roomy=true]:has(> .info-card) .chat-deck > :last-child { --card: 296px; }
+/* Room for the card, which stays clear of the scrollbar. Whatever scrolls still reaches the window edge, so its scrollbar stays there. */
+.stage[data-roomy=true]:has(> .info-card) main { padding-right: 306px; }
+.stage[data-roomy=true]:has(> .info-card) .chat-deck > :last-child { --card: 306px; }
 .crumbs > .chat-title { flex-shrink: 1; max-width: none; min-width: 0; width: auto; color: var(--ink); font-weight: 500; justify-content: start; }
 .line-count { display: flex; gap: 6px; font-variant-numeric: tabular-nums; }
 .line-count [data-kind="+"] { color: light-dark(#12603d, #3ecf8e); }

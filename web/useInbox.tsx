@@ -32,10 +32,7 @@ export function useInbox(language: Language, hideDrawer: () => void, run: Run) {
     return ok;
   }
   return { commands, close, start, back,
-    sidebar: <>{commands.map(({ id, name, run }, index) =>
-      <button key={id} className="square" title={name} aria-label={name} hidden={page !== undefined} aria-current={page === index ? "page" : undefined} onClick={run}>
-        <Icon name={index ? "issue" : "pull"} /></button>)}
-      {page !== undefined && <button className="inbox-back" onClick={back}><Icon name="back" />{language === "tr" ? "Geri" : "Back"}</button>}</>,
+    sidebar: page !== undefined && <button className="inbox-back" onClick={back}><Icon name="back" />{language === "tr" ? "Geri" : "Back"}</button>,
     active: page !== undefined,
     buttons: commands.map(({ id, name, run }) => <button key={id} onClick={run}>
       <Icon name={id === "issues" ? "issue" : "pull"} />{name}</button>),
