@@ -282,6 +282,8 @@ On Linux, the owner's information card lists localhost listeners belonging to th
 
 ## Command palette and shortcuts
 
+Use Alt+N or the pen beside Search to choose a project for a new conversation. Enter chooses the first match. Ctrl+Alt+N starts without a project. In the desktop picker Ctrl+1 through Ctrl+9 choose a project. On macOS use Command instead of Ctrl. A conversation is saved only after the first message.
+
 Press Ctrl+K to search actions, conversations, projects, settings and saved messages in one place. Choose a result with the arrow keys and Enter. Selecting a message jumps to the matching text. Message results show the latest 40 matches.
 
 After you open a search result, the clock beside Search recalls up to eight queries saved on this device. Use Clear search history in that menu to remove them. Commands and file searches are excluded.

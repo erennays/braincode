@@ -171,7 +171,7 @@ export function Sidebar(props: Props) {
       </CardMenu>}
       </div>
       <ProjectMenu {...props.projectMenu} language={language} accents={accents} busy={busy} show={show} />
-      <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy || !projects.length} onClick={() => props.newChat()}><Icon name="compose" /></button>
+      <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
     <div className="side-heading">
       <button className="project-index" onClick={() => select(null)}>{t.projects}</button>

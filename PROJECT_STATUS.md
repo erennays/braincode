@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Project picker for new conversations
+
+The global new conversation actions open a local picker in the palette. Named project actions keep their direct path. The new shortcut is added when loading older device bindings unless it conflicts with an existing binding. WebKitGTK fixtures cover desktop and narrow widths. Native OS shortcut interception is unverified.
+
 ## Sidebar search and updates
 
 Recent searches are saved only on result selection. Startup checks default on unless explicitly disabled and repeat every six hours in the owner workspace. Automatic failures are silent. The update menu reuses the installer checks. WebKitGTK fixtures intercept GitHub with a simulated release. Real downloads and installation remain unverified.

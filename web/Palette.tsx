@@ -1,9 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ProjectBadge } from "./Badge";
+import { isDesktop } from "./WindowControls";
+import { standalone } from "./standalone";
+import { pickerProjects } from "./pickerProjects";
+import type { Color } from "./projectColors";
 import { ago } from "./ago";
 import { Icon } from "./Icon";
 import type { Language } from "./language";
 import { fold, searchSettings, sections, settings, type Setting } from "./settingsIndex";
-import { keysOf, shortcutOf, type Shortcut } from "./shortcuts";
+import { displayKeys, keysOf, shortcutOf, type Shortcut } from "./shortcuts";
 import { post, searchMessages, type Chat, type MessageHit, type Project } from "./workspaceApi";
 import "./palette.css";
 
@@ -21,10 +26,11 @@ const copy = {
 };
 
 export type Command = { id: string; name: string; words?: string; keys?: Shortcut; run: () => void };
-type Item = { id: string; label: ReactNode; detail?: string; keys?: string; run: () => void };
+type Item = { number?: number; id: string; label: ReactNode; detail?: string; keys?: string; run: () => void };
 type Found = { files: boolean; query: string } & ({ items: Item[]; more: boolean } | { failed: true });
 
 export type PaletteProps = {
+  picker: boolean; accents: Record<number, Color>; newChat: (id: number) => void; add: () => void; back: () => void;
   initial: string; remember: (query: string) => void;
   language: Language; files: boolean; commands: Command[]; chats: Chat[]; projects: Project[]; project?: Project; current?: number;
   close: () => void; setFiles: (on: boolean) => void;
@@ -33,8 +39,10 @@ export type PaletteProps = {
 };
 
 export function Palette(props: PaletteProps) {
-  const { language, files, commands, chats, projects, project, close } = props;
+  const { language, picker, files, commands, chats, projects, project, close } = props;
   const t = copy[language];
+  const tr = language === "tr";
+  const back = tr ? "Geri" : "Back";
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState(props.initial);
@@ -48,10 +56,11 @@ export function Palette(props: PaletteProps) {
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
+    element.querySelector("input")?.focus();
     return () => element.close();
   }, []);
   useEffect(() => {
-    if (!needle || (files && !project)) return;
+    if (picker || !needle || (files && !project)) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -71,7 +80,7 @@ export function Palette(props: PaletteProps) {
       } catch { if (!controller.signal.aborted) setFound({ files, query: needle, failed: true }); }
     }, files ? 120 : 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [needle, files, language]);
+  }, [needle, files, language, picker]);
 
   /** Names that start with the typed text come first. */
   function pick<T>(items: T[], name: (item: T) => string, extra: (item: T) => string = () => "") {
@@ -89,7 +98,29 @@ export function Palette(props: PaletteProps) {
   const remote = found?.query === needle && found.files === files ? found : undefined;
   const results = remote && "items" in remote ? remote.items : [];
   const groups: { name: string; items: Item[] }[] = [];
-  if (files) groups.push({ name: t.files, items: needle ? results : [] });
+  if (picker) {
+    let number = 0;
+    const rows = pickerProjects(projects, project?.id, query, language).map((p): Item => {
+      const empty = p.id === standalone;
+      if (!empty) number++;
+      return {
+        id: "project-" + p.id, number: !empty && number <= 9 && isDesktop() ? number : undefined,
+        keys: empty ? "standalone" : undefined,
+        label: <span className="picker-item">
+          {empty ? <Icon name="chat" /> : <ProjectBadge id={p.id} name={p.name} color={props.accents[p.id]} />}
+          <span className="truncate">{p.name}
+            {!empty && <small className="truncate">{p.id === project?.id && (tr ? "Geçerli · " : "Current · ")}{p.folder}</small>}
+          </span>
+          {p.pinned && <Icon name="pin" />}
+        </span>, run: () => props.newChat(p.id),
+      };
+    });
+    const add = tr ? "Proje ekle" : "Add project";
+    if (!projects.some(p => !p.archived && p.id !== standalone) && fold(add).includes(fold(needle))) {
+      rows.push({ id: "add", label: <span className="picker-item"><Icon name="add" />{add}</span>, run: props.add });
+    }
+    groups.push({ name: t.projects, items: rows });
+  } else if (files) groups.push({ name: t.files, items: needle ? results : [] });
   else {
     const actions = { name: t.actions, items: pick(commands, item => item.name, item => item.words ?? "").map(item => ({ ...item, keys: item.keys ?? item.id, label: item.name })) };
     const recent = [...chats].sort((a, b) => b.activity - a.activity || b.id - a.id);
@@ -109,23 +140,36 @@ export function Palette(props: PaletteProps) {
 
   function run(item?: Item) {
     if (!item) return;
-    if (!files && !item.keys && needle.length >= 2) props.remember(needle);
+    if (!picker && !files && !item.keys && needle.length >= 2) props.remember(needle);
     close();
     // Closing gives the focus back first, so an action can move it afterwards.
     setTimeout(item.run);
   }
+  function goBack() {
+    setQuery("");
+    move(0);
+    props.back();
+    dialog.current?.querySelector("input")?.focus();
+  }
   let index = -1;
-  return <dialog className="palette" ref={dialog} aria-label={files ? t.files : t.title}
+  return <dialog className={picker ? "palette project-picker" : "palette"} ref={dialog} aria-label={files ? t.files : t.title}
     onCancel={event => { event.preventDefault(); close(); }} onClose={close}
     onPointerDown={event => { if (event.target === dialog.current) close(); }}>
     <div className="palette-box">
-      <div className="palette-input"><Icon name={files ? "file" : "search"} />
+      <div className="palette-input">{picker ? <button className="square" aria-label={back} onClick={goBack}><Icon name="left" /></button> : <Icon name={files ? "file" : "search"} />}
         <input role="combobox" aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={items[active] && id + items[active].id}
-          autoFocus autoComplete="off" spellCheck={false} maxLength={files ? 128 : 256} value={query} placeholder={files ? t.file : t.find} aria-label={files ? t.file : t.find}
+          autoFocus autoComplete="off" spellCheck={false} maxLength={files ? 128 : 256} value={query} placeholder={picker ? (tr ? "Ara…" : "Search…") : files ? t.file : t.find} aria-label={files ? t.file : t.find}
           onChange={event => { setQuery(event.target.value); move(0); }}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return;
             const shortcut = shortcutOf(event);
+            if (picker && event.key === "Backspace" && !query) { event.preventDefault(); goBack(); return; }
+            if (picker && shortcut === "standalone") { event.preventDefault(); close(); setTimeout(() => props.newChat(standalone)); return; }
+            if (picker && isDesktop() && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-9]$/.test(event.key)) {
+              event.preventDefault();
+              run(items.find(item => item.number === Number(event.key)));
+              return;
+            }
             const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
             if (shortcut === "palette" || shortcut === "file") {
               event.preventDefault();
@@ -149,16 +193,20 @@ export function Palette(props: PaletteProps) {
               onPointerMove={() => { if (place !== active) move(place); }} onClick={() => run(item)}>
               <span className="truncate">{item.label}</span>
               {item.detail && <small className="truncate">{item.detail}</small>}
+              {item.number && <kbd>{displayKeys("Mod " + item.number)}</kbd>}
               {item.keys && keysOf(item.keys) && <kbd>{keysOf(item.keys)}</kbd>}
             </div>;
           })}
         </div>)}
         {files && !needle ? <p>{t.hint} <bdi dir="ltr">{project?.folder}</bdi></p>
-          : needle && !remote ? <p role="status">{t.loading}</p>
+          : !picker && needle && !remote ? <p role="status">{t.loading}</p>
           : remote && "failed" in remote ? <p role="alert">{t.failed}</p>
           : !items.length ? <p role="status">{t.none}</p>
           : remote && "more" in remote && remote.more && <p>{t.limited}</p>}
       </div>
+      {picker && <footer><span><kbd>↑</kbd> <kbd>↓</kbd> {tr ? "Gezin" : "Move"}</span>
+        <span><kbd>Enter</kbd> {tr ? "Seç" : "Select"}</span><span><kbd>Backspace</kbd> {back}</span>
+        <span><kbd>Esc</kbd> {tr ? "Kapat" : "Close"}</span></footer>}
     </div>
   </dialog>;
 }

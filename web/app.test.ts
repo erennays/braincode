@@ -547,3 +547,24 @@ test("the sidebar update action needs a known newer release", () => {
   expect(updateVersion(true, "current")).toBeUndefined();
   expect(updateVersion(true, "failed")).toBeUndefined();
 });
+
+import { pickerProjects } from "./pickerProjects";
+
+test("project picker puts the current project before standalone and pinned rows, filtering paths too", () => {
+  const projects = [1,2,3,4].map(id => ({ id, name: "App " + id, folder: "/work/" + id, shared: false, archived: id === 4, pinned: id === 3 }));
+  const ids = (current?: number, query = "") => pickerProjects(projects, current, query, "en").map(p => p.id);
+  expect(ids(2)).toEqual([2, -1, 3, 1]);
+  expect(ids()).toEqual([-1, 3, 1, 2]);
+  expect(ids(2, "APP work/1")).toEqual([1]);
+  expect(ids(2, "absent")).toEqual([]);
+  expect(pickerProjects([], undefined, "", "tr")[0].name).toBe("Proje yok");
+});
+
+test("earlier shortcuts gain standalone unless the key is already assigned", () => {
+  const custom = { id: "palette", keys: "Mod Y", when: "always" };
+  const upgraded = parseBindings({ version: 2, rows: [custom] });
+  expect(upgraded).toContainEqual(custom);
+  expect(upgraded).toContainEqual({ id: "standalone", keys: "Mod Alt N", when: "outside" });
+  expect(parseBindings({ version: 1, rows: [{ ...custom, keys: "Mod Alt N" }] }).some(b => b.id === "standalone")).toBe(false);
+  expect(parseBindings({ version: 3, rows: [] })).toEqual([]);
+});

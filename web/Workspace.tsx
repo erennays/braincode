@@ -93,7 +93,7 @@ export function Workspace({ language, host, languageControl }: {
   const [error, setError] = useState<Error>();
   const [modal, setModal] = useState<Dialog>();
   const [section, aimSettings] = useState<{ section?: Section; setting?: Setting }>({});
-  const [palette, showPalette] = useState<"all" | "files">();
+  const [palette, showPalette] = useState<"all" | "files" | "projects">();
   /** Counts requests to search the open conversation. Zero closes the bar. */
   const [asks, ask] = useState(0);
   const [fileTarget, openFile] = useState<{ path: string }>();
@@ -342,7 +342,7 @@ export function Workspace({ language, host, languageControl }: {
     };
   }, []);
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || !state || (firstRun && shortcutOf(event) !== "palette") || modal || palette || document.querySelector("dialog[open]")) return;
+    if (event.defaultPrevented || !state || (firstRun && !["palette", "newChat", "standalone"].includes(String(shortcutOf(event)))) || modal || palette || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") {
       if (menu.current?.open) {
         hideMenu();
@@ -539,7 +539,7 @@ export function Workspace({ language, host, languageControl }: {
       if (project && hasFolder && editor) openEditor(project, editor).catch(() => setError(new Error("editor")));
     },
     palette: showSearch, file: () => { if (!busy) showPalette("files"); }, find: () => { if (panel.maximized) panel.maximize(false); ask(asks + 1); },
-    newChat: () => newChat(), sidebar: () => toggleSidebar(), panel: () => { if (project && hasFolder) panel.toggle(); }, terminal: () => toggleTerminal(),
+    newChat: () => { if (!busy) showPalette("projects"); }, standalone: () => newChat(standalone), sidebar: () => toggleSidebar(), panel: () => { if (project && hasFolder) panel.toggle(); }, terminal: () => toggleTerminal(),
     maximize: () => { if (panel.open) panel.maximize(!panel.maximized); },
     previous: () => neighbor(-1), next: () => neighbor(1), back: () => travel(-1), forward: () => travel(1),
     model: () => toComposer(".model-button", element => element.click()), composer: () => toComposer(".composer textarea", element => element.focus()),
@@ -588,8 +588,8 @@ export function Workspace({ language, host, languageControl }: {
     const turkish = language === "tr";
     const light = document.documentElement.dataset.scheme === "light";
     return [
-      ...inbox.commands, { id: "standalone", name: t.standalone, words: "new conversation sohbet", run: () => newChat(standalone) },
-      ...(sidebarProjects.length ? [{ id: "new", name: label.newChat, words: "new conversation", keys: "newChat" as const, run: commands.newChat }] : []),
+      ...inbox.commands, { id: "standalone", name: t.standalone, words: "new conversation sohbet", keys: "standalone", run: commands.standalone },
+      { id: "new", name: label.newChat, words: "new conversation", keys: "newChat", run: commands.newChat },
       ...(project && hasFolder ? [
         { id: "file", name: label.file, words: "find file dosya ara", keys: "file" as const, run: commands.file },
         { id: "terminal", name: drawerOpen ? (turkish ? "Terminali kapat" : "Close terminal") : turkish ? "Terminali aç" : "Open terminal", words: "shell console komut", keys: "terminal" as const, run: commands.terminal },
@@ -675,11 +675,12 @@ export function Workspace({ language, host, languageControl }: {
       projectMenu={{ projects: groups, selected, choose: filterProject, edit: id => void select(id).then(ok => { if (ok) setModal("edit"); }),
         pin: p => void elsewhere({ project: p.id, chat: null }, { type: "pin", value: !p.pinned }) }} chats={activeChats}
       current={{ project: project?.id, chat: chat?.id }} filter={filter} clearFilter={() => filterBy(undefined)}
-      accents={accents} labels={tags.labels} travel={travel} newChat={newChat} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
+      accents={accents} labels={tags.labels} travel={travel} newChat={id => id === undefined ? commands.newChat() : newChat(id)} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
       alerts={appearance.settings.alerts} open={[state, secondary, beside ? side : undefined].flatMap(view => view?.chat ? [view.chat] : [])}
       menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
-    {palette && state && <Palette initial={palette === "files" ? "" : initial} remember={remember} language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
+    {palette && state && <Palette picker={palette === "projects"} accents={accents} newChat={newChat} add={() => setModal("add")} back={() => showSearch()}
+        initial={palette === "all" ? initial : ""} remember={remember} language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
         close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
         openHit={hit => { inbox.close(); void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit); }}
         openSetting={key => { aimSettings({ section: settings[key].in, setting: key }); setModal("settings"); }}
