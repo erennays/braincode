@@ -38,7 +38,7 @@ export type Action =
   | { type: "objective"; text: string | null; paused: boolean }
   | { type: "moveChat"; bulk?: boolean; destination: number; keep: boolean }
   | { type: "load" | "removeChat" | "removeProject" }
-  | { type: "add"; name: string; folder: string | null; shared: boolean }
+  | { type: "add"; init?: boolean; name: string; folder: string | null; shared: boolean }
   | { type: "edit"; name: string; folder: string; shared: boolean }
   | { type: "root"; folder: string | null }
   | { type: "archiveChat" | "archiveProject" | "pin" | "pinChat" | "completionException"; value: boolean }

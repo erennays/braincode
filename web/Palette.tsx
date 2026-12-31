@@ -25,12 +25,21 @@ const copy = {
   },
 };
 
+export const sources = [
+  { id: "createProject", icon: "add", en: ["New project", "Start a new Git repository from a name"], tr: ["Yeni proje", "Bir adla yeni bir Git reposu oluştur"] },
+  { id: "add", icon: "folder", en: ["Local folder", "Choose a folder on disk"], tr: ["Yerel klasör", "Diskten bir klasör seç"] },
+  { id: "group", icon: "layers", en: ["New conversation group (shared folder)", "Keep separate conversations in an existing folder"], tr: ["Yeni sohbet grubu (paylaşımlı klasör)", "Mevcut bir klasörde ayrı bir sohbet grubu oluştur"] },
+  { id: "url", icon: "link", en: ["Git URL", "Clone a remote address"], tr: ["Git URL’si", "Uzak bir adresten klonla"] },
+  { id: "github", icon: "branch", en: ["GitHub repository", "Clone from owner/repo"], tr: ["GitHub reposu", "owner/repo ile klonla"] },
+] as const;
+export type Source = typeof sources[number]["id"];
+
 export type Command = { id: string; name: string; words?: string; keys?: Shortcut; run: () => void };
 type Item = { number?: number; id: string; label: ReactNode; detail?: string; keys?: string; run: () => void };
 type Found = { files: boolean; query: string } & ({ items: Item[]; more: boolean } | { failed: true });
 
 export type PaletteProps = {
-  picker: boolean; accents: Record<number, Color>; newChat: (id: number) => void; add: () => void; back: () => void;
+  sourcesMode: boolean; source: (value: Source) => void; picker: boolean; accents: Record<number, Color>; newChat: (id: number) => void; add: () => void; back: () => void;
   initial: string; remember: (query: string) => void;
   language: Language; files: boolean; commands: Command[]; chats: Chat[]; projects: Project[]; project?: Project; current?: number;
   close: () => void; setFiles: (on: boolean) => void;
@@ -39,7 +48,8 @@ export type PaletteProps = {
 };
 
 export function Palette(props: PaletteProps) {
-  const { language, picker, files, commands, chats, projects, project, close } = props;
+  const { language, sourcesMode, files, commands, chats, projects, project, close } = props;
+  const picker = props.picker || sourcesMode;
   const t = copy[language];
   const tr = language === "tr";
   const back = tr ? "Geri" : "Back";
@@ -98,7 +108,12 @@ export function Palette(props: PaletteProps) {
   const remote = found?.query === needle && found.files === files ? found : undefined;
   const results = remote && "items" in remote ? remote.items : [];
   const groups: { name: string; items: Item[] }[] = [];
-  if (picker) {
+  if (sourcesMode) {
+    groups.push({ name: tr ? "Kaynaklar" : "Sources", items: pick([...sources], s => s[language][0], s => s[language][1]).map(s => ({
+      id: s.id, label: <span className="picker-item"><Icon name={s.icon} /><span className="truncate">{s[language][0]}
+        <small className="truncate">{s[language][1]}</small></span></span>, run: () => props.source(s.id),
+    })) });
+  } else if (picker) {
     let number = 0;
     const rows = pickerProjects(projects, project?.id, query, language).map((p): Item => {
       const empty = p.id === standalone;
@@ -164,8 +179,8 @@ export function Palette(props: PaletteProps) {
             if (event.nativeEvent.isComposing) return;
             const shortcut = shortcutOf(event);
             if (picker && event.key === "Backspace" && !query) { event.preventDefault(); goBack(); return; }
-            if (picker && shortcut === "standalone") { event.preventDefault(); close(); setTimeout(() => props.newChat(standalone)); return; }
-            if (picker && isDesktop() && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-9]$/.test(event.key)) {
+            if (props.picker && shortcut === "standalone") { event.preventDefault(); close(); setTimeout(() => props.newChat(standalone)); return; }
+            if (props.picker && isDesktop() && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-9]$/.test(event.key)) {
               event.preventDefault();
               run(items.find(item => item.number === Number(event.key)));
               return;

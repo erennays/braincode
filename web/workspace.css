@@ -504,7 +504,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .welcome .row .standalone { color: var(--accent); white-space: normal; }
 
 #project-menu {
-  margin: 0; width: min(290px, 96vw); color: var(--ink); background: var(--panel);
+  inset: auto; margin: 0; height: auto; max-height: calc(100dvh - 108px); overflow: auto; width: min(290px, calc(100vw - 16px)); color: var(--ink); background: var(--panel);
   border: 1px solid var(--edge); border-radius: 9px; box-shadow: 0 12px 36px #0004; padding: 4px;
 }
 #project-menu label { display: flex; align-items: center; gap: 6px; margin: 0 8px 4px; border-bottom: 1px solid var(--line); color: var(--muted); }
@@ -515,12 +515,16 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .project-options button { padding: 0 6px; min-height: 32px; color: var(--muted); }
 .project-options [data-choice] { flex: 1; color: var(--ink); gap: 8px; justify-content: start; min-width: 0; padding-inline: 8px; }
 .project-options > button { width: 100%; }
-.project-options [aria-pressed=true] svg:last-child { color: var(--accent); margin-left: auto; }
+.project-options > div:has([data-choice][aria-pressed=true]), .project-options > [aria-pressed=true] { background: var(--hover); }
+#project-menu label:focus-within { border-color: var(--accent); }
+.menu-badge, .add-project { position: relative; }
+.menu-badge { display: flex; }
+.menu-badge .icon:nth-child(2), .add-project small { position: absolute; bottom: -4px; right: -4px; width: 12px; height: 12px; padding: 1px; border-radius: 50%; color: white; background: var(--primary); }
+.add-project small { width: auto; min-width: 15px; height: 15px; bottom: 0; right: 0; line-height: 13px; font-size: 10px; }
 .project-options .badge { width: 16px; height: 16px; font-size: 8px; }
 @media (hover:hover) {
-  .project-options > div:not(:hover,:focus-within) button:not([data-choice],[aria-pressed=true]) { opacity: 0; }
+  .project-options > div:not(:hover,:focus-within) button:not([data-choice]) { opacity: 0; }
 }
-.project-filter { flex: none; margin: 2px 8px; justify-content: space-between; padding: 5px 8px; background: var(--hover); }
 .group-dialog { width: min(94vw, 512px); padding: 20px 24px 0; border-radius: 16px; }
 .group-dialog h2 { font-size: 20px; }
 .group-dialog > .row:first-child { margin-bottom: 4px; }

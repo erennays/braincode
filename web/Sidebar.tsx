@@ -110,10 +110,10 @@ export function Sidebar(props: Props) {
     const matching = filter && p.id === current.project ? all.filter(chat => labels[chat.id]?.includes(filter)) : all;
     const whole = expanded.has(p.id);
     const visible = matching.filter((chat, i) => whole || chat.pinned || i < limit || chat.id === current.chat || pending.includes(chat.id));
-    const open = !folded.has(p.id);
+    const open = props.projectMenu.selected?.id === p.id || !folded.has(p.id);
     return <div key={p.id} className="project-group">
       <div className="project-row">
-        <button className="fold" aria-expanded={open} aria-label={p.name + " · " + t.chats} onClick={() => fold(p.id)}><Icon name="right" /></button>
+        {!props.projectMenu.selected && <button className="fold" aria-expanded={open} aria-label={p.name + " · " + t.chats} onClick={() => fold(p.id)}><Icon name="right" /></button>}
         <button className="project-name" title={p.folder} aria-current={p.id === current.project && !current.chat} onClick={() => select(p.id)}>
           <ProjectBadge id={p.id} name={p.name} color={accents[p.id]} />
           <span className="truncate">{p.name}</span>
@@ -170,7 +170,8 @@ export function Sidebar(props: Props) {
         <button onClick={props.clear}>{language === "tr" ? "Arama geçmişini temizle" : "Clear search history"}</button>
       </CardMenu>}
       </div>
-      <ProjectMenu {...props.projectMenu} language={language} accents={accents} busy={busy} show={show} />
+      <ProjectMenu {...props.projectMenu} pending={props.projectMenu.selected ? chats.filter(c =>
+        c.project !== props.projectMenu.selected?.id && ["approval", "question"].includes(activity[c.id]?.status)).length : 0} language={language} accents={accents} busy={busy} show={show} />
       <button className="square new-chat" title={withKeys(t.newChat, "newChat")} aria-label={t.newChat} disabled={busy} onClick={() => props.newChat()}><Icon name="compose" /></button>
     </div>
     <div className="side-heading">
@@ -179,9 +180,6 @@ export function Sidebar(props: Props) {
       <button className="square sidebar-options" aria-label={t.sidebarSettings} title={t.sidebarSettings}
         onClick={() => settings("sidebar")}><Icon name="sliders" /></button>
     </div>
-    {props.projectMenu.selected && <button className="project-filter" title={t.allProjects} onClick={() => props.projectMenu.choose()}>
-      <span className="truncate">{props.projectMenu.selected.name}</span><Icon name="close" />
-    </button>}
     <nav aria-label={t.projects}>
       {projects.map(group)}
       {props.hidden > 0 && <button className="hidden-projects" onClick={() => settings("sidebar")}>{t.hiddenProjects} · {props.hidden}</button>}

@@ -7,26 +7,28 @@ import type { Project } from "./workspaceApi";
 import type { Language } from "./language";
 import { workspaceCopy } from "./workspaceCopy";
 
-export function ProjectMenu({ language, projects, selected, choose, edit, pin, show, accents, busy }: {
-  language: Language; projects: Project[]; selected?: Project; choose: (id?: number) => void;
+export function ProjectMenu({ language, projects, selected, pending, choose, edit, pin, show, accents, busy }: {
+  pending: number; language: Language; projects: Project[]; selected?: Project; choose: (id?: number) => void;
   edit: (id: number) => void; pin: (project: Project) => void; show: (kind: "group" | "add") => void;
   accents: Record<number, Color>; busy: boolean;
 }) {
   const t = workspaceCopy[language];
+  const title = selected ? (language === "tr" ? "Gösterilen: " : "Showing ") + selected.name : t.projects;
   const menu = useRef<HTMLDivElement>(null);
   const [query, search] = useState("");
   const lower = (s: string) => s.toLocaleLowerCase(language);
   const matches = projects.filter(p => lower(p.name).includes(lower(query.trim())));
   function close() { menu.current?.hidePopover(); }
   return <>
-    <button className="square add-project" title={t.projects} aria-label={t.projects} disabled={busy}
+    <button className="square add-project" title={title} aria-label={pending ? title + (language === "tr" ? " · Yanıt bekleyen " : " · Waiting ") + pending : title} disabled={busy}
       popoverTarget="project-menu" onClick={event => {
         const box = event.currentTarget.getBoundingClientRect();
         const node = menu.current!;
         node.style.top = box.bottom + 4 + "px";
         node.style.left = Math.max(8, Math.min(box.left, window.innerWidth - 298)) + "px";
         search("");
-      }}><Icon name="folder" /></button>
+      }}>{selected ? <ProjectBadge {...selected} color={accents[selected.id]} /> : <Icon name="folder" />}
+      {pending > 0 && <small>{pending}</small>}</button>
     <div popover="auto" id="project-menu" ref={menu} onToggle={e => {
       if (e.newState === "open") menu.current?.querySelector("input")?.focus();
     }} onKeyDown={event => {
@@ -48,13 +50,13 @@ export function ProjectMenu({ language, projects, selected, choose, edit, pin, s
           <button data-choice onClick={() => { close(); show("add"); }}><Icon name="open" />{t.add}</button>
           <button data-choice onClick={() => { close(); show("group"); }}><Icon name="layers" />{t.group}</button>
           <button data-choice aria-pressed={!selected} onClick={() => { close(); choose(); }}>
-            <Icon name="folder" />{t.allProjects}{!selected && <Icon name="check" />}
+            <span className="menu-badge"><Icon name="folder" />{!selected && <Icon name="check" />}</span>{t.allProjects}
           </button>
         </>}
         {matches.map(p => <div key={p.id}>
           <button data-choice title={p.folder} aria-pressed={p.id === selected?.id} onClick={() => { close(); choose(p.id); }}>
-            <ProjectBadge {...p} color={accents[p.id]} /><span className="truncate">{p.name}</span>
-            {p.id === selected?.id && <Icon name="check" />}
+            <span className="menu-badge"><ProjectBadge {...p} color={accents[p.id]} />
+              {p.id === selected?.id && <Icon name="check" />}</span><span className="truncate">{p.name}</span>
           </button>
           {p.id !== standalone && <>
             <button aria-label={t.edit} title={t.edit} onClick={() => { close(); edit(p.id); }}><Icon name="gear" /></button>

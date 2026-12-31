@@ -85,8 +85,9 @@ export function MoveChat({ text, run, project, choices }: { text: Text; run: Run
   </form>;
 }
 
-export function ProjectForm({ kind, state, project, text, run, close, language = "en", mark, inline = false, busy = false }: {
+export function ProjectForm({ kind, source, state, project, text, run, close, language = "en", mark, inline = false, busy = false }: {
   close?: () => void; language?: Language; mark?: (id: number, color: Color) => void;
+  source?: import("./Palette").Source;
   kind: "group" | "root" | "add" | "edit" | "createProject"; state: Snapshot; project?: Project; text: Text; run: Run; inline?: boolean; busy?: boolean;
 }) {
   const group = kind === "group";
@@ -116,9 +117,9 @@ export function ProjectForm({ kind, state, project, text, run, close, language =
   const duplicate = group && !shared && state.projects.some(p => p.folder === folder.trim());
   const leaf = folder.trim().split(/[\\/]/).filter(Boolean).at(-1);
   const name = customName ?? (existing && leaf && !/^(~|[A-Za-z]:|\.{1,2})$/.test(leaf) ? Array.from(leaf).slice(0, 100).join("") : "");
-  const [clone, cloning] = useState(false);
+  const [clone, cloning] = useState(source === "url" || source === "github");
   return <div className="project-form">
-    {adding && <div className="modes">
+    {adding && !source && <div className="modes">
       <button type="button" aria-pressed={!clone && existing} onClick={() => { cloning(false); setExisting(true); }}>
         <Icon name="open" />{text.open}
       </button>
@@ -127,11 +128,11 @@ export function ProjectForm({ kind, state, project, text, run, close, language =
       </button>
       <button type="button" aria-pressed={clone} onClick={() => cloning(true)}><Icon name="download" />{text.clone}</button>
     </div>}
-    {clone ? <Suspense><CloneForm text={text} run={run} /></Suspense> : <form className="project-form" data-draft={kind === "root" && folder.trim() !== (state.root ?? "")} onSubmit={e => {
+    {clone ? <Suspense><CloneForm source={source} text={text} run={run} /></Suspense> : <form className="project-form" data-draft={kind === "root" && folder.trim() !== (state.root ?? "")} onSubmit={e => {
     e.preventDefault();
     if (kind === "root") void run({ type: "root", folder: folder.trim() || null });
     else if (editing) void run({ type: "edit", name, folder: folder.trim(), shared });
-    else void run({ type: "add", name, folder: existing ? folder.trim() : null, shared: existing && shared },
+    else void run({ type: "add", name, init: source === "createProject", folder: existing ? folder.trim() : null, shared: existing && shared },
       undefined, undefined, undefined, id => { if (color) mark?.(id, color); });
   }}>
     {group && <>

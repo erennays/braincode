@@ -4,7 +4,7 @@ import { FolderField, type Run } from "./Dialogs";
 import { post } from "./workspaceApi";
 import type { workspaceCopy } from "./workspaceCopy";
 
-export function CloneForm({ text, run }: { text: typeof workspaceCopy.en; run: Run }) {
+export function CloneForm({ text, run, source }: { source?: string; text: typeof workspaceCopy.en; run: Run }) {
   const current = useDownload();
   const [options, set] = useState<{ root: string; repos: string[] | null }>();
   const [address, edit] = useState(current?.address ?? "");
@@ -28,7 +28,8 @@ export function CloneForm({ text, run }: { text: typeof workspaceCopy.en; run: R
     finally { wait(false); }
   }}>
     <label htmlFor="repo">{text.address}</label>
-    <input id="repo" required autoComplete="off" list="repositories" placeholder="owner/name" value={address} onChange={e => { edit(e.target.value); fail(""); }} />
+    <input id="repo" required autoComplete="off" list="repositories" placeholder={source === "url" ? "https://example.org/team/repo.git" : "owner/repo"}
+      pattern={source === "github" ? "[A-Za-z0-9][A-Za-z0-9\\-]*/[A-Za-z0-9._\\-]+" : source === "url" ? "(https://|ssh://|git@).+" : undefined} value={address} onChange={e => { edit(e.target.value); fail(""); }} />
     <datalist id="repositories">{options?.repos?.map(repo => <option value={repo} key={repo} />)}</datalist>
     {options && !options.repos && <p>{text.noList}</p>}
     <FolderField id="clone-parent" text={{ ...text, folder: text.cloneInto }} value={parent} set={choose} required />

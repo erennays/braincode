@@ -548,7 +548,7 @@ test("the sidebar update action needs a known newer release", () => {
   expect(updateVersion(true, "failed")).toBeUndefined();
 });
 
-import { pickerProjects } from "./pickerProjects";
+import { pickerProjects, retainedFilter } from "./pickerProjects";
 
 test("project picker puts the current project before standalone and pinned rows, filtering paths too", () => {
   const projects = [1,2,3,4].map(id => ({ id, name: "App " + id, folder: "/work/" + id, shared: false, archived: id === 4, pinned: id === 3 }));
@@ -567,4 +567,13 @@ test("earlier shortcuts gain standalone unless the key is already assigned", () 
   expect(upgraded).toContainEqual({ id: "standalone", keys: "Mod Alt N", when: "outside" });
   expect(parseBindings({ version: 1, rows: [{ ...custom, keys: "Mod Alt N" }] }).some(b => b.id === "standalone")).toBe(false);
   expect(parseBindings({ version: 3, rows: [] })).toEqual([]);
+});
+
+test("a sidebar filter survives refresh but clears on removal, archive or navigation elsewhere", () => {
+  const project = { id: 2, name: "Active", folder: "/app", pinned: false, archived: false, shared: false };
+  expect(retainedFilter(2, [project], null)).toBe(2);
+  expect(retainedFilter(2, [project], 2)).toBe(2);
+  expect(retainedFilter(2, [project], 3)).toBeUndefined();
+  expect(retainedFilter(2, [], null)).toBeUndefined();
+  expect(retainedFilter(2, [{ ...project, archived: true }], null)).toBeUndefined();
 });

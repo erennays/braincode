@@ -70,8 +70,16 @@ fn source(address: &str) -> Option<String> {
         (host, path)
     } else {
         let (owner, name) = address.split_once('/')?;
-        return (segment(owner) && segment(name) && !owner.starts_with('.'))
-            .then(|| format!("https://github.com/{address}"));
+        return (segment(owner)
+            && segment(name)
+            && owner.len() <= 39
+            && name.len() <= 100
+            && owner
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            && !owner.ends_with('-')
+            && !owner.contains("--"))
+        .then(|| format!("https://github.com/{address}"));
     };
     (host.split('.').all(|s| segment(s) && !s.starts_with('-'))
         && path.trim_end_matches('/').split('/').all(segment))
@@ -356,6 +364,25 @@ pub async fn handle(Json(request): Json<Request>) -> Result<Json<Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_shorthand_has_exactly_two_safe_segments() {
+        assert_eq!(
+            source("team-1/app.js").as_deref(),
+            Some("https://github.com/team-1/app.js")
+        );
+        for address in [
+            "user/..",
+            "a/b/c",
+            "name-/repo",
+            "user/repo?q",
+            "u ser/r",
+            "a_b/repo",
+            "user/",
+        ] {
+            assert!(source(address).is_none());
+        }
+    }
 
     #[test]
     fn reads_the_latest_progress() {

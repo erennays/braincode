@@ -23,7 +23,7 @@ The build compiles the web assets first and embeds them into the Rust executable
 
 Choose **Open folder** to register an existing folder or **New project** to create one. When you choose an existing folder, you can edit the suggested project name. **Default folder** changes where new projects are created. You can enter an absolute path or a home-relative path such as `~/Projects`. Reusing a folder requires an explicit sharing choice. Each project keeps its own conversations.
 
-Choose **Clone a repository** and paste an HTTPS address, SSH address or GitHub owner/name. Signed-in GitHub CLI users can also pick from up to 1,000 repositories. Review the parent folder and name. Only clone trusted repositories. You can close the dialog while Git runs, cancel, or retry a failed download. The completed project opens automatically.
+Choose **Add project → Git URL** for HTTPS or SSH, or **GitHub repository** for owner/name. During first-run setup choose **Clone a repository**. Signed-in GitHub CLI users can also pick from up to 1,000 repositories. Review the parent folder and name. Only clone trusted repositories. You can close the dialog while Git runs, cancel, or retry a failed download. The completed project opens automatically.
 
 Select a project and choose **New conversation**. Write your first message, choose the folder and permissions below the composer and select **Send**. Before submission, the browser keeps a separate draft for each project, including prepared attachments. Leaving the screen creates no conversation or worktree. The first submission creates both the conversation and any requested worktree. The first nonempty line or attachment name becomes the title. Use **More actions → Rename** to change it.
 
@@ -170,7 +170,7 @@ Agents working elsewhere do not receive the memory automatically. **Review for h
 
 ### Conversation groups
 
-Open the folder beside Search to find, pin or edit a project, add one or filter the sidebar. Clear the filter with × or **All projects**. Choose **New conversation group** there or use + beside Projects. Name the group, choose a folder and optionally pick a color. Folder sharing starts on. Turn it off for a location no project uses. A folder icon marks shared groups. In a conversation choose **More actions → Move conversation**. For different locations you can keep the current folder or work in the destination folder. Files stay where they are. Close project terminals first. Changing folders requires clearing drafts and queued prompts. Conversations with subagents or fixed schedules cannot move.
+Open the folder beside Search to find, pin or edit a project, add one or filter the sidebar. The badge replaces the folder while filtered. Select **All projects** to clear the filter. Switching to another project also clears it. **Add project** offers a new Git repository, a local folder, a shared conversation group, a Git URL or a GitHub owner/repo. Choose **New conversation group** there or use + beside Projects. Name the group, choose a folder and optionally pick a color. Folder sharing starts on. Turn it off for a location no project uses. A folder icon marks shared groups. In a conversation choose **More actions → Move conversation**. For different locations you can keep the current folder or work in the destination folder. Files stay where they are. Close project terminals first. Changing folders requires clearing drafts and queued prompts. Conversations with subagents or fixed schedules cannot move.
 
 ### Conversations inside the Brain folder
 

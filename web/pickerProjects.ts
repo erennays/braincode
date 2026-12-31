@@ -11,3 +11,8 @@ export function pickerProjects(projects: Project[], current: number | undefined,
     ...active.filter(p => p.id !== current).sort((a, b) => Number(b.pinned) - Number(a.pinned))]
     .filter(p => words.every(word => fold(p.name + " " + p.folder).includes(word)));
 }
+
+export function retainedFilter(only: number | undefined, projects: Project[], destination: number | null) {
+  if (destination !== null && destination !== only) return undefined;
+  return projects.find(p => !p.archived && p.id === only)?.id;
+}

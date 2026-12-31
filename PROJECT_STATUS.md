@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Project menu and sources
+
+Filtering is device-local and leaves the open conversation in place. The badge reports pending questions or approvals elsewhere. Add project chooses a source before opening the form. Only the new-project source requests Git initialization in a freshly created folder. First-run setup keeps its existing behavior. GitHub shorthand validation is covered without external access. Live clones remain unverified.
+
 ## Project picker for new conversations
 
 The global new conversation actions open a local picker in the palette. Named project actions keep their direct path. The new shortcut is added when loading older device bindings unless it conflicts with an existing binding. WebKitGTK fixtures cover desktop and narrow widths. Native OS shortcut interception is unverified.

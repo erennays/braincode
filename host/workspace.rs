@@ -133,6 +133,8 @@ enum Action {
         folder: Option<String>,
     },
     Add {
+        #[serde(default)]
+        init: bool,
         name: String,
         folder: Option<String>,
         shared: bool,
@@ -482,6 +484,7 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
             db.execute("UPDATE settings SET project_root=?", [path])?
         }
         Action::Add {
+            init,
             name,
             folder,
             shared,
@@ -500,7 +503,11 @@ fn apply(db: &Connection, data: &Path, request: &mut Request) -> Result<()> {
                 if base.exists() {
                     standalone::separate(&fs::canonicalize(&base).map_err(|_| Error::Folder)?)?;
                 }
-                folders::create(&base, name)?
+                let folder = folders::create(&base, name)?;
+                if *init {
+                    crate::git::run(Path::new(&folder), &["init", "-q"])?;
+                }
+                folder
             };
             db.execute(
                 "INSERT INTO projects(name,folder,shared) VALUES(?,?,?)",

@@ -9,7 +9,7 @@ import type { Reviewer } from "./Brain";
 import { ChatActions, ContextMenu, type ChatCommand, type MenuPoint } from "./ChatMenu";
 import { settings, type Section, type Setting } from "./settingsIndex";
 // Not lazy: a chunk that arrives late would lose the first letters typed after the shortcut.
-import { Palette, type Command } from "./Palette";
+import { Palette, sources, type Source, type Command } from "./Palette";
 import { FindBar } from "./FindBar";
 import { actionKey, shortcutNames, shortcutOf, withKeys } from "./shortcuts";
 import { Modal, MoveChat, ProjectForm, type Run } from "./Dialogs";
@@ -39,6 +39,7 @@ import { Icon } from "./Icon";
 import { InfoCard } from "./InfoCard";
 import { chosenEditor, editorName, openIn } from "./editors";
 import { ProjectBadge } from "./Badge";
+import { retainedFilter } from "./pickerProjects";
 import { put, Sidebar } from "./Sidebar";
 import { visit, type Trail } from "./trail";
 import { isDesktop, WindowControls } from "./WindowControls";
@@ -72,7 +73,14 @@ export function Workspace({ language, host, languageControl }: {
   const appearance = useAppearance();
   const tags = useLabels();
   const sidebar = useSidebarSettings();
-  const [only, filterProject] = useState<number>();
+  const [only, setOnly] = useState(() => {
+    const saved = readDevice("projectFilter");
+    return typeof saved === "number" && Number.isSafeInteger(saved) ? saved : undefined;
+  });
+  function filterProject(id?: number) {
+    setOnly(id);
+    writeDevice("projectFilter", id ?? null);
+  }
   const [labelFilter, filterBy] = useState<{ project: number; value: string }>();
   const [accents, setAccents] = useState(projectColors);
   function markProject(id: number, color?: Color) {
@@ -93,7 +101,7 @@ export function Workspace({ language, host, languageControl }: {
   const [error, setError] = useState<Error>();
   const [modal, setModal] = useState<Dialog>();
   const [section, aimSettings] = useState<{ section?: Section; setting?: Setting }>({});
-  const [palette, showPalette] = useState<"all" | "files" | "projects">();
+  const [palette, showPalette] = useState<"all" | "files" | "projects" | "sources">();
   /** Counts requests to search the open conversation. Zero closes the bar. */
   const [asks, ask] = useState(0);
   const [fileTarget, openFile] = useState<{ path: string }>();
@@ -136,7 +144,9 @@ export function Workspace({ language, host, languageControl }: {
   const firstRun = state?.projects.length === 0;
   const visible = !!state && !firstRun && (compact ? open : !collapsed);
   const hideMenu = () => { if (menu.current) menu.current.open = false; };
-  const closeModal = () => { if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
+  const [source, setSource] = useState<Source>();
+  const addProject = () => showPalette("sources");
+  const closeModal = () => { setSource(undefined); if (modal === "settings") settle(settled + 1); setModal(undefined); aim(undefined); };
   const openSettings = (at?: Section) => { aimSettings({ section: at }); setModal("settings"); };
   const hostMenu = host(() => openSettings("phone"));
   const updates = useUpdates(language, visible && !compact);
@@ -188,7 +198,8 @@ export function Workspace({ language, host, languageControl }: {
         if (!data.messages.length) setFirstSend(data.chat);
       } else if (action.type === "load" && data.chat !== firstSend) setFirstSend(undefined);
       setCreating(previous => !data.chat && data.project === previous ? previous : undefined);
-      if (action.type === "add") { filterProject(undefined); if (data.project) created?.(data.project); }
+      if (only !== retainedFilter(only, data.projects, state && (action.type === "load" && selection !== current || action.type === "newChat") ? data.project : null)) filterProject();
+      if (action.type === "add") { filterProject(); if (data.project) created?.(data.project); }
       update(data);
       forget(data);
       if (side && (!data.chat || side.chat === data.chat || !stillOpen(side, data))) {
@@ -441,6 +452,9 @@ export function Workspace({ language, host, languageControl }: {
   const populated = new Set(activeChats.map(c => c.project));
   const groups = active.filter(p => p.id !== standalone || populated.has(p.id));
   const selected = groups.find(p => p.id === only);
+  useEffect(() => {
+    if (state && only !== undefined && !selected) filterProject();
+  }, [!!state, only, selected]);
   const sidebarProjects = selected ? [selected] : groups.filter(p => visibleProject(p.id, populated, sidebar.settings));
   const projectChats = activeChats.filter(c => c.project === project?.id);
   const availableLabels = labelChoices(projectChats, tags.labels);
@@ -618,8 +632,7 @@ export function Workspace({ language, host, languageControl }: {
         words: "tema theme dark light koyu açık", run: () => appearance.change({ mode: light ? "dark" : "light" }) },
       { id: "sidebar", name: turkish ? "Kenar çubuğunu aç veya kapat" : "Show or hide the sidebar", keys: "sidebar" as const, run: commands.sidebar },
       { id: "phone", name: turkish ? "Telefon veya tablet eşleştir" : "Pair a phone or tablet", words: "qr device cihaz", run: () => openSettings("phone") },
-      { id: "add", name: t.open, words: "project proje ekle add", run: () => setModal("add") },
-      { id: "create", name: t.createProject, words: "add ekle", run: () => setModal("createProject") },
+      { id: "add", name: t.add, words: "project proje ekle add clone open folder klasör", run: addProject },
       { id: "group", name: t.group, run: () => setModal("group") },
       { id: "labels", name: t.labels, words: "etiket label toplu bulk", run: () => setModal("labels") },
       { id: "usage", name: t.usage, words: "kota quota limit token", run: () => setModal("usage") },
@@ -678,8 +691,9 @@ export function Workspace({ language, host, languageControl }: {
       accents={accents} labels={tags.labels} travel={travel} newChat={id => id === undefined ? commands.newChat() : newChat(id)} refresh={refresh} sync={refreshIdle} toggle={toggleSidebar}
       canGo={{ back: trail.at > 0, forward: trail.at < trail.items.length - 1 }} select={select}
       alerts={appearance.settings.alerts} open={[state, secondary, beside ? side : undefined].flatMap(view => view?.chat ? [view.chat] : [])}
-      menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : setModal(dialog)} />}
-    {palette && state && <Palette picker={palette === "projects"} accents={accents} newChat={newChat} add={() => setModal("add")} back={() => showSearch()}
+      menu={setMenuPoint} settings={openSettings} show={dialog => dialog === "search" ? showSearch() : dialog === "add" ? addProject() : setModal(dialog)} />}
+    {palette && state && <Palette picker={palette === "projects"} accents={accents} newChat={newChat} add={addProject} sourcesMode={palette === "sources"}
+        source={value => { setSource(value); setModal(value === "url" || value === "github" ? "add" : value); }} back={() => showSearch()}
         initial={palette === "all" ? initial : ""} remember={remember} language={language} files={palette === "files"} commands={paletteCommands()} chats={activeChats} projects={active} project={project} current={chat?.id}
         close={() => showPalette(undefined)} setFiles={on => showPalette(on ? "files" : "all")} select={(owner, id) => void select(owner, id)}
         openHit={hit => { inbox.close(); void run({ type: "load" }, { project: hit.project, chat: hit.chat }, hit); }}
@@ -744,8 +758,7 @@ export function Workspace({ language, host, languageControl }: {
             <div className="row list-heading">
               <h1>{t.projects}</h1>
               <div className="start-actions">
-                <button className="secondary" disabled={busy} onClick={() => setModal("add")}><Icon name="open" />{t.open}</button>
-                <button className="primary" disabled={busy} onClick={() => setModal("createProject")}><Icon name="add" />{t.createProject}</button>
+                <button className="primary" disabled={busy} onClick={addProject}><Icon name="add" />{t.add}</button>
               </div>
             </div>
             {!active.length && <button onClick={() => openSettings("archive")}><Icon name="archive" />{t.archives}</button>}
@@ -838,7 +851,8 @@ export function Workspace({ language, host, languageControl }: {
     </Suspense>}
     {modal === "usage" && state && <Suspense><Usage language={language} chat={chat?.id} alert={alert}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }} /></Suspense>}
-    {modal && modal !== "settings" && modal !== "usage" && state && <Modal key={modal} className={modal === "group" ? "group-dialog" : undefined} text={t} title={t[modal]}
+    {modal && modal !== "settings" && modal !== "usage" && state && <Modal key={modal} className={modal === "group" ? "group-dialog" : undefined} text={t} title={source && source !== "group" ? sources.find(s => s.id === source)![language][0] : t[modal]}
+      tools={source && <button className="square" disabled={busy} aria-label={t.goBack} title={t.goBack} onClick={() => { closeModal(); setError(undefined); addProject(); }}><Icon name="left" /></button>}
       locked={updates.installing || busy} close={() => { closeModal(); setError(undefined); }}>
       {alert}
       <fieldset disabled={busy || updates.installing}>
@@ -863,7 +877,7 @@ export function Workspace({ language, host, languageControl }: {
           </button>
         </div>}
         {(modal === "group" || modal === "add" || modal === "createProject" || modal === "edit") &&
-          <ProjectForm text={t} project={root} kind={modal} state={state} run={run} close={closeModal} language={language} mark={markProject} />}
+          <ProjectForm source={source} text={t} project={root} kind={modal} state={state} run={run} close={closeModal} language={language} mark={markProject} />}
         {(modal === "child" || modal === "rename") && <form onSubmit={e => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
