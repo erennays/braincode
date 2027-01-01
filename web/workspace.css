@@ -500,7 +500,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .welcome > img { width: 52px; height: 52px; margin-bottom: 14px; }
 .welcome h1 { font-size: 24px; }
 .welcome > p { margin: 6px 0 0; color: var(--quiet); line-height: 1.5; }
-.welcome > .responsibility { margin-top: 24px; font-size: 12px; }
+.welcome > .responsibility { margin-top: 12px; font-size: 12px; }
 .welcome h2 { font-size: 14px; font-weight: 500; margin-top: 26px; }
 .welcome .row button { margin-top: 22px; font-size: 13px; color: var(--quiet); }
 .welcome ul { list-style: none; margin: 4px 0 0; padding: 0; border-block: 1px solid var(--line); }

@@ -31,7 +31,7 @@ export function Welcome({ language, start }: { language: Language; start: () => 
     <ul>{agents?.map(({ id, install }) => <li key={id} data-found={install === "installed"}><ProviderLogo provider={id} />{providerNames[id]}
       <small>{install === "installed" ? t.ready : t.missing}</small></li>)}</ul>
     {agents && !agents.some(item => item.install === "installed") && <p>{t.none}</p>}
-    <div className="row"><h2>{t.project}</h2><button className="standalone" onClick={start}>{workspaceCopy[language].standalone}</button></div>
     <p className="responsibility">{responsibility[language].full}</p>
+    <div className="row"><h2>{t.project}</h2><button className="standalone" onClick={start}>{workspaceCopy[language].standalone}</button></div>
   </div>;
 }
