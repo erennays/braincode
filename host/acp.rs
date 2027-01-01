@@ -157,9 +157,45 @@ fn add_model(item: &Value, choices: &mut Vec<Model>) {
             id: id.into(),
             efforts: vec![],
             default_effort: None,
-            name: name.chars().take(100).collect(),
+            name: versioned(id, name).chars().take(100).collect(),
             images: None,
         });
+    }
+}
+
+/// Antigravity names Gemini models without the version that their ID carries.
+fn versioned(id: &str, name: &str) -> String {
+    let version: Vec<_> = id
+        .strip_prefix("gemini-")
+        .unwrap_or_default()
+        .split('-')
+        .take_while(|part| {
+            (1..=4).contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit() || c == '.')
+        })
+        .collect();
+    match name.strip_prefix("Gemini ") {
+        Some(rest) if !version.is_empty() && !rest.starts_with(|c: char| c.is_ascii_digit()) => {
+            format!("Gemini {} {rest}", version.join("."))
+        }
+        _ => name.into(),
+    }
+}
+
+#[test]
+fn gemini_names_carry_the_version_from_their_id() {
+    for (id, name, shown) in [
+        ("gemini-4-neon", "Gemini Neon", "Gemini 4 Neon"),
+        ("gemini-3-5-pro", "Gemini Pro", "Gemini 3.5 Pro"),
+        ("gemini-4-neon", "Gemini 4 Neon", "Gemini 4 Neon"),
+        ("gemini-helium", "Gemini Helium", "Gemini Helium"),
+        (
+            "gemini-pro-orchestrator",
+            "Orchestrator (Carbon)",
+            "Orchestrator (Carbon)",
+        ),
+        ("claude-opus-5-5", "Claude Opus 5.5", "Claude Opus 5.5"),
+    ] {
+        assert_eq!(versioned(id, name), shown);
     }
 }
 
