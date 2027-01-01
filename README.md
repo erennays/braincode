@@ -27,6 +27,8 @@ Projects, conversations and task state stay on your computer. Agents can send pr
 
 Use a trusted single-user computer and keep the local host port private. Permissions and usage reports vary by agent. Project server discovery is Linux-only. macOS is experimental. See the [guide](docs/guide.md) and [0.1.0 release notes](docs/release-notes/0.1.0.md) for details.
 
+Agents can make mistakes. Check answers, commands and file changes before relying on them. Each agent runs with your own account under its provider’s terms, privacy rules and charges. BrainCode comes without warranty.
+
 ## Update or remove
 
 Choose **Settings → Updates → Check for updates**. Review the version before confirming installation. The desktop updater verifies signed packages. On Linux, reopen the app after installation.

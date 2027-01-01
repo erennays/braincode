@@ -69,7 +69,14 @@ aside .hidden-projects { margin-block: 8px; padding: 5px 9px; font-size: 12px; c
   color: color-mix(in srgb, var(--folder) 72%, var(--ink)); background: color-mix(in srgb, var(--folder) 13%, transparent);
 }
 .provider-logo { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; }
-.provider-logo :is(svg, img) { width: 16px; height: 16px; }
+.provider-logo svg { width: 16px; height: 16px; }
+[data-provider=claude] { --series: light-dark(#7652b8, #b39ae6); }
+[data-provider=codex] { --series: light-dark(#2f67b1, #7fb0ee); }
+[data-provider=antigravity] { --series: light-dark(#19766c, #6cc7b8); }
+[data-provider=copilot] { --series: light-dark(#a13f68, #e58bb0); }
+.provider-logo[data-provider] { border-radius: 5px; background: var(--series); color: light-dark(#fff, #111); font: 700 9px/1 Inter, sans-serif; }
+.responsibility { color: var(--quiet); font-size: 12px; line-height: 1.5; }
+.new-conversation .responsibility { width: min(90%, var(--measure)); margin: 18px auto 0; text-align: center; }
 .language { padding: 5px 9px; font-size: 13px; color: var(--quiet); }
 .language { position: relative; }
 .language select { appearance: none; flex: 1; font-size: inherit; padding-right: 20px; min-height: 0; }
@@ -493,6 +500,7 @@ mark { color: var(--ink); background: var(--highlight, #654821); border-radius: 
 .welcome > img { width: 52px; height: 52px; margin-bottom: 14px; }
 .welcome h1 { font-size: 24px; }
 .welcome > p { margin: 6px 0 0; color: var(--quiet); line-height: 1.5; }
+.welcome > .responsibility { margin-top: 24px; font-size: 12px; }
 .welcome h2 { font-size: 14px; font-weight: 500; margin-top: 26px; }
 .welcome .row button { margin-top: 22px; font-size: 13px; color: var(--quiet); }
 .welcome ul { list-style: none; margin: 4px 0 0; padding: 0; border-block: 1px solid var(--line); }

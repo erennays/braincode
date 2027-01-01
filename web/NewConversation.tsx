@@ -11,6 +11,7 @@ import type { Language } from "./language";
 import { useMention } from "./Mention";
 import { ModelMenu } from "./ModelMenu";
 import { eligible, profileKey } from "./Profiles";
+import { responsibility } from "./responsibility";
 import { checkout, Worktree } from "./Worktree";
 import { post, type Action, type AgentStatus, type Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
@@ -185,6 +186,7 @@ export function NewConversation({ accounts, actions, projects, select, project, 
           {accessLevels.map(level => <option key={level} value={level}>{a.levels[level]}</option>)}
         </select>
       </div>
+      <p className="responsibility">{responsibility[language].short}</p>
     </form>
     <dialog ref={goal}><form onSubmit={e => {
       e.preventDefault();

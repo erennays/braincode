@@ -3,6 +3,7 @@ import { workspaceCopy } from "./workspaceCopy";
 import { providerNames } from "./agents";
 import type { Language } from "./language";
 import { ProviderLogo } from "./Logo";
+import { responsibility } from "./responsibility";
 import { post, type AgentStatus, type ProviderReadiness } from "./workspaceApi";
 
 const copy = {
@@ -31,5 +32,6 @@ export function Welcome({ language, start }: { language: Language; start: () => 
       <small>{install === "installed" ? t.ready : t.missing}</small></li>)}</ul>
     {agents && !agents.some(item => item.install === "installed") && <p>{t.none}</p>}
     <div className="row"><h2>{t.project}</h2><button className="standalone" onClick={start}>{workspaceCopy[language].standalone}</button></div>
+    <p className="responsibility">{responsibility[language].full}</p>
   </div>;
 }

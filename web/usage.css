@@ -23,9 +23,6 @@ dialog.usage-dialog {
 .usage-switch [aria-pressed=true] { background: var(--hover); color: var(--ink); }
 .usage-scroll { overflow: auto; flex: 1; padding: 24px; }
 .usage { --series: var(--ink); max-width: 976px; margin: auto; display: grid; gap: 28px; grid-template-columns: minmax(0,1fr); }
-.usage [data-provider=claude] { --series: light-dark(#ba4b22, #e78054); }
-.usage [data-provider=copilot] { --series: var(--accent); }
-.usage [data-provider=antigravity] { --series: light-dark(#04765d,#77c4a8); }
 .usage p { margin: 0; }
 .usage-empty { text-align: center; padding: 64px 16px; align-self: center; }
 .usage-group + .usage-group { margin-top: 4px; }

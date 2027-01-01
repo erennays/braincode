@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [The guide](docs/guide.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Provider marks and responsibility
+
+The owner chose plain letters over provider logos because no owner has granted permission for them. `web/Logo.tsx` draws CC, CX, AG and CP on BrainCode's own colors, shared with the Usage charts. Do not add provider artwork without written permission. `web/responsibility.ts` holds the notice that agents can make mistakes and that each provider's terms apply. The short form sits under a new conversation. The full form is on the welcome screen, under Settings → General and in the README. WebKitGTK checks used fixtures at 1440 px dark and 390 px light. Questions to the providers are drafted for the owner to send. Publication waits for the owner.
+
 ## Public documentation
 
 The [overview](README.md) links to the [manual](docs/guide.md) and [0.1.0 notes](docs/release-notes/0.1.0.md). Both 1440×900 dark WebKitGTK screenshots use English fixture data. Billing cancellation and confirmation were checked at 390 and 1440 px. Local checks passed with 199 web, 58 Rust and 86 smoke tests. One release signature test needs owner-signed files. No push, tag, workflow or release. Next are owner review of Claude settings isolation and branding, then disposable runner verification before publication.
@@ -16,7 +20,7 @@ The dispatch-only workflow validates the branch, version and existing releases, 
 
 ## Release readiness
 
-[Rehearse desktop upgrade](https://github.com/erennays/braincode/actions/runs/53130154035) passed on Ubuntu 22.04 and Windows at `e095e9b`: install, 0.1.0 to 0.1.1, data and backups, refusal of modified and mismatched packages, removal. The draft release workflow has not run. Waiting for the owner: provider logos, Anthropic's Commercial Terms, a backup of the signing key and approval to publish. Child processes inherit the host environment as before, so a terminal or another agent sees the same variables as the app.
+[Rehearse desktop upgrade](https://github.com/erennays/braincode/actions/runs/53130154035) passed on Ubuntu 22.04 and Windows at `e095e9b`: install, 0.1.0 to 0.1.1, data and backups, refusal of modified and mismatched packages, removal. The draft release workflow has not run. Waiting for the owner: answers from the providers about their terms, a backup of the signing key and approval to publish. Child processes inherit the host environment as before, so a terminal or another agent sees the same variables as the app.
 
 ## Claude billing
 
@@ -24,7 +28,7 @@ The host requires confirmation per non-subscription connection before accepting 
 
 ## Model menu and folder trust
 
-The owner asked for the previous app's agent rail: a filled star, coloured marks, a bar beside the selected agent and a plus button that opens Accounts and models. The profile picker appears only when an agent leaves something to choose, and lists that agent's profiles alone. Folder trust is asked in a centred dialog, both when sending and when connecting from the menu. Cancelling keeps the draft. The Antigravity mark is an inlined image because its artwork stacks blur filters. A fixture agent covered trust, cancel, send and profile switching in WebKitGTK.
+The owner asked for the previous app's agent rail: a filled star, coloured marks, a bar beside the selected agent and a plus button that opens Accounts and models. The profile picker appears only when an agent leaves something to choose, and lists that agent's profiles alone. Folder trust is asked in a centred dialog, both when sending and when connecting from the menu. Cancelling keeps the draft. A fixture agent covered trust, cancel, send and profile switching in WebKitGTK.
 
 ## Usage
 

@@ -63,6 +63,8 @@ If the backup fails, the upgrade stops. Check disk space and folder permissions,
 
 To inspect a backup, open a copy in a read-only SQLite viewer. Keep the original data directory intact. BrainCode does not restore backups automatically. Starting BrainCode on a restored workspace may run saved schedules.
 
+Agents can make mistakes. Check answers, commands and file changes before relying on them. **Settings → General → Responsibility** has the full notice.
+
 ## Work in a separate Git folder
 
 Open a trusted Git repository with at least one commit. In **New conversation**, **Working folder** defaults to **Project folder**. You can share the files in an existing worktree or choose **New Git worktree**. Select a local base branch, enter an unused branch name and review the destination. For example, branch `feature/search` in a project folder named `shop` goes into the sibling folder `shop-worktrees/feature/search`. The destination must not exist.

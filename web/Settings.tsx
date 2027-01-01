@@ -141,6 +141,7 @@ export function Settings(props: SettingsProps) {
         <div className="set-group"><UsageHistory language={language}/></div>
         <div className="set-group"><Row id="root" language={language} wide>
           <ProjectForm key={state.root} kind="root" text={w} state={state} run={run} /></Row></div>
+        <div className="set-group"><div className="set-row" id="set-responsibility"><span>{settings.responsibility.name[language]}<small>{settings.responsibility.help[language]}</small></span></div></div>
       </>;
       case "appearance": return <>
         <div className="set-group">
