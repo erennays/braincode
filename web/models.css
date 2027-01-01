@@ -10,7 +10,13 @@
 .model-menu .icon { width: 15px; height: 15px; }
 .model-rail { display: flex; flex-direction: column; gap: 3px; padding: 7px; border-right: 1px solid var(--line); overflow-y: auto; }
 .model-rail button { justify-content: center; min-height: 36px; border-radius: 8px; color: var(--muted); flex: none; }
-.model-rail [aria-pressed=true] { background: var(--selected); color: var(--accent); }
+.model-rail button { position: relative; }
+.model-rail > :first-child { margin-bottom: 9px; }
+.model-rail > :first-child::before { content: ""; position: absolute; inset: auto 0 -5px; border-bottom: 1px solid var(--line); }
+.model-rail > :first-child .icon { fill: currentColor; }
+.model-rail [aria-pressed=true] { color: var(--ink); }
+.model-rail [aria-pressed=true]::after { content: ""; position: absolute; right: -4px; width: 3px; height: 18px; border-radius: 2px; background: var(--primary); }
+.model-rail .model-add { margin-top: auto; }
 .model-rail [data-off=true] { opacity: .4; }
 .model-list { display: flex; flex-direction: column; min-height: 0; max-height: 100%; height: min(370px, 50dvh); }
 .model-search { display: flex; align-items: center; gap: 9px; padding: 0 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -26,10 +32,11 @@
 .model-star[aria-pressed=true] { color: var(--accent); }
 .model-star[aria-pressed=true] .icon { fill: currentColor; }
 .model-more { width: 100%; padding: 0 10px; color: var(--muted); }
-.model-connect { display: grid; gap: 5px; margin: 8px 2px 2px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; }
-.model-connect p { padding: 0; }
-.model-connect code { overflow-wrap: anywhere; }
-.model-connect .primary { margin-top: 5px; }
+.model-connect { display: grid; margin: 8px; }
+.trust-dialog { padding: 20px 24px; }
+.trust-dialog code { display: block; margin: 12px 0 6px; overflow-wrap: anywhere; }
+.trust-dialog small { color: var(--muted); }
+.trust-dialog .row { justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .model-efforts { width: 138px; padding: 6px; border-left: 1px solid var(--line); overflow-y: auto; }
 .model-efforts button { width: 100%; min-height: 34px; padding: 0 9px; justify-content: space-between; text-transform: capitalize; color: var(--quiet); }
 .model-efforts [aria-pressed=true] { color: var(--accent); }

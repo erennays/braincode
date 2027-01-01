@@ -12,7 +12,7 @@ import { closed, closeTab, openTab, parsePanels, prunePanels, sideChat } from ".
 import { eligible } from "./Bulk";
 import { agentCopy, agentNotice } from "./agentCopy";
 import {
-  foldModels, loadChoice, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, resumeRoute, saveChoice,
+  foldModels, loadChoice, namedModels, parseChoice, parseFavorite, planSupported, readOnlyUnverified, resolveChoice, resumeRoute, saveChoice,
 } from "./agents";
 import type { Capabilities } from "./workspaceApi";
 import { safeName } from "./fileData";
@@ -122,6 +122,11 @@ test("a folded model list keeps the selected model visible", () => {
   const models = ["a", "b", "c", "d"].map(id => ({ id }));
   expect(foldModels(models, "d", 2).map(model => model.id)).toEqual(["a", "b", "d"]);
   expect(foldModels(models, "a", 2).map(model => model.id)).toEqual(["a", "b"]);
+});
+
+test("the provider default is hidden only when named models exist", () => {
+  expect(namedModels([{ id: "default" }, { id: "opus" }])).toEqual([{ id: "opus" }]);
+  expect(namedModels([{ id: "default" }])).toHaveLength(1);
 });
 
 test("going back and opening another page replaces the forward history", () => {
@@ -308,7 +313,17 @@ test("provider readiness and error notices have both English and Turkish copy", 
 });
 
 import { trust, isTrusted, rememberModels, knownModels, favoritesKey } from "./agents";
-import { profileKey } from "./Profiles";
+import { profileChoices, profileKey } from "./Profiles";
+
+test("the profile picker shows only when an agent leaves something to choose", () => {
+  const row = (id: string, provider: "codex" | "claude", config = 1) =>
+    ({ id, provider, name: id, enabled: true, all: true, projects: [], version: 1, config });
+  const codex = row("codex", "codex"), work = row("work", "codex"), claude = row("claude", "claude");
+  expect(profileChoices([codex, claude], "codex", "codex")).toEqual([]);
+  expect(profileChoices([codex, work, claude], "codex", "codex")).toEqual([codex, work]);
+  expect(profileChoices([work, claude], "codex", "codex")).toEqual([work]);
+  expect(profileChoices([row("work", "codex", 2)], "codex", "work")).toHaveLength(1);
+});
 
 test("trust, model caches and favorites never cross profile revisions or project grants", () => {
   const data = new Map<string,string>();

@@ -13,6 +13,7 @@ import { ContextUse, Handoff, type Transfer } from "./Handoff";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
+import { TrustFolder } from "./TrustFolder";
 import { HeldFiles } from "./Attachments";
 import { SavedPrompts, useRecall } from "./SavedPrompts";
 import { useDraft } from "./drafts";
@@ -30,6 +31,7 @@ import { agentRequest, workspace, type AgentAction, type AgentStatus, type Provi
 import { workspaceCopy } from "./workspaceCopy";
 
 type Props = {
+  accounts: () => void;
   firstSend: boolean;
   consumed: () => void;
   actions?: HTMLElement | null;
@@ -44,7 +46,7 @@ type Props = {
   refresh: (state: Snapshot) => void;
 };
 
-export function Composer({ firstSend, consumed, actions, visit, state, folder, language, busy, modifier, follow, save, refresh }: Props) {
+export function Composer({ accounts, firstSend, consumed, actions, visit, state, folder, language, busy, modifier, follow, save, refresh }: Props) {
   const [plus, setPlus] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState<HTMLDivElement | null>(null);
   const t = workspaceCopy[language];
@@ -60,6 +62,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
   const [infoNotice, setInfoNotice] = useState<string>();
   // A message waiting for its session, first for folder trust and then for the connection.
   const [queued, setQueued] = useState<"trust" | "connect">();
+  const [trusting, askTrust] = useState<Provider>();
   const generation = useRef(0);
   const mutationSeq = useRef(0);
   const inFlight = useRef(false);
@@ -91,6 +94,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     : { provider: agent?.codex && !agent.claude ? "claude" : "codex", model: null, access: "read" };
   const key = choice.profile ?? choice.provider;
   const keyOf = (p: Provider) => p === choice.provider ? key : p;
+  const trustRow = trusting && agent?.profiles?.find(p => profileKey(p) === keyOf(trusting));
   const allowed = (!parent || subagentSupported(agent, choice.provider)) && agent?.profiles?.some(p => p.provider === choice.provider && profileKey(p) === key && eligible(p,state.project!));
   const handoff = transfer?.profile === key ? transfer : undefined;
   const modelsOf = (provider: Provider) =>
@@ -349,7 +353,7 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     else if (isTrusted(key, folder, state.project!)) void connect(choice.provider, true);
     else {
       setQueued("trust");
-      menu.current?.showPopover();
+      askTrust(choice.provider);
     }
   }
 
@@ -381,15 +385,6 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
     const focus = () => refreshQuota();
     window.addEventListener("focus", focus);
     return () => window.removeEventListener("focus", focus);
-  }, []);
-  const dismissed = useEffectEvent((event: Event) => {
-    if ((event as ToggleEvent).newState === "closed" && queued === "trust") setQueued(undefined);
-  });
-  useEffect(() => {
-    const element = menu.current!;
-    const listener = (event: Event) => dismissed(event);
-    element.addEventListener("toggle", listener);
-    return () => element.removeEventListener("toggle", listener);
   }, []);
 
   const slash = useSlash({
@@ -434,6 +429,15 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
+    {trusting && <TrustFolder language={language} agent={agent} provider={trusting} folder={folder} access={choice.access}
+      name={trustRow?.name} executable={trustRow?.executable} disabled={locked || !!waiting}
+      sending={queued === "trust" && (!agent?.selected || agent.selected === keyOf(trusting))}
+      accept={() => {
+        const sending = queued === "trust" && trusting === choice.provider;
+        askTrust(undefined);
+        void connect(trusting, sending);
+      }}
+      close={() => { askTrust(undefined); if (queued === "trust") setQueued(undefined); }} />}
     <ActionSlots value={{ plus, more: actions === undefined ? more : actions }}>
     {bridge.card && bridge.openAgents && !!agent?.children?.length && createPortal(
       <AgentCard state={state} agent={agent} language={language} visit={visit} open={bridge.openAgents}
@@ -533,14 +537,14 @@ export function Composer({ firstSend, consumed, actions, visit, state, folder, l
       <SavedPrompts language={language} store={store} disabled={locked || preparing || !!queued || draftState !== "saved"} />
       {waiting === "connecting" && <small role="status">{a.connecting}</small>}
       <div className="submit-actions">
-        <ModelMenu ownTree={ownTree} project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} folder={folder} choice={choice} model={model} effort={effort}
-          modelsOf={modelsOf} waiting={!!waiting} locked={locked} sending={queued === "trust"}
+        <ModelMenu ownTree={ownTree} project={state.project!} child={!!parent} language={language} menu={menu} agent={agent} choice={choice} model={model} effort={effort}
+          modelsOf={modelsOf} waiting={!!waiting} locked={locked}
           fresh={!session && state.messages.length > 0} modifier={modifier} pick={pick}
-          rescan={() => { if (!waiting) void request({ type: "rescan" }); }}
+          accounts={accounts} rescan={() => { if (!waiting) void request({ type: "rescan" }); }}
           connect={provider => {
-            const sending = queued === "trust" && provider === choice.provider;
-            if (sending) menu.current?.hidePopover();
-            void connect(provider, sending);
+            if (isTrusted(keyOf(provider), folder, state.project!)) return void connect(provider, false);
+            menu.current?.hidePopover();
+            askTrust(provider);
           }}
           disconnect={() => request({ type: "disconnect", profile: liveProfile ?? key })} />
         {canQueue && <button className="queue-add" type="submit" title={canSteer ? q.other.replace("#", modifier) + (joins ? q.add : q.join) : undefined}>

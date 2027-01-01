@@ -125,6 +125,10 @@ export const permits = (session: AgentStatus, access: Access) =>
   || (session.capabilities?.switchAccessLive ?? session.provider === "codex")
   || (session.access !== "read" && access !== "read");
 
+/** Claude lists its own default beside the models it can point to. Choosing nothing already means that. */
+export const namedModels = <T extends { id: string }>(models: T[]) =>
+  models.length > 1 ? models.filter(model => model.id !== "default") : models;
+
 /** Keeps the selected model visible while a long list is folded. */
 export function foldModels<T extends { id: string }>(models: T[], selected: string | null, limit = 6) {
   const visible = models.slice(0, limit);

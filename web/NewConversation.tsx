@@ -15,8 +15,8 @@ import { checkout, Worktree } from "./Worktree";
 import { post, type Action, type AgentStatus, type Project } from "./workspaceApi";
 import { workspaceCopy } from "./workspaceCopy";
 
-export function NewConversation({ actions, projects, select, project, language, modifier, busy, start }: {
-  actions: HTMLElement | null; projects: Project[]; select: (id: number) => void;
+export function NewConversation({ accounts, actions, projects, select, project, language, modifier, busy, start }: {
+  accounts: () => void; actions: HTMLElement | null; projects: Project[]; select: (id: number) => void;
   project: Project; language: Language; modifier: string; busy: boolean;
   start: (action: Extract<Action, { title: string }>, choice: Choice) => Promise<boolean>;
 }) {
@@ -164,10 +164,10 @@ export function NewConversation({ actions, projects, select, project, language, 
             onClick={() => edit({ objective: undefined })}>{tr ? "Hedef" : "Goal"} ×</button>}
           <div className="submit-actions">
             <ModelMenu preview project={project.id} ownTree={false} child={false} language={language} menu={menu} agent={agent}
-              folder={project.folder} choice={choice} model={model} effort={choice.effort ?? model?.defaultEffort}
-              modelsOf={p => knownModels(p === choice.provider ? key : p)} waiting={false} locked={locked} sending={false}
+              choice={choice} model={model} effort={choice.effort ?? model?.defaultEffort}
+              modelsOf={p => knownModels(p === choice.provider ? key : p)} waiting={false} locked={locked}
               fresh={false} modifier={modifier} pick={next => choose(resolveChoice(choice, next, providerCapabilities(agent, next.provider), false).choice)}
-              rescan={scan} connect={() => {}} disconnect={() => {}} />
+              accounts={accounts} rescan={scan} connect={() => {}} disconnect={() => {}} />
             <button className="send" aria-label={a.send} title={a.send} disabled={locked || !title || !allowed}><Icon name="up" /></button>
           </div>
         </div>

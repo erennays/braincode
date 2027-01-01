@@ -491,7 +491,7 @@ export function Workspace({ language, host, languageControl }: {
           }}
           quote={text => { if (!appendDraft(id, text)) setError(new Error("invalid")); }}
           highlight={primary ? highlight : undefined} />
-        <Composer firstSend={firstSend === id} consumed={() => setFirstSend(undefined)} actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} follow={appearance.settings.follow} busy={busy}
+        <Composer accounts={() => openSettings("accounts")} firstSend={firstSend === id} consumed={() => setFirstSend(undefined)} actions={primary ? actions : undefined} key={JSON.stringify([id, folder, recalled[id]])} state={view} folder={folder} language={language} modifier={modifier} follow={appearance.settings.follow} busy={busy}
           visit={chat => void run({ type: "load" }, { project: owner.id, chat })}
           save={body => primary ? run({ type: "message", body }) : saveSide(view, body)}
           refresh={data => receive(data, id)} />
@@ -785,7 +785,7 @@ export function Workspace({ language, host, languageControl }: {
           {!state.available && <div className="problem">{t.missing} {!chat?.folder && <button onClick={() => setModal("edit")}>{t.edit}</button>}</div>}
           {chat ? <Split language={language} main={pane(state, true)} second={secondary && pane(secondary, false)}
             active={activePane ?? chat.id} activate={focus} close={() => { setSide(undefined); setSplit(false); focus(undefined); }} /> : creating === project.id ?
-            <NewConversation key={project.id} actions={actions} projects={active} select={newChat} project={project} language={language} modifier={modifier} busy={busy || !state.available}
+            <NewConversation accounts={() => openSettings("accounts")} key={project.id} actions={actions} projects={active} select={newChat} project={project} language={language} modifier={modifier} busy={busy || !state.available}
               start={async (action, choice) => {
                 starting.current = choice;
                 try {

@@ -69,7 +69,7 @@ aside .hidden-projects { margin-block: 8px; padding: 5px 9px; font-size: 12px; c
   color: color-mix(in srgb, var(--folder) 72%, var(--ink)); background: color-mix(in srgb, var(--folder) 13%, transparent);
 }
 .provider-logo { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; }
-.provider-logo svg { width: 16px; height: 16px; }
+.provider-logo :is(svg, img) { width: 16px; height: 16px; }
 .language { padding: 5px 9px; font-size: 13px; color: var(--quiet); }
 .language { position: relative; }
 .language select { appearance: none; flex: 1; font-size: inherit; padding-right: 20px; min-height: 0; }

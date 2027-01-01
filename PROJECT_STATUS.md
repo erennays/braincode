@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Model menu and folder trust
+
+The owner asked for the previous app's agent rail: a filled star, coloured marks, a bar beside the selected agent and a plus button that opens Accounts and models. The profile picker appears only when an agent leaves something to choose, and lists that agent's profiles alone. Folder trust is asked in a centred dialog, both when sending and when connecting from the menu. Cancelling keeps the draft. The Antigravity mark is an inlined image because its artwork stacks blur filters. A fixture agent covered trust, cancel, send and profile switching in WebKitGTK.
+
 ## Usage
 
 Schema 35 stores cache writes, one-hour writes and conversation numbers. The Usage dialog remembers its filters and calculates API estimates locally. Codex refresh only initializes its default app server and reads account information. Antigravity refresh uses the CLI usage command. Quota groups do not block model selection. Interactive quota panels are not scraped. Synthetic WebKitGTK checks exercised 390, 900 and 1440 px. No live provider checks. Schema 36 adds owner-only opt-in Claude and Codex history import. The dedicated scanner commits batches, deduplicates copied events, filters known native session hashes and resumes from per-file offsets. Earlier ephemeral sessions have no stored provider ID. Antigravity history is excluded. Fixture tests covered grants, growth, truncation, replacement, duplication, overlap and deletion. A 1 GB synthetic run used 100 files and 100,000 assistant records. Next is owner verification with real histories and CLI versions.

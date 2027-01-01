@@ -8,6 +8,11 @@ import type { Language } from "./language";
 export type Profile = { fallbacks?: Record<number,string>; issue?: string | null; quota?: string; executable?: string | null; id: string; provider: Provider; name: string; enabled: boolean; all: boolean; projects: number[]; version: number; config: number };
 export const profileKey = (p: Profile) => p.config > 1 ? p.id + "@" + p.config : p.id;
 export const eligible = (p: Profile, project: number) => p.enabled && (p.all || p.projects.includes(project));
+// A lone profile that is already in use needs no picker. Any other one must stay reachable.
+export function profileChoices(rows: Profile[], provider: Provider, current: string) {
+  const own = rows.filter(p => p.provider === provider);
+  return own.length === 1 && profileKey(own[0]!) === current ? [] : own;
+}
 export const listProfiles = () => post<Profile[]>("profiles", { type: "list" });
 
 export function Profiles({ language, projects }: { language: Language; projects: Project[] }) {

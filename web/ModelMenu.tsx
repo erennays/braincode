@@ -1,8 +1,8 @@
-import { eligible, profileKey } from "./Profiles";
+import { eligible, profileChoices, profileKey } from "./Profiles";
 import { useId, useRef, useState, type RefObject } from "react";
 import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
 import {
-  accessLevels, favoriteKey, foldModels, favoritesKey, isTrusted, knownModels, loadFavorites, parseFavorite,
+  accessLevels, favoriteKey, foldModels, favoritesKey, knownModels, loadFavorites, namedModels, parseFavorite,
   providerCapabilities, providerNames, providerReadiness, providers, subagentSupported, type Choice, type Model,
 } from "./agents";
 import { ProviderLogo } from "./Logo";
@@ -24,24 +24,23 @@ type Props = {
   language: Language;
   menu: RefObject<HTMLDivElement | null>;
   agent?: AgentStatus;
-  folder: string;
   choice: Choice;
   model?: Model;
   effort?: string;
   modelsOf: (provider: Provider) => Model[] | undefined;
   waiting: boolean;
   locked: boolean;
-  sending: boolean;
   fresh: boolean;
   modifier: string;
   pick: (choice: Choice) => void;
   rescan: () => void;
+  accounts: () => void;
   connect: (provider: Provider) => void;
   disconnect: () => void;
 };
 
 export function ModelMenu(props: Props) {
-  const { language, menu, agent, folder, choice, model, effort, modelsOf, waiting, locked, sending, fresh, modifier } = props;
+  const { language, menu, agent, choice, model, effort, modelsOf, waiting, locked, fresh, modifier } = props;
   const a = agentCopy[language];
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -66,7 +65,7 @@ export function ModelMenu(props: Props) {
     style.left = Math.max(8, Math.min(edge - width, innerWidth - width - 8)) + "px";
     style.bottom = innerHeight - box.top + 10 + "px";
     style.maxHeight = Math.max(200, box.top - 20) + "px";
-    setTab(!sending && favorites.length ? "favorites" : choice.provider);
+    setTab(favorites.length ? "favorites" : choice.provider);
     setQuery("");
     showAll(false);
     props.rescan();
@@ -85,17 +84,17 @@ export function ModelMenu(props: Props) {
   const readiness = provider && (agent?.provider !== provider || agent.profile === scope(provider)) && providerReadiness(agent, provider);
   const known = provider && modelsOf(provider);
   const listed: Row[] = provider
-    ? (known?.length ? known : [{ id: "", name: a.defaultModel }]).map(item => ({ ...item, provider }))
+    ? (known?.length ? namedModels(known) : [{ id: "", name: a.defaultModel }]).map(item => ({ ...item, provider }))
     : favorites.map(parseFavorite).flatMap(item => {
-      const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id);
+      const found = (modelsOf(item.provider) ?? knownModels(item.provider))?.find(entry => entry.id === item.id && entry.id !== "default");
       return found ? [{ ...found, provider: item.provider }] : [];
     });
   const matches = listed.filter(row => candidates.some(p => profileKey(p) === scope(row.provider)) && (!props.child || subagentSupported(agent, row.provider)) && (row.name + " " + row.id).toLocaleLowerCase(language).includes(needle));
   const selected = choice.provider === provider ? model?.id ?? null : null;
   const rows = needle || all || !provider ? matches : foldModels(matches, selected);
   const launcher = candidates.find(p => profileKey(p) === scope(shownProvider));
+  const profiles = provider ? profileChoices(candidates, provider, scope(provider)) : [];
   const setup = provider && (launcher?.executable ? launcher.issue : agent?.[provider]);
-  const ask = provider && !setup && !isTrusted(scope(provider), folder, props.project);
   const staleModel = !!provider && choice.provider === provider && !!choice.model && !!known && !known.some(item => item.id === choice.model);
   const needsModel = !!provider && connected === provider && !!known?.length && !agent?.models.current && !(choice.provider === provider && choice.model);
   const emptyLiveModels = !!provider && connected === provider && !!known && known.length === 0;
@@ -122,7 +121,7 @@ export function ModelMenu(props: Props) {
     <button ref={button} type="button" className="model-button" popoverTarget={id} aria-haspopup="dialog"
       title={a.choose} aria-label={[a.choose, providerNames[choice.provider], model?.name, effort].filter(Boolean).join(" · ")}>
       <ProviderLogo provider={choice.provider} />
-      <span className="truncate">{[currentProfile?.name, model?.name ?? choice.model].filter(Boolean).join(" · ") || providerNames[choice.provider]}</span>
+      <span className="truncate">{[currentProfile?.name, model?.id === "default" ? undefined : model?.name ?? choice.model].filter(Boolean).join(" · ") || providerNames[choice.provider]}</span>
       {effort && <small>{effort}</small>}
     </button>
     <div ref={menu} id={id} popover="auto" role="dialog" aria-label={a.choose} className="model-menu"
@@ -148,6 +147,8 @@ export function ModelMenu(props: Props) {
             data-off={!!agent?.[item]} onClick={() => { setTab(item); showAll(false); }}>
             <ProviderLogo provider={item} />
           </button>)}
+        <button type="button" className="model-add" title={a.addProfile} aria-label={a.addProfile}
+          onClick={() => { menu.current?.hidePopover(); props.accounts(); }}><Icon name="add" /></button>
       </div>
       <div className="model-list">
         <label className="model-search"><Icon name="search" />
@@ -155,19 +156,17 @@ export function ModelMenu(props: Props) {
             value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <div className="model-scroll">
-          <label className="profile-picker">{language === "tr" ? "Profil" : "Profile"}
+          {!!profiles.length && <label className="profile-picker">{language === "tr" ? "Profil" : "Profile"}
             <select disabled={blocked} value={launcher ? profileKey(launcher) : ""} onChange={event => {
               const p = candidates.find(p => profileKey(p) === event.target.value);
               if (p) {
                 props.pick({provider:p.provider,profile:profileKey(p),model:null,access:choice.access});
-                setTab(p.provider);
-
               }
             }}>
               {!launcher && <option value="" disabled>{language === "tr" ? "Profil seç" : "Choose profile"}</option>}
-              {candidates.map(p => <option key={p.id} value={profileKey(p)}>{providerNames[p.provider]} · {p.name}</option>)}
+              {profiles.map(p => <option key={p.id} value={profileKey(p)}>{p.name}</option>)}
             </select>
-          </label>
+          </label>}
           {provider && <h3>
             {providerNames[provider]}
             {connected === provider && agent?.version && <small>v{agent.version}</small>}
@@ -182,7 +181,7 @@ export function ModelMenu(props: Props) {
               </button></p>}
             {needsModel && <p role="status">{a.modelRequired}</p>}
             {emptyLiveModels && <p role="status">{a.emptyModelList}</p>}
-            {!rows.length && <p>{needle ? a.noModels : a.noFavorites}</p>}
+            {!rows.length && <p>{needle ? a.noModels : provider && !launcher ? a.profileUnavailable : a.noFavorites}</p>}
             {rows.map((row, i) => {
               const current = choice.provider === row.provider && (model?.id ?? "") === row.id;
               const favorite = favorites.includes(favoriteKey(row.provider, row.id));
@@ -201,14 +200,8 @@ export function ModelMenu(props: Props) {
             {rows.length < matches.length && <button type="button" className="model-more" onClick={() => showAll(true)}>
               {a.showMore} · {matches.length - rows.length}</button>}
             {!props.preview && provider && candidates.some(p => profileKey(p) === scope(provider)) && connected !== provider && <div className="model-connect">
-              {ask && <>
-                <b>{a.trustFolder}</b>
-                <code>{folder}</code>
-                {launcher?.executable && <code>{launcher.executable}</code>}
-                <p>{providerCapabilities(agent, provider)?.verifiedReadOnly !== "supported" ? a.trust : a.readerTrust} {accessHelp(language, provider, choice.access)}</p>
-              </>}
               <button type="button" className="primary" disabled={blocked} onClick={() => props.connect(provider)}>
-                {ask ? sending ? a.trustSend : a.trustConnect : known ? a.refreshModels : a.fetchModels}
+                {known ? a.refreshModels : a.fetchModels}
               </button>
             </div>}
           </>}
