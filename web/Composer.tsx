@@ -13,7 +13,7 @@ import { ContextUse, Handoff, type Transfer } from "./Handoff";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { ModelMenu } from "./ModelMenu";
-import { TrustFolder } from "./TrustFolder";
+import { Billing, TrustFolder } from "./TrustFolder";
 import { HeldFiles } from "./Attachments";
 import { SavedPrompts, useRecall } from "./SavedPrompts";
 import { useDraft } from "./drafts";
@@ -62,6 +62,7 @@ export function Composer({ accounts, firstSend, consumed, actions, visit, state,
   const [infoNotice, setInfoNotice] = useState<string>();
   // A message waiting for its session, first for folder trust and then for the connection.
   const [queued, setQueued] = useState<"trust" | "connect">();
+  const [billing, askBilling] = useState<{ method: string; session: string; action: AgentAction }>();
   const [trusting, askTrust] = useState<Provider>();
   const generation = useRef(0);
   const mutationSeq = useRef(0);
@@ -118,7 +119,11 @@ export function Composer({ accounts, firstSend, consumed, actions, visit, state,
   const canSteer = canQueue && agent?.capabilities.steering === "supported" && !files.length && steerable(draft);
   const joins = canSteer && follow === "steer";
 
-  async function request(action: AgentAction): Promise<AgentStatus | undefined> {
+  async function request(action: AgentAction, current = agent): Promise<AgentStatus | undefined> {
+    if ((action.type === "prompt" || action.type === "resume") && current?.billing_required && current.method && current.session) {
+      askBilling({ method: current.method, session: current.session, action });
+      return;
+    }
     if (action.type === "status" && inFlight.current) return undefined;
     const sequence = ++generation.current;
     const mutation = action.type !== "status";
@@ -182,7 +187,7 @@ export function Composer({ accounts, firstSend, consumed, actions, visit, state,
             setFailure("planDisabled");
             return next;
           }
-          return await request({ type: "resume", profile:key, id });
+          return await request({ type: "resume", profile:key, id }, next);
         }
       }
       if (action.type === "status" && queued === "connect") {
@@ -257,7 +262,7 @@ export function Composer({ accounts, firstSend, consumed, actions, visit, state,
     // ACP agents only report levels for their current model.
     const level = [choice.effort, effort].find(value => value && offered?.efforts?.includes(value));
     await request({ type: "prompt", draft_version: !state.messages.length ? store.savedVersion || undefined : undefined, profile:key, provider: choice.provider, plan: choice.plan, body: draft, handoff, model: choice.model, effort: level,  access: choice.access,
-      files: files.map(({ name, mime, data }) => ({ name, mime, data })) });
+      files: files.map(({ name, mime, data }) => ({ name, mime, data })) }, status);
   }
 
   function keep(next: Held[]) {
@@ -429,6 +434,12 @@ export function Composer({ accounts, firstSend, consumed, actions, visit, state,
       event.preventDefault();
       void attach(event.clipboardData.files);
     }}>
+    {billing && <Billing language={language} method={billing.method} close={() => askBilling(undefined)}
+      accept={async () => {
+        askBilling(undefined);
+        const next = await request({ type: "confirmBilling", profile: key, method: billing.method, session: billing.session });
+        if (next) await request(billing.action, next);
+      }} />}
     {trusting && <TrustFolder language={language} agent={agent} provider={trusting} folder={folder} access={choice.access}
       name={trustRow?.name} executable={trustRow?.executable} disabled={locked || !!waiting}
       sending={queued === "trust" && (!agent?.selected || agent.selected === keyOf(trusting))}

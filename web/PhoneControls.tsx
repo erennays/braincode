@@ -112,6 +112,7 @@ export function PhoneControls({ language, device, project, chat, control: state,
     } catch (error) {
       const reason = error instanceof Error ? error.message : "";
       if (reason === "stale" || reason === "running") fail(t.stale);
+      else if (reason === "billingRequired") fail(agentCopy[language].billingRequired);
       else if (reason === "quota" || reason === "invalid" || reason === "duplicate" || reason === "forbidden") fail(t[reason]);
       else if (["profileUnavailable", "modelRequired", "modelUnavailable", "folder", "agent"].includes(reason)) fail(t.computer);
       else fail(t.failed);

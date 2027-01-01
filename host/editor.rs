@@ -116,6 +116,7 @@ fn open(input: Request) -> Result<()> {
     };
     let argv = command(id).ok_or(Error::Editor)?;
     let mut cmd = Command::new(&argv[0]);
+    crate::transport::strip_claude(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

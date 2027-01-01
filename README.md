@@ -356,7 +356,7 @@ BrainCode uses the [app-server protocol](https://developers.openai.com/codex/app
 
 ## Connect the local `claude` CLI
 
-Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. BrainCode expects a first-party subscription session. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
+Use an unmodified local installation. Sign in through the CLI and check `claude auth status` before starting. The model menu shows the sign-in method reported by Claude Code. For API keys and cloud providers, confirm billing before sending on each connection. Cancelling keeps your draft. Unattended connections cannot confirm. Restricted mode skips ordinary user and project settings, including helpers configured only there. Check your plan and extra usage settings before sending messages. Authentication stays in the CLI. The host looks for `claude` on PATH or uses `BRAINCODE_CLAUDE` in the same launcher format as above.
 
 Open the model button, select **Claude** and choose **Trust and connect**. Select a model and optional effort, then choose **Send**. The connection uses streaming JSON with restricted mode, safe mode by default (see MCP above), no session persistence and only built-in read and search tools. **Ask first** and **Allow edits** add the edit, write and Bash tools. Restricted mode ignores allow rules saved in your own CLI settings. Managed policies still apply. **Stop** interrupts the turn and disconnects. Reconnect for a fresh session. BrainCode does not install or redistribute the CLI.
 

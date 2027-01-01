@@ -128,7 +128,42 @@ fn strays(command: &str, folder: &str) -> bool {
             .any(|word| matches!(word, "cd" | "chdir" | "pushd" | "popd" | "source" | "eval"))
 }
 
+fn method(account: &Value) -> Result<&'static str> {
+    if account["loggedIn"] == false {
+        return Err("subscriptionRequired");
+    }
+    match account["apiProvider"].as_str() {
+        Some("bedrock") => Ok("Amazon Bedrock"),
+        Some("vertex" | "vertexAi" | "google") => Ok("Google Cloud"),
+        Some("foundry") => Ok("Microsoft Foundry"),
+        Some("firstParty") => {
+            if account["apiKeySource"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty() && s != "none")
+                || account["authMethod"] == "api_key"
+            {
+                Ok("API key")
+            } else if account["subscriptionType"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty() && s != "none")
+            {
+                Ok("Subscription")
+            } else if account["tokenSource"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty() && s != "none")
+            {
+                Ok("Token")
+            } else {
+                Err("subscriptionRequired")
+            }
+        }
+        _ => Err("subscriptionRequired"),
+    }
+}
+
 pub struct Client {
+    pub method: &'static str,
+    pub confirmed: bool,
     pub version: Option<String>,
     pub commands: Vec<crate::catalog::Command>,
     pub io: Transport,
@@ -177,9 +212,11 @@ impl Client {
         };
         let mut client = Self {
             servers: servers.names(),
+            method: "",
+            confirmed: false,
             version: None,
             commands: Vec::new(),
-            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone())?
+            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone(), true)?
                 .track(&control),
             models: Models::default(),
             report: Report::default(),
@@ -228,17 +265,8 @@ impl Client {
             return Err("policyMismatch");
         }
         client.commands = crate::catalog::commands(&info["commands"]);
-        let account = &info["account"];
-        if account["apiProvider"] != "firstParty"
-            || account["subscriptionType"]
-                .as_str()
-                .is_none_or(str::is_empty)
-            || account["apiKeySource"]
-                .as_str()
-                .is_some_and(|source| !source.is_empty() && source != "none")
-        {
-            return Err("subscriptionRequired");
-        }
+        client.method = method(&info["account"])?;
+        client.confirmed = client.method == "Subscription";
         for item in info["models"]
             .as_array()
             .ok_or("protocol")?
@@ -431,6 +459,9 @@ impl Client {
         reply: &mut Reply,
         mut progress: impl FnMut(&Reply) -> bool,
     ) -> Result<()> {
+        if !self.confirmed {
+            return Err("billingRequired");
+        }
         if turn.model != self.models.current.as_deref() {
             self.request(json!({"subtype":"set_model","model":turn.model}))
                 .map_err(|error| {
@@ -567,7 +598,9 @@ impl Client {
                 self.report.session = Some(crate::history::session("claude", id));
             }
             match packet["type"].as_str() {
-                Some("rate_limit_event") => self.report.claude(&packet["rate_limit_info"]),
+                Some("rate_limit_event") if self.method == "Subscription" => {
+                    self.report.claude(&packet["rate_limit_info"])
+                }
                 Some("stream_event")
                     if packet["event"]["type"] == "content_block_start"
                         && packet["event"]["content_block"]["type"] == "text" =>

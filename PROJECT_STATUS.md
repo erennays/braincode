@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Claude billing
+
+The host requires confirmation per non-subscription connection before accepting a prompt. Separate background connections cannot consent. Restricted mode stays enabled and skips helpers defined only in ordinary settings. Subscription, API key, cloud, cancellation, stale confirmation and scheduled sends use offline fixtures. No live authentication or billing checks. Schema remains 36.
+
 ## Model menu and folder trust
 
 The owner asked for the previous app's agent rail: a filled star, coloured marks, a bar beside the selected agent and a plus button that opens Accounts and models. The profile picker appears only when an agent leaves something to choose, and lists that agent's profiles alone. Folder trust is asked in a centred dialog, both when sending and when connecting from the menu. Cancelling keeps the draft. The Antigravity mark is an inlined image because its artwork stacks blur filters. A fixture agent covered trust, cancel, send and profile switching in WebKitGTK.
@@ -308,7 +312,7 @@ The five slices cover profile management and schema 21, session binding, backgro
 
 Upgrade uses the existing backup and transaction. Exact legacy provider strings map pending work and usage to defaults. Ambiguous chats stay unbound. Old recovery records without a verified binding cannot reconnect. Trust must be granted again. Model preferences, launcher revisions and folder trust are scoped locally. Host chat bindings persist on connect. The optional executable must be absolute and trusted. No arbitrary arguments, secret fields, profile directory manipulation, provider installation or automatic updates were added.
 
-Codex verifies ChatGPT account type. Claude verifies first-party subscription mode. Antigravity and Copilot check their respective ACP permission settings. Generic ACP checks protocol and advertised capabilities. None proves independent account identity. The UI identifies shared launchers and unverified isolation. Numeric versions are shown only when reported during connection. Allowance reports group matching launchers. Separate paths can still share one login. External account switches and executable replacement at an unchanged path cannot be reliably detected. Independent account support needs separate authorization and adapter evidence.
+Codex verifies ChatGPT account type. Claude checks the sign-in method reported by the CLI. Antigravity and Copilot check their respective ACP permission settings. Generic ACP checks protocol and advertised capabilities. None proves independent account identity. The UI identifies shared launchers and unverified isolation. Numeric versions are shown only when reported during connection. Allowance reports group matching launchers. Separate paths can still share one login. External account switches and executable replacement at an unchanged path cannot be reliably detected. Independent account support needs separate authorization and adapter evidence.
 
 Linux verification passed 37 web, 38 Rust, 46 integration and 3 desktop tests. One signed-package test was skipped without signed inputs. The web and host build, Debian packaging and package inspection, formatting, workspace Clippy and diff checks passed. The main JS bundle is 540.09 kB. Chrome with a temporary profile exercised profile creation, project selection and an ACP fixture connection in English and Turkish at 360px for Turkish. No new dependencies. Notice files are unchanged. Regeneration was omitted because it traverses external crate sources. Windows, native desktop interaction, signed release checks and real provider accounts remain unverified. No push or release. Phase 4.3 requires separate approval.
 

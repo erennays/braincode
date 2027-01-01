@@ -9,6 +9,7 @@ const send = payload => console.log(JSON.stringify({ jsonrpc: "2.0", ...payload 
 const sessionId = "fixture";
 // Provider launchers append their own arguments, which select the matching profile.
 const args = process.argv.slice(2);
+if (args.includes("check-env") && process.env.ANTHROPIC_BASE_URL) process.exit(1);
 if (args.join(" ") === "usage --json") {
   console.log(JSON.stringify({command:{quota:{groups:[{name:"Gemini",buckets:[
     {id:"gemini-5h",remaining_fraction:0.75,reset_time:new Date(Date.now()+3600000).toISOString()}

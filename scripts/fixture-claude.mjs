@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-// Offline stream-json peer for the local subscription adapter.
+// Offline stream-json peer for the local Claude adapter.
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { readFileSync, statSync, appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -71,6 +71,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "control_request") {
     let response = {};
     if (request.subtype === "initialize") {
+      if (mode === "billing") assert.equal(process.env.ANTHROPIC_BASE_URL, "https://fixture.invalid");
       if (mode === "fail") process.exit(1);
       if (mode === "hold") continue;
       const models = mode === "empty-models" ? []
@@ -78,7 +79,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         : [{ value: "default" }, { value: "large", supportedEffortLevels: ["low", "high"] }];
       response = { commands: [{ name: "review", description: "Review changes" }, { name: "bad\ncommand" }, "review"],
         current_permission_mode: reads ? "dontAsk" : "default",
-        account: { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
+        account: mode === "billing" ? JSON.parse(readFileSync(flag("--account"), "utf8")) : { apiProvider: "firstParty", subscriptionType: "test", email: "private@example.invalid" },
         models };
     } else if (request.subtype === "mcp_status") {
       response = { mcpServers: Object.keys(servers).map(name => ({ name, status: "connected" })) };

@@ -4592,3 +4592,59 @@ test("usage import needs owner consent and keeps only unique counters across rel
   assert.deepEqual(await daily(),[]);
   assert.equal(await readFile(path,"utf8"),reply(4,"c"));
 });
+
+test("Claude billing follows the connection and unattended prompts stop before dispatch", { timeout: 25000 }, async t => {
+  const { resolve } = await import("node:path");
+  const { writeFile, mkdtemp, rm } = await import("node:fs/promises");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const dir = await mkdtemp(resolve("target/billing-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const account = resolve(dir, "account.json");
+  const { work, agent, settle, call } = await agentHost(t, {
+    ANTHROPIC_BASE_URL: "https://fixture.invalid",
+    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "check-env"]),
+    BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", "billing", "--account", account]),
+  });
+  await work();
+  await work({ type: "add", name: "Demo", folder: null, shared: false });
+  await work({ type: "newChat", title: "Billing" });
+  async function connect(info) {
+    await writeFile(account, JSON.stringify(info));
+    await work();
+    await agent("connect", { provider: "claude", access: "read" });
+    return settle();
+  }
+  assert.equal((await connect({ apiProvider: "firstParty" })).error, "subscriptionRequired");
+  const paid = await connect({ apiProvider: "firstParty", apiKeySource: "sentinel", subscriptionType: "pro" });
+  assert.equal(paid.method, "API key");
+  assert.ok(!JSON.stringify(paid).includes("sentinel"));
+  const confirm = { profile: "claude", session: paid.session, method: paid.method };
+  assert.equal(await agent("prompt", { body: "Cancelled" }, 409), "billingRequired");
+  assert.deepEqual(await work(), []);
+  await agent("confirmBilling", confirm);
+  await agent("prompt", { body: "Confirmed" });
+  assert.equal((await settle()).limits.length, 0);
+  await agent("disconnect");
+  const cloud = await connect({ apiProvider: "bedrock" });
+  assert.equal(cloud.method, "Amazon Bedrock");
+  assert.equal(await agent("confirmBilling", confirm, 409), "stale");
+  assert.equal(await agent("prompt", { body: "Changed" }, 409), "billingRequired");
+  const { project, chat } = await call("workspace", { action: { type: "load" } });
+  const [job] = await call("schedules", { type: "save", plan: { name: "Billing", project, chat, body: "Scheduled",
+    provider: "claude", model: "default", access: "read", days: 127, time: "09:00", enabled: true } });
+  await call("schedules", { type: "run", entry: [job.id, job.version] });
+  for (;;) {
+    const [item] = await call("schedules", { type: "list" });
+    if (item.runs[0] && item.runs[0].status !== "starting") {
+      assert.equal(item.runs[0].status, "billingRequired");
+      break;
+    }
+    await delay(30);
+  }
+  await agent("disconnect");
+  assert.equal((await connect({ apiProvider: "firstParty", subscriptionType: "pro" })).billing_required, false);
+  await agent("disconnect");
+  await work();
+  await agent("connect", { provider: "acp", access: "read" });
+  assert.equal((await settle()).phase, "ready");
+});

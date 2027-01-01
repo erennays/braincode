@@ -11,6 +11,7 @@ export function briefFailure(cause: unknown, language: Language) {
   const key = cause instanceof Error ? cause.message : "";
   if (key === "profileUnavailable") return language === "tr" ? "Önce bu sohbette bir ajana mesaj gönder." : "Send a message to an agent in this conversation first.";
   if (key === "forbidden") return language === "tr" ? "Bu ajan yalnız okuyacağını garanti edemediği için öneri istenmiyor." : "Suggestions are off for this agent because it cannot guarantee read-only work.";
+  if (key === "billingRequired") return agentNotice(language, key);
   if (key === "quota") return agentNotice(language, "quota");
   if (key === "running") return language === "tr" ? "Başka bir öneri hazırlanıyor. Biraz sonra dene." : "Another suggestion is being written. Try again shortly.";
   return language === "tr" ? "Ajan öneri yazamadı. Tekrar dene." : "The agent could not write a suggestion. Try again.";

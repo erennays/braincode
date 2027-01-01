@@ -73,6 +73,10 @@ struct Handoff {
 enum Action {
     Status,
     Rescan,
+    ConfirmBilling {
+        session: String,
+        method: String,
+    },
     ContinueQuota {
         continuation: Box<Continuation>,
     },
@@ -547,6 +551,8 @@ impl Client {
 
 #[derive(Clone, Serialize)]
 pub struct Status {
+    method: Option<&'static str>,
+    billing_required: bool,
     session: Option<String>,
     version: Option<String>,
     commands: Vec<crate::catalog::Command>,
@@ -618,6 +624,8 @@ impl Status {
             provider,
             profile: provider.name().into(),
             session: None,
+            method: None,
+            billing_required: false,
             version: None,
             commands: Vec::new(),
             context: None,
@@ -731,6 +739,7 @@ impl StateData {
         owner: &Control,
         report: Report,
         models: &Models,
+        metered: bool,
     ) -> Result<()> {
         let active = self
             .sessions
@@ -747,6 +756,9 @@ impl StateData {
         }
         if !active.unattended && !self.switching.contains(&chat) {
             device::remember(&tx, chat, active, active.status.access)?;
+        }
+        if metered {
+            tx.execute("DELETE FROM agent_limits WHERE provider=?", [&active.quota])?;
         }
         report.save(&tx, &active.quota, None, None)?;
         tx.commit()?;
@@ -796,6 +808,10 @@ fn finish(
     match result {
         Ok(client) if !session.control.cancelled() => {
             session.status.phase = "ready";
+            if let Client::Claude(c) = &client {
+                session.status.method = Some(c.method);
+                session.status.billing_required = !c.confirmed;
+            }
             session.status.error = paused.is_some().then_some("quota");
             match paused {
                 Some(paused) => {
@@ -1588,6 +1604,24 @@ fn dispatch_locked(
         | Action::Advance { .. } => {
             unreachable!()
         }
+        Action::ConfirmBilling { session, method } => {
+            let s = entry.ok_or(Error::Stale)?;
+            if s.status.phase != "ready"
+                || s.status.session.as_ref() != Some(session)
+                || s.status.method != Some(method.as_str())
+                || !s.status.billing_required
+                || request.profile.as_ref() != Some(&s.status.profile)
+                || authorized.is_some()
+            {
+                return Err(Error::Stale);
+            }
+            let Some(Client::Claude(c)) = &mut s.client else {
+                return Err(Error::Stale);
+            };
+            c.confirmed = true;
+            s.status.billing_required = false;
+            Ok(s.view(discovery))
+        }
         Action::Enqueue { body, files, steer } => {
             let s = entry.ok_or(Error::Agent)?;
             if s.status.phase != "running" || s.status.planning || s.control.cancelled() {
@@ -1877,12 +1911,14 @@ fn dispatch_locked(
                         )
                     };
                     let mut state = pool.0.lock().map_err(|_| Error::Agent)?;
+                    let metered = matches!(client, Client::Claude(c) if !c.confirmed);
                     match state.save_connection(
                         &db,
                         chat,
                         &control,
                         client.report(),
                         client.models(),
+                        metered,
                     ) {
                         Ok(()) => {
                             if let Some(active) = state.sessions.get_mut(&chat) {
@@ -2025,6 +2061,9 @@ fn dispatch_locked(
             ..
         } => {
             let s = entry.ok_or(Error::Agent)?;
+            if s.status.billing_required {
+                return Err(Error::BillingRequired);
+            }
             if s.status.phase != "ready" || s.client.is_none() {
                 return Err(Error::Agent);
             }
@@ -2568,6 +2607,7 @@ impl Pool {
             Error::Stale => "stale",
             Error::ModelUnavailable => "modelUnavailable",
             Error::ModelRequired => "modelRequired",
+            Error::BillingRequired => "billingRequired",
             _ => "failed",
         };
         let db = folders::data_dir()
@@ -2982,13 +3022,13 @@ fn late_connection_cannot_publish_limits_or_models_after_replacement() {
         report
     };
     assert_eq!(
-        state.save_connection(&db, 1, &old, report(), &Models::default()),
+        state.save_connection(&db, 1, &old, report(), &Models::default(), false),
         Err(Error::Stale)
     );
     assert!(state.catalogs.is_empty());
     assert!(usage::windows(&db).unwrap().is_empty());
     state
-        .save_connection(&db, 1, &live, report(), &Models::default())
+        .save_connection(&db, 1, &live, report(), &Models::default(), false)
         .unwrap();
     assert!(usage::exhausted(&db, "codex", None).unwrap());
 }

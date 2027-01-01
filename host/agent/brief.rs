@@ -166,6 +166,7 @@ fn write(input: Input) -> Result<String> {
     let _ = client.report().save(&db, &quota, None, model.as_deref());
     match result {
         Ok(()) => {}
+        Err("billingRequired") => return Err(Error::BillingRequired),
         Err("quota") => return Err(Error::Quota),
         Err(_) => return Err(Error::Agent),
     }

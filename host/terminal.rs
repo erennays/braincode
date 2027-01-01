@@ -208,6 +208,9 @@ fn open(
     let mut command = CommandBuilder::new(path);
     command.cwd(&folder);
     command.env("TERM", "xterm-256color");
+    for name in crate::transport::CLAUDE_ENV {
+        command.env_remove(name);
+    }
     command.env_remove("BRAINCODE_ACP");
     command.env_remove("BRAINCODE_DATA_DIR");
     let mut reader = pair

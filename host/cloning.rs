@@ -194,6 +194,7 @@ fn download(source: &str, temp: &Path) -> std::result::Result<(), &'static str> 
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x08000004);
+    crate::transport::strip_claude(&mut cmd);
     let mut child = cmd.spawn().map_err(|_| "git")?;
     #[cfg(windows)]
     let Some(job) = crate::transport::windows::Job::attach(&child) else {

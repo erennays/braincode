@@ -133,7 +133,8 @@ fn serve(
     let mut argv = vec![config.command.clone()];
     argv.extend(config.args.clone());
     let secrets: Vec<_> = config.values.values().cloned().collect();
-    let Ok(mut server) = Transport::configured(folder, &argv, &config.values, secrets.clone())
+    let Ok(mut server) =
+        Transport::configured(folder, &argv, &config.values, secrets.clone(), false)
     else {
         return false;
     };

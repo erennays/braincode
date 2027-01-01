@@ -124,6 +124,7 @@ pub(super) fn capture_with_input(
         cmd.stdin(Stdio::piped());
     }
     let gh = cmd.get_program() == "gh";
+    crate::transport::strip_claude(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| {
         if gh && e.kind() == std::io::ErrorKind::NotFound {
             Error::GhMissing
@@ -544,6 +545,7 @@ fn act(root: &Path, args: &[&str]) -> Result<Outcome> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    crate::transport::strip_claude(&mut cmd);
     let mut child = cmd.spawn().map_err(|_| Error::Git)?;
     let text = Arc::new(Mutex::new(Vec::new()));
     let (sender, finished) = mpsc::channel::<()>();

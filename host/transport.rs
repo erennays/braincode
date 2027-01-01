@@ -10,6 +10,40 @@ use std::{
     thread,
 };
 
+// Strip by name so launching another CLI never requires reading a credential.
+pub(crate) const CLAUDE_ENV: &[&str] = &[
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+    "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    "ANTHROPIC_FOUNDRY_API_KEY",
+    "ANTHROPIC_FOUNDRY_RESOURCE",
+    "ANTHROPIC_FOUNDRY_BASE_URL",
+    "ANTHROPIC_VERTEX_PROJECT_ID",
+    "ANTHROPIC_VERTEX_BASE_URL",
+    "ANTHROPIC_BEDROCK_BASE_URL",
+    "AWS_BEARER_TOKEN_BEDROCK",
+    "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+    "CLAUDE_CODE_OAUTH_SCOPES",
+    "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+    "ANTHROPIC_CUSTOM_HEADERS",
+    "CLAUDE_CODE_CLIENT_CERT",
+    "CLAUDE_CODE_CLIENT_KEY",
+    "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE",
+];
+
+pub(crate) fn strip_claude(cmd: &mut Command) {
+    for name in CLAUDE_ENV {
+        cmd.env_remove(name);
+    }
+}
+
 #[derive(Clone, Copy, Serialize)]
 pub struct ContextWindow {
     used: u64,
@@ -256,7 +290,13 @@ impl Transport {
     }
 
     pub fn launch(folder: &str, argv: &[String], servers: &crate::mcp::Servers) -> Result<Self> {
-        Self::configured(folder, argv, &Default::default(), servers.redactions())
+        Self::configured(
+            folder,
+            argv,
+            &Default::default(),
+            servers.redactions(),
+            false,
+        )
     }
 
     pub fn configured(
@@ -264,8 +304,24 @@ impl Transport {
         argv: &[String],
         env: &std::collections::BTreeMap<String, String>,
         secrets: Vec<String>,
+        claude: bool,
     ) -> Result<Self> {
         let mut cmd = Command::new(&argv[0]);
+        if !claude {
+            strip_claude(&mut cmd);
+            for name in [
+                "AWS_ACCESS_KEY_ID",
+                "AWS_SECRET_ACCESS_KEY",
+                "AWS_SESSION_TOKEN",
+                "AWS_WEB_IDENTITY_TOKEN_FILE",
+                "GOOGLE_APPLICATION_CREDENTIALS",
+                "GOOGLE_CLOUD_ACCESS_TOKEN",
+                "AZURE_CLIENT_SECRET",
+                "AZURE_FEDERATED_TOKEN_FILE",
+            ] {
+                cmd.env_remove(name);
+            }
+        }
         cmd.envs(env);
         #[cfg(windows)]
         {

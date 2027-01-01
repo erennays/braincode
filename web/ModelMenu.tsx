@@ -1,5 +1,6 @@
 import { eligible, profileChoices, profileKey } from "./Profiles";
 import { useId, useRef, useState, type RefObject } from "react";
+import { methodName } from "./TrustFolder";
 import { accessHelp, agentCopy, agentNotice } from "./agentCopy";
 import {
   accessLevels, favoriteKey, foldModels, favoritesKey, knownModels, loadFavorites, namedModels, parseFavorite,
@@ -169,6 +170,7 @@ export function ModelMenu(props: Props) {
           </label>}
           {provider && <h3>
             {providerNames[provider]}
+            {connected === provider && agent?.method && <small>{methodName(language, agent.method)}</small>}
             {connected === provider && agent?.version && <small>v{agent.version}</small>}
             {connected === provider && <span className="dot online" title={a.ready} />}
             {authNote && <small>{authNote}</small>}

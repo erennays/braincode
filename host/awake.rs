@@ -80,8 +80,9 @@ impl Hold {
         // GNOME decides about automatic sleep itself. Its own lock keeps the Suspend button usable.
         let gnome = env::var("XDG_CURRENT_DESKTOP").is_ok_and(|name| name.contains("GNOME"));
         let command = |name: &str, args: &[&str]| {
-            process::Command::new(name)
-                .args(args)
+            let mut cmd = process::Command::new(name);
+            crate::transport::strip_claude(&mut cmd);
+            cmd.args(args)
                 .stdin(process::Stdio::piped())
                 .stdout(process::Stdio::null())
                 .stderr(process::Stdio::null())

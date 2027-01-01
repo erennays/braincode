@@ -135,6 +135,8 @@ export type Alternative = {
   source_blocked: boolean; same: boolean; preferred: boolean; verified: boolean; required: boolean; version: number;
 };
 export type AgentStatus = {
+  method?: string | null;
+  billing_required?: boolean;
   session?: string | null;
   selection_version: number;
   alternatives: Alternative[];
@@ -172,6 +174,7 @@ export type AgentStatus = {
   models: { current: string | null; choices: { id: string; name: string; efforts?: string[]; defaultEffort?: string; images?: boolean }[] };
 };
 export type AgentAction = {profile?: string; previous?: string} & (
+  | { type: "confirmBilling"; session: string; method: string }
   | { type: "inspect"; model: string | null }
   | { type: "continueQuota"; continuation: { target: Alternative; expected: number; model: string | null;
     access: Access; plan: boolean; queue: number[]; summary: string; draft_version?: number; body?: string; files?: Attachment[] } }
