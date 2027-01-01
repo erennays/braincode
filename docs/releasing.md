@@ -20,3 +20,11 @@ Upload both adjacent `.sig` files and `target/latest.json` to the same draft. Re
 ## Withdraw a bad release
 
 Stop distribution, point latest to the last known good stable release and return the bad release to draft or remove it if GitHub permits. If there is no good release, withdraw the bad one and expect update checks to be unavailable. For immutable releases, follow GitHub’s deletion rules. Verify the latest URL again, warn affected users and ship a higher patch version. Never reuse the tag. Installed copies do not downgrade automatically. Preserve the data directory and backups before recovery.
+
+## Rehearse an upgrade
+
+Run **Rehearse desktop upgrade** manually on disposable runners. It builds two packages using a throwaway key, a loopback manifest and a temporary source copy. The copy binds to port 4397, serves test assets, redirects the public version check and accepts a local test signal to call the desktop update command. It substitutes a file capture at the OS installer boundary. Never distribute these packages.
+
+The test creates a project and conversation through the workspace API, rejects a modified package and a mismatched signed version, then passes the verified bytes to dpkg or silent NSIS. It checks startup of the next patch, the database and executable backups, the schema and saved records, then uninstalls and checks the records again.
+
+The rehearsal skips the UI confirmation, IPC dispatch, GitHub HTTPS delivery, production URL allowlist, real signing key, Linux authorization prompt and Windows updater launch arguments. It does not simulate failed installation or rollback. On Linux the same script without `--install` supports extraction only in a disposable graphical session. Set temporary HOME and XDG directories before starting the session, unset NO_AT_BRIDGE, set BRAINCODE_ISOLATED_DESKTOP=1 and run `npm run build:web` followed by `node scripts/upgrade-rehearsal.mjs`.

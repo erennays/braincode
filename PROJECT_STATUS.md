@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Upgrade rehearsal
+
+The separate manual workflow exercises the updater in disposable builds. Local Linux extraction verified 0.1.0 to 0.1.1, schema 36, saved project and chat, both backups and rejection of modified bytes and a mismatched signed version. No system install or Windows run here. See [release instructions](docs/releasing.md#rehearse-an-upgrade) for the substituted installer boundary and outstanding checks.
+
 ## Manual release preparation
 
 The dispatch-only workflow validates the branch, version and existing releases, then builds unsigned installers. Local signing and publication remain owner steps in [Releasing BrainCode](docs/releasing.md). Workflow execution and runner compatibility remain unverified.

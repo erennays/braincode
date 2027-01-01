@@ -1,0 +1,41 @@
+name: Rehearse desktop upgrade
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - run: npm run build:web
+      - name: Install desktop build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
+      - name: Install, upgrade and remove the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          export CARGO_HOME="$HOME/.cargo" RUSTUP_HOME="$HOME/.rustup"
+          export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
+          export XDG_DATA_HOME="$HOME/data" XDG_CONFIG_HOME="$HOME/config" XDG_CACHE_HOME="$HOME/cache"
+          unset NO_AT_BRIDGE
+          dbus-run-session -- xvfb-run -a node scripts/upgrade-rehearsal.mjs --install
+      - name: Install, upgrade and remove the Windows application
+        if: runner.os == 'Windows'
+        run: node scripts/upgrade-rehearsal.mjs --install
+      - run: git diff --exit-code
