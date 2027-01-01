@@ -284,6 +284,7 @@ impl Client {
             .filter(|s| !s.is_empty())
             .ok_or("protocol")?
             .into();
+        client.report.session = Some(crate::history::session("codex", &client.thread));
         if let Some(model) = result["model"].as_str()
             && client.models.choices.iter().any(|m| m.id == model)
         {

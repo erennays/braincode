@@ -1,3 +1,4 @@
+import { UsageHistory } from "./UsageHistory";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Modal } from "./Dialogs";
 import { Icon } from "./Icon";
@@ -18,7 +19,7 @@ import { readDevice, writeDevice } from "./device";
 import { grouped, keyOf, price, sources, summarize, type Day, type Prices } from "./prices";
 
 type Report = {
-  computer?: string; today: string;
+  catalog:[Provider,string][]; computer?: string; today: string;
   daily: Day[];
   limits: Limit[];
   models: (Tokens & { profile?: string; name?: string; provider: Provider; model: string | null; cost_usd: number | null; turns: number })[];
@@ -80,13 +81,15 @@ export function Usage({ language, chat, close, locked, alert }: {
   const [overrides, update] = useState<Prices>(()=>(readDevice("usage.prices") as Prices) ?? {});
   const [refreshing, busy] = useState(false);
   const [revision, reload] = useState(0);
+  const [scan, startScan] = useState(0);
+  const [native, onlyNative] = useState(false);
   const [report, setReport] = useState<Report | null>();
   useEffect(() => {
     const controller = new AbortController();
-    post<Report>("usage", { days, chat }, controller.signal).then(setReport)
+    post<Report>("usage", { days, chat, native, catalog:prices }, controller.signal).then(setReport)
       .catch(() => { if (!controller.signal.aborted) setReport(null); });
     return () => controller.abort();
-  }, [days, chat, revision]);
+  }, [days, chat, revision,native,prices]);
   const [now, tick] = useState(() => Date.now() / 1000);
   const [tab, show] = useState<Tab>(()=>readDevice("usage.tab")==="tokens"?"tokens":readDevice("usage.tab")==="costs"?"costs":"limits");
   const [selected, filter] = useState<Provider[]>(()=>{
@@ -132,19 +135,21 @@ export function Usage({ language, chat, close, locked, alert }: {
     {tab !== "limits" && <div className="usage-switch periods">{periods.map(n =>
       <button key={n} disabled={locked} aria-pressed={days === n} onClick={() => { if (days !== n) { setReport(undefined); setDays(n); } }}>{t.days[n]}</button>)}</div>}
     <div className="usage-switch tabs">{(["costs", "tokens", "limits"] as const).map(key =>
-      <button key={key} disabled={locked} aria-pressed={tab === key} onClick={() => show(key)}>{t[key]}</button>)}</div>
-    <button className="square" disabled={locked||refreshing} title={t.refresh} aria-label={t.refresh} onClick={() => { busy(true);
+      <button key={key} disabled={locked} aria-pressed={tab === key} onClick={() => {edit(false);show(key);}}>{t[key]}</button>)}</div>
+    <button className="square" disabled={locked||refreshing} title={t.refresh} aria-label={t.refresh} onClick={() => { busy(true);startScan(n=>n+1);
       post("usage",{days,refresh:tab==="limits"&&matches({provider:"codex"}),agy:tab==="limits"&&matches({provider:"antigravity"})},undefined,35000).catch(()=>setReport(null))
         .finally(()=>{busy(false);tick(Date.now()/1000);reload(n=>n+1);}); }}><Icon name="refresh" /></button>
   </>;
   return <Modal className="usage-dialog" tools={tools} title={text.usage} text={text} close={close} locked={locked}>
-    <div className="usage-scroll" key={tab + selected.join() + days + prices}>
+    <div className="usage-scroll">
       {alert}
       <fieldset className="usage" disabled={locked}>
+        <UsageHistory language={language} refresh={scan} reload={reload}/>
+        {tab!=="limits"&&!prices&&<div className="usage-switch usage-source"><button aria-pressed={!native} onClick={()=>onlyNative(false)}>{language==="tr"?"Tümü":"All"}</button><button aria-pressed={native} onClick={()=>onlyNative(true)}>{language==="tr"?"Yalnızca BrainCode":"BrainCode only"}</button></div>}
         {!report ? <p role={report === null ? "alert" : "status"}>{report === null ? t.failed : t.loading}</p>
-          : prices ? <PriceList {...{language,overrides}} rows={report.daily} back={()=>edit(false)} save={next=>{update(next);writeDevice("usage.prices",next);}}/>
+          : prices ? <PriceList {...{language,overrides}} rows={report.daily} catalog={report.catalog} back={()=>edit(false)} save={next=>{update(next);writeDevice("usage.prices",next);}}/>
           : tab === "limits" ? <Limits items={report.limits.filter(matches)} language={language} now={now} />
-          : <Analytics language={language} cost={tab === "costs"} days={days} today={report.today}
+          : <Analytics key={tab} language={language} cost={tab === "costs"} days={days} today={report.today}
               daily={report.daily.filter(matches)} overrides={overrides}
               chat={tab === "tokens" && chat !== undefined && report.chat.turns ? report.chat : undefined} />}
       </fieldset>
@@ -210,12 +215,15 @@ function LimitCard({ item, language, now }: { item: Limit; language: Language; n
 }
 
 type Amount = { processed: number | null; cost_usd: number | null };
-function PriceList({language,rows,overrides,save,back}:{language:Language;rows:Day[];overrides:Prices;save:(p:Prices)=>void;back:()=>void}) {
+function PriceList({language,rows,catalog,overrides,save,back}:{catalog:[Provider,string][];language:Language;rows:Day[];overrides:Prices;save:(p:Prices)=>void;back:()=>void}) {
   const t=copy[language];
+  const seen=new Map<string,Provider>();
+  for (const row of rows) if(row.model) seen.set(keyOf(row),row.provider);
+  for (const [provider,model] of catalog) seen.set(keyOf({provider,model}),provider);
   return <section><div className="row"><h3>{t.prices} · USD / 1M</h3><button onClick={back}>{t.back}</button></div>
-    {grouped(rows.filter(r=>r.model),keyOf,overrides).map(({key,items})=>{
+    {[...seen].map(([key,provider])=>{
       const rates=price(key,overrides);
-      const labels=[t.input,t.read,t.write+(items[0].provider==="codex"?" 30m":" 5m"),t.write+(items[0].provider==="codex"?" 12h":" 1h"),t.output];
+      const labels=[t.input,t.read,t.write+(provider==="codex"?" 30m":" 5m"),t.write+(provider==="codex"?" 12h":" 1h"),t.output];
       return <form key={key+JSON.stringify(overrides[key])} className="usage-price" onSubmit={e=>{
         e.preventDefault();
         save({...overrides,[key]:Array.from(new FormData(e.currentTarget).values(),Number)});
@@ -225,7 +233,7 @@ function PriceList({language,rows,overrides,save,back}:{language:Language;rows:D
         <button>{t.save}</button><button type="button" onClick={()=>{const next={...overrides};delete next[key];save(next);}}>{t.reset}</button>
       </form>;
     })}
-    {!rows.length&&<p>{t.noTokens}</p>}
+    {!seen.size&&<p>{t.noTokens}</p>}
   </section>;
 }
 

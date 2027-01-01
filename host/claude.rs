@@ -563,6 +563,9 @@ impl Client {
             if !packet["parent_tool_use_id"].is_null() {
                 continue;
             }
+            if let Some(id) = packet["session_id"].as_str().filter(|s| !s.is_empty()) {
+                self.report.session = Some(crate::history::session("claude", id));
+            }
             match packet["type"].as_str() {
                 Some("rate_limit_event") => self.report.claude(&packet["rate_limit_info"]),
                 Some("stream_event")

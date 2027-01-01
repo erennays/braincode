@@ -444,6 +444,12 @@ The bar shows what is left and the marker shows how much of the period is left. 
 
 Open **Limits** and hover over a window or focus it with Tab for the last report, reset time and any projection. In **Cost** or **Tokens**, filter by provider and choose 24 hours, 7, 30 or 90 days. Hover over the chart or focus it and use the arrow keys to read each day. Days use the host’s local calendar within the rolling period. Switch the breakdown between model and day. Reported USD amounts take priority. The remaining estimates and the type breakdown use standard short-context rates from the dated table in web/prices.ts. Unknown prices are excluded and counted. The computer menu opens Model prices. Save or reset a local override to recalculate historical estimates. Earlier Claude records may lack a separate cache write count. **This conversation** on the Tokens tab covers the entire conversation across providers and periods.
 
+### Optional CLI history
+
+The owner can include Claude and Codex history on this computer. Choose providers on first opening Usage or under **Settings > General**. Nothing is scanned until allowed. Opening Usage or refreshing it reads new local JSONL records from Claude projects and Codex sessions and archives, respecting CLAUDE_CONFIG_DIR and CODEX_HOME. Stop pauses the scan. **BrainCode only** hides imported counts. Phones cannot manage or read them.
+
+BrainCode stores counters, model, date, one-way identifiers and scan positions locally. It skips malformed lines and lines over 4 MiB. Disabling a provider stops future reads. **Delete imported history** removes imported counters and scan positions without changing CLI files or BrainCode replies. Disable providers first to prevent a future import. Antigravity history has no verified format and is excluded.
+
 The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
 
 Choose **Switch agent** to compare eligible profiles. Profiles sharing the current quota source are excluded. For each other source, BrainCode compares the smallest remaining percentage across applicable windows. Known values come before unknown values. The first section suggests profiles of the same provider. Select another provider manually in the second section. No profile is switched automatically.

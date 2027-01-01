@@ -1955,7 +1955,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1965,7 +1965,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1974,7 +1974,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1984,7 +1984,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
@@ -1996,7 +1996,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
       VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
     PRAGMA user_version=28`);
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
   const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
   t.after(() => old.close());
@@ -2004,18 +2004,18 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
   db.exec("DROP TABLE chat_activity; PRAGMA user_version=29");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   const v29 = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v29-"))), { readOnly: true });
   t.after(() => v29.close());
   assert.equal(v29.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(v29.prepare("PRAGMA user_version").get().user_version, 29);
   db.exec("DROP TABLE shelf; DROP TABLE actions; PRAGMA user_version=30");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v30-")));
   db.exec("DROP TRIGGER idle_new; DROP TABLE idle_since; DROP TABLE idle_policy; PRAGMA user_version=33");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 36);
   assert.equal(db.prepare("SELECT days FROM idle_policy").get().days, 0);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v33-")));
   assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);
@@ -4514,4 +4514,78 @@ test("quota connection failure preserves the session, draft and queue", {timeout
   assert.equal(after.session,s.session);
   assert.equal((await call("draft",{folder})).body,"Later");
   assert.equal((await work()).length,2);
+});
+
+test("usage import needs owner consent and keeps only unique counters across reloads", { timeout: 20000 }, async t => {
+  const { mkdtemp, mkdir, writeFile, appendFile, readFile, rename } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const home = await mkdtemp(resolve("target/history-test-"));
+  const claude = resolve(home, "config"), codex = resolve(home, "cli");
+  const { call, data, work, agent, settle } = await agentHost(t, {
+    HOME:home, USERPROFILE:home, CLAUDE_CONFIG_DIR:claude, CODEX_HOME:codex,
+    BRAINCODE_CODEX:JSON.stringify([process.execPath,resolve("scripts/fixture-codex.mjs")])
+  });
+  const secret = "private-usage-marker";
+  const dir = resolve(claude, "projects", secret);
+  await mkdir(dir, { recursive:true });
+  const path = resolve(dir, "one.jsonl");
+  const timestamp = new Date(Date.now()-10000).toISOString();
+  const reply = (output, id="a") => JSON.stringify({ type:"assistant", timestamp, sessionId:secret,
+    requestId:secret, branch:secret, title:secret, message:{id, model:"claude-sonnet-4-6", content:secret,
+      usage:{ input_tokens:2, cache_read_input_tokens:3, cache_creation_input_tokens:5,
+        cache_creation:{ephemeral_1h_input_tokens:1,ephemeral_5m_input_tokens:4},output_tokens:output }}})+"\n";
+  await writeFile(path, reply(2)+reply(7));
+  await writeFile(resolve(dir,"resumed.jsonl"), reply(7));
+  const history = (action,grants) => call("usage-history",{action,grants});
+  const run = async () => {
+    let status=await history("start");
+    while (status.running) { await delay(10); status=await history("status"); }
+    return status;
+  };
+  const daily = async (native=false) => (await call("usage",{days:7,native})).daily;
+  assert.deepEqual(await run(),{grants:null,running:false,files:0,total:0,bytes:0,skipped:0});
+  await history("save",{claude:true,codex:false});
+  assert.equal((await run()).files,2);
+  const [first]=await daily();
+  assert.deepEqual([first.input,first.cached,first.writes,first.hour,first.output,first.turns],[10,3,5,1,7,1]);
+  assert.deepEqual(await daily(true),[]);
+  assert.equal((await run()).bytes,0);
+  await appendFile(path, "bad\n"+reply(3,"b"));
+  assert.equal((await run()).bytes,4+reply(3,"b").length);
+  await writeFile(path,"{");
+  await run();
+  assert.equal((await daily())[0].turns,2);
+  await rename(path,resolve(dir,"old.txt"));
+  await writeFile(path,reply(4,"c"));
+  await run();
+  assert.equal((await daily())[0].turns,3);
+  const context = id => [{type:"session_meta",payload:{id}}, {type:"turn_context",payload:{model:"gpt-5.4",cwd:secret}}];
+  const step = (input,n) => ({type:"event_msg",timestamp:new Date(Date.parse(timestamp)+n).toISOString(),
+    payload:{type:"token_count",info:{total_token_usage:{input_tokens:input,cached_input_tokens:0,output_tokens:1}}}});
+  for (const [folder,id,events] of [["sessions","one",[step(4,1),step(4,2),step(8,3)]],
+    ["archived_sessions","fork",[step(4,1),step(4,2),step(8,3),step(2,4)]],
+    ["sessions","test-thread",[step(501,5)]]]) {
+    await mkdir(resolve(codex,folder),{recursive:true});
+    await writeFile(resolve(codex,folder,id+".jsonl"), [...context(id),...events].map(x=>JSON.stringify(x)+"\n").join(""));
+  }
+  await work();
+  await work({type:"add",name:"Import",folder:null,shared:false});
+  await work({type:"newChat",title:"Test"});
+  await agent("connect",{provider:"codex",access:"read"});
+  assert.equal((await settle()).phase,"ready");
+  await history("save",{codex:true,claude:false});
+  assert.equal((await run()).files,3);
+  const rows = await daily();
+  assert.equal(rows.filter(x=>x.provider==="codex").reduce((n,r)=>n+r.input,0),10);
+  assert.ok(!JSON.stringify(rows).includes(secret));
+  const db=new DatabaseSync(resolve(data,"workspace.sqlite3"),{readOnly:true});
+  for (const table of ["history_usage","history_cursor","native_session"]) {
+    assert.ok(!JSON.stringify(db.prepare("SELECT * FROM "+table).all()).includes(secret));
+  }
+  db.close();
+  await history("delete");
+  assert.deepEqual(await daily(),[]);
+  assert.equal(await readFile(path,"utf8"),reply(4,"c"));
 });

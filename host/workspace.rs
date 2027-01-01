@@ -1039,7 +1039,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 35;
+const SCHEMA: i64 = 36;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -1321,6 +1321,7 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
         UPDATE agent_usage SET conversation=(SELECT chat FROM messages WHERE id=message);",
         )?;
     }
+    setup.execute_batch(include_str!("history.sql"))?;
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

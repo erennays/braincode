@@ -1,3 +1,4 @@
+import { UsageHistory } from "./UsageHistory";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { stepFocus } from "./ActionMenu";
 import { defaults, type useAppearance } from "./Appearance";
@@ -137,6 +138,7 @@ export function Settings(props: SettingsProps) {
           </Row>}
         </div>
         <div className="set-group"><HostPreferences language={language} /></div>
+        <div className="set-group"><UsageHistory language={language}/></div>
         <div className="set-group"><Row id="root" language={language} wide>
           <ProjectForm key={state.root} kind="root" text={w} state={state} run={run} /></Row></div>
       </>;

@@ -37,6 +37,7 @@ pub struct Limit {
 /// What an agent reported since the host last saved it.
 #[derive(Default)]
 pub struct Report {
+    pub session: Option<String>,
     pub limits: Vec<Limit>,
     pub tokens: Option<Tokens>,
     pub cost_usd: Option<f64>,
@@ -120,6 +121,9 @@ impl Report {
         message: Option<i64>,
         model: Option<&str>,
     ) -> Result<()> {
+        if let Some(key) = &self.session {
+            db.execute("INSERT OR IGNORE INTO native_session VALUES(?)", [key])?;
+        }
         for limit in &self.limits {
             db.execute(
                 "INSERT OR REPLACE INTO agent_limits(provider,key,name,minutes,used,resets,status)
@@ -164,6 +168,10 @@ pub struct Request {
     refresh: bool,
     #[serde(default)]
     agy: bool,
+    #[serde(default)]
+    native: bool,
+    #[serde(default)]
+    catalog: bool,
     days: u32,
     chat: Option<i64>,
 }
@@ -193,6 +201,7 @@ struct Total {
 #[derive(Serialize)]
 pub struct Summary {
     computer: Option<String>,
+    catalog: Vec<(String, String)>,
     limits: Vec<Window>,
     models: Vec<Total>,
     daily: Vec<Day>,
@@ -311,14 +320,16 @@ struct Day {
     cost_usd: Option<f64>,
 }
 
-fn daily(db: &Connection, since: i64) -> Result<Vec<Day>> {
+fn daily(db: &Connection, since: i64, native: bool) -> Result<Vec<Day>> {
     db.prepare(
         "SELECT date(created,'unixepoch','localtime'),sum(input),sum(cached),sum(output),
          count(*),count(cost_usd),sum(cost_usd),provider,sum(coalesce(processed,input+output)),max(partial),
-         model,sum(writes),sum(hour),cast(conversation as text) FROM agent_usage
-         WHERE created > ? GROUP BY 1,provider,model,conversation,cost_usd IS NULL,writes IS NULL,hour IS NULL,partial ORDER BY 1,provider",
+         model,sum(writes),sum(hour),cast(conversation as text) FROM (
+         SELECT provider,model,created,input,cached,writes,hour,output,conversation,processed,partial,cost_usd FROM agent_usage WHERE created>?1
+         UNION ALL SELECT * FROM outside_usage WHERE NOT ?2 AND created>?1)
+         GROUP BY 1,provider,model,conversation,cost_usd IS NULL,writes IS NULL,hour IS NULL,partial ORDER BY 1,provider",
     )?
-    .query_map([since], |r| {
+    .query_map(params![since,native], |r| {
         Ok(Day { model:r.get(10)?,writes:r.get(11)?,hour:r.get(12)?,conversation:r.get(13)?,
             date: r.get(0)?,
             provider: r.get(7)?,
@@ -396,9 +407,15 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     )?;
     Ok(Summary {
         computer: crate::computer_name(),
+        catalog: if request.catalog {
+            db.prepare("SELECT provider,model FROM agent_usage WHERE model IS NOT NULL UNION SELECT provider,model FROM outside_usage WHERE model IS NOT NULL")?
+              .query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
+        } else {
+            vec![]
+        },
         limits,
         models,
-        daily: daily(db, since)?,
+        daily: daily(db, since, request.native)?,
         today: db.query_row("SELECT date('now','localtime')", [], |r| r.get(0))?,
         chat,
     })
@@ -539,7 +556,8 @@ mod tests {
              ('claude',10,3,2,unixepoch('2025-01-16 00:00:01','utc'),NULL);",
         )
         .unwrap();
-        let days = daily(&db, 0).unwrap();
+        db.execute_batch(include_str!("history.sql")).unwrap();
+        let days = daily(&db, 0, false).unwrap();
         assert_eq!(days.len(), 3);
         assert_eq!(days[0].date, "2025-01-15");
         assert_eq!(days[0].cost_usd, None);

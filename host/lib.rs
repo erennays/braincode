@@ -19,6 +19,7 @@ mod guard;
 mod local;
 mod mcp;
 pub use mcp::relay;
+mod history;
 pub mod maintenance;
 mod outbox;
 mod pairing;
@@ -502,6 +503,7 @@ async fn routes(
         .route("/api/brief", post(agent::brief::handle))
         .route("/api/preferences", post(awake::handle))
         .route("/api/usage", post(usage::handle))
+        .route("/api/usage-history", post(history::handle))
         .route("/api/search", post(search::messages))
         .route("/api/clone", post(cloning::handle))
         .route("/api/folders", post(workspace::browse))
