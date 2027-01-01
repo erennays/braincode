@@ -14,6 +14,10 @@ The separate manual workflow exercises the updater in disposable builds. Local L
 
 The dispatch-only workflow validates the branch, version and existing releases, then builds unsigned installers. Local signing and publication remain owner steps in [Releasing BrainCode](docs/releasing.md). Workflow execution and runner compatibility remain unverified.
 
+## Release readiness
+
+[Rehearse desktop upgrade](https://github.com/erennays/braincode/actions/runs/53130154035) passed on Ubuntu 22.04 and Windows at `e095e9b`: install, 0.1.0 to 0.1.1, data and backups, refusal of modified and mismatched packages, removal. The draft release workflow has not run. Waiting for the owner: provider logos, Anthropic's Commercial Terms, a backup of the signing key and approval to publish. Child processes inherit the host environment as before, so a terminal or another agent sees the same variables as the app.
+
 ## Claude billing
 
 The host requires confirmation per non-subscription connection before accepting a prompt. Separate background connections cannot consent. Restricted mode stays enabled and skips helpers defined only in ordinary settings. Subscription, API key, cloud, cancellation, stale confirmation and scheduled sends use offline fixtures. No live authentication or billing checks. Schema remains 36.
