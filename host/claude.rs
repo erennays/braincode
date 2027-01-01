@@ -626,6 +626,12 @@ impl Client {
                         let count = |key: &str| packet["usage"][key].as_u64().unwrap_or_default();
                         let cached = count("cache_read_input_tokens");
                         let tokens = Tokens {
+                            writes: packet["usage"]["cache_creation_input_tokens"].as_u64(),
+                            hour: packet["usage"]["cache_creation"]["ephemeral_1h_input_tokens"]
+                                .as_u64()
+                                .or_else(|| {
+                                    (count("cache_creation_input_tokens") == 0).then_some(0)
+                                }),
                             input: count("input_tokens")
                                 + count("cache_creation_input_tokens")
                                 + cached,
@@ -640,6 +646,8 @@ impl Client {
                         self.report.tokens = Some(match earlier {
                             None => tokens,
                             Some(first) => Tokens {
+                                writes: first.writes.zip(tokens.writes).map(|(a, b)| a + b),
+                                hour: first.hour.zip(tokens.hour).map(|(a, b)| a + b),
                                 input: first.input + tokens.input,
                                 cached: first.cached + tokens.cached,
                                 output: first.output + tokens.output,

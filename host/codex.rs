@@ -169,12 +169,15 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn connect(
+    pub fn limits(folder: &str) -> Result<Report> {
+        let mut client = Self::initialize(None, folder, Control::default(), &Default::default())?;
+        client.read_limits();
+        Ok(client.report)
+    }
+    fn initialize(
         path: Option<&str>,
         folder: &str,
         control: Control,
-        access: Access,
-        disabled: &HashSet<String>,
         servers: &crate::mcp::Servers,
     ) -> Result<Self> {
         let mut client = Self {
@@ -196,6 +199,17 @@ impl Client {
         client.version = transport::version(&hello["serverInfo"]["version"]);
         client.io.send(json!({"method":"initialized"}))?;
         client.check_account()?;
+        Ok(client)
+    }
+    pub fn connect(
+        path: Option<&str>,
+        folder: &str,
+        control: Control,
+        access: Access,
+        disabled: &HashSet<String>,
+        servers: &crate::mcp::Servers,
+    ) -> Result<Self> {
+        let mut client = Self::initialize(path, folder, control, servers)?;
         client.list_models()?;
         let (sandbox, approval, expected) = policy(access, folder);
         let mut params = json!({
@@ -684,6 +698,8 @@ impl Client {
                     let input = count("inputTokens");
                     let output = count("outputTokens");
                     self.total = Tokens {
+                        writes: Some(0),
+                        hour: Some(0),
                         input: input.unwrap_or(before.input),
                         cached: count("cachedInputTokens").unwrap_or(before.cached),
                         output: output.unwrap_or(before.output),
@@ -692,6 +708,8 @@ impl Client {
                         partial: input.is_none() || output.is_none(),
                     };
                     self.report.tokens = Some(Tokens {
+                        writes: Some(0),
+                        hour: Some(0),
                         input: self.total.input.saturating_sub(before.input),
                         cached: self.total.cached.saturating_sub(before.cached),
                         output: self.total.output.saturating_sub(before.output),

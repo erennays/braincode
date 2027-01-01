@@ -1039,7 +1039,7 @@ fn run(db: &mut Connection, data: &Path, mut request: Request) -> Result<Snapsho
     Ok(result)
 }
 
-const SCHEMA: i64 = 34;
+const SCHEMA: i64 = 35;
 
 pub(crate) fn connection(dir: &Path) -> Result<Connection> {
     let mut db = open(dir)?;
@@ -1309,6 +1309,18 @@ fn upgrade(setup: &Connection, previous: i64) -> Result<()> {
     )?;
     setup.execute_batch(include_str!("desk.sql"))?;
     setup.execute_batch(include_str!("idle.sql"))?;
+    if !setup
+        .prepare("SELECT * FROM agent_usage")?
+        .column_names()
+        .any(|c| c == "writes")
+    {
+        setup.execute_batch(
+            "ALTER TABLE agent_usage ADD COLUMN writes INTEGER;
+        ALTER TABLE agent_usage ADD COLUMN hour INTEGER;
+        ALTER TABLE agent_usage ADD COLUMN conversation INTEGER;
+        UPDATE agent_usage SET conversation=(SELECT chat FROM messages WHERE id=message);",
+        )?;
+    }
     setup.pragma_update(None, "user_version", SCHEMA)?;
     Ok(())
 }

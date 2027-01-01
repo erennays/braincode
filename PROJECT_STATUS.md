@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Usage
+
+Schema 35 stores cache writes, one-hour writes and conversation numbers. The Usage dialog remembers its filters and calculates API estimates locally. Codex refresh only initializes its default app server and reads account information. Antigravity refresh uses the CLI usage command. Quota groups do not block model selection. Interactive quota panels are not scraped. Synthetic WebKitGTK checks exercised 390, 900 and 1440 px. No live provider checks. Next is opt-in external usage.
+
 ## Information card and shared folders
 
 The owner chose the information card as the only place for Pull requests and Issues, besides the command palette. The sidebar's bottom row no longer repeats them. The card stays clear of the scrollbar. Projects with a shared folder show a layers icon, and marks and counts align at the right of the row. The Projects heading has no buttons: the folder beside Search creates a conversation group, and Settings holds the sidebar options.

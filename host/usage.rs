@@ -10,6 +10,10 @@ use serde_json::Value;
 /// `input` includes cached tokens for every provider.
 #[derive(Default, Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Tokens {
+    #[serde(skip)]
+    pub writes: Option<u64>,
+    #[serde(skip)]
+    pub hour: Option<u64>,
     pub input: u64,
     pub cached: u64,
     pub output: u64,
@@ -134,8 +138,8 @@ impl Report {
         if self.tokens.is_some() || self.cost_usd.is_some() {
             let tokens = self.tokens.unwrap_or_default();
             db.execute(
-                "INSERT INTO agent_usage(message,provider,model,input,cached,output,reasoning,processed,partial,cost_usd,profile)
-                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?,(SELECT profile FROM agent_replies WHERE message=?))",
+                "INSERT INTO agent_usage(message,provider,model,input,cached,output,reasoning,processed,partial,cost_usd,profile,writes,hour,conversation)
+                VALUES((SELECT id FROM messages WHERE id=?),?,?,?,?,?,?,?,?,?,(SELECT profile FROM agent_replies WHERE message=?),?,?,(SELECT chat FROM messages WHERE id=?))",
                 params![
                     message,
                     provider.split(':').next(),
@@ -146,7 +150,7 @@ impl Report {
                     tokens.reasoning.and_then(|n| i64::try_from(n).ok()),
                     tokens.processed.and_then(|n| i64::try_from(n).ok()),
                     tokens.partial || self.tokens.is_none(),
-                    self.cost_usd,message
+                    self.cost_usd,message,tokens.writes.map(|n| n as i64),tokens.hour.map(|n| n as i64),message
                 ],
             )?;
         }
@@ -156,6 +160,10 @@ impl Report {
 
 #[derive(Deserialize)]
 pub struct Request {
+    #[serde(default)]
+    refresh: bool,
+    #[serde(default)]
+    agy: bool,
     days: u32,
     chat: Option<i64>,
 }
@@ -184,6 +192,7 @@ struct Total {
 
 #[derive(Serialize)]
 pub struct Summary {
+    computer: Option<String>,
     limits: Vec<Window>,
     models: Vec<Total>,
     daily: Vec<Day>,
@@ -208,7 +217,7 @@ pub fn windows(db: &Connection) -> Result<Vec<Window>> {
 fn reported_windows(db: &Connection, include_expired: bool) -> Result<Vec<Window>> {
     db.prepare(
         "SELECT provider,key,name,minutes,used,resets,status,updated FROM agent_limits
-            WHERE ? OR resets IS NULL OR resets > unixepoch() ORDER BY provider,minutes,key",
+            WHERE ? OR (provider!='antigravity' AND (resets IS NULL OR resets > unixepoch())) ORDER BY provider,minutes,key",
     )?
     .query_map([include_expired], |r| {
         let quota: String = r.get(0)?;
@@ -286,6 +295,10 @@ pub fn capacity(windows: &[Window], source: &str, model: Option<&str>) -> Option
 
 #[derive(Serialize)]
 struct Day {
+    conversation: Option<String>,
+    model: Option<String>,
+    writes: Option<i64>,
+    hour: Option<i64>,
     provider: String,
     processed: i64,
     partial: bool,
@@ -301,11 +314,12 @@ struct Day {
 fn daily(db: &Connection, since: i64) -> Result<Vec<Day>> {
     db.prepare(
         "SELECT date(created,'unixepoch','localtime'),sum(input),sum(cached),sum(output),
-         count(*),count(cost_usd),sum(cost_usd),provider,sum(coalesce(processed,input+output)),max(partial) FROM agent_usage
-         WHERE created > ? GROUP BY 1,provider ORDER BY 1,provider",
+         count(*),count(cost_usd),sum(cost_usd),provider,sum(coalesce(processed,input+output)),max(partial),
+         model,sum(writes),sum(hour),cast(conversation as text) FROM agent_usage
+         WHERE created > ? GROUP BY 1,provider,model,conversation,cost_usd IS NULL,writes IS NULL,hour IS NULL,partial ORDER BY 1,provider",
     )?
     .query_map([since], |r| {
-        Ok(Day {
+        Ok(Day { model:r.get(10)?,writes:r.get(11)?,hour:r.get(12)?,conversation:r.get(13)?,
             date: r.get(0)?,
             provider: r.get(7)?,
             processed: r.get(8)?,
@@ -335,6 +349,7 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
             reasoning: r.get::<_, Option<i64>>(n + 3)?.map(|n| n.max(0) as u64),
             processed: r.get::<_, Option<i64>>(n + 4)?.map(|n| n.max(0) as u64),
             partial: r.get(n + 5)?,
+            ..Default::default()
         })
     };
     let limits = reported_windows(db, true)?;
@@ -380,6 +395,7 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
         },
     )?;
     Ok(Summary {
+        computer: crate::computer_name(),
         limits,
         models,
         daily: daily(db, since)?,
@@ -388,9 +404,95 @@ fn summarize(db: &Connection, request: &Request) -> Result<Summary> {
     })
 }
 
+// The CLI exposes account quota groups, not a mapping from a model ID to a group.
+// Keep these display-only so an exhausted group never blocks unrelated models.
+fn antigravity(db: &Connection, folder: &std::path::Path) -> Option<Report> {
+    use std::process::{Command, Stdio};
+    let args =
+        crate::transport::provider_command("agy", "BRAINCODE_ANTIGRAVITY", &["usage", "--json"])
+            .ok()?;
+    let mut command = Command::new(&args[0]);
+    command
+        .args(&args[1..])
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x08000000);
+    let raw = crate::git::capture(command, 6).ok()?;
+    let value: Value = serde_json::from_str(&raw).ok()?;
+    let quota = [
+        &value,
+        &value["quota"],
+        &value["command"],
+        &value["command"]["quota"],
+        &value["structured_output"],
+    ]
+    .into_iter()
+    .find_map(|v| v["groups"].as_array())?;
+    let mut report = Report::default();
+    for group in quota {
+        let Some(name) = group["name"].as_str().filter(|s| s.len() <= 100) else {
+            continue;
+        };
+        for bucket in group["buckets"].as_array().into_iter().flatten() {
+            if bucket["disabled"] == true {
+                continue;
+            }
+            let id = bucket["id"]
+                .as_str()
+                .or_else(|| bucket["name"].as_str())
+                .unwrap_or_default();
+            let window = bucket["window"].as_str().unwrap_or(id);
+            let minutes = if window.ends_with("5h") {
+                Some(300)
+            } else if window.ends_with("weekly") || window == "7d" {
+                Some(10080)
+            } else {
+                None
+            };
+            let resets = bucket["reset_time"].as_str().and_then(|v| {
+                db.query_row("SELECT unixepoch(?)", [v], |r| r.get::<_, i64>(0))
+                    .ok()
+            });
+            let used = bucket["remaining_fraction"]
+                .as_f64()
+                .filter(|v| (0.0..=1.0).contains(v))
+                .map(|v| 100. * (1. - v));
+            let remaining = bucket["remaining_amount"].as_u64();
+            if used.is_none() && remaining.is_none() {
+                continue;
+            }
+            report.limit(Limit {
+                key: format!("{name}/{id}"),
+                name: Some(remaining.map_or_else(|| name.to_owned(), |n| format!("{name} · {n}"))),
+                used,
+                resets,
+                minutes,
+                status: None,
+            });
+        }
+    }
+    Some(report)
+}
+
 pub async fn handle(Json(request): Json<Request>) -> Result<Json<Summary>> {
     tokio::task::spawn_blocking(move || {
-        summarize(&workspace::connection(&folders::data_dir()?)?, &request).map(Json)
+        let folder = folders::data_dir()?;
+        let db = workspace::connection(&folder)?;
+        if request.agy
+            && let Some(report) = antigravity(&db, &folder)
+        {
+            report.save(&db, "antigravity", None, None)?;
+        }
+        if request.refresh
+            && let Some(path) = folder.to_str()
+            && let Ok(report) = crate::codex::Client::limits(path)
+        {
+            report.save(&db, "codex", None, None)?;
+        }
+        summarize(&db, &request).map(Json)
     })
     .await
     .map_err(|_| Error::Storage)?
@@ -425,6 +527,9 @@ mod tests {
         db.execute_batch(include_str!("usage.sql")).unwrap();
         db.execute_batch(
             "CREATE TABLE messages(id INTEGER PRIMARY KEY);
+             ALTER TABLE agent_usage ADD COLUMN writes INTEGER;
+             ALTER TABLE agent_usage ADD COLUMN hour INTEGER;
+             ALTER TABLE agent_usage ADD COLUMN conversation INTEGER;
              ALTER TABLE agent_usage ADD COLUMN cost_usd REAL;
              ALTER TABLE agent_usage ADD COLUMN processed INTEGER;
              ALTER TABLE agent_usage ADD COLUMN partial INTEGER DEFAULT 0;

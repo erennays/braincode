@@ -136,3 +136,32 @@ dialog.usage-dialog {
 .quota-notice > p { flex-basis: 100%; margin: 0 0 4px; line-height: 1.45; }
 .quota-notice > button.primary { background: var(--accent); color: var(--panel); }
 .quota-notice > .handoff { display: contents; }
+.usage-dialog .menu-trigger { display:flex; align-items:center; gap:4px; min-height:28px; }
+.usage-dialog .menu-trigger span { max-width: min(16vw,180px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.usage-filter { margin-right:auto; }
+.usage-dialog .card-menu { height:auto; }
+.usage-dialog .card-menu label { display:flex; gap:8px; align-items:center; padding:6px; cursor:pointer; }
+.usage-dialog .card-menu label:hover { background:var(--hover); }
+.usage-dialog .card-menu input { width:16px; height:16px; min-height:0; accent-color:var(--accent); }
+.usage-dialog .card-menu hr { border:0; border-top:1px solid var(--line); }
+.usage-limit { grid-template-columns:minmax(200px, 23%) 1fr; }
+.remaining { flex-wrap:wrap; gap:4px; }
+.remaining span,.pace-bar small { display:inline-flex; align-items:center; gap:3px; font-size:11px; }
+.pace-bar small { height:20px; }
+.pace-bar .icon { width:12px; height:12px; }
+.usage-table { overflow-x:auto; }
+.usage-table th { white-space:nowrap; }
+.usage-stack i:nth-child(3),.usage-legend span:nth-child(3)::before { background:var(--accent); }
+.usage-info { position:relative; cursor:help; }
+.usage-info .usage-tip { left:0; width:min(280px,58vw); }
+.usage-info:is(:hover,:focus) .usage-tip { visibility:visible; }
+.usage-price { display:flex; gap:12px; flex-wrap:wrap; align-items:end; padding-block:16px; border-bottom:1px solid var(--line); }
+.usage-price div { width:100%; overflow-wrap:anywhere; }
+.usage-price small { display:block; }
+.usage-price input { width:104px; display:block; }
+.usage-price button { padding:6px 10px; background:var(--hover); }
+@media(max-width:600px) {
+  .usage-limit { grid-template-columns:1fr; }
+  .usage-dialog > .row:first-child { gap:4px; }
+  .usage-dialog .menu-trigger span { max-width:18vw; }
+}

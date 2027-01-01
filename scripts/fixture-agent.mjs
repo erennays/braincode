@@ -9,6 +9,12 @@ const send = payload => console.log(JSON.stringify({ jsonrpc: "2.0", ...payload 
 const sessionId = "fixture";
 // Provider launchers append their own arguments, which select the matching profile.
 const args = process.argv.slice(2);
+if (args.join(" ") === "usage --json") {
+  console.log(JSON.stringify({command:{quota:{groups:[{name:"Gemini",buckets:[
+    {id:"gemini-5h",remaining_fraction:0.75,reset_time:new Date(Date.now()+3600000).toISOString()}
+  ]}]}}}));
+  process.exit(0);
+}
 const asyncQuestions = args.includes("async-questions");
 const recovery = args.includes("recover") || args.includes("reject-load");
 const antigravity = args.includes("acp");

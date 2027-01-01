@@ -722,7 +722,7 @@ test("attachments reach each agent, stay with their message and respect capabili
 test("usage keeps reported limits and counts each reply once", { timeout: 20000 }, async t => {
   const { resolve } = await import("node:path");
   const fixture = name => JSON.stringify([process.execPath, resolve("scripts/fixture-" + name + ".mjs")]);
-  const { work, agent, settle, call } = await agentHost(t, { BRAINCODE_CODEX: fixture("codex"), BRAINCODE_CLAUDE: fixture("claude") });
+  const { work, agent, settle, call } = await agentHost(t, { BRAINCODE_CODEX: fixture("codex"), BRAINCODE_CLAUDE: fixture("claude"), BRAINCODE_ANTIGRAVITY: fixture("agent") });
   await work();
   await work({ type: "add", name: "Usage", folder: null, shared: false });
   await work({ type: "newChat", title: "Usage" });
@@ -736,6 +736,7 @@ test("usage keeps reported limits and counts each reply once", { timeout: 20000 
     }
     await agent("disconnect");
   }
+  assert.equal((await call("usage", { days: 7, refresh: true })).chat.turns, 4);
   const usage = await call("usage", { days: 7 });
   assert.deepEqual(usage.limits.map(l => [l.provider, l.minutes, Math.round(l.used)]),
     [["claude", 300, 83], ["codex", 300, 12], ["codex", 10080, 40]]);
@@ -744,6 +745,8 @@ test("usage keeps reported limits and counts each reply once", { timeout: 20000 
   assert.deepEqual((await call("usage", { days: 90 })).models.map(m => m.cost_usd), [null, 0.004]);
   assert.deepEqual(usage.chat, { input: 2200, cached: 1340, output: 110, reasoning: 30,
     processed: 2310, partial: false, turns: 4, reported: 4, priced: 2, cost_usd: 0.004 });
+  const fresh = await call("usage", { days:7, agy:true });
+  assert.equal(fresh.limits.find(l=>l.provider==="antigravity").used,25);
   await call("usage", { days: 0 }, 400);
   await work({ type: "removeChat" });
   assert.equal((await call("usage", { days: 7 })).models.length, 2);
@@ -1952,7 +1955,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v23-")));
   db.exec("DROP TABLE objectives; DROP TABLE message_objectives; ALTER TABLE followups DROP COLUMN objective; PRAGMA user_version=24");
   assert.equal((await call("workspace", load)).objective, null);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   const file = (await readdir(backups)).find(file => file.startsWith("workspace-v24-"));
   const prior = new DatabaseSync(resolve(backups, file), { readOnly: true });
   t.after(() => prior.close());
@@ -1962,7 +1965,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(db.prepare("SELECT objective FROM followups").get().objective, null);
   db.exec("DROP TABLE comparison_runs; DROP TABLE comparisons; PRAGMA user_version=25");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   const backup25 = (await readdir(backups)).find(file => file.startsWith("workspace-v25-"));
   const before = new DatabaseSync(resolve(backups, backup25), { readOnly: true });
   t.after(() => before.close());
@@ -1971,7 +1974,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(before.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE disabled_skills; DROP TABLE project_skills; PRAGMA user_version=26");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   assert.equal(db.prepare("SELECT body FROM followups").get().body, "Legacy");
   const backup26 = (await readdir(backups)).find(file => file.startsWith("workspace-v26-"));
   const snapshot = new DatabaseSync(resolve(backups, backup26), { readOnly: true });
@@ -1981,7 +1984,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(snapshot.prepare("SELECT body FROM followups").get().body, "Legacy");
   db.exec("DROP TABLE phone_access; PRAGMA user_version=27");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   assert.equal(db.prepare("SELECT enabled FROM phone_access").get().enabled, 0);
   const backup27 = (await readdir(backups)).find(file => file.startsWith("workspace-v27-"));
   const saved = new DatabaseSync(resolve(backups, backup27), { readOnly: true });
@@ -1993,7 +1996,7 @@ test("database upgrades require a readable snapshot and reject newer stores", as
       VALUES('old','Reader',randomblob(32),0,1,unixepoch(),unixepoch()+600);
     PRAGMA user_version=28`);
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   assert.equal(db.prepare("SELECT manageable FROM device_grants WHERE readable=1").get().manageable, 0);
   const old = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v28-"))), { readOnly: true });
   t.after(() => old.close());
@@ -2001,18 +2004,18 @@ test("database upgrades require a readable snapshot and reject newer stores", as
   assert.equal(old.prepare("PRAGMA user_version").get().user_version, 28);
   db.exec("DROP TABLE chat_activity; PRAGMA user_version=29");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   const v29 = new DatabaseSync(resolve(backups, (await readdir(backups)).find(f => f.startsWith("workspace-v29-"))), { readOnly: true });
   t.after(() => v29.close());
   assert.equal(v29.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   assert.equal(v29.prepare("PRAGMA user_version").get().user_version, 29);
   db.exec("DROP TABLE shelf; DROP TABLE actions; PRAGMA user_version=30");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v30-")));
   db.exec("DROP TRIGGER idle_new; DROP TABLE idle_since; DROP TABLE idle_policy; PRAGMA user_version=33");
   await call("workspace", load);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 34);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 35);
   assert.equal(db.prepare("SELECT days FROM idle_policy").get().days, 0);
   assert.ok((await readdir(backups)).some(file => file.startsWith("workspace-v33-")));
   assert.equal(old.prepare("SELECT readable FROM device_grants WHERE id='old'").get().readable, 1);

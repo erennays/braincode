@@ -12,9 +12,13 @@ import type { Limit } from "./quota";
 import "./usage.css";
 
 type Tokens = { input: number; cached: number; output: number; reasoning: number | null; processed: number | null; partial: boolean };
-type Day = Pick<Tokens, "input" | "cached" | "output"> & { provider: Provider; processed: number; partial: boolean; date: string; turns: number; priced: number; cost_usd: number | null };
+import { CardMenu } from "./CardMenu";
+import { providers as supported } from "./agents";
+import { readDevice, writeDevice } from "./device";
+import { grouped, keyOf, price, sources, summarize, type Day, type Prices } from "./prices";
+
 type Report = {
-  today: string;
+  computer?: string; today: string;
   daily: Day[];
   limits: Limit[];
   models: (Tokens & { profile?: string; name?: string; provider: Provider; model: string | null; cost_usd: number | null; turns: number })[];
@@ -23,6 +27,10 @@ type Report = {
 
 const copy = {
   en: {
+    prices:"Model prices", computer:"This computer", reset:"Reset", save:"Save", back:"Back", local:"Custom", unavailable:"Unpriced",
+    api:"API estimate", info:"Reported charges take priority. Remaining estimates and the type split use standard short-context rates. Unknown prices are excluded.",
+    split:"Partial Cache split. Undifferentiated writes remain in Input.", savings:"Cache savings", read:"Cache read", write:"Cache write", chats:"conversations",
+    stale:"Refresh checks default Codex and Antigravity accounts. Claude shows its last report.",
     waiting: "Reset passed. Waiting for a new report.", ahead: "Ahead of pace", onPace: "On pace", estimate: "May run out around",
     left: "Time left", launcher: "Launcher", recorded: "Last reported use", missing: "Records without a price",
     unpriced: "No cost reported for this period.", daily: "Daily processed tokens", fresh: "Uncached input", costs: "Cost", tokens: "Tokens",
@@ -32,13 +40,17 @@ const copy = {
     limits: "Limits", resets: "Resets", seen: "Reported", ago: "ago",
     noLimits: "Nothing reported yet. Codex reports its limits when it connects. Claude reports them while it answers.",
     unknown: "Percentage not reported", near: "Close to the limit", reached: "Limit reached",
-    all: "All providers", session: "Session", weekly: "Weekly", byType: "Tokens by type",
-    breakdown: "Breakdown", date: "Day", share: "Share", dailyCost: "Daily reported cost", processed: "Processed tokens", noTokens: "No recorded messages in this period.",
-    days: { 1: "24 hours", 7: "7 days", 30: "30 days", 90: "90 days" }, model: "Model", turns: "Replies", input: "Input", cached: "Cached", output: "Output",
+    all: "All providers", session: "Session", weekly: "Weekly", byType: "By type",
+    breakdown: "Breakdown", date: "Day", share: "Share", dailyCost: "Daily cost", processed: "Processed tokens", noTokens: "No recorded messages in this period.",
+    days: { 1: "Last 24 h", 7: "7 days", 30: "30 days", 90: "90 days" }, model: "Model", turns: "Replies", input: "Input", cached: "Cached", output: "Output",
     note: "Cached tokens are part of input. Reasoning is part of output. ACP usage is unavailable. Reported costs may differ from billing.",
     chat: "This conversation", hour: "hours", day: "days", window: "Window", failed: "Could not read the usage records.", loading: "Loading…",
   },
   tr: {
+    prices:"Model fiyatları", computer:"Bu bilgisayar", reset:"Sıfırla", save:"Kaydet", back:"Geri", local:"Özel", unavailable:"Fiyat yok",
+    api:"API tahmini", info:"Bildirilen maliyet önceliklidir. Diğer tahminler ve tür dağılımı kısa Context için standart fiyatları kullanır. Fiyatı bilinmeyenler hariçtir.",
+    split:"Cache ayrımı kısmi. Ayrı bildirilmeyen yazımlar Input’a dahil.", savings:"Cache tasarrufu", read:"Cache okuma", write:"Cache yazma", chats:"sohbet",
+    stale:"Yenileme varsayılan Codex ve Antigravity hesaplarını kontrol eder. Claude için son rapor gösterilir.",
     waiting: "Dönem bitti. Yeni rapor bekleniyor.", ahead: "Hızlı tüketiyorsun", onPace: "Normal hızda", estimate: "Tahmini tükenme",
     left: "Kalan süre", launcher: "Başlatıcı", recorded: "Son bildirilen kullanım", missing: "Fiyatı bildirilmeyen kayıt",
     unpriced: "Bu dönem için maliyet bildirilmedi.", daily: "Günlük token", fresh: "Cache dışı Input", costs: "Maliyet", tokens: "Token",
@@ -48,9 +60,9 @@ const copy = {
     limits: "Kotalar", resets: "Yenilenme", seen: "Bildirim", ago: "önce",
     noLimits: "Henüz bilgi gelmedi. Codex sınırlarını bağlanınca, Claude ise yanıt verirken bildirir.",
     unknown: "Yüzde bildirilmedi", near: "Sınıra yaklaştın", reached: "Sınıra ulaşıldı",
-    all: "Tüm sağlayıcılar", session: "Oturum", weekly: "Haftalık", byType: "Türe göre token",
-    breakdown: "Ayrıntılar", date: "Gün", share: "Pay", dailyCost: "Günlük bildirilen maliyet", processed: "İşlenen token", noTokens: "Bu dönemde kayıtlı mesaj yok.",
-    days: { 1: "24 saat", 7: "7 gün", 30: "30 gün", 90: "90 gün" }, model: "Model", turns: "Yanıt", input: "Input", cached: "Cache", output: "Output",
+    all: "Tüm sağlayıcılar", session: "Oturum", weekly: "Haftalık", byType: "Türe göre",
+    breakdown: "Ayrıntılar", date: "Gün", share: "Pay", dailyCost: "Günlük maliyet", processed: "İşlenen Token", noTokens: "Bu dönemde kayıtlı mesaj yok.",
+    days: { 1: "Son 24 saat", 7: "7 gün", 30: "30 gün", 90: "90 gün" }, model: "Model", turns: "Yanıt", input: "Input", cached: "Cache", output: "Output",
     note: "Cache Input’a, Reasoning Output’a dahildir. ACP kullanım verisi yok. Bildirilen maliyet faturadan farklı olabilir.",
     chat: "Bu sohbet", hour: "saatlik", day: "günlük", window: "Dönem", failed: "Kullanım kayıtları okunamadı.", loading: "Yükleniyor…",
   },
@@ -63,7 +75,10 @@ export function Usage({ language, chat, close, locked, alert }: {
   language: Language; chat?: number; close: () => void; locked: boolean; alert: ReactNode;
 }) {
   const t = copy[language];
-  const [days, setDays] = useState<typeof periods[number]>(30);
+  const [days, setDays] = useState<typeof periods[number]>(()=>periods.find(n=>n===readDevice("usage.days")) ?? 30);
+  const [prices, edit] = useState(false);
+  const [overrides, update] = useState<Prices>(()=>(readDevice("usage.prices") as Prices) ?? {});
+  const [refreshing, busy] = useState(false);
   const [revision, reload] = useState(0);
   const [report, setReport] = useState<Report | null>();
   useEffect(() => {
@@ -73,8 +88,16 @@ export function Usage({ language, chat, close, locked, alert }: {
     return () => controller.abort();
   }, [days, chat, revision]);
   const [now, tick] = useState(() => Date.now() / 1000);
-  const [tab, show] = useState<Tab>("limits");
-  const [provider, filter] = useState<Provider | "">("");
+  const [tab, show] = useState<Tab>(()=>readDevice("usage.tab")==="tokens"?"tokens":readDevice("usage.tab")==="costs"?"costs":"limits");
+  const [selected, filter] = useState<Provider[]>(()=>{
+    const saved=readDevice("usage.providers");
+    return supported.filter(p=>Array.isArray(saved)&&saved.includes(p));
+  });
+  useEffect(()=>{
+    writeDevice("usage.providers",selected);
+    writeDevice("usage.tab",tab);
+    writeDevice("usage.days",days);
+  },[selected,tab,days]);
   const text = workspaceCopy[language];
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -90,29 +113,39 @@ export function Usage({ language, chat, close, locked, alert }: {
     document.addEventListener("visibilitychange", back);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", back); };
   }, []);
-  const providers = new Set(report ? [...report.limits, ...report.daily].map(item => item.provider) : []);
-  if (provider) providers.add(provider);
-  const matches = (item: { provider: Provider }) => !provider || item.provider === provider;
+  const matches = (item: {provider:Provider}) => !selected.length || selected.includes(item.provider);
+  const computer=report?.computer || t.computer;
+  const label=selected.length?selected.map(p=>providerNames[p]).join(", "):t.all;
   const tools = <>
-    <span aria-hidden="true">/</span>
-    <select aria-label={t.all} value={provider} onChange={e => filter(e.target.value as Provider | "")} disabled={locked}>
-      <option value="">{t.all}</option>
-      {[...providers].map(p => <option key={p} value={p}>{providerNames[p]}</option>)}
-    </select>
+    / <span><CardMenu label={computer} trigger={<><span>{computer}</span><Icon name="down"/></>}>
+      <button onClick={()=>edit(false)}>{computer}</button><hr/>
+      <button onClick={()=>edit(true)}>{t.prices}</button>
+    </CardMenu></span> /
+    <span className="usage-filter"><CardMenu label={label} trigger={<><span>{label}</span><Icon name="down"/></>}>
+      <label><input type="checkbox" checked={!selected.length} onChange={()=>filter([])}/>{t.all}</label>
+      {supported.map(p=><label key={p}><input type="checkbox" checked={matches({provider:p})} onChange={()=>{
+        const list=selected.length?selected:[...supported];
+        const next=list.includes(p)?list.filter(x=>x!==p):[...list,p];
+        filter(next.length===supported.length?[]:next);
+      }}/><ProviderLogo provider={p}/>{providerNames[p]}</label>)}
+    </CardMenu></span>
     {tab !== "limits" && <div className="usage-switch periods">{periods.map(n =>
       <button key={n} disabled={locked} aria-pressed={days === n} onClick={() => { if (days !== n) { setReport(undefined); setDays(n); } }}>{t.days[n]}</button>)}</div>}
     <div className="usage-switch tabs">{(["costs", "tokens", "limits"] as const).map(key =>
       <button key={key} disabled={locked} aria-pressed={tab === key} onClick={() => show(key)}>{t[key]}</button>)}</div>
-    <button className="square" disabled={locked} title={t.refresh} aria-label={t.refresh} onClick={() => { tick(Date.now()/1000); reload(n => n + 1); }}><Icon name="refresh" /></button>
+    <button className="square" disabled={locked||refreshing} title={t.refresh} aria-label={t.refresh} onClick={() => { busy(true);
+      post("usage",{days,refresh:tab==="limits"&&matches({provider:"codex"}),agy:tab==="limits"&&matches({provider:"antigravity"})},undefined,35000).catch(()=>setReport(null))
+        .finally(()=>{busy(false);tick(Date.now()/1000);reload(n=>n+1);}); }}><Icon name="refresh" /></button>
   </>;
   return <Modal className="usage-dialog" tools={tools} title={text.usage} text={text} close={close} locked={locked}>
-    <div className="usage-scroll" key={tab + provider + days}>
+    <div className="usage-scroll" key={tab + selected.join() + days + prices}>
       {alert}
       <fieldset className="usage" disabled={locked}>
         {!report ? <p role={report === null ? "alert" : "status"}>{report === null ? t.failed : t.loading}</p>
+          : prices ? <PriceList {...{language,overrides}} rows={report.daily} back={()=>edit(false)} save={next=>{update(next);writeDevice("usage.prices",next);}}/>
           : tab === "limits" ? <Limits items={report.limits.filter(matches)} language={language} now={now} />
           : <Analytics language={language} cost={tab === "costs"} days={days} today={report.today}
-              daily={report.daily.filter(matches)} models={report.models.filter(matches)}
+              daily={report.daily.filter(matches)} overrides={overrides}
               chat={tab === "tokens" && chat !== undefined && report.chat.turns ? report.chat : undefined} />}
       </fieldset>
     </div>
@@ -127,9 +160,9 @@ function Limits({ items, language, now }: { items: Limit[]; language: Language; 
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
-  if (!groups.size) return <p className="usage-empty">{t.noLimits}</p>;
+  if (!groups.size) return <p className="usage-empty">{t.noLimits} {t.stale}</p>;
   const launchers = groups.size > new Set(items.map(x => x.provider)).size;
-  const ordered = [...groups].sort(([,a], [,b]) => b[0].provider.localeCompare(a[0].provider));
+  const ordered = [...groups].sort(([,a], [,b]) => supported.indexOf(a[0].provider)-supported.indexOf(b[0].provider));
   const first = (provider: Provider) => ordered.findIndex(([, rows]) => rows[0].provider === provider);
   return <>
     {ordered.map(([source, limits], index) =>
@@ -138,7 +171,7 @@ function Limits({ items, language, now }: { items: Limit[]; language: Language; 
           {source.includes(":") && " · " + t.launcher + " " + (index - first(limits[0].provider) + 1)}</h3>
         {limits.map(item => <LimitCard key={item.key} item={item} language={language} now={now} />)}
       </section>)}
-    {launchers && <small>{t.group}</small>}
+    <small>{t.stale}</small>{launchers && <small>{t.group}</small>}
   </>;
 }
 
@@ -155,16 +188,16 @@ function LimitCard({ item, language, now }: { item: Limit; language: Language; n
   const title = [duration, name || scope].filter(Boolean).join(" · ");
   const status = state === "reported" ? t.recorded : t[state];
   return <div className="usage-limit" tabIndex={0} role="group" aria-label={title} aria-describedby={id} data-provider={item.provider}>
-    <div>{title}
+    <div>{title} <small>{ago(item.updated,now,language)}{now-item.updated>=60&&" "+t.ago}</small>
       {used !== undefined && <div className="remaining"><strong>{percent(100 - used)}</strong> {t.remaining}
-        <span aria-label={status} role="img">{state === "onPace" ? "↘" : state === "reported" ? "→" : "↗"}</span></div>}
+        <span><svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true" style={{transform:"rotate("+(state==="onPace"?45:state==="reported"?0:-45)+"deg)"}}><path d="M2 8H14M9 3l5 5-5 5"/></svg>{status}</span></div>}
     </div>
     {used === undefined ? <p>{status}{state === "near" && " · " + t.unknown}
       {state !== "waiting" && resets !== null && " · ↻ " + countdown(resets - now, language)}</p> :
       <div className="pace-bar">
         <div style={{ width: 100 - used + "%" }} />
         {elapsed !== undefined && <i style={{ left: 100 - elapsed + "%" }} />}
-        {resets !== null && <small>↻ {countdown(resets - now, language)}</small>}
+        {resets !== null && <small><Icon name="refresh"/> {countdown(resets - now, language)}</small>}
       </div>}
     <div className="usage-tip" role="tooltip" id={id}>
       {status}
@@ -177,12 +210,23 @@ function LimitCard({ item, language, now }: { item: Limit; language: Language; n
 }
 
 type Amount = { processed: number | null; cost_usd: number | null };
-function sum(records: Day[]) {
-  const add = (key: "processed" | "input" | "cached" | "output" | "turns" | "priced" | "cost_usd") =>
-    records.reduce((n, item) => n + (item[key] ?? 0), 0);
-  return { processed: add("processed"), input: add("input"), cached: add("cached"), output: add("output"),
-    turns: add("turns"), priced: add("priced"), cost_usd: add("priced") ? add("cost_usd") : null,
-    partial: records.some(item => item.partial) };
+function PriceList({language,rows,overrides,save,back}:{language:Language;rows:Day[];overrides:Prices;save:(p:Prices)=>void;back:()=>void}) {
+  const t=copy[language];
+  return <section><div className="row"><h3>{t.prices} · USD / 1M</h3><button onClick={back}>{t.back}</button></div>
+    {grouped(rows.filter(r=>r.model),keyOf,overrides).map(({key,items})=>{
+      const rates=price(key,overrides);
+      const labels=[t.input,t.read,t.write+(items[0].provider==="codex"?" 30m":" 5m"),t.write+(items[0].provider==="codex"?" 12h":" 1h"),t.output];
+      return <form key={key+JSON.stringify(overrides[key])} className="usage-price" onSubmit={e=>{
+        e.preventDefault();
+        save({...overrides,[key]:Array.from(new FormData(e.currentTarget).values(),Number)});
+      }}>
+        <div><b>{key}</b> {overrides[key]&&t.local}<small>{sources[key]?sources[key]+" · 2027-01-01":t.unavailable}</small></div>
+        {labels.map((label,i)=><label key={label}>{label}<input required type="number" min="0" step="any" name={String(i)} defaultValue={rates?.[i]}/></label>)}
+        <button>{t.save}</button><button type="button" onClick={()=>{const next={...overrides};delete next[key];save(next);}}>{t.reset}</button>
+      </form>;
+    })}
+    {!rows.length&&<p>{t.noTokens}</p>}
+  </section>;
 }
 
 function formats(language: Language) {
@@ -197,13 +241,13 @@ function formats(language: Language) {
   };
 }
 
-function Analytics({ language, cost, days, today, daily, models, chat }: Pick<Report, "daily" | "models" | "today"> & {
+function Analytics({ language, cost, days, today, daily, overrides, chat }: Pick<Report, "today"> & { daily: Day[]; overrides: Prices;
   language: Language; cost: boolean; days: number; chat?: Report["chat"];
 }) {
   const t = copy[language];
   const [byDay, group] = useState(false);
   const { tokens, money, date } = formats(language);
-  const total = sum(daily);
+  const total = summarize(daily,overrides);
   const value = (row: Amount) => cost ? row.cost_usd : row.processed;
   const format = cost ? money : tokens;
   const amount = value(total);
@@ -213,53 +257,59 @@ function Analytics({ language, cost, days, today, daily, models, chat }: Pick<Re
   };
   const percentage = (row: Amount) => share(row)?.toLocaleString(language, { style: "percent", maximumFractionDigits: 1 }) ?? "—";
   const rank = (a: Amount, b: Amount) => (value(b) ?? -1) - (value(a) ?? -1);
-  const providers = [...new Set(daily.map(item => item.provider))].map(provider =>
-    ({ provider, ...sum(daily.filter(item => item.provider === provider)) })).sort(rank);
-  const types = [[t.fresh, Math.max(0, total.input - total.cached)], [t.cached, total.cached], [t.output, total.output]] as const;
-  const rows = byDay ? [...new Set(daily.map(item => item.date))].reverse().map(key =>
-    ({ key, label: date(key), provider: providers.length === 1 ? providers[0].provider : undefined, ...sum(daily.filter(item => item.date === key)) }))
-    : models.map(item => ({ ...item, key: JSON.stringify([item.provider, item.profile, item.model]),
-      label: [item.name, knownModels(item.profile ?? item.provider)?.find(m => m.id === item.model)?.name ?? item.model ?? "—"].filter(Boolean).join(" · ") })).sort(rank);
+  const providers = grouped(daily,r=>r.provider,overrides).map(row=>({...row,provider:row.items[0].provider})).sort(rank);
+  const types = [t.input,t.read,t.write,t.output];
+  const rows = byDay ? grouped(daily,r=>r.date,overrides).sort((a,b)=>b.key.localeCompare(a.key)) :
+    grouped(daily,keyOf,overrides).sort(rank);
+  const chart = providers.flatMap(({provider,items})=>grouped(items,r=>r.date,overrides).map(row=>({...row,date:row.key,provider}))).sort((a,b)=>a.date.localeCompare(b.date));
   return <>
     {!daily.length ? <p className="usage-empty">{t.noTokens}</p> : <>
       <section className="usage-overview">
         <div>
           <strong>{format(amount)}</strong>
-          <small>{total.turns} {t.turns.toLocaleLowerCase(language)}{total.partial && " · " + t.partial}</small>
+          <small>{total.conversations} {t.chats} {cost&&<span className="usage-info" tabIndex={0}>{t.api} ⓘ<span className="usage-tip" role="tooltip">{t.info} {t.cost} × {total.reported} · {t.api} × {total.estimated}</span></span>}{total.partial && " · " + t.partial}</small>
           {providers.map(row => <div className="usage-provider" key={row.provider} data-provider={row.provider}>
             <div><i /><ProviderLogo provider={row.provider} />{providerNames[row.provider]}
-              <small>{row.turns} {t.turns.toLocaleLowerCase(language)}</small><b>{format(value(row))}</b></div>
+              <small>{row.conversations} {t.chats}</small><b>{format(value(row))}</b></div>
             <small>{t.share} {percentage(row)} · {cost ? tokens(row.processed) + " " + t.tokens.toLocaleLowerCase(language) : money(row.cost_usd)}</small>
           </div>)}
           {total.turns > total.priced && <small>{t.missing} · {total.turns - total.priced}</small>}
         </div>
         {amount === null ? <p className="usage-empty">{t.unpriced}</p> :
-          <Chart {...{ daily, days, today, language, cost }} providers={providers.map(row => row.provider)} />}
+          <Chart {...{ daily:chart, days, today, language, cost }} providers={providers.map(row => row.provider)} />}
       </section>
       <section><h3>{t.total}</h3>
-        <dl>{[[t.processed, tokens(total.processed)], [t.cached, tokens(total.cached)], [t.fresh, tokens(types[0][1])],
-          [t.output, tokens(total.output)], [t.cost, money(total.cost_usd)]].map(([key, n]) =>
+        <dl>{[[t.processed, tokens(total.processed)], [t.read, tokens(total.counts[1])], [t.fresh, tokens(total.counts[0]+total.counts[2])],
+          [t.output, tokens(total.counts[3])], [t.savings, money(total.savings)]].map(([key, n]) =>
             <div key={key}><dt>{key}</dt><dd>{n}</dd></div>)}</dl>
       </section>
-      <section className="usage-types"><h3>{t.byType}</h3>
-        <div className="usage-stack">{types.map(([label, n]) => <i key={label} style={{ flexGrow: n }} />)}</div>
-        <div className="usage-legend">{types.map(([label, n]) => <span key={label}>{label} <b>{tokens(n)}</b></span>)}</div>
+      <section className="usage-types"><h3>{t.byType} · {cost?t.api:t.tokens}</h3>
+        <div className="usage-stack">{types.map((label,i) => <i key={label} style={{ flexGrow: (cost?total.costs:total.counts)[i] }} />)}</div>
+        <div className="usage-legend">{types.map((label,i) => <span key={label}>{label} <b>{cost?money(total.hasRates?total.costs[i]:null):tokens(total.split&&i===2&&!total.counts[i]?null:total.counts[i])}</b></span>)}</div>
+        {total.split&&<small>{t.split}</small>}
       </section>
       <section>
         <div className="row"><h3>{t.breakdown}</h3>
           <div className="usage-switch"><button aria-pressed={!byDay} onClick={() => group(false)}>{t.model}</button>
             <button aria-pressed={byDay} onClick={() => group(true)}>{t.date}</button></div>
         </div>
-        <table>
-          <thead><tr><th>#</th><th>{byDay ? t.date : t.model}</th><th>{t.costs}</th><th>{t.share}</th><th>{t.tokens}</th></tr></thead>
-          <tbody>{rows.map((row, i) => <tr key={row.key} data-provider={row.provider}>
-            <td>{i + 1}</td><th scope="row"><div>{row.provider && <ProviderLogo provider={row.provider} />}{row.label}
+        <div className="usage-table"><table>
+          <thead><tr><th>#</th><th>{byDay ? t.date : t.model}</th>
+            {byDay ? <>{providers.map(p=><th key={p.provider}>{providerNames[p.provider]}</th>)}<th>{t.total}</th></> : <><th>{t.costs}</th><th>{t.share}</th></>}
+            <th>{byDay&&!cost?t.costs:t.tokens}</th></tr></thead>
+          <tbody>{rows.map((row, i) => {
+            const {provider,model}=row.items[0];
+            return <tr key={row.key} data-provider={byDay?undefined:provider}>
+            <td>{i + 1}</td><th scope="row"><div>{byDay?date(row.key):<><ProviderLogo provider={provider}/>{knownModels(provider)?.find(m=>m.id===model)?.name??model??"—"}</>}
               {row.partial && <small>{t.partial}</small>}</div>
-              <i style={{ width: (share(row) ?? 0) * 100 + "%" }} /></th>
-            <td>{money(row.cost_usd)}</td><td>{percentage(row)}</td>
-            <td title={row.processed?.toLocaleString(language)}>{tokens(row.processed)}</td>
-          </tr>)}</tbody>
-        </table>
+              {!byDay&&<i style={{ width: (share(row) ?? 0) * 100 + "%" }} />}</th>
+            {byDay?<>{providers.map(p=>{
+              const items=row.items.filter(r=>r.provider===p.provider);
+              return <td key={p.provider}>{items.length?format(value(summarize(items,overrides))):"—"}</td>;
+            })}<td>{format(value(row))}</td></>:<><td>{money(row.cost_usd)}</td><td>{percentage(row)}</td></>}
+            <td>{byDay&&!cost?money(row.cost_usd):tokens(row.processed)}</td>
+          </tr>})}</tbody>
+        </table></div>
       </section>
     </>}
     {chat && <section className="usage-chat">
@@ -276,7 +326,7 @@ function Analytics({ language, cost, days, today, daily, models, chat }: Pick<Re
   </>;
 }
 
-function Chart({ daily, today, days, cost, language, providers }: Pick<Report, "daily" | "today"> & {
+function Chart({ daily, today, days, cost, language, providers }: Pick<Report, "today"> & { daily: (Amount & {date:string;provider:Provider;priced:number})[];
   days: number; cost: boolean; language: Language; providers: Provider[];
 }) {
   const t = copy[language];
