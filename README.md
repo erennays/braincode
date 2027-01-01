@@ -448,7 +448,7 @@ Open **Limits** and hover over a window or focus it with Tab for the last report
 
 The owner can include Claude and Codex history on this computer. Choose providers on first opening Usage or under **Settings > General**. Nothing is scanned until allowed. Opening Usage or refreshing it reads new local JSONL records from Claude projects and Codex sessions and archives, respecting CLAUDE_CONFIG_DIR and CODEX_HOME. Stop pauses the scan. **BrainCode only** hides imported counts. Phones cannot manage or read them.
 
-BrainCode stores counters, model, date, one-way identifiers and scan positions locally. It skips malformed lines and lines over 4 MiB. Disabling a provider stops future reads. **Delete imported history** removes imported counters and scan positions without changing CLI files or BrainCode replies. Disable providers first to prevent a future import. Antigravity history has no verified format and is excluded.
+BrainCode stores counters, model, date, one-way identifiers and scan positions locally. It skips malformed lines and lines over 4 MiB. Disabling a provider stops future reads. **Delete imported history** removes imported counters and scan positions and turns counting off, without changing CLI files or BrainCode replies. Antigravity history has no verified format and is excluded.
 
 The composer warns when the selected agent reports a warning or uses at least 80% of an applicable window. At the limit, automatic queue advancement pauses. If the limit is discovered while connecting, the draft stays unsent. Check reset times before manually sending again or resuming. Reset times do not trigger a retry.
 

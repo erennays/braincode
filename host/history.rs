@@ -76,7 +76,13 @@ pub async fn handle(Json(request): Json<Request>) -> Result<Json<Status>> {
             let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             match request {
                 Request::Delete => {
-                    tx.execute_batch("DELETE FROM history_usage;DELETE FROM history_cursor;")?
+                    {
+                        // Counting stops too. Otherwise the next visit would import everything again.
+                        tx.execute_batch(
+                            "DELETE FROM history_usage;DELETE FROM history_cursor;
+                         UPDATE history_permission SET codex=0,claude=0;",
+                        )?
+                    }
                 }
                 Request::Save { grants } => {
                     tx.execute(
@@ -188,6 +194,8 @@ struct Counts {
     input_tokens: i64,
     #[serde(default)]
     cached_input_tokens: i64,
+    #[serde(default)]
+    cache_write_input_tokens: Option<i64>,
     output_tokens: i64,
 }
 impl Counts {
@@ -201,12 +209,18 @@ impl Counts {
         Self {
             input_tokens: self.input_tokens - before.input_tokens,
             cached_input_tokens: self.cached_input_tokens - before.cached_input_tokens,
+            cache_write_input_tokens: self
+                .cache_write_input_tokens
+                .map(|n| (n - before.cache_write_input_tokens.unwrap_or(0)).max(0)),
             output_tokens: self.output_tokens - before.output_tokens,
         }
     }
     fn valid(self) -> bool {
         (0..=1_000_000_000_000).contains(&self.input_tokens)
             && (0..=self.input_tokens).contains(&self.cached_input_tokens)
+            && self
+                .cache_write_input_tokens
+                .is_none_or(|n| (0..=self.input_tokens - self.cached_input_tokens).contains(&n))
             && (0..=1_000_000_000_000).contains(&self.output_tokens)
     }
 }
@@ -297,9 +311,11 @@ fn parse(provider: &str, line: &[u8], state: &mut Cursor) -> Option<Entry> {
         let n = Counts {
             input_tokens: u.input_tokens.checked_add(cached)?.checked_add(w)?,
             cached_input_tokens: cached,
+            cache_write_input_tokens: writes,
             output_tokens: u.output_tokens,
         };
-        if !n.valid() {
+        // The CLI writes placeholder replies for local errors. They used no model.
+        if !n.valid() || n.input_tokens == 0 && n.output_tokens == 0 {
             return None;
         }
         return Some(Entry {
@@ -354,7 +370,8 @@ fn parse(provider: &str, line: &[u8], state: &mut Cursor) -> Option<Entry> {
                 model: state.model.clone(),
                 date,
                 n,
-                writes: Some(0),
+                writes: n.cache_write_input_tokens,
+                // Codex does not say how long a write lives. Price it as the short one.
                 hour: Some(0),
             })
         }

@@ -5,7 +5,7 @@ export type Day = { provider: Provider; model: string | null; conversation: stri
   processed: number; turns: number; priced: number; cost_usd: number | null; partial: boolean };
 export type Prices = Record<string, number[]>;
 export const keyOf = (d: Pick<Day,"provider"|"model">) => d.provider + "/" + d.model;
-export const sources: Record<string,string> = {};
+const sources: Record<string,string> = {};
 const standard: Prices = {};
 function list(provider: Provider, source: string, names: string, rates: number[]) {
   for (const model of names.split(" ")) {
@@ -39,13 +39,16 @@ list("claude",anthropic,"claude-opus-5 claude-opus-4-8 claude-opus-4-7 claude-op
 list("claude",anthropic,"claude-sonnet-5-6 claude-sonnet-5-5",[2,.1,2.5,4,10]);
 list("claude",anthropic,"claude-sonnet-5",[2,.2,2.5,4,10]);
 list("claude",anthropic,"claude-sonnet-4-6 claude-sonnet-4-5 claude-sonnet-4",[3,.3,3.75,6,15]);
-list("claude",anthropic,"claude-haiku-4-5 claude-haiku-4-5-20251001",[1,.1,1.25,2,5]);
+list("claude",anthropic,"claude-haiku-4-5",[1,.1,1.25,2,5]);
 list("claude",anthropic,"claude-haiku-5-5",[.1,.01,.125,.2,.5]);
 
 export function price(key: string, overrides: Prices) {
   const local = overrides[key];
-  return Array.isArray(local) && local.length === 5 && local.every(n => Number.isFinite(n) && n >= 0) ? local : standard[key];
+  return Array.isArray(local) && local.length === 5 && local.every(n => Number.isFinite(n) && n >= 0) ? local : standard[key] ?? standard[undated(key)];
 }
+// Claude model IDs may end in a release date.
+const undated = (key: string) => key.replace(/-\d{8}$/, "");
+export const source = (key: string) => sources[key] ?? sources[undated(key)];
 
 export function summarize(records: Day[], overrides: Prices) {
   let processed=0, turns=0, reported=0, estimated=0, cost=0, savings=0, partial=false, split=false, hasRates=false;

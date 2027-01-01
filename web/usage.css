@@ -88,6 +88,10 @@ dialog.usage-dialog {
 .usage td:nth-last-child(-n+2) { color: var(--quiet); }
 .usage th:nth-child(2) { width: 100%; text-align: left; }
 .usage td { white-space: nowrap; }
+.usage table[data-days] th:first-child { width: 30%; text-align: left; white-space: nowrap; }
+.usage table[data-days] th:nth-child(2) { width: auto; text-align: right; }
+.usage table[data-days] td:first-of-type { font-size: inherit; color: var(--ink); }
+.usage table[data-days] td:nth-last-child(2) { color: var(--ink); }
 .usage tbody th { height: 49px; }
 .usage tbody th div { display: flex; align-items: center; gap: 6px; }
 .usage tbody th i { display: block; margin-top: 6px; height: 2px; max-width: 100%; background: var(--series); }
@@ -155,12 +159,17 @@ dialog.usage-dialog {
 .usage-info { position:relative; cursor:help; }
 .usage-info .usage-tip { left:0; width:min(280px,58vw); }
 .usage-info:is(:hover,:focus) .usage-tip { visibility:visible; }
-.usage-price { display:flex; gap:12px; flex-wrap:wrap; align-items:end; padding-block:16px; border-bottom:1px solid var(--line); }
-.usage-price div { width:100%; overflow-wrap:anywhere; }
-.usage-price small { display:block; }
-.usage-price input { width:104px; display:block; }
-.usage-price button { padding:6px 10px; background:var(--hover); }
+.usage-price { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)) auto auto; gap:10px; align-items:end; padding-block:16px; border-bottom:1px solid var(--line); }
+.usage-price div { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; overflow-wrap:anywhere; }
+.usage-price b { display:flex; align-items:center; gap:7px; font-weight:550; }
+.usage-price .badge { width:auto; padding:0 7px; font-size:11px; }
+.usage-price small { margin-left:auto; color:var(--muted); font-size:12px; }
+.usage-price label { display:block; margin:0; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted); }
+.usage-price input { width:100%; display:block; margin-top:4px; }
+.usage-price button { justify-content:center; padding:6px 10px; background:var(--hover); }
 @media(max-width:600px) {
+  .usage-price { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .usage-price small { margin-left:0; }
   .usage-limit { grid-template-columns:1fr; }
   .usage-dialog > .row:first-child { gap:4px; }
   .usage-dialog .menu-trigger span { max-width:18vw; }
@@ -172,4 +181,5 @@ dialog.usage-dialog {
 .history-permission button { padding:6px 10px; background:var(--hover); }
 .history-permission button:first-of-type { margin-left:auto; }
 .history-permission button.primary { background:var(--accent); color:var(--canvas); }
-.usage-source { justify-self:start; }
+.usage-source { justify-self:start; width:max-content; }
+.usage-source button { flex:none; padding-inline:12px; }

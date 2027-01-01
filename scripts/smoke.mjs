@@ -4552,8 +4552,9 @@ test("usage import needs owner consent and keeps only unique counters across rel
   assert.deepEqual([first.input,first.cached,first.writes,first.hour,first.output,first.turns],[10,3,5,1,7,1]);
   assert.deepEqual(await daily(true),[]);
   assert.equal((await run()).bytes,0);
-  await appendFile(path, "bad\n"+reply(3,"b"));
-  assert.equal((await run()).bytes,4+reply(3,"b").length);
+  const empty = reply(0,"local").replace(/(_tokens":)\d+/g,"$10");
+  await appendFile(path, "bad\n"+empty+reply(3,"b"));
+  assert.equal((await run()).bytes,4+empty.length+reply(3,"b").length);
   await writeFile(path,"{");
   await run();
   assert.equal((await daily())[0].turns,2);
@@ -4563,10 +4564,10 @@ test("usage import needs owner consent and keeps only unique counters across rel
   assert.equal((await daily())[0].turns,3);
   const context = id => [{type:"session_meta",payload:{id}}, {type:"turn_context",payload:{model:"gpt-5.4",cwd:secret}}];
   const step = (input,n) => ({type:"event_msg",timestamp:new Date(Date.parse(timestamp)+n).toISOString(),
-    payload:{type:"token_count",info:{total_token_usage:{input_tokens:input,cached_input_tokens:0,output_tokens:1}}}});
+    payload:{type:"token_count",info:{total_token_usage:{input_tokens:input,cached_input_tokens:0,cache_write_input_tokens:input/4,output_tokens:1}}}});
   for (const [folder,id,events] of [["sessions","one",[step(4,1),step(4,2),step(8,3)]],
-    ["archived_sessions","fork",[step(4,1),step(4,2),step(8,3),step(2,4)]],
-    ["sessions","test-thread",[step(501,5)]]]) {
+    ["archived_sessions","fork",[step(4,1),step(4,2),step(8,3),step(4,4)]],
+    ["sessions","test-thread",[step(504,5)]]]) {
     await mkdir(resolve(codex,folder),{recursive:true});
     await writeFile(resolve(codex,folder,id+".jsonl"), [...context(id),...events].map(x=>JSON.stringify(x)+"\n").join(""));
   }
@@ -4578,7 +4579,8 @@ test("usage import needs owner consent and keeps only unique counters across rel
   await history("save",{codex:true,claude:false});
   assert.equal((await run()).files,3);
   const rows = await daily();
-  assert.equal(rows.filter(x=>x.provider==="codex").reduce((n,r)=>n+r.input,0),10);
+  assert.equal(rows.filter(x=>x.provider==="codex").reduce((n,r)=>n+r.input,0),12);
+  assert.equal(rows.filter(x=>x.provider==="codex").reduce((n,r)=>n+r.writes,0),3);
   assert.ok(!JSON.stringify(rows).includes(secret));
   const db=new DatabaseSync(resolve(data,"workspace.sqlite3"),{readOnly:true});
   for (const table of ["history_usage","history_cursor","native_session"]) {
@@ -4586,6 +4588,7 @@ test("usage import needs owner consent and keeps only unique counters across rel
   }
   db.close();
   await history("delete");
+  assert.deepEqual((await run()).grants,{codex:false,claude:false});
   assert.deepEqual(await daily(),[]);
   assert.equal(await readFile(path,"utf8"),reply(4,"c"));
 });

@@ -10,13 +10,13 @@ const copy = {
   en:{
     question:"Also count use outside BrainCode?", title:"External usage",
     detail:"Read local CLI history for the providers you allow. Only counts, model, date and one-way keys for sessions and duplicates are saved, with file positions to resume. No messages are saved. Nothing leaves this computer. Antigravity’s binary records have no verified usage format.",
-    later:"Not now", allow:"Allow selected", erase:"Delete imported history", confirm:"Delete only imported counts? CLI files will stay intact.",
+    later:"Not now", allow:"Allow selected", erase:"Delete imported history", confirm:"Delete only imported counts and stop counting? CLI files will stay intact.",
     stop:"Stop", scanning:"Reading history", skipped:"Files skipped", failed:"Could not update usage history.", removed:"Imported history deleted."
   },
   tr:{
     question:"BrainCode dışındaki kullanım da sayılsın mı?", title:"Harici kullanım",
     detail:"İzin verdiğin sağlayıcıların yerel CLI geçmişi okunur. Yalnızca sayımlar, model, tarih, oturum ve tekrarlar için tek yönlü anahtarlar ve devam etmek için dosya konumu saklanır. Mesajlar kaydedilmez. Bilgisayardan veri çıkmaz. Antigravity’nin ikili kayıtlarında kullanım biçimi doğrulanamadı.",
-    later:"Şimdi değil", allow:"Seçilenlere izin ver", erase:"İçe aktarılan geçmişi sil", confirm:"Yalnızca içe aktarılan sayımlar silinsin mi? CLI dosyaları korunacak.",
+    later:"Şimdi değil", allow:"Seçilenlere izin ver", erase:"İçe aktarılan geçmişi sil", confirm:"Yalnızca içe aktarılan sayımlar silinip sayma kapatılsın mı? CLI dosyaları korunacak.",
     stop:"Durdur", scanning:"Geçmiş okunuyor", skipped:"Atlanan dosya", failed:"Kullanım geçmişi güncellenemedi.", removed:"İçe aktarılan geçmiş silindi."
   }
 };

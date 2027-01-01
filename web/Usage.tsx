@@ -16,7 +16,7 @@ type Tokens = { input: number; cached: number; output: number; reasoning: number
 import { CardMenu } from "./CardMenu";
 import { providers as supported } from "./agents";
 import { readDevice, writeDevice } from "./device";
-import { grouped, keyOf, price, sources, summarize, type Day, type Prices } from "./prices";
+import { grouped, keyOf, price, source, summarize, type Day, type Prices } from "./prices";
 
 type Report = {
   catalog:[Provider,string][]; computer?: string; today: string;
@@ -29,7 +29,7 @@ type Report = {
 const copy = {
   en: {
     prices:"Model prices", computer:"This computer", reset:"Reset", save:"Save", back:"Back", local:"Custom", unavailable:"Unpriced",
-    api:"API estimate", info:"Reported charges take priority. Remaining estimates and the type split use standard short-context rates. Unknown prices are excluded.",
+    api:"API estimate", info:"Reported charges take priority. Remaining estimates and the type split use standard short-context rates and the short Cache duration for Codex. Unknown prices are excluded.",
     split:"Partial Cache split. Undifferentiated writes remain in Input.", savings:"Cache savings", read:"Cache read", write:"Cache write", chats:"conversations",
     stale:"Refresh checks default Codex and Antigravity accounts. Claude shows its last report.",
     waiting: "Reset passed. Waiting for a new report.", ahead: "Ahead of pace", onPace: "On pace", estimate: "May run out around",
@@ -49,7 +49,7 @@ const copy = {
   },
   tr: {
     prices:"Model fiyatları", computer:"Bu bilgisayar", reset:"Sıfırla", save:"Kaydet", back:"Geri", local:"Özel", unavailable:"Fiyat yok",
-    api:"API tahmini", info:"Bildirilen maliyet önceliklidir. Diğer tahminler ve tür dağılımı kısa Context için standart fiyatları kullanır. Fiyatı bilinmeyenler hariçtir.",
+    api:"API tahmini", info:"Bildirilen maliyet önceliklidir. Diğer tahminler ve tür dağılımı kısa Context için standart fiyatları, Codex’te kısa Cache süresini kullanır. Fiyatı bilinmeyenler hariçtir.",
     split:"Cache ayrımı kısmi. Ayrı bildirilmeyen yazımlar Input’a dahil.", savings:"Cache tasarrufu", read:"Cache okuma", write:"Cache yazma", chats:"sohbet",
     stale:"Yenileme varsayılan Codex ve Antigravity hesaplarını kontrol eder. Claude için son rapor gösterilir.",
     waiting: "Dönem bitti. Yeni rapor bekleniyor.", ahead: "Hızlı tüketiyorsun", onPace: "Normal hızda", estimate: "Tahmini tükenme",
@@ -228,9 +228,9 @@ function PriceList({language,rows,catalog,overrides,save,back}:{catalog:[Provide
         e.preventDefault();
         save({...overrides,[key]:Array.from(new FormData(e.currentTarget).values(),Number)});
       }}>
-        <div><b>{key}</b> {overrides[key]&&t.local}<small>{sources[key]?sources[key]+" · 2027-01-01":t.unavailable}</small></div>
+        <div><b><ProviderLogo provider={provider}/>{key.slice(provider.length+1)}</b>{overrides[key]&&<span className="badge">{t.local}</span>}<small>{source(key)?source(key)+" · 2027-01-01":t.unavailable}</small></div>
         {labels.map((label,i)=><label key={label}>{label}<input required type="number" min="0" step="any" name={String(i)} defaultValue={rates?.[i]}/></label>)}
-        <button>{t.save}</button><button type="button" onClick={()=>{const next={...overrides};delete next[key];save(next);}}>{t.reset}</button>
+        <button>{t.save}</button><button type="button" disabled={!overrides[key]} onClick={()=>{const next={...overrides};delete next[key];save(next);}}>{t.reset}</button>
       </form>;
     })}
     {!seen.size&&<p>{t.noTokens}</p>}
@@ -275,7 +275,7 @@ function Analytics({ language, cost, days, today, daily, overrides, chat }: Pick
       <section className="usage-overview">
         <div>
           <strong>{format(amount)}</strong>
-          <small>{total.conversations} {t.chats} {cost&&<span className="usage-info" tabIndex={0}>{t.api} ⓘ<span className="usage-tip" role="tooltip">{t.info} {t.cost} × {total.reported} · {t.api} × {total.estimated}</span></span>}{total.partial && " · " + t.partial}</small>
+          <small>{total.conversations} {t.chats}{cost&&<> · <span className="usage-info" tabIndex={0}>{t.api} ⓘ<span className="usage-tip" role="tooltip">{t.info} {t.cost} × {total.reported} · {t.api} × {total.estimated}</span></span></>}{total.partial && " · " + t.partial}</small>
           {providers.map(row => <div className="usage-provider" key={row.provider} data-provider={row.provider}>
             <div><i /><ProviderLogo provider={row.provider} />{providerNames[row.provider]}
               <small>{row.conversations} {t.chats}</small><b>{format(value(row))}</b></div>
@@ -301,14 +301,14 @@ function Analytics({ language, cost, days, today, daily, overrides, chat }: Pick
           <div className="usage-switch"><button aria-pressed={!byDay} onClick={() => group(false)}>{t.model}</button>
             <button aria-pressed={byDay} onClick={() => group(true)}>{t.date}</button></div>
         </div>
-        <div className="usage-table"><table>
-          <thead><tr><th>#</th><th>{byDay ? t.date : t.model}</th>
+        <div className="usage-table"><table data-days={byDay||undefined}>
+          <thead><tr>{!byDay&&<th>#</th>}<th>{byDay ? t.date : t.model}</th>
             {byDay ? <>{providers.map(p=><th key={p.provider}>{providerNames[p.provider]}</th>)}<th>{t.total}</th></> : <><th>{t.costs}</th><th>{t.share}</th></>}
             <th>{byDay&&!cost?t.costs:t.tokens}</th></tr></thead>
           <tbody>{rows.map((row, i) => {
             const {provider,model}=row.items[0];
             return <tr key={row.key} data-provider={byDay?undefined:provider}>
-            <td>{i + 1}</td><th scope="row"><div>{byDay?date(row.key):<><ProviderLogo provider={provider}/>{knownModels(provider)?.find(m=>m.id===model)?.name??model??"—"}</>}
+            {!byDay&&<td>{i + 1}</td>}<th scope="row"><div>{byDay?date(row.key):<><ProviderLogo provider={provider}/>{knownModels(provider)?.find(m=>m.id===model)?.name??model??"—"}</>}
               {row.partial && <small>{t.partial}</small>}</div>
               {!byDay&&<i style={{ width: (share(row) ?? 0) * 100 + "%" }} />}</th>
             {byDay?<>{providers.map(p=>{

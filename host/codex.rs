@@ -699,7 +699,8 @@ impl Client {
                     let input = count("inputTokens");
                     let output = count("outputTokens");
                     self.total = Tokens {
-                        writes: Some(0),
+                        writes: count("cacheWriteInputTokens"),
+                        // Codex does not say how long a write lives. Price it as the short one.
                         hour: Some(0),
                         input: input.unwrap_or(before.input),
                         cached: count("cachedInputTokens").unwrap_or(before.cached),
@@ -709,7 +710,10 @@ impl Client {
                         partial: input.is_none() || output.is_none(),
                     };
                     self.report.tokens = Some(Tokens {
-                        writes: Some(0),
+                        writes: self
+                            .total
+                            .writes
+                            .map(|n| n.saturating_sub(before.writes.unwrap_or(0))),
                         hour: Some(0),
                         input: self.total.input.saturating_sub(before.input),
                         cached: self.total.cached.saturating_sub(before.cached),
