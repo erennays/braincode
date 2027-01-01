@@ -133,8 +133,9 @@ fn method(account: &Value) -> Result<&'static str> {
         return Err("subscriptionRequired");
     }
     match account["apiProvider"].as_str() {
-        Some("bedrock") => Ok("Amazon Bedrock"),
+        Some("bedrock" | "mantle") => Ok("Amazon Bedrock"),
         Some("vertex" | "vertexAi" | "google") => Ok("Google Cloud"),
+        Some("anthropicAws") => Ok("Claude Platform on AWS"),
         Some("foundry") => Ok("Microsoft Foundry"),
         Some("firstParty") => {
             if account["apiKeySource"]
@@ -157,6 +158,7 @@ fn method(account: &Value) -> Result<&'static str> {
                 Err("subscriptionRequired")
             }
         }
+        Some(name) if !name.is_empty() => Ok("Other provider"),
         _ => Err("subscriptionRequired"),
     }
 }
@@ -216,7 +218,7 @@ impl Client {
             confirmed: false,
             version: None,
             commands: Vec::new(),
-            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone(), true)?
+            io: Transport::configured(folder, &argv, &environment, servers.secrets.clone())?
                 .track(&control),
             models: Models::default(),
             report: Report::default(),

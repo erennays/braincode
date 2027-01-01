@@ -72,7 +72,6 @@ fn command() -> Result<Command, Failure> {
 
 fn spawn(args: &[&str]) -> Result<Process, Failure> {
     let mut cmd = command()?;
-    crate::transport::strip_claude(&mut cmd);
     #[cfg(target_os = "linux")]
     unsafe {
         use std::os::unix::process::CommandExt;

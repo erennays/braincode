@@ -8,6 +8,7 @@ import type { Access, AgentStatus, Provider } from "./workspaceApi";
 export function methodName(language: Language, method: string) {
   if (language === "tr" && method === "Subscription") return "Abonelik";
   if (language === "tr" && method === "API key") return "API anahtarı";
+  if (language === "tr" && method === "Other provider") return "Başka sağlayıcı";
   return method;
 }
 

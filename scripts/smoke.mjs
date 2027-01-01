@@ -4602,7 +4602,6 @@ test("Claude billing follows the connection and unattended prompts stop before d
   const account = resolve(dir, "account.json");
   const { work, agent, settle, call } = await agentHost(t, {
     ANTHROPIC_BASE_URL: "https://fixture.invalid",
-    BRAINCODE_ACP: JSON.stringify([process.execPath, resolve("scripts/fixture-agent.mjs"), "check-env"]),
     BRAINCODE_CLAUDE: JSON.stringify([process.execPath, resolve("scripts/fixture-claude.mjs"), "--mode", "billing", "--account", account]),
   });
   await work();
@@ -4644,7 +4643,6 @@ test("Claude billing follows the connection and unattended prompts stop before d
   await agent("disconnect");
   assert.equal((await connect({ apiProvider: "firstParty", subscriptionType: "pro" })).billing_required, false);
   await agent("disconnect");
-  await work();
-  await agent("connect", { provider: "acp", access: "read" });
-  assert.equal((await settle()).phase, "ready");
+  const gateway = await connect({ apiProvider: "gateway" });
+  assert.deepEqual([gateway.method, gateway.billing_required], ["Other provider", true]);
 });
