@@ -499,14 +499,7 @@ Removing the application keeps your projects and conversations. The Windows unin
 
 `npm run test:package` checks the package contents. The `--install` option also installs, starts and removes the application. CI uses it on disposable machines. Do not use it on your own computer.
 
-### Prepare signed updates locally
-
-Keep the encrypted Tauri signing key outside the checkout. Back up the key and its password separately. The public key in the desktop config verifies updates. This signature is separate from Windows publisher signing.
-
-1. Build and test both installers from the same version. Keep the original names and gather them under `target/release/bundle/deb` and `target/release/bundle/nsis` on the signing machine.
-2. Run `npx tauri signer sign --app-version X.Y.Z -f <private-key-path> <installer-path>` for each file. Use the exact version without the v prefix. Enter the password when prompted. Keep each resulting .sig next to its installer.
-3. Run `node scripts/update-manifest.mjs <deb-path> <exe-path>` to prepare `target/latest.json`. Passing one package is useful for local testing.
-4. Run `cargo test --locked -p braincode-desktop verify_release_packages -- --ignored` to verify the local files and manifest. A release tagged `vX.Y.Z` needs both installers and the matching `latest.json` as assets. These steps do not publish anything.
+See [Releasing BrainCode](docs/releasing.md) for signing and publication.
 
 ## Product decisions
 

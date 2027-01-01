@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
 
+## Manual release preparation
+
+The dispatch-only workflow validates the branch, version and existing releases, then builds unsigned installers. Local signing and publication remain owner steps in [Releasing BrainCode](docs/releasing.md). Workflow execution and runner compatibility remain unverified.
+
 ## Claude billing
 
 The host requires confirmation per non-subscription connection before accepting a prompt. Separate background connections cannot consent. Restricted mode stays enabled and skips helpers defined only in ordinary settings. Subscription, API key, cloud, cancellation, stale confirmation and scheduled sends use offline fixtures. No live authentication or billing checks. Schema remains 36.

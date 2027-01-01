@@ -1,0 +1,98 @@
+name: Prepare unsigned release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency: release-${{ inputs.version }}
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a new stable version on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          node scripts/release-version.mjs
+          test -z "$(git tag --list "v$VERSION" "$VERSION")"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/releases"
+          ! grep -Fx -e "v$VERSION" -e "$VERSION" "$RUNNER_TEMP/releases" || exit 1
+
+  build:
+    needs: validate
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - name: Install desktop build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
+      - run: cargo fmt --all --check
+      - run: npm run build
+      - run: npm test
+      - run: npm run package
+      - run: npm run test:package -- --install
+      - run: npm run test:desktop
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
+      - run: node scripts/notices.mjs
+      - run: git diff --exit-code -- THIRD_PARTY.md NOTICES.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: installer-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 2
+          path: |
+            target/release/bundle/deb/BrainCode_${{ inputs.version }}_amd64.deb
+            target/release/bundle/nsis/BrainCode_${{ inputs.version }}_x64-setup.exe
+
+  draft:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: packages
+      - name: Attach unsigned installers to a new draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > releases
+          gh api --paginate "repos/$GH_REPO/tags?per_page=100" --jq '.[].name' >> releases
+          ! grep -Fx -e "v$VERSION" -e "$VERSION" releases || exit 1
+          deb="BrainCode_${VERSION}_amd64.deb"
+          exe="BrainCode_${VERSION}_x64-setup.exe"
+          cp "packages/deb/$deb" "packages/nsis/$exe" .
+          sha256sum "$deb" "$exe" > SHA256SUMS
+          gh release create "v$VERSION" --draft --latest=false --target "$GITHUB_SHA" \
+            --title "BrainCode $VERSION" --notes "Awaiting local signatures and release notes." \
+            "$deb" "$exe" SHA256SUMS
