@@ -1,6 +1,10 @@
 # BrainCode project handoff
 
-Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [README.md](README.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
+Read [AGENTS.md](AGENTS.md) first. This is the current engineering handoff. [The guide](docs/guide.md) covers setup, supported workflows and product decisions. The owner's separate specification defines the full target.
+
+## Public documentation
+
+The [overview](README.md) links to the [manual](docs/guide.md) and [0.1.0 notes](docs/release-notes/0.1.0.md). Both 1440×900 dark WebKitGTK screenshots use English fixture data. Billing cancellation and confirmation were checked at 390 and 1440 px. Local checks passed with 199 web, 58 Rust and 86 smoke tests. One release signature test needs owner-signed files. No push, tag, workflow or release. Next are owner review of Claude settings isolation and branding, then disposable runner verification before publication.
 
 ## Upgrade rehearsal
 

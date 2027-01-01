@@ -4,7 +4,7 @@
 
 1. Read this file and [PROJECT_STATUS.md](PROJECT_STATUS.md). Check the current user request for changes to scope and permissions.
 2. Verify the working directory, branch, remote and local changes with the commands below. The owner's development checkout is named `braincode-new`. Its public upstream is `https://github.com/erennays/braincode.git`. If the session starts in a different project, switch directly to the authorized checkout before inspecting files. Preserve unrelated work.
-3. Read the relevant section of [README.md](README.md) and the corresponding scenarios in the owner's read-only specification folder, `../braincode-spec`. Ask for its location if unavailable. Clarify ambiguous requirements before implementing them.
+3. Read the relevant section of [the guide](docs/guide.md) and the corresponding scenarios in the owner's read-only specification folder, `../braincode-spec`. Ask for its location if unavailable. Clarify ambiguous requirements before implementing them.
 
 ```sh
 git rev-parse --show-toplevel
@@ -25,7 +25,7 @@ git log -3 --oneline
 
 ## Verify and hand off
 
-With dependencies installed, run the following checks from the repository root. Build first because the Rust host embeds the web bundle. See the README for prerequisites and the CI workflow for platform setup.
+With dependencies installed, run the following checks from the repository root. Build first because the Rust host embeds the web bundle. See the guide for prerequisites and the CI workflow for platform setup.
 
 ```sh
 cargo fmt --all --check
